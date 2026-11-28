@@ -237,10 +237,6 @@ else of the alert is kept.
 
 Cost: one more COUNT on a bare tap's hold; nothing on page loads.
 
-Not changed: the trip ledger import (`trip-ledger-plan.ts`) holds a line
-only for a waiting tap whose shop agrees; a bare tap on the same day is not
-named there yet.
-
 ## What was not tested
 
 A real two-tap terminal. The device test: tap, choose the currency, tap again

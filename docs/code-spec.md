@@ -1155,7 +1155,7 @@ Not yet converted, so still
 written statement by statement: the rest of the split workspace
 (`app-repository-splits.ts`: split group create, note and category edits,
 checkpoints; the split expense create was converted 2026-11-22,
-`tests/atomic-writes-trip-ledger-import.test.mjs`), category match rules (except rule delete, converted 2026-10-14, `tests/atomic-writes-category-rule-delete.test.mjs`),
+`tests/atomic-writes-split-expense-create.test.mjs`), category match rules (except rule delete, converted 2026-10-14, `tests/atomic-writes-category-rule-delete.test.mjs`),
 settings, categories,
 statement checkpoint edits, Shortcut requests (parked on purpose) and the
 demo seed. Convert a module the next time its writes change.
