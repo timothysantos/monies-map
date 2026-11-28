@@ -347,6 +347,9 @@ export async function updateEntryRecord(
         offsets_category = ?,
         note = ?,
         transaction_time = CASE WHEN ? = 1 THEN ? ELSE transaction_time END,
+        -- Saved by the person: an entry from an assistant's receipt is now
+        -- checked (DOMAIN.md "Assistant Intake"; entry-source.ts).
+        external_reference = CASE WHEN external_reference LIKE 'receipt:_%' THEN 'receipt-checked:' || substr(external_reference, 9) ELSE external_reference END,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND household_id = ?
     `)
@@ -1168,7 +1171,11 @@ export async function deleteEntryRecord(
     // Entries page) a split recorded on Splits keeps its own life and only
     // loses its link to the entry.
     withLinkedSplit?: boolean;
-  }
+  },
+  // Writes that belong to this delete and must land with it or not at all
+  // (Undo of a purchase an assistant sent: its record, its tap back to
+  // waiting, its source link).
+  withDelete?: () => D1PreparedStatement[]
 ) {
   const transaction = await db
     .prepare(`
@@ -1225,6 +1232,7 @@ export async function deleteEntryRecord(
       action: "entry_deleted",
       detail: `Deleted entry ${transaction.description} on ${transaction.transaction_date}.`
     }),
+    ...(withDelete?.() ?? []),
     ...buildMonthlySnapshotRefreshMarkers(db, months)
   ]);
   await refreshMonthlySnapshotsAfterWrite(db, months);

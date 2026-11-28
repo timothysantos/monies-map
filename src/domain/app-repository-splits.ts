@@ -924,7 +924,10 @@ export async function createSplitExpenseRecord(
     paymentStatus?: SplitExpenseDto["paymentStatus"];
     splitBasisPoints?: number;
     splitAmountMinor?: number;
-  }
+  },
+  // Writes that belong to this expense and must land with it or not at all
+  // (a purchase an assistant sent: its record and source link).
+  withExpense?: (splitExpenseId: string) => D1PreparedStatement[]
 ) {
   const currency = await assertSplitGroupCurrency(db, input.groupId, input.currency);
   await assertSplitGroupExpenseSource(db, input.groupId, input.paymentMethod ?? "cash");
@@ -982,7 +985,8 @@ export async function createSplitExpenseRecord(
           id, split_expense_id, person_id, ratio_basis_points, amount_minor
         ) VALUES (?, ?, ?, ?, ?)
       `)
-      .bind(`${id}-${share.personId}`, id, share.personId, share.ratioBasisPoints, share.amountMinor))
+      .bind(`${id}-${share.personId}`, id, share.personId, share.ratioBasisPoints, share.amountMinor)),
+    ...(withExpense?.(id) ?? [])
   ]);
 
   return { splitExpenseId: id };
@@ -1611,6 +1615,30 @@ export async function buildLinkedSplitArchiveStatements(db: D1Database, entryId:
       WHERE split_expenses.household_id = ? AND split_expenses.linked_transaction_id = ? AND split_expenses.deleted_at IS NULL
       ORDER BY split_expenses.rowid`)
     .bind(DEFAULT_HOUSEHOLD_ID, entryId)
+    .first<{ id: string; split_group_id: string | null; group_name: string | null; description: string; total_amount_minor: number; currency: string | null }>();
+  if (!split) {
+    return [];
+  }
+  await assertSplitSettlementUnchanged(db, { recordKind: "expense", recordId: split.id, next: () => "deleted" });
+  return [
+    db
+      .prepare("UPDATE split_expenses SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND household_id = ? AND deleted_at IS NULL")
+      .bind(split.id, DEFAULT_HOUSEHOLD_ID),
+    buildSplitHistoryStatement(db, { recordKind: "expense", recordId: split.id, action: "deleted", groupId: split.split_group_id, groupName: split.group_name, description: split.description, amountMinor: split.total_amount_minor, currency: split.currency })
+  ];
+}
+
+// The statements that archive one Splits expense (to Splits activity
+// history), for another command's batch: the same archive and history row as
+// deleteSplitExpenseRecord. Checks first (a split a settle-up holds is
+// refused); one already archived gives no statements.
+export async function buildSplitExpenseArchiveStatements(db: D1Database, splitExpenseId: string): Promise<D1PreparedStatement[]> {
+  const split = await db
+    .prepare(`SELECT split_expenses.id, split_expenses.split_group_id, split_groups.group_name,
+        split_expenses.description, split_expenses.total_amount_minor, split_expenses.currency
+      FROM split_expenses LEFT JOIN split_groups ON split_groups.id = split_expenses.split_group_id
+      WHERE split_expenses.household_id = ? AND split_expenses.id = ? AND split_expenses.deleted_at IS NULL`)
+    .bind(DEFAULT_HOUSEHOLD_ID, splitExpenseId)
     .first<{ id: string; split_group_id: string | null; group_name: string | null; description: string; total_amount_minor: number; currency: string | null }>();
   if (!split) {
     return [];

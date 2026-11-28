@@ -341,7 +341,7 @@ export interface LinkedTransferDto {
 
 // Which in-app tool created an entry (DOMAIN.md "Added by"), derived from
 // its external reference on the server; absent when not known.
-export type EntryAddedBy = "apple_pay_shortcut" | "ask";
+export type EntryAddedBy = "apple_pay_shortcut" | "ask" | "receipt";
 
 export interface EntryDto {
   id: string;

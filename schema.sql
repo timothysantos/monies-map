@@ -1043,3 +1043,79 @@ CREATE TABLE IF NOT EXISTS waiting_taps (
 
 CREATE INDEX IF NOT EXISTS idx_waiting_taps_household_status
   ON waiting_taps (household_id, status, received_at);
+
+-- Receipts from an assistant (DOMAIN.md "Assistant Key", "Assistant
+-- Intake"; docs/audits/assistant-intake.md). An outside assistant the person
+-- runs reads receipt photos and sends the purchases to POST
+-- /api/intake/purchases with that person's key. Only a SHA-256 of the key is
+-- kept (it is shown once, when made); key_hint is its last 4 characters so
+-- Settings can tell keys apart. Additive and created on first use as well
+-- (src/domain/app-repository-assistant-intake.ts), so no page read depends on
+-- them.
+CREATE TABLE IF NOT EXISTS assistant_keys (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL,
+  person_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(name) <= 40),
+  key_hash TEXT NOT NULL UNIQUE,
+  key_hint TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at TEXT,
+  revoked_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_assistant_keys_household_person
+  ON assistant_keys (household_id, person_id, revoked_at);
+
+-- One row per purchase an assistant sent and the app kept an answer for:
+-- what was done (outcome), the entry, split or tap it touched, the answer
+-- given (so the same client id again returns it and changes nothing), and
+-- what Undo reverses. A refused purchase has no row, so a corrected one can
+-- be sent again with the same id. Never a photo, never a card number.
+CREATE TABLE IF NOT EXISTS assistant_intake_purchases (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL,
+  person_id TEXT NOT NULL,
+  key_id TEXT NOT NULL,
+  batch_id TEXT NOT NULL,
+  client_id TEXT NOT NULL CHECK (length(client_id) <= 80),
+  content_hash TEXT NOT NULL,
+  purchase_date TEXT NOT NULL,
+  merchant TEXT NOT NULL CHECK (length(merchant) <= 120),
+  outcome TEXT NOT NULL CHECK (outcome IN (
+    'created', 'updated', 'unchanged', 'completed_tap', 'split_only', 'nothing_to_record', 'needs_look'
+  )),
+  entry_id TEXT,
+  split_expense_id TEXT,
+  trip_event_id TEXT,
+  result_json TEXT NOT NULL,
+  undo_json TEXT NOT NULL DEFAULT '{}',
+    written_json TEXT NOT NULL DEFAULT '{}',
+  received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  undone_at TEXT,
+  UNIQUE (household_id, person_id, client_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_assistant_intake_purchases_key_time
+  ON assistant_intake_purchases (key_id, received_at);
+
+CREATE INDEX IF NOT EXISTS idx_assistant_intake_purchases_trip
+  ON assistant_intake_purchases (household_id, trip_event_id, outcome);
+
+-- Source links (DOMAIN.md "Source Link"): where an entry, a Splits expense or
+-- a trip came from (the page or app the receipt was read in), sent with the
+-- purchase by an assistant. A pointer only: Monies Map never follows,
+-- fetches or previews it, and keeps it only when its origin is on the
+-- household's list in Settings. Written in the purchase's own batch and
+-- removed by its Undo; keyed by what it points from, so certification (which
+-- keeps the entry's id) never drops it.
+CREATE TABLE IF NOT EXISTS source_links (
+  household_id TEXT NOT NULL,
+  entity_kind TEXT NOT NULL CHECK (entity_kind IN ('entry', 'split_expense', 'trip')),
+  entity_id TEXT NOT NULL,
+  label TEXT NOT NULL CHECK (length(label) <= 40),
+  url TEXT NOT NULL CHECK (length(url) <= 300 AND substr(url, 1, 8) = 'https://'),
+  intake_purchase_id TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (household_id, entity_kind, entity_id)
+);

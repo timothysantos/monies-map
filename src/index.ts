@@ -163,6 +163,8 @@ import {
 } from "./server/shortcut-gateway";
 import { WAITING_FILES_INTAKE_PATH } from "./domain/waiting-files-config";
 import { BANK_ALERT_PATH, handleBankAlert } from "./server/bank-alert-route";
+import { ASSISTANT_INTAKE_PATHS } from "./domain/assistant-intake-config";
+import { handleAssistantIntake, handleAssistantKeySettings, isAssistantIntakePath, isAssistantKeySettingsPath } from "./server/assistant-intake-route";
 import {
   findWaitingFile,
   handleWaitingFilesIntake,
@@ -178,7 +180,8 @@ import {
 } from "./server/shortcut-entry-route";
 
 // The Shortcut Worker's public paths (POST only, outside Access).
-const SHORTCUT_PUBLIC_PATHS = [SHORTCUT_ENDPOINT_PATH, SHORTCUT_TAP_STATUS_PATH, WAITING_FILES_INTAKE_PATH, SHORTCUT_CASH_PATH, BANK_ALERT_PATH] as const;
+// The assistant intake's paths answer to an assistant key (src/server/assistant-intake-route.ts).
+const SHORTCUT_PUBLIC_PATHS = [SHORTCUT_ENDPOINT_PATH, SHORTCUT_TAP_STATUS_PATH, WAITING_FILES_INTAKE_PATH, SHORTCUT_CASH_PATH, BANK_ALERT_PATH, ...ASSISTANT_INTAKE_PATHS] as const;
 
 // A refused write returns its message. One refused by the settlement lock is
 // a 409 that names the settlement (a simplification's checkpointId or a group
@@ -1589,6 +1592,18 @@ export default {
     // (src/server/waiting-files-route.ts).
     if (url.pathname === WAITING_FILES_INTAKE_PATH && request.method === "POST") {
       return handleWaitingFilesIntake(request, env);
+    }
+
+    // Receipts from an assistant: its purchases, their Undo and status
+    // (POST, the person's assistant key), and Settings' keys.
+    if (isAssistantIntakePath(url.pathname) && request.method === "POST") {
+      return handleAssistantIntake(request, env);
+    }
+    if (isAssistantKeySettingsPath(url.pathname)) {
+      const keyResponse = await handleAssistantKeySettings(request, env, url);
+      if (keyResponse) {
+        return keyResponse;
+      }
     }
 
     if (isWaitingFilesPath(url.pathname)) {

@@ -8,7 +8,11 @@ import type { EntryAddedBy } from "../types/dto";
 
 const SOURCE_PREFIXES: ReadonlyArray<readonly [string, EntryAddedBy]> = [
   ["shortcut:", "apple_pay_shortcut"],
-  ["ask:", "ask"]
+  ["ask:", "ask"],
+  // A purchase an outside assistant read from a receipt (DOMAIN.md
+  // "Assistant Intake"), until the person saves the entry: the entry
+  // command then writes "receipt-checked:" and the marker goes.
+  ["receipt:", "receipt"]
 ];
 
 export function entryAddedByFromReference(externalReference: string | null | undefined): EntryAddedBy | null {

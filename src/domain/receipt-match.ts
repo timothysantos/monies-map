@@ -68,6 +68,11 @@ export interface ReceiptMatchTapFact {
   accountName: string;
   // The household clock time it arrived, "HH:MM" ("" when unknown).
   time?: string;
+  // Whose phone it came from and the card it was held on (the assistant
+  // intake's bare-tap rule; Ask does not use them).
+  personId?: string;
+  accountId?: string;
+  otherCurrencyAccountId?: string;
 }
 
 // How many units of the receipt's currency one unit of the entry's buys

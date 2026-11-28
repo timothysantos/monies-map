@@ -82,7 +82,7 @@ async function loadTaps(db: D1Database, householdId: string, window: { from: str
   try {
     const result = await db
       .prepare(`
-        SELECT w.id, w.tap_date, w.merchant, w.received_at, a.account_name
+        SELECT w.id, w.tap_date, w.merchant, w.received_at, a.account_name, w.person_id, w.account_id, w.other_currency_account_id
         FROM waiting_taps AS w
         LEFT JOIN accounts AS a ON a.id = w.account_id
         WHERE w.household_id = ? AND w.status = 'waiting' AND w.tap_date >= ? AND w.tap_date <= ?
@@ -90,13 +90,16 @@ async function loadTaps(db: D1Database, householdId: string, window: { from: str
         LIMIT ${RECEIPT_MATCH_MAX_ROWS}
       `)
       .bind(householdId, window.from, window.to)
-      .all<{ id: string; tap_date: string; merchant: string; received_at: string; account_name: string | null }>();
+      .all<{ id: string; tap_date: string; merchant: string; received_at: string; account_name: string | null; person_id: string; account_id: string; other_currency_account_id: string | null }>();
     return result.results.map((row) => ({
       id: row.id,
       date: row.tap_date,
       merchant: row.merchant ?? "",
       accountName: row.account_name ?? "",
-      time: entryTimeInAppTimeZone(new Date(row.received_at)) ?? ""
+      time: entryTimeInAppTimeZone(new Date(row.received_at)) ?? "",
+      personId: row.person_id,
+      accountId: row.account_id,
+      otherCurrencyAccountId: row.other_currency_account_id ?? ""
     }));
   } catch {
     return [];
@@ -134,11 +137,12 @@ async function loadHabitCategory(db: D1Database, merchant: string, today: string
   return habit && habitConfidence(habit, today) === "high" ? (habit.value as AskCategoryHabitValue).categoryName : null;
 }
 
-export async function findReceiptMatch(
+/** The facts chooseReceiptMatch reads, for Ask's match and the assistant intake. */
+export async function loadReceiptMatchFacts(
   db: D1Database,
   receipt: ReceiptMatchReceipt,
   options: { today: string; now?: number; householdId?: string }
-): Promise<ReceiptMatchResult> {
+) {
   const householdId = options.householdId ?? DEFAULT_HOUSEHOLD_ID;
   const window = receiptMatchWindow(receipt.date);
   const currency = receipt.currency.toUpperCase();
@@ -148,5 +152,14 @@ export async function findReceiptMatch(
     loadHabitCategory(db, receipt.merchant, options.today)
   ]);
   const rates = await loadRates(db, currency, entries.map((entry) => entry.currency), options.now ?? Date.now());
-  return chooseReceiptMatch({ ...receipt, currency }, { entries, taps, rates, habitCategory, catchAll: ASK_CATCH_ALL_CATEGORIES });
+  return { entries, taps, rates, habitCategory, catchAll: ASK_CATCH_ALL_CATEGORIES };
+}
+
+export async function findReceiptMatch(
+  db: D1Database,
+  receipt: ReceiptMatchReceipt,
+  options: { today: string; now?: number; householdId?: string }
+): Promise<ReceiptMatchResult> {
+  const facts = await loadReceiptMatchFacts(db, receipt, options);
+  return chooseReceiptMatch({ ...receipt, currency: receipt.currency.toUpperCase() }, facts);
 }
