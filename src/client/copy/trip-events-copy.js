@@ -122,6 +122,11 @@ export const tripEventsCopy = Object.freeze({
   sharedCosts: "Shared costs",
   linkSplits: (name) => `Link "${name}" splits`,
   noLink: "No link",
+  // "Its own Splits group" (new trips only): the group is made with the trip.
+  ownGroup: "Its own Splits group",
+  ownGroupHint: "Shared costs on this trip are kept apart and settled on their own.",
+  // A row of Trips & events, under its dates, when the trip follows a group.
+  followsGroup: (name) => `Splits: ${name}`,
   startFromGroup: "Start from a split group",
   checkThem: "Check them",
   makeEmpty: "Make it empty",

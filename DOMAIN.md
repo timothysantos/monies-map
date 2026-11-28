@@ -2510,6 +2510,14 @@ The linked group's cash expenses (no entry) are not entries, so a trip's
 Spent leaves them out; its trip view names them in one line ("Also ₩96,000
 cash on Seoul trip splits, not in Entries").
 
+A trip made in the New sheet can be given "Its own Splits group" (on by
+default for a new trip in a household of two people): the trip and a group of
+its name, in the home currency, are made in one all-or-nothing batch through
+the same save command the assistant intake uses (`ownSplitsGroup`; refused
+when an existing group is also chosen or a group already has that name), and
+the Trips & events list names the group a trip follows ("Splits: Japan
+trip").
+
 Canonical terms:
 - `trip or event`: a name, an icon and optional dates and currency. Dates and
   currency only help suggest entries ("Now" in the picker, the dashed

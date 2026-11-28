@@ -20,6 +20,7 @@ import {
   MAX_TRIP_EVENT_CHANGE,
   TripEventRefusedError,
   isTripEventIcon,
+  normalizeTripEventName,
   readTripEventInput,
   tripEventNameKey,
   type TripEventAddedBy,
@@ -237,6 +238,36 @@ function assertNameFree(tripEvents: TripEventDto[], name: string, ownId: string 
   if (clash) throw new TripEventRefusedError(`There is already one called ${clash.name}.`);
 }
 
+// The New sheet's "Its own Splits group" (`ownSplitsGroup` on a save, or on
+// picked rows made into a new trip): the group a new trip is made with, named
+// as the trip is, in the home currency. Refused when the person also chose an
+// existing group, or a group already has that name (they would pick it from
+// the list). `ownSplitsGroup` must be true or false when present.
+export async function readOwnSplitsGroup(
+  db: D1Database,
+  input: { ownSplitsGroup?: unknown; name?: unknown; splitGroupId?: unknown }
+): Promise<{ name: string; currency: string } | null> {
+  if (input.ownSplitsGroup === undefined || input.ownSplitsGroup === null || input.ownSplitsGroup === false) return null;
+  if (input.ownSplitsGroup !== true) throw new TripEventRefusedError("Choose whether it gets its own Splits group.");
+  const name = normalizeTripEventName(input.name);
+  if (!name) throw new TripEventRefusedError("Give it a name.");
+  if (typeof input.splitGroupId === "string" && input.splitGroupId && input.splitGroupId !== "split-group-none") {
+    throw new TripEventRefusedError("Choose one or the other: a Splits group that already exists, or its own.");
+  }
+  const clash = await db
+    .prepare("SELECT group_name FROM split_groups WHERE household_id = ? AND lower(trim(group_name)) = lower(?)")
+    .bind(DEFAULT_HOUSEHOLD_ID, name)
+    .first<{ group_name: string }>();
+  if (clash) throw new TripEventRefusedError(`There is already a Splits group called ${clash.group_name}. Pick it from the list, or give the trip another name.`);
+  return { name, currency: HOME_CURRENCY };
+}
+
+// How many people the household has (Splits needs two).
+export async function countHouseholdPeople(db: D1Database): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS count FROM people WHERE household_id = ?").bind(DEFAULT_HOUSEHOLD_ID).first<{ count: number }>();
+  return Number(row?.count ?? 0);
+}
+
 function insertTripEventStatement(db: D1Database, id: string, input: TripEventInput) {
   return db
     .prepare(`
@@ -317,6 +348,9 @@ export async function setTripEventEntries(
     changes: TripEventEntryChange[];
     addedBy?: TripEventAddedBy;
     newTripEvent?: Parameters<typeof readTripEventInput>[0] | null;
+    // With a new trip: a Splits group made in the same batch, which the
+    // trip follows (the New sheet's "Its own Splits group").
+    newSplitGroup?: { name: string; currency: string } | null;
     onlyEntriesOnNoTrip?: boolean;
   }
 ): Promise<{ undoId: string | null; changed: number; tripEvent: TripEventDto | null; changes: SetChangeDetail[] }> {
@@ -332,10 +366,16 @@ export async function setTripEventEntries(
   const { tripEvents } = await loadTripEvents(db);
   const tripIds = new Set(tripEvents.map((trip) => trip.id));
   let created: { id: string; input: TripEventInput } | null = null;
+  let newGroup: { id: string; statement: D1PreparedStatement } | null = null;
   if (input.newTripEvent) {
     const newInput = readTripEventInput(input.newTripEvent);
     assertNameFree(tripEvents, newInput.name, null);
-    await assertSplitGroupExists(db, newInput.splitGroupId);
+    if (input.newSplitGroup) {
+      newGroup = buildSplitGroupInsertStatement(db, { ...input.newSplitGroup, expenseSource: "mixed" });
+      newInput.splitGroupId = newGroup.id;
+    } else {
+      await assertSplitGroupExists(db, newInput.splitGroupId);
+    }
     created = { id: newTripEventId(), input: newInput };
   }
   const resolved = changes.map((change) => ({
@@ -375,6 +415,7 @@ export async function setTripEventEntries(
   const putOn = effective.filter((change) => change.to !== null).map((change) => ({ e: change.entryId, t: change.to }));
   const takeOff = effective.filter((change) => change.to === null).map((change) => change.entryId);
   const statements: D1PreparedStatement[] = [];
+  if (newGroup) statements.push(newGroup.statement);
   if (created) statements.push(insertTripEventStatement(db, created.id, created.input));
   if (takeOff.length) {
     statements.push(db
@@ -398,7 +439,7 @@ export async function setTripEventEntries(
     entityType: AUDIT_ENTITY,
     entityId: undoId,
     action: "trip_event_entries_set",
-    detail: JSON.stringify({ kind: "set", undoId, addedBy, createdTripEventId: created?.id ?? null, changes: effective })
+    detail: JSON.stringify({ kind: "set", undoId, addedBy, createdTripEventId: created?.id ?? null, ...(newGroup ? { newSplitGroupId: newGroup.id } : {}), changes: effective })
   }));
   await db.batch(statements);
   return {

@@ -182,7 +182,11 @@ async function buildTripEventEntriesPageDto(
     },
     ...(Object.keys(trips.chips).length ? { tripEvents: trips.chips } : {}),
     tripView: all
-      ? { all: true, tripEvents: list.tripEvents, ...(span ? { firstDate: span.first, lastDate: span.last } : {}) }
+      // Each row of Trips & events names the group its trip follows.
+      ? { all: true, tripEvents: list.tripEvents.map((trip) => {
+          const name = trip.splitGroupId ? splitGroups.find((group) => group.id === trip.splitGroupId)?.name : undefined;
+          return name ? { ...trip, splitGroupName: name } : trip;
+        }),...(span ? { firstDate: span.first, lastDate: span.last } : {}) }
       : { tripEvent: leadTrip, ...(span ? { firstDate: span.first, lastDate: span.last } : {}) }
   };
 }

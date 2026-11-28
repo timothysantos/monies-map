@@ -17,7 +17,9 @@
 
 import {
   TripEventRefusedError,
+  countHouseholdPeople,
   deleteTripEvent,
+  readOwnSplitsGroup,
   loadSplitGroupsForTripEvents,
   loadTripEventDefaultsForEntries,
   loadTripEventSuggestions,
@@ -76,8 +78,11 @@ export async function handleTripEventsRoute(request: Request, url: URL, env: { D
       return json({ ok: false, error: "This route only answers GET." }, 405, { Allow: "GET" });
     }
     const { available, tripEvents } = await loadTripEvents(env.DB);
-    const splitGroups = url.searchParams.get("with") === "split-groups" ? await loadSplitGroupsForTripEvents(env.DB) : null;
-    return json({ ok: true, available, tripEvents, ...(splitGroups ? { splitGroups } : {}) });
+    const withGroups = url.searchParams.get("with") === "split-groups";
+    const [splitGroups, people] = withGroups
+      ? await Promise.all([loadSplitGroupsForTripEvents(env.DB), countHouseholdPeople(env.DB)])
+      : [null, 0];
+    return json({ ok: true, available, tripEvents, ...(splitGroups ? { splitGroups, people } : {}) });
   }
   if (READ_PATHS.has(url.pathname)) {
     if (request.method !== "GET") {
@@ -140,7 +145,10 @@ export async function handleTripEventsRoute(request: Request, url: URL, env: { D
   try {
     switch (url.pathname) {
       case "/api/trip-events/save":
-        return json({ ok: true, ...(await saveTripEvent(env.DB, body)) });
+        // "Its own Splits group" applies to a new trip only: changing one
+        // never makes a group.
+        const ownGroup = body.tripEventId ? null : await readOwnSplitsGroup(env.DB, body);
+        return json({ ok: true, ...(await saveTripEvent(env.DB, body, { newSplitGroup: ownGroup })) });
       case "/api/trip-events/entries/set": {
         const newTripEvent = body.newTripEvent && typeof body.newTripEvent === "object" ? body.newTripEvent as Record<string, unknown> : null;
         const changes = readTripEventChanges(body);
@@ -154,9 +162,12 @@ export async function handleTripEventsRoute(request: Request, url: URL, env: { D
         if (addedBy === "ask" && changes.length > BULK_RECATEGORISE_CONFIRM_ABOVE && body.confirmedCount !== changes.length) {
           return json({ ok: false, error: `Confirm all ${changes.length} entries first.` }, 400);
         }
+        const newSplitGroup = newTripEvent
+          ? await readOwnSplitsGroup(env.DB, { ownSplitsGroup: body.ownSplitsGroup, name: newTripEvent.name, splitGroupId: newTripEvent.splitGroupId })
+          : null;
         return json({
           ok: true,
-          ...(await setTripEventEntries(env.DB, { changes, addedBy, newTripEvent }))
+          ...(await setTripEventEntries(env.DB, { changes, addedBy, newTripEvent, newSplitGroup }))
         });
       }
       case "/api/trip-events/put-away":

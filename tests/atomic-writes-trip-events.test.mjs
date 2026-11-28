@@ -50,6 +50,14 @@ async function seed(db, api) {
 
 const COMMANDS = [
   ["make one", () => (db) => saveTripEvent(db, { name: "Jeju weekend", startDate: "2026-05-02", endDate: "2026-05-03" }), [/INSERT INTO trip_events/]],
+  // The New sheet's "Its own Splits group": the group, the trip and the audit
+  // event are one batch, so a failure on any leaves neither made.
+  ["make one with its own Splits group", () => (db) => saveTripEvent(db, { name: "Jeju weekend", startDate: "2026-05-02", endDate: "2026-05-03" }, { newSplitGroup: { name: "Jeju weekend", currency: "SGD" } }), [/INSERT INTO split_groups/, /INSERT INTO trip_events/]],
+  ["make one while choosing, with its own Splits group", (s) => (db) => setTripEventEntries(db, {
+    changes: [{ entryId: s.second, tripEventId: "new" }],
+    newTripEvent: { name: "Jeju weekend" },
+    newSplitGroup: { name: "Jeju weekend", currency: "SGD" }
+  }), [/INSERT INTO split_groups/, /INSERT INTO trip_events/, /INSERT INTO trip_event_entries/]],
   ["change one", (s) => (db) => saveTripEvent(db, { tripEventId: s.seoul.id, name: "Seoul and Busan trip", currency: "KRW" }), [/UPDATE trip_events/]],
   ["put entries on, moving one and taking one off", (s) => (db) => setTripEventEntries(db, {
     changes: [{ entryId: s.first, tripEventId: s.bali.id }, { entryId: s.second, tripEventId: null }]

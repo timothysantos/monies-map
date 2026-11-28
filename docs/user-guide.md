@@ -1005,9 +1005,15 @@ entries there.
 **New trip or event** (or **Make your first one** when there are none yet).
 Only the name is needed. You can also give it its first and last day, what
 it was paid in (for example Korean won) and the split group whose shared
-costs belong to it. If you picked entries first, their first and last day
-and the money they were paid in are filled in for you; **Start from a split
-group** fills in the group's name and money and links it.
+costs belong to it. **Shared costs** starts on **Its own Splits group**
+when two people share the household: a new group with the trip's name is made
+with the trip, so shared costs on this trip are kept apart and settled on
+their own. Choose **No link**, or a group you already have, instead if you
+prefer. If you picked entries first, their first and last day and the money
+they were paid in are filled in for you; **Start from a split group** fills
+in the group's name and money and links it. In the list of trips, a trip
+that follows a group says so under its dates, for example "Splits: Japan
+trip".
 
 With dates, it tells you how many entries look like part of it, for example
 "37 entries look like part of it. 28 paid in won and 9 already on Seoul trip

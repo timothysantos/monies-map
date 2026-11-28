@@ -27,11 +27,13 @@ import {
   saveTripEvent,
   setTripEventEntries
 } from "./trip-events-api";
+import { shouldMakeOwnGroup } from "./trip-event-own-group";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { useRouteWorkBusy } from "./use-route-work-status";
 import { TRIP_EVENT_ICONS, guessTripEventIcon } from "../domain/trip-events";
 import { HOME_CURRENCY, TRIP_CURRENCIES, tripCurrencyWord } from "../domain/trip-event-suggestions";
 
+const OWN_GROUP = "own";
 const ICON_NAMES = { plane: "Plane", cake: "Cake", house: "House", heart: "Heart", gift: "Gift", car: "Car", star: "Star" };
 
 /**
@@ -86,14 +88,18 @@ function EditSheetContent({ tripEvent, entries, startGroupId, onSaved, onClose }
     startDate: tripEvent?.startDate ?? "",
     endDate: tripEvent?.endDate ?? "",
     currency: tripEvent?.currency ?? "",
-    splitGroupId: tripEvent?.splitGroupId ?? ""
+    splitGroupId: tripEvent?.splitGroupId ?? "",
+    // "Its own Splits group": made with a new trip (starts on, see shouldMakeOwnGroup).
+    ownGroup: false
   }));
-  const [lists, setLists] = useState({ ready: false, splitGroups: [] });
+  const [lists, setLists] = useState({ ready: false, splitGroups: [], people: 0 });
   const [preview, setPreview] = useState({ loading: false, result: null });
   const [state, setState] = useState({ saving: "", error: "" });
   const touched = useRef(new Set());
   const pickedIds = useMemo(() => new Set(entries.map((entry) => entry.id)), [entries]);
   const iconKey = form.iconKey || guessTripEventIcon(form.name);
+  // A new trip can be given its own group when the household has two people.
+  const offerOwnGroup = !editing && lists.people >= 2;
 
   const update = (patch, { byPerson = true } = {}) => {
     if (byPerson) Object.keys(patch).forEach((key) => touched.current.add(key));
@@ -108,7 +114,8 @@ function EditSheetContent({ tripEvent, entries, startGroupId, onSaved, onClose }
       name: group.name,
       iconKey: group.iconKey ?? "",
       currency: group.currency && group.currency !== HOME_CURRENCY ? group.currency : "",
-      splitGroupId: group.id
+      splitGroupId: group.id,
+      ownGroup: false
     });
   }
 
@@ -116,11 +123,12 @@ function EditSheetContent({ tripEvent, entries, startGroupId, onSaved, onClose }
     const controller = new AbortController();
     loadTripEventsWithSplitGroups(queryClient, { signal: controller.signal })
       .then((result) => {
-        setLists({ ready: true, splitGroups: result.splitGroups });
+        setLists({ ready: true, splitGroups: result.splitGroups, people: result.people });
         if (startGroupId) applyGroup(result.splitGroups.find((group) => group.id === startGroupId));
+        else if (!touched.current.has("ownGroup") && shouldMakeOwnGroup({ editing, people: result.people, startGroupId })) update({ ownGroup: true }, { byPerson: false });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLists({ ready: true, splitGroups: [] });
+        if (!controller.signal.aborted) setLists({ ready: true, splitGroups: [], people: 0 });
       });
     return () => controller.abort();
     // Read once when the sheet opens.
@@ -194,14 +202,16 @@ function EditSheetContent({ tripEvent, entries, startGroupId, onSaved, onClose }
       startDate: form.startDate || null,
       endDate: form.endDate || form.startDate || null,
       currency: form.currency || null,
-      splitGroupId: form.splitGroupId || null
+      splitGroupId: form.ownGroup ? null : form.splitGroupId || null
     };
+    const ownSplitsGroup = !editing && form.ownGroup;
     setState({ saving: check ? "check" : "save", error: "" });
     if (!editing && entries.length) {
       // Picked rows: make it and put them on it in one change.
       const result = await setTripEventEntries({
         changes: entries.map((entry) => ({ entryId: entry.id, tripEventId: "new" })),
-        newTripEvent: body
+        newTripEvent: body,
+        ...(ownSplitsGroup ? { ownSplitsGroup: true } : {})
       }, copy.saveFailed);
       if (!result.ok || !result.tripEvent) {
         setState({ saving: "", error: result.error || copy.saveFailed });
@@ -212,7 +222,7 @@ function EditSheetContent({ tripEvent, entries, startGroupId, onSaved, onClose }
       onClose();
       return;
     }
-    const result = await saveTripEvent(editing ? { tripEventId: tripEvent.id, ...body } : body, copy.saveFailed);
+    const result = await saveTripEvent(editing ? { tripEventId: tripEvent.id, ...body } : { ...body, ...(ownSplitsGroup ? { ownSplitsGroup: true } : {}) }, copy.saveFailed);
     if (!result.ok || !result.tripEvent) {
       setState({ saving: "", error: result.error || copy.saveFailed });
       return;
@@ -339,15 +349,24 @@ function EditSheetContent({ tripEvent, entries, startGroupId, onSaved, onClose }
               {currencyOptions.map((currency) => <option key={currency.code} value={currency.code}>{currency.label}</option>)}
             </select>
           </label>
-          {lists.splitGroups.length || form.splitGroupId ? (
+          {lists.splitGroups.length || form.splitGroupId || offerOwnGroup ? (
             <label className="trip-form-row">
               <span className="trip-form-label">{copy.sharedCosts}</span>
-              <select className="trip-form-input" data-trip-field="split-group" value={form.splitGroupId} onChange={(event) => update({ splitGroupId: event.target.value })}>
+              <select
+                className="trip-form-input"
+                data-trip-field="split-group"
+                value={form.ownGroup ? OWN_GROUP : form.splitGroupId}
+                onChange={(event) => (event.target.value === OWN_GROUP
+                  ? update({ ownGroup: true, splitGroupId: "" })
+                  : update({ ownGroup: false, splitGroupId: event.target.value }))}
+              >
                 <option value="">{copy.noLink}</option>
+                {offerOwnGroup ? <option value={OWN_GROUP}>{copy.ownGroup}</option> : null}
                 {lists.splitGroups.map((group) => <option key={group.id} value={group.id}>{copy.linkSplits(group.name)}</option>)}
               </select>
             </label>
           ) : null}
+          {form.ownGroup ? <p className="trip-form-hint" data-trip-own-group-hint="">{copy.ownGroupHint}</p> : null}
           {previewText ? <p className="trip-form-preview" data-trip-preview="" aria-live="polite">{previewText}</p> : null}
           {state.error ? <p className="category-pick-error" role="alert">{state.error}</p> : null}
           <button type="submit" hidden aria-hidden="true" tabIndex={-1} />

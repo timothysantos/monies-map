@@ -112,7 +112,7 @@ export function loadTripEventsWithSplitGroups(queryClient, { signal = undefined 
     fetcher: async ({ signal: requestSignal }) => {
       const result = await getJson("/api/trip-events?with=split-groups", { signal: requestSignal }, "Trips and events didn't load.");
       if (!result.ok) throw new Error(result.error);
-      return { tripEvents: result.tripEvents ?? [], splitGroups: result.splitGroups ?? [] };
+      return { tripEvents: result.tripEvents ?? [], splitGroups: result.splitGroups ?? [], people: Number(result.people ?? 0) };
     }
   });
 }

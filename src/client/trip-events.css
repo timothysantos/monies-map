@@ -501,6 +501,12 @@
   color: var(--text);
 }
 
+.trip-form-hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
 /* The review list (design 2d): folded groups with their counts. */
 .trip-review-dates {
   display: block;

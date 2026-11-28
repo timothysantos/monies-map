@@ -285,6 +285,7 @@ export function TripEventsSheet({ open, onOpenChange, viewId, month, selectedSco
               {isNow ? <span className="category-pick-tag">{copy.nowTag}</span> : null}
             </span>
             <span className="trip-pick-meta">{formatTripDates(trip, { year: true }) || copy.noDates}</span>
+            {trip.splitGroupName ? <span className="trip-pick-meta" data-trip-sheet-group="">{copy.followsGroup(trip.splitGroupName)}</span> : null}
           </span>
           <span className="trip-sheet-figures">
             <span className="trip-sheet-spent" {...figureProps(trip)}><PrivateMoney>{money(spent?.amountMinor ?? 0)}</PrivateMoney></span>
