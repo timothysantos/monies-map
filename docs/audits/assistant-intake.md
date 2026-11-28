@@ -1,0 +1,175 @@
+# Receipts from an assistant: privacy, cost and write boundaries
+
+Owner decision 2026-11-28 (a rule change): a purchase the person sends
+through this intake is saved straight away, marked as from a receipt and not
+yet checked, with Undo, on the same footing as an Apple Pay tap. It is not
+Ask and not the app's AI writing. Terms: DOMAIN.md "Assistant Intake",
+"Assistant Key", "Source Link". Code: `src/server/assistant-intake-route.ts`,
+`src/domain/assistant-intake.ts` (the request, pure),
+`src/domain/app-repository-assistant-intake.ts` (keys, records, the
+commands), limits in `src/domain/assistant-intake-config.ts`. The pack an
+assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
+
+## The route and where it lives
+
+- `POST /api/intake/purchases` (1 to 20 purchases),
+  `POST /api/intake/purchases/undo` (`clientIds` or `batchId`),
+  `POST /api/intake/purchases/status` (1 to 20 `clientIds`).
+- On the Shortcut Worker (`monies-map-shortcuts`, `SHORTCUT_API_ONLY`) beside
+  the Apple Pay paths, and POST-exempt from Access on the main Worker too.
+  Why: the main Worker sits behind Cloudflare Access, which an assistant in
+  a shell cannot pass and should not hold a session for; the Shortcut Worker
+  is the existing public surface that answers only its listed paths, each
+  with its own key, against the same D1. Settings' key routes
+  (`/api/settings/assistant-keys…`) stay behind Access and the cross-site
+  guard: a key is only ever made in the app.
+
+## Keys and replay
+
+- One key per person and device (at most 5 a person), named, made in
+  Settings, shown once, kept only as its SHA-256 (`assistant_keys.key_hash`)
+  with its last 4 characters to tell keys apart; looked up by hash, so the
+  key is never compared, stored or logged. Stop takes effect at once.
+- A key is that person's, in that household: a key row of another household
+  or of an inactive person is refused (401) before anything is read. Every
+  read and write is scoped to the household; Undo and status read only that
+  person's own purchases.
+- Every request carries `X-Monies-Nonce` (16 to 100 characters, one use) and
+  `X-Monies-Timestamp` (within 5 minutes), stored in the Shortcut's own
+  `shortcut_request_nonces` table under the key's scope: a copied request
+  cannot be replayed (409). 10 requests a key a minute (429), 150 purchases a
+  key a day (429), 256 KiB a body through `readBodyBytes` (413), JSON only
+  (415), and a photo or file anywhere is refused (415).
+- `clientId` makes a purchase idempotent: the same id and content returns the
+  first answer and writes nothing.
+
+## Privacy
+
+- No photo, image or file is accepted or stored; this path takes the text an
+  assistant read. A card number anywhere (14 to 19 digits that pass the card
+  checksum) refuses the purchase before it is read further, and `paidWith`
+  may carry at most 4 digits; a refused purchase is never stored, so the
+  number is in no row and no log line (tested). A 13-digit product barcode
+  is allowed in an item's note.
+- Stored per purchase: the record (`assistant_intake_purchases`: the client
+  id, a hash of the content, the day, the shop, what was done, the answer
+  given, what Undo reverses and what the intake wrote), the entry or Splits
+  expense it made or changed (the shop, amounts, the items in the note,
+  bounded as Receipt Items are), and its source link if one was kept.
+- Logs: only the error's name on an unexpected failure; never a key, body,
+  shop or amount.
+- Source links: a pointer only. Kept only when the link's origin is on the
+  household's list in Settings ("Where receipts come from"; empty by
+  default, so nothing is kept until the person adds an address). https
+  only; refused when it carries a user name or password, a query key that
+  names a secret (`key`, `token`, `secret`, `sig`, `auth`, `password`,
+  `session`, `code`, `access` …), a query value over 40 characters or an
+  anchor that is not a short plain name; at most 300 characters, a label of
+  at most 40. Monies Map never follows, fetches or previews it and sends it
+  nothing: the page shows it as a plain link opened in a new tab with
+  `rel="noopener noreferrer"`. The household's list lives in its own
+  settings; another household's list never applies (one household per
+  database, and another household's key is refused first).
+
+## Cost
+
+- No AI call and no allowance: the assistant read the receipt; everything
+  here is deterministic SQL and string rules (Receipt Match, Receipt Items,
+  the Foreign Currency Estimate, the Shortcut's card rules).
+- Per request: the key, the nonce and rate checks, the records for its ids
+  and the day's count, then one read of the household's facts (people,
+  categories, accounts, connections, trips, groups, payment ways, the
+  allowed addresses; sent together). Per purchase: Receipt Match's three or
+  four bounded reads, the existing command's own reads, one write batch and
+  the month refresh after it. A full batch of 20 new entries stays well
+  inside the Worker's per-request limit; it is not a page read, so no page
+  budget changes. No page read depends on the new tables except the
+  `source_links` subquery (by primary key, created on cold start, empty
+  unless links were kept).
+
+## Writes
+
+- Deterministic server validation first: the day (at most 1 day ahead, 400
+  back), the amount (positive, within the receipt reader's caps), the
+  currency (the reader's list), the people (household first names), the
+  items (they must add up within the Receipt Items rounding rule, else only
+  the total is kept and the split by item dropped, with a note), the shares
+  (one stated share is enough; two must make the whole).
+- Then match first, Receipt Match's rule: one sure match (the same figure,
+  the kept Wallet amount, or the charged amount the assistant saw) is
+  updated: its note gets the receipt's lines, its category only when it sat
+  in a catch-all, its trip when it was on none, its split when it was not on
+  Splits (the Split Payer rule), its source link. Bank facts (amount, date,
+  description, wallet) are never written, so a statement-certified entry
+  keeps them. A waiting Apple Pay tap at that shop, or the one bare tap on
+  the same card that day (within an hour of the receipt's time when given),
+  is finished in the new entry's batch. Two candidates, a match only at the
+  day's rate, a bare tap on another or unknown card, a tap on another
+  person's phone when the receipt names the payer, or a purchase marked
+  unsure in its day, shop, total, currency, charged amount, payer or split:
+  nothing is saved; it is kept as "needs a look" with its candidates and
+  shows on the trip's Needs a look.
+- No match: paid by the key's person, a new entry through
+  `createEntryRecord` (a Foreign Currency Estimate in another currency, or
+  the charged amount the assistant saw) with `external_reference`
+  `receipt:<record id>`, which the Entries marker reads; paid by the other
+  person and shared, a Splits expense they paid (`createSplitExpenseRecord`,
+  card awaiting statement, or cash); paid by them for themselves, nothing.
+- Each purchase is one `db.batch()`: the entry (or update, or Splits
+  expense), its split, trip, waiting tap, source link, the record and one
+  `assistant_intake_purchase` audit event (`entity_type` `assistant_intake`,
+  with the batch id). Two command hooks were added for this, each proved by
+  `tests/atomic-writes-assistant-intake.test.mjs`: `createSplitExpenseRecord`'s
+  `withExpense` and `deleteEntryRecord`'s `withDelete`. `updateEntryRecord`
+  now also turns `receipt:` into `receipt-checked:` in its own UPDATE when
+  the person saves the entry (the marker goes).
+- Never from this path: deleting anything but its own Undo, imports,
+  reconciliation, settle-ups, balances or reimbursements (Splits is their one
+  owner), people, accounts, categories, trips (it only puts entries on an
+  existing one).
+
+## Sending again
+
+The same id with changed content (the source corrected it) changes only a
+field still exactly as the intake last wrote it (`written_json`): the note,
+the category (only one the intake set), the split (payer, group and the
+first person's share; never one settled up, edited, moved or removed), the
+trip, the link. Anything changed in Monies Map since is kept and named in the
+reply ("kept: changed in Monies Map", "kept: removed in Monies Map",
+"kept: already settled up on Splits"); the amount, date and shop never change
+("kept: amount, date and shop are never changed by a resend"). An entry
+deleted in Monies Map is not brought back ("removed in Monies Map"); an
+undone purchase is not either. A Splits expense on its own is not changed by
+a resend. One batch with the record's new answer and an
+`assistant_intake_resent` audit event.
+
+## How to undo
+
+- `node assistant-intake/send.mjs --undo <clientId> …` or
+  `--undo-batch <batchId>`, or delete the entry in Entries.
+- Undo reverses exactly what that purchase did, in one batch with an
+  `assistant_intake_undone` event: a new entry is deleted with the split
+  saved with it and a finished tap goes back to waiting (one a statement has
+  certified since is refused: roll back that statement); a matched entry gets
+  back its note and category while they are still what the intake wrote,
+  leaves the trip it was put on and loses the split it was given; a Splits
+  expense goes to Splits activity history; its source links go back to what
+  they were; a "needs a look" leaves the trip's list.
+
+## Status for a sender
+
+`POST /api/intake/purchases/status` returns, for that person's own ids
+only: saved / updated / added to Splits / needs a look / nothing to record /
+removed / undone / not found, whether the card's statement confirmed it, the
+amount Monies Map holds now in its own currency, each person's share to the
+cent and the entry's link. Nothing else of the household. A sender shows
+this rather than keeping its own copy as the truth.
+
+## Unverified
+
+- A real outside assistant reading real receipts end to end (the tests send
+  invented JSON as `send.mjs` would).
+- The production Shortcut Worker answering the new paths (the route tests
+  run the Worker with `SHORTCUT_API_ONLY`).
+- The trip page rendering `receipt_unsure` lines and the trip's link: the
+  DTO carries them; the trip page client is another builder's.

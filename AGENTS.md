@@ -383,9 +383,10 @@ Details and the reasons are in `docs/code-spec.md` and
 - Keep deterministic data and existing review controls authoritative. AI may
   phrase, rank, or propose a draft, but must not certify, import, categorize,
   skip, merge, delete, or link finance records by itself. AI only drafts and
-  never writes: nothing is saved without the user's tap (the one exception
-  is Ask's listed safe set, applied by the app's deterministic rules, gated
-  and logged with Undo; see "AI in Ask"), and the numbers
+  never writes: nothing is saved without the user's tap (the exceptions
+  are Ask's listed safe set, applied by the app's deterministic rules, gated
+  and logged with Undo; see "AI in Ask"; and receipts the person sends from
+  their own outside assistant, below), and the numbers
   shown come from the app's own validation, not from model prose.
 - Reminders in Ask (`GET /api/reminders`, DOMAIN.md "Reminder") are fixed rules
   over the household's own data with fixed wording: no AI, no write, no
@@ -430,6 +431,24 @@ Details and the reasons are in `docs/code-spec.md` and
   redacts it), and never given to AI. A locked file stops at the first read,
   so it cannot reach OCR or the statement fallback undecrypted. Do not add
   logging around the unlock path.
+- Receipts from an assistant (owner decision, 2026-11-28; DOMAIN.md
+  "Assistant Intake", `docs/audits/assistant-intake.md`) is not Ask and not
+  the app's AI writing: the person's own outside assistant reads the
+  receipt and the person explicitly sends it, with their own Assistant Key,
+  to `POST /api/intake/purchases`. Monies Map makes no AI call there and
+  validates every field deterministically against the household's data.
+  A purchase that checks out is saved straight away as provisional, marked
+  "From a receipt · not checked" until the person saves it or a statement
+  certifies it, on the same footing as an Apple Pay tap. It never changes
+  bank facts (a matched entry gets only its note, a catch-all category, a
+  trip, a split and a link), never takes a balance or a settle-up, and a
+  doubtful one (two candidates, a weak match, a field marked unsure) is kept
+  as needs a look, not saved. Every save is all-or-nothing with an
+  `assistant_intake_purchase` audit event and has Undo; a resend changes
+  only what the intake itself last wrote. No image is accepted or stored on
+  this path, and no card number (more than the last 4 digits refuses the
+  purchase). A source link is kept only for an address on the household's
+  list in Settings and is never fetched.
 - The one image exception: a receipt image, or one rendered page of a PDF
   receipt, that the user explicitly pastes, drops, scans or shares may be
   sent to the AI provider. The browser downscales it (at most 1.5 MiB) and

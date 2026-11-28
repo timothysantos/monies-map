@@ -1387,6 +1387,52 @@ to Home?" **Half each in Home** turns Splits on for the new entry (it is
 saved when you tap **Save**); **Not this time** puts the question away. It
 only looks at your own past entries and never guesses from one purchase.
 
+### Receipts from an assistant
+
+If you already use an assistant on your computer (such as Codex or Claude
+Code) you can drop your receipt photos into it and have it send what it
+reads to Monies Map. Nothing to type and no Save to tap: each purchase is
+saved straight away, like an Apple Pay payment. Monies Map itself makes no
+AI call for this, so it uses none of the app's daily allowance.
+
+To set it up:
+
+1. Open **Settings**, then **Receipts from an assistant**.
+2. Choose **Whose key** it is, give it a **Name** you will recognise (like
+   "Laptop assistant") and tap **Make a key**.
+3. Tap **Copy key**. The key is shown only this once. Save it in a file on
+   your computer (the steps for your assistant are in the Monies Map
+   repository, `assistant-intake/SETUP.md`). Never paste it into a chat.
+4. Point your assistant at `assistant-intake/README.md`; it explains what to
+   read off a receipt and how to send it.
+
+What you see afterwards:
+
+- A new purchase shows in Entries marked **From a receipt · not checked**.
+  The mark goes when you open the entry and save it, or when your card's
+  statement confirms it. A purchase in another currency is an estimate at
+  the day's rate until the statement.
+- If the purchase was already there (an Apple Pay payment, a bank row), the
+  receipt's items go into its note instead, and nothing is counted twice.
+  Its amount, date and card stay as they are.
+- If your partner paid and you shared it, it goes on Splits as their
+  expense.
+- If it could be more than one entry, nothing is saved: it waits on the
+  trip's **Needs a look** for you.
+- If you change something in Monies Map and the assistant sends the receipt
+  again, your change stays.
+
+To undo, ask your assistant to undo it, or delete the entry in Entries. To
+stop a key, tap **Stop this key** and then **Yes, stop it**; it stops at once
+and what it already sent stays.
+
+**Where receipts come from.** If you keep your receipts somewhere else (an
+app or a web page), your assistant can send a link to each one. Add that
+place's address under **Where receipts come from** in the same section, and
+the entry, its Splits expense and its trip show a quiet **Open receipt in …**
+link. With no address there, no link is kept. Monies Map never opens the
+link itself.
+
 ### Paying while travelling
 
 With your hands full at the till, write down only the amount. Say what it

@@ -3726,6 +3726,84 @@ Important distinctions:
 - Untouched items (all Shared) keep the card's split: half each, or the
   shop's habitual split. A share set by hand wins over the items.
 
+### Assistant Intake
+
+Purchases an outside assistant (or app) has read from receipts, sent by the
+person to `POST /api/intake/purchases` with their own Assistant Key. The
+assistant does the reading; Monies Map checks, matches and saves,
+deterministically, with no AI call and no allowance. Owner decision
+2026-11-28: a purchase sent this way is saved straight away, marked as from
+a receipt and not yet checked, with Undo, on the same footing as an Apple
+Pay tap (`docs/audits/assistant-intake.md`; the pack an assistant reads is
+`assistant-intake/README.md`).
+
+Canonical terms:
+- `assistant intake` (in Settings, "Receipts from an assistant")
+- `intake purchase`: one purchase as sent, with the sender's `clientId`
+- `needs a look`: a purchase not saved because it could be more than one
+  entry or was marked unsure; shown on its trip's Needs a look
+- `From a receipt · not checked`: the marker on an entry it saved, until the
+  person saves the entry or its statement certifies it
+
+Code and storage:
+- `src/server/assistant-intake-route.ts`, `src/domain/assistant-intake.ts`,
+  `src/domain/app-repository-assistant-intake.ts`,
+  `src/domain/assistant-intake-config.ts`
+- `assistant_intake_purchases` (one row per purchase kept: what was done,
+  the answer, what Undo reverses, what the intake wrote); a new entry's
+  `external_reference` is `receipt:<row id>`, `receipt-checked:<row id>` once
+  the person saves it (`entry-source.ts`, added by `receipt`)
+
+Important distinctions:
+- Not Ask and not the app's AI: the person's own explicit action outside the
+  app; the server validates every field against the household's data.
+- The schema carries what was printed or said, never a figure the server
+  can work out: shares (Receipt Items' rule), the home-currency estimate
+  (Foreign Currency Estimate), the category (habit, then the word, else
+  Other), the wallet (the Apple Pay Shortcut's card rules), the trip (by
+  name, else the one open trip covering the day).
+- Matched first (Receipt Match): one sure match is updated without its bank
+  facts; two candidates or a weak match are never guessed (needs a look).
+- Never a card number (more than the last 4 digits refuses it), a photo, a
+  balance or a settle-up: Splits owns who owes whom.
+- A resend under the same id changes only fields still exactly as the
+  intake last wrote them; what the person changed is kept and named.
+
+### Assistant Key
+
+One person's key for the Assistant Intake, made in Settings ("Receipts from
+an assistant"), named, shown once, kept only as its SHA-256, with its last
+use; stopping it takes effect at once. A request with it is that person's,
+in that household, and also carries a one-time nonce and its time.
+
+Canonical term:
+- `assistant key`
+
+Code and storage:
+- `assistant_keys`; `src/domain/app-repository-assistant-intake.ts`
+- `src/client/settings-assistant-keys-section.jsx`
+
+### Source Link
+
+A pointer from an entry, a Splits expense or a trip to the page where its
+receipt (or trip) is kept elsewhere, sent with an intake purchase as
+`source` / `tripSource` `{ label, url }`. Kept only when its origin is on the
+household's list in Settings ("Where receipts come from", empty by default);
+https only, no credentials, no secret-looking query key, no long query
+value. Monies Map never follows, fetches or previews it; pages show it as a
+quiet link ("Open receipt in {label}") that opens in a new tab with
+`rel="noopener noreferrer"`.
+
+Canonical term:
+- `source link`
+
+Code and storage:
+- `source_links` (keyed by what it points from, so certification, which
+  keeps the entry's id, never drops it); `src/domain/source-link.ts`,
+  `src/client/source-link-note.jsx`
+- `sourceLink` on `EntryDto`, the Splits activity row, `TripEventDto` and the
+  trip page's `tripEvent` and its `receipt_unsure` Needs a look lines
+
 ### Ask Habit
 
 A small structured fact about what the household actually does and confirms,

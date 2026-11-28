@@ -4847,3 +4847,24 @@ again.
   per read, and re-reads a read that a write overtook. It must not import
   TanStack Query, `query-leases.js` or `refresh-notice.js` (an import from a route
   chunk splits the entry chunk; `tests/client-route-chunks.test.mjs`).
+
+## Receipts From An Assistant
+
+DOMAIN.md "Assistant Intake", "Assistant Key", "Source Link".
+
+- Settings' section is `settings-assistant-keys-section.jsx` with its own
+  requests (`assistant-keys-api.js`), read only when the section opens, as
+  the "Send files" section does: the Settings payload carries none of it. A
+  key appears once, right after Make a key, with Copy key; the list shows
+  each key's name, whose it is, when it was made and last used, and Stop
+  this key, which asks "Yes, stop it" in place (no browser confirm).
+- The marker on an entry is the existing bank state chip: `entry-source.js`
+  maps `addedBy: "receipt"` to "From a receipt · not checked" (the butter
+  provisional tone), and More details' Added by row to "A receipt your
+  assistant sent". Saving the entry turns the reference into
+  `receipt-checked:` and the chip goes back to the plain provisional one.
+- A source link is one quiet line, `source-link-note.jsx` ("Open receipt in
+  {label}", new tab, `rel="noopener noreferrer"`), under the entry editor,
+  the Splits expense card and a trip row in Trips & events; a long label
+  wraps. The trip page gets `tripEvent.sourceLink` and `receipt_unsure`
+  Needs a look lines in its DTO; its own client renders them.
