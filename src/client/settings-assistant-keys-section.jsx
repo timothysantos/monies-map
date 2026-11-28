@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
+import { shortMonthText } from "../lib/short-month";
 import { createAssistantKey, requestAssistantKeys, revokeAssistantKey, saveAssistantOrigins } from "./assistant-keys-api";
 import { settingsMessages as copy } from "./copy/en-SG-settings";
 import { SettingsSection } from "./settings-section";
@@ -8,7 +9,7 @@ import { SettingsSection } from "./settings-section";
 function shortDate(value) {
   if (!value) return "";
   const date = new Date(`${String(value).replace(" ", "T")}${/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? "" : "Z"}`);
-  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-SG", { day: "numeric", month: "short", timeZone: "Asia/Singapore" }).format(date);
+  return Number.isNaN(date.getTime()) ? "" : shortMonthText(new Intl.DateTimeFormat("en-SG", { day: "numeric", month: "short", timeZone: "Asia/Singapore" }).format(date));
 }
 
 // Settings > Receipts from an assistant (DOMAIN.md "Assistant Key",
