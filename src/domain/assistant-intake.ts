@@ -210,9 +210,22 @@ function luhnValid(digits: string) {
  * checksum. A 13-digit product barcode (JAN/EAN) is not one.
  */
 export function containsCardNumber(value: string) {
-  for (const match of value.matchAll(/\d(?:[ -]?\d){13,18}/g)) {
-    const digits = match[0].replace(/\D/g, "");
-    if (digits.length >= 14 && digits.length <= 19 && luhnValid(digits)) return true;
+  // Full-width digits (common on Japanese receipts) read as digits, and any
+  // run of spaces, tabs, no-break spaces or dashes between groups counts as
+  // a gap, so "4111 1111 1111\t1111" is caught as a card is printed.
+  const normalized = value.normalize("NFKC");
+  for (const run of normalized.matchAll(/\d+(?:[\s‐-―-]{1,3}\d+)*/g)) {
+    const groups = run[0].split(/[^\d]+/).filter(Boolean);
+    // Any run of whole groups (not digits glued inside one group) of 14 to
+    // 19 digits that passes the card checksum: "order 1 4111…" or a card
+    // followed by its expiry are still caught; two 13-digit barcodes are not.
+    for (let first = 0; first < groups.length; first += 1) {
+      let digits = "";
+      for (let last = first; last < groups.length && digits.length < 19; last += 1) {
+        digits += groups[last];
+        if (digits.length >= 14 && digits.length <= 19 && luhnValid(digits)) return true;
+      }
+    }
   }
   return false;
 }
@@ -404,6 +417,11 @@ export async function readIntakePurchase(raw: unknown, index: number): Promise<I
   const totalMinor = readPrintedAmount(value.total);
   if (totalMinor === null || totalMinor <= 0 || totalMinor > maxTotalMinor(currency)) {
     return refuse(label, "amount", "total", "The total must be the amount printed on the receipt, more than zero.");
+  }
+  // Yen, won, dong and rupiah are printed without cents: a fraction there is
+  // a misread (a thousands mark read as a decimal point), never a price.
+  if (LARGE_UNIT_CURRENCIES.has(currency) && totalMinor % 100 !== 0) {
+    return refuse(label, "amount", "total", `${currency} has no cents: send the total as printed, like 1280.`);
   }
 
   let charged: IntakePurchase["charged"] = null;
@@ -719,6 +737,8 @@ export const INTAKE_RESULT_MESSAGES = {
   noRate: (currency: string, home: string) => `Not saved: no ${currency} to ${home} exchange rate could be found just now. Send it again in a few minutes.`,
   replayed: "Already sent with this id; this is the first answer. Nothing changed.",
   replayedDifferent: "This id was already used for a different purchase, so nothing changed. Give a new purchase a new id.",
+  undoOtherSender: (shop: string) => `${shop}: not undone. Another app sent it; undo it there, or delete it in Monies Map.`,
+  otherSender: (clientId: string) => `Not saved: another app already sent a purchase with the id ${clientId} for this person. Give this one its own id.`,
   resent: (shop: string, fields: string[]) => `${shop}: updated ${fields.join(", ")} from the new copy. Anything changed in Monies Map since was kept.`,
   resentNothing: (shop: string) => `${shop}: nothing to change from the new copy.`,
   resendUndone: "This purchase was undone in Monies Map, so a resend does not bring it back. Send it under a new id if it should be saved.",
@@ -735,7 +755,8 @@ export const INTAKE_FLAG_MESSAGES = {
   itemsDontAddUp: "The items do not add up to the total, so only the total was kept (and no split by item).",
   timeWithoutZone: "A time without a time zone was left out.",
   tripNotFound: (trip: string) => `Trip not found: ${trip}. It is on no trip; no trip was made. Add createTrip to make it, or make it in Monies Map.`,
-  tripUnclear: "Two trips cover this day, so it is on neither. Put it on one in Monies Map.",
+  tripUnclear: "Two trips cover this day, so it is on neither. Put it on one in Monies Map, or name the trip with senderTripId.",
+  payerFromCard: (card: string, owner: string, said: string) => `${card} is ${owner}'s card, so ${owner} is counted as the one who paid, not ${said}. Splits follows the card.`,
   tripNotLinked: (id: string) => `No trip is linked as ${id}. It is on no trip; start the trip first.`,
   alreadyOnSplits: "It was already on Splits, so its split was left as it was.",
   chargedOtherCurrency: (currency: string) => `The charged amount is in ${currency}, not the wallet's currency, so the day's rate was used instead.`,
@@ -756,7 +777,17 @@ export interface IntakeCreateTrip {
 }
 
 // The longest trip the instruction may make: a long holiday, not a year.
-const CREATE_TRIP_MAX_DAYS = 120;
+export const CREATE_TRIP_MAX_DAYS = 120;
+
+/**
+ * A trip name a sender gives becomes a visible trip and Splits group name,
+ * so one that looks like an address, an email, a key or a number (a card
+ * number spaced out too) is refused.
+ */
+export function tripNameLooksSecret(name: string) {
+  const normalized = name.normalize("NFKC");
+  return /:\/\/|www\.|@|=|\d{8,}|[A-Za-z0-9_-]{24,}/i.test(normalized) || containsCardNumber(normalized) || (normalized.match(/\d/g) ?? []).length > 12;
+}
 
 /**
  * The request's optional `createTrip` (DOMAIN.md "Assistant Intake", "Trip
@@ -770,7 +801,7 @@ export function readCreateTrip(raw: unknown): IntakeCreateTrip | null | string {
   const value = raw as Record<string, unknown>;
   const name = text(value.name, 60);
   if (!name) return "createTrip needs a name of at most 60 characters.";
-  if (/:\/\/|www\.|@|=|\d{8,}|[A-Za-z0-9_-]{24,}/i.test(name)) return "createTrip's name looks like an address, a key or a number. Give it a plain name, like \"Spring trip\".";
+  if (tripNameLooksSecret(name)) return "createTrip's name looks like an address, a key or a number. Give it a plain name, like \"Spring trip\".";
   const startDay = typeof value.startDay === "string" && DAY.test(value.startDay) ? value.startDay : "";
   const endDay = value.endDay === undefined || value.endDay === null || value.endDay === "" ? startDay : typeof value.endDay === "string" && DAY.test(value.endDay) ? value.endDay : "";
   if (!startDay || !endDay || endDay < startDay) return "createTrip needs startDay (and optional endDay, not before it) as YYYY-MM-DD.";

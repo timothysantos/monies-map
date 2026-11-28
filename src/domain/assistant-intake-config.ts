@@ -40,6 +40,9 @@ export const ASSISTANT_INTAKE_REQUESTS_PER_MINUTE = 10;
 export const ASSISTANT_INTAKE_PURCHASES_PER_DAY = 150;
 // Previews have their own small limit and never count toward a send's.
 export const ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE = 6;
+// Trips one sender may start (or link) in a day: each new one makes a
+// Splits group, which the app never deletes. A family makes a few a year.
+export const ASSISTANT_INTAKE_TRIP_STARTS_PER_DAY = 10;
 
 // A request carries a one-time nonce and its send time; one older or newer
 // than this (or a nonce seen before) is refused, so a copied request cannot
@@ -84,8 +87,14 @@ export const ASSISTANT_KEY_PREFIX = "mm_ai_";
 // the fields each address takes (any other is refused, 400, naming it), the
 // fields a purchase takes, and how amounts are written. Bump the version when
 // a field is added; a sender feature-detects with it.
+// Version 4 (2026-11-29): the `dates` trip operation, `allowSecond` on
+// start, trip replies carry the trip page's and its Splits group's address
+// (`path`, `link`, `splitsGroupPath`, `splitsGroupLink`), and a sender sees
+// and changes only what it sent itself (a clientId or senderTripId another
+// sender already used is refused; bookings and addEntries are for the
+// household's own app through the binding only).
 export const ASSISTANT_INTAKE_CONTRACT = {
-  version: 3,
+  version: 4,
   operations: {
     send: ASSISTANT_INTAKE_PATH,
     preview: ASSISTANT_INTAKE_PREVIEW_PATH,
@@ -93,13 +102,15 @@ export const ASSISTANT_INTAKE_CONTRACT = {
     status: ASSISTANT_INTAKE_STATUS_PATH,
     trips: ASSISTANT_INTAKE_TRIPS_PATH
   },
-  tripOperations: ["start", "rename", "putAway", "bringBack", "delete", "list", "status", "bookings", "addEntries"],
+  tripOperations: ["start", "rename", "dates", "putAway", "bringBack", "delete", "list", "status", "bookings", "addEntries"],
+  // Trip operations `preview: true` may be sent with.
+  tripPreview: ["dates", "delete"],
   fields: {
     send: ["purchases", "createTrip"],
     preview: ["purchases", "createTrip"],
     undo: ["clientIds", "batchId"],
     status: ["clientIds"],
-    trips: ["operation", "senderTripId", "name", "startDay", "endDay", "ownSplitsGroup", "linkTripId", "mode", "preview", "search", "entryIds"]
+    trips: ["operation", "senderTripId", "name", "startDay", "endDay", "ownSplitsGroup", "allowSecond", "linkTripId", "mode", "preview", "search", "entryIds"]
   },
   purchaseFields: [
     "clientId", "day", "time", "timeZone", "utcOffset", "shop", "total", "currency", "charged", "paidWith", "paidBy",

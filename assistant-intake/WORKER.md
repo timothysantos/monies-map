@@ -78,12 +78,24 @@ const sent = await env.MONIES_MAP.send(verifiedEmail, { purchases: [{
 // Show sent.body.balances.groups[0].now.text ("Joyce owes Tim SGD 25.91."), not a balance of your own.
 ```
 
-Rename, put away, bring back and delete follow from your app the same way
-(`trips` operations `rename`, `putAway`, `bringBack`, `delete` with
-`mode: "unlink"` or `"takeBack"`, and `preview: true` first). `list` offers
+Rename, new days, put away, bring back and delete follow from your app the
+same way (`trips` operations `rename`, `dates` with `startDay` and/or
+`endDay`, `putAway`, `bringBack`, `delete` with `mode: "unlink"` or
+`"takeBack"`, and `preview: true` first for `dates` and `delete`). Every
+trip reply's `trip.link` is the trip's own page in Monies Map and
+`trip.splitsGroupLink` its Splits group, for an "Open in Monies Map" button;
+a signed-out person signs in and lands there. When the person chooses "make
+a new one" over a trip Monies Map offered as `candidate`, `start` again
+with `allowSecond: true`. `list` offers
 "this trip is already in Monies Map, use it?" (then `start` with
 `linkTripId`), `status` says whether it is settled, `bookings` and
-`addEntries` offer what was booked before the trip.
+`addEntries` offer what was booked before the trip (through the binding
+only: they show the whole household's entries).
+
+Check `contract.version` (4 or later for `dates`, `allowSecond` and the
+trip links). What your app sent is its own: a `clientId` or `senderTripId`
+another app already used is refused, and Undo and take back reach only
+what your app sent.
 
 ## Local development
 

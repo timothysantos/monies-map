@@ -146,6 +146,31 @@ export function readTripEventInput(body: {
   return { name, iconKey, startDate: start, endDate: end, currency, splitGroupId };
 }
 
+const MONTH_WORDS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * A second one of the same name (DOMAIN.md "Trip or Event", "A second trip
+ * of the same name"): the name with its month and year, "Spring trip (Mar
+ * 2031)", then "Spring trip (Mar 2031) 2", 3 … until no name in `taken`
+ * (compared as tripEventNameKey) has it. The base is shortened so the whole
+ * stays within MAX_TRIP_EVENT_NAME_LENGTH. Used for a trip a sending app
+ * makes deliberately as a second one, and for a trip's own Splits group
+ * when a group of its name is already there.
+ */
+export function distinctTripEventName(base: string, day: string | null | undefined, taken: Iterable<string>): string {
+  const used = new Set([...taken].map(tripEventNameKey));
+  const name = normalizeTripEventName(base);
+  if (!used.has(tripEventNameKey(name))) return name;
+  const match = /^(\d{4})-(\d{2})/.exec(day ?? "");
+  const when = match ? `${MONTH_WORDS[Number(match[2]) - 1] ?? ""} ${match[1]}`.trim() : "";
+  for (let count = 1; count < 100; count += 1) {
+    const suffix = `${when ? ` (${when})` : ""}${count > 1 || !when ? ` ${count + (when ? 0 : 1)}` : ""}`;
+    const candidate = `${name.slice(0, MAX_TRIP_EVENT_NAME_LENGTH - suffix.length).trim()}${suffix}`;
+    if (!used.has(tripEventNameKey(candidate))) return candidate;
+  }
+  return `${name.slice(0, MAX_TRIP_EVENT_NAME_LENGTH - 9).trim()} ${Date.now().toString(36).slice(-7)}`;
+}
+
 // Whether `day` (YYYY-MM-DD) falls within the trip's dates.
 export function isWithinTripEventDates(trip: Pick<TripEventDto, "startDate" | "endDate">, day: string): boolean {
   return Boolean(trip.startDate && trip.endDate && day >= trip.startDate && day <= trip.endDate);

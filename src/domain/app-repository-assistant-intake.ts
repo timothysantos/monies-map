@@ -88,9 +88,41 @@ TABLES.push(`CREATE TABLE IF NOT EXISTS intake_trip_links (
     written_name TEXT NOT NULL,
     key_id TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    written_start_day TEXT,
+    written_end_day TEXT,
+    written_group_name TEXT,
     PRIMARY KEY (household_id, sender_trip_id)
   )`, `CREATE UNIQUE INDEX IF NOT EXISTS idx_intake_trip_links_trip
     ON intake_trip_links (household_id, trip_event_id)`);
+
+/**
+ * The days a sender last wrote on a trip (contract 4, the `dates`
+ * operation) are two columns added after the table first shipped. A table
+ * made before has them added here, once, on the first trip operation; the
+ * purchase path never reads them, so it never waits on this.
+ */
+export async function ensureIntakeTripLinkDateColumns(db: D1Database) {
+  try {
+    await db.prepare("SELECT written_start_day, written_end_day, written_group_name FROM intake_trip_links LIMIT 0").all();
+  } catch {
+    for (const column of ["written_start_day", "written_end_day", "written_group_name"]) {
+      await db.prepare(`ALTER TABLE intake_trip_links ADD COLUMN ${column} TEXT`).run().catch(() => null);
+    }
+  }
+}
+
+// Who sent something (contract 4): the household's own app through the
+// service binding (either person, key id `binding:<person>`) is one sender;
+// a person's keys (an assistant on a computer) are another. A sender may
+// change, undo or take back only what it sent itself.
+export function isBindingKeyId(keyId: string) {
+  return keyId.startsWith("binding:");
+}
+
+export function sameSender(sent: { keyId: string; personId: string | null }, caller: { id: string; personId: string }) {
+  if (isBindingKeyId(sent.keyId)) return isBindingKeyId(caller.id);
+  return !isBindingKeyId(caller.id) && sent.personId === caller.personId;
+}
 
 /** Creates the tables on first use (one batch). Only the intake and Settings key routes call it. */
 export async function ensureAssistantIntakeTables(db: D1Database) {
@@ -294,6 +326,8 @@ export type IntakeOutcome = "created" | "updated" | "unchanged" | "completed_tap
 
 export interface IntakeRecordRow {
   id: string;
+  // The sender (sameSender): a resend or Undo from another sender is refused.
+  key_id: string;
   client_id: string;
   content_hash: string;
   outcome: IntakeOutcome;
@@ -309,7 +343,7 @@ export interface IntakeRecordRow {
   purchase_date: string;
 }
 
-const RECORD_COLUMNS = "id, client_id, content_hash, outcome, entry_id, split_expense_id, trip_event_id, result_json, undo_json, written_json, batch_id, undone_at, merchant, purchase_date";
+const RECORD_COLUMNS = "id, key_id, client_id, content_hash, outcome, entry_id, split_expense_id, trip_event_id, result_json, undo_json, written_json, batch_id, undone_at, merchant, purchase_date";
 
 /** This person's earlier records for these client ids (the replay check), one read. */
 export async function loadIntakeRecords(db: D1Database, personId: string, clientIds: string[]): Promise<Map<string, IntakeRecordRow>> {
@@ -548,6 +582,9 @@ export interface IntakeEntryUpdateInput {
   split: { firstMinor: number; splitGroupId: string | null } | null;
   source: IntakeSourceLink | null;
   tripSource: IntakeSourceLink | null;
+  // The answer as it is kept with the record, worked out from what changed,
+  // so the record's answer lands in the same batch (never a second write).
+  finishResult?: (outcome: IntakeOutcome, changes: string[]) => Record<string, unknown>;
 }
 
 /**
@@ -619,13 +656,14 @@ export async function applyIntakeEntryUpdate(db: D1Database, input: IntakeEntryU
   const outcome: IntakeOutcome = statements.length ? "updated" : "unchanged";
   const resultChanges = changes;
   const entryLink = undo.links!.find((link) => link.kind === "entry");
+  const result = input.finishResult ? input.finishResult(outcome, resultChanges) : { ...input.record.result, changes: resultChanges };
   statements.push(...buildIntakeRecordStatements(db, {
     ...input.record,
     outcome,
     entryId: entry.id,
     splitExpenseId: undo.splitExpenseId ?? null,
     undo,
-    result: { ...input.record.result, changes: resultChanges },
+    result,
     written: {
       ...input.record.written,
       note: noteChanged ? input.note || null : entry.note || null,
@@ -641,7 +679,7 @@ export async function applyIntakeEntryUpdate(db: D1Database, input: IntakeEntryU
   if (touchesTotals) statements.push(...buildMonthlySnapshotRefreshMarkers(db, months));
   await db.batch(statements);
   if (touchesTotals) await refreshMonthlySnapshotsAfterWrite(db, months);
-  return { outcome, changes: resultChanges, splitExpenseId: undo.splitExpenseId ?? null };
+  return { outcome, changes: resultChanges, splitExpenseId: undo.splitExpenseId ?? null, result };
 }
 
 // ---- Undo ------------------------------------------------------------------------------------
@@ -1225,22 +1263,44 @@ export interface IntakeTripLink {
   splitGroupId: string | null;
   groupMade: boolean;
   writtenName: string;
+  // The sender that linked it (isBindingKeyId, sameSender).
+  keyId: string;
+  personId: string | null;
+  // The days the sender last wrote (only with `withDates`; null when the
+  // link was made before they were kept).
+  writtenStartDay?: string | null;
+  // The name its own group was given when it differed from the trip's.
+  writtenGroupName?: string | null;
+  writtenEndDay?: string | null;
 }
 
-type TripLinkRow = { sender_trip_id: string; trip_event_id: string; split_group_id: string | null; group_made: number; written_name: string };
+type TripLinkRow = { sender_trip_id: string; trip_event_id: string; split_group_id: string | null; group_made: number; written_name: string; key_id: string; key_person_id: string | null; written_start_day?: string | null; written_end_day?: string | null; written_group_name?: string | null };
 const toTripLink = (row: TripLinkRow): IntakeTripLink => ({
   senderTripId: row.sender_trip_id,
   tripEventId: row.trip_event_id,
   splitGroupId: row.split_group_id,
   groupMade: Number(row.group_made) === 1,
-  writtenName: row.written_name
+  writtenName: row.written_name,
+  keyId: row.key_id,
+  personId: isBindingKeyId(row.key_id) ? row.key_id.slice("binding:".length) : row.key_person_id,
+  ...("written_start_day" in row ? { writtenStartDay: row.written_start_day ?? null, writtenEndDay: row.written_end_day ?? null, writtenGroupName: row.written_group_name ?? null } : {})
 });
 
-/** Every pairing in the household (a few dozen at most); none when the table is missing. */
-export async function loadIntakeTripLinks(db: D1Database): Promise<IntakeTripLink[]> {
+/**
+ * Every pairing in the household (a few dozen at most); none when the table
+ * is missing. `withDates` (trip operations only, after
+ * ensureIntakeTripLinkDateColumns) adds the days the sender last wrote.
+ */
+export async function loadIntakeTripLinks(db: D1Database, { withDates = false } = {}): Promise<IntakeTripLink[]> {
   try {
     const result = await db
-      .prepare("SELECT sender_trip_id, trip_event_id, split_group_id, group_made, written_name FROM intake_trip_links WHERE household_id = ? ORDER BY created_at, sender_trip_id LIMIT 500")
+      .prepare(`
+        SELECT l.sender_trip_id, l.trip_event_id, l.split_group_id, l.group_made, l.written_name, l.key_id, k.person_id AS key_person_id
+          ${withDates ? ", l.written_start_day, l.written_end_day, l.written_group_name" : ""}
+        FROM intake_trip_links AS l
+        LEFT JOIN assistant_keys AS k ON k.id = l.key_id AND k.household_id = l.household_id
+        WHERE l.household_id = ? ORDER BY l.created_at, l.sender_trip_id LIMIT 500
+      `)
       .bind(DEFAULT_HOUSEHOLD_ID)
       .all<TripLinkRow>();
     return result.results.map(toTripLink);
@@ -1249,24 +1309,41 @@ export async function loadIntakeTripLinks(db: D1Database): Promise<IntakeTripLin
   }
 }
 
-export function buildIntakeTripLinkInsert(db: D1Database, input: { senderTripId: string; tripEventId: string; splitGroupId: string | null; groupMade: boolean; writtenName: string; keyId: string }) {
+export function buildIntakeTripLinkInsert(db: D1Database, input: { senderTripId: string; tripEventId: string; splitGroupId: string | null; groupMade: boolean; writtenName: string; keyId: string; startDay?: string | null; endDay?: string | null; groupName?: string | null }) {
   return [
     db
-      .prepare("INSERT INTO intake_trip_links (household_id, sender_trip_id, trip_event_id, split_group_id, group_made, written_name, key_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(DEFAULT_HOUSEHOLD_ID, input.senderTripId, input.tripEventId, input.splitGroupId, input.groupMade ? 1 : 0, input.writtenName, input.keyId),
+      .prepare("INSERT INTO intake_trip_links (household_id, sender_trip_id, trip_event_id, split_group_id, group_made, written_name, key_id, written_start_day, written_end_day, written_group_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(DEFAULT_HOUSEHOLD_ID, input.senderTripId, input.tripEventId, input.splitGroupId, input.groupMade ? 1 : 0, input.writtenName, input.keyId, input.startDay ?? null, input.endDay ?? null, input.groupName ?? null),
     buildAuditEventStatement(db, {
       entityType: AUDIT_ENTITY,
       entityId: input.senderTripId,
       action: "assistant_intake_trip_linked",
-      detail: JSON.stringify({ tripEventId: input.tripEventId, splitGroupId: input.splitGroupId, groupMade: input.groupMade })
+      detail: JSON.stringify({ tripEventId: input.tripEventId, splitGroupId: input.splitGroupId, groupMade: input.groupMade, keyId: input.keyId })
     })
   ];
 }
 
-export function buildIntakeTripLinkRename(db: D1Database, senderTripId: string, name: string) {
+/** Trips this sender started in the last day (the daily cap on `start`). */
+export async function countIntakeTripStartsToday(db: D1Database, keyId: string) {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM audit_events WHERE household_id = ? AND entity_type = ? AND action = 'assistant_intake_trip_linked' AND created_at >= datetime('now', '-1 day') AND json_extract(detail, '$.keyId') = ?")
+    .bind(DEFAULT_HOUSEHOLD_ID, AUDIT_ENTITY, keyId)
+    .first<{ n: number }>()
+    .catch(() => null);
+  return Number(row?.n ?? 0);
+}
+
+/** The days a sender wrote, kept with the pairing in the trip save's batch. */
+export function buildIntakeTripLinkDates(db: D1Database, senderTripId: string, startDay: string | null, endDay: string | null) {
   return db
-    .prepare("UPDATE intake_trip_links SET written_name = ? WHERE household_id = ? AND sender_trip_id = ?")
-    .bind(name, DEFAULT_HOUSEHOLD_ID, senderTripId);
+    .prepare("UPDATE intake_trip_links SET written_start_day = ?, written_end_day = ? WHERE household_id = ? AND sender_trip_id = ?")
+    .bind(startDay, endDay, DEFAULT_HOUSEHOLD_ID, senderTripId);
+}
+
+export function buildIntakeTripLinkRename(db: D1Database, senderTripId: string, name: string, groupName: string | null = null) {
+  return db
+    .prepare("UPDATE intake_trip_links SET written_name = ?, written_group_name = COALESCE(?, written_group_name) WHERE household_id = ? AND sender_trip_id = ?")
+    .bind(name, groupName, DEFAULT_HOUSEHOLD_ID, senderTripId);
 }
 
 // The Splits group made for a trip follows its new name, only while it still

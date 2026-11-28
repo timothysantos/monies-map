@@ -32,7 +32,11 @@ test("start makes the trip with its own Splits group and links it by the sender'
   const made = await trips(fetchWorker, key, start);
   assert.equal(made.status, 200, JSON.stringify(made.payload));
   assert.equal(made.payload.outcome, "started");
-  assert.deepEqual({ ...made.payload.trip, tripId: undefined }, { tripId: undefined, name: "Spring trip", startDay: dayBack(6), endDay: dayBack(0), putAway: false, splitsGroup: "Spring trip", senderTripId: "app-trip-42" });
+  const { path, link, splitsGroupPath, splitsGroupLink, ...madeTrip } = made.payload.trip;
+  assert.deepEqual({ ...madeTrip, tripId: undefined }, { tripId: undefined, name: "Spring trip", startDay: dayBack(6), endDay: dayBack(0), putAway: false, splitsGroup: "Spring trip", senderTripId: "app-trip-42" });
+  assert.deepEqual([path, link], [`/trips/${madeTrip.tripId}`, `http://127.0.0.1/trips/${madeTrip.tripId}`]);
+  assert.match(splitsGroupPath, /^\/splits\?split_group=/);
+  assert.ok(splitsGroupLink.endsWith(splitsGroupPath));
   const [trip] = await rows(db, "SELECT trip_events.id, split_groups.group_name FROM trip_events JOIN split_groups ON split_groups.id = trip_events.split_group_id");
   assert.equal(trip.group_name, "Spring trip");
   assert.deepEqual(await rows(db, "SELECT sender_trip_id, trip_event_id, group_made, written_name FROM intake_trip_links"), [{ sender_trip_id: "app-trip-42", trip_event_id: trip.id, group_made: 1, written_name: "Spring trip" }]);
@@ -104,14 +108,16 @@ test("put away, bring back, list and status", async (t) => {
   });
 });
 
-test("bookings before the trip, added through the trip command", async (t) => {
-  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
-  const key = await makeKey(fetchWorker);
-  await trips(fetchWorker, key, start);
+test("bookings before the trip, added through the trip command (the household's own app, through the binding)", async (t) => {
+  const { db, api } = await openSeededDatabase(t, template);
+  await db.prepare("INSERT INTO login_identities (id, household_id, provider, email, person_id) VALUES ('login-x', 'household-1', 'cloudflare_access', 'tim@household.example', ?)").bind(TIM).run();
+  const env = { DB: db, ...template.config.vars };
+  const app = async (body) => ({ payload: (await callIntake(env, "trips", "tim@household.example", body)).body });
+  await app(start);
   const booked = await api("/api/entries/create", { accountName: "UOB One", categoryName: "Travel", date: dayBack(20), description: "SKYHOP AIRWAYS BOOKING", amountMinor: 45600, entryType: "expense", ownershipType: "direct" });
-  const found = await trips(fetchWorker, key, { operation: "bookings", senderTripId: "app-trip-42", search: "skyhop" });
+  const found = await app({ operation: "bookings", senderTripId: "app-trip-42", search: "skyhop" });
   assert.deepEqual(found.payload.bookings.map((item) => [item.entryId, item.amount, item.currency]), [[booked.payload.entryId, 456, "SGD"]]);
-  const added = await trips(fetchWorker, key, { operation: "addEntries", senderTripId: "app-trip-42", entryIds: [booked.payload.entryId] });
+  const added = await app({ operation: "addEntries", senderTripId: "app-trip-42", entryIds: [booked.payload.entryId] });
   assert.equal(added.payload.message, "Put 1 entry on Spring trip.");
   assert.equal((await rows(db, "SELECT COUNT(*) AS n FROM trip_event_entries WHERE transaction_id = ?", booked.payload.entryId))[0].n, 1);
 });
@@ -142,7 +148,7 @@ test("delete: unlink keeps everything; take back (previewed first, writing nothi
   assert.equal(done.payload.outcome, "taken_back_trip_kept");
   assert.deepEqual(done.payload.removed, [{ what: "entry", name: "Lantern Noodle House" }]);
   assert.deepEqual(done.payload.kept.map((item) => item.what), ["entry", "trip", "splits_group"]);
-  assert.match(done.payload.kept[1].why, /1 entry not sent by an app is on it/);
+  assert.match(done.payload.kept[1].why, /1 entry this app did not send is on it/);
   assert.equal((await rows(db, "SELECT COUNT(*) AS n FROM transactions WHERE id = ?", dinner.entryId))[0].n, 0);
   const [kept] = await rows(db, "SELECT note FROM transactions WHERE id = ?", hotel.entryId);
   assert.equal(kept.note, null);

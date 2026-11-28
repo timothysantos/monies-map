@@ -76,13 +76,36 @@ try {
   const extra = await call("send", "tim@household.example", { purchases: [purchase], dryRun: true });
   assert.deepEqual([extra.status, extra.body.field], [400, "dryRun"]);
   const contract = await (await fetch(`${base}/contract`)).json();
-  assert.equal(contract.version, 3);
+  assert.equal(contract.version, 4);
+  // Contract 4 through the binding: a trip, its page's address, its days
+  // moved (a preview first), a deliberate second one of the same name.
+  const trip = { operation: "start", senderTripId: "rt-trip-1", name: "Runtime trip", startDay: day(6), endDay: day(1) };
+  const started = await call("trips", "tim@household.example", trip);
+  assert.equal(started.body.outcome, "started", JSON.stringify(started));
+  assert.equal(started.body.trip.path, `/trips/${started.body.trip.tripId}`);
+  assert.ok(started.body.trip.link.endsWith(started.body.trip.path));
+  assert.match(started.body.trip.splitsGroupPath, /^\/splits\?split_group=/);
+  const seen = await call("trips", "tim@household.example", { operation: "dates", senderTripId: "rt-trip-1", startDay: day(3), preview: true });
+  assert.deepEqual([seen.body.preview, seen.body.trip.startDay], [true, day(3)]);
+  const dated = await call("trips", "tim@household.example", { operation: "dates", senderTripId: "rt-trip-1", startDay: day(3) });
+  assert.equal(dated.body.outcome, "dated", JSON.stringify(dated));
+  const status = await call("trips", "tim@household.example", { operation: "status", senderTripId: "rt-trip-1" });
+  assert.equal(status.body.trip.startDay, day(3));
+  const twin = await call("trips", "tim@household.example", { ...trip, senderTripId: "rt-trip-2" });
+  assert.equal(twin.body.code, "name_taken");
+  const second = await call("trips", "tim@household.example", { ...trip, senderTripId: "rt-trip-2", allowSecond: true });
+  assert.equal(second.body.outcome, "started_second", JSON.stringify(second));
+  assert.match(second.body.trip.name, /^Runtime trip \(/);
   // The entrypoint is not an address: Monies Map's own fetch has no path for it.
   const direct = await fetch(`${base}/app/IntakeEntrypoint/send`, { method: "POST", body: "{}" });
   assert.notEqual(direct.status, 200);
-  console.log("intake binding: ok (send, replay, unknown email, unknown field, contract, no public address)");
+  console.log("intake binding: ok (send, replay, unknown email, unknown field, contract 4, trip page address, dates with preview, a second trip, no public address)");
+} catch (error) {
+  console.error(error);
+  console.error(log.slice(-3000));
+  process.exitCode = 1;
 } finally {
   dev.kill("SIGTERM");
-  await new Promise((resolve) => dev.once("exit", resolve));
+  if (dev.exitCode === null && dev.signalCode === null) await new Promise((resolve) => dev.once("exit", resolve));
   await rm(persist, { recursive: true, force: true });
 }

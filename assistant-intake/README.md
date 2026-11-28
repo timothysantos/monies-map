@@ -60,7 +60,10 @@ three (such a total is refused).
 - **category** (optional): a plain word (`"groceries"`). Unknown words land
   in Other.
 - **trip** (optional): the trip's name as the person calls it. Without it,
-  a purchase dated within one open trip goes on that trip.
+  a purchase dated within one open trip goes on that trip. When two open
+  trips cover its day, Monies Map never guesses: it is saved on neither and
+  the reply says so (flag `trip_unclear`); name the trip (`senderTripId`)
+  to place it.
 - **note** (optional): anything the person asked you to add (at most 500).
 - **source** and **tripSource** (optional): a link back to where you or the
   person keep this receipt, and its trip: `{ "label": "Receipt box",
@@ -73,11 +76,15 @@ three (such a total is refused).
 - **clientId**: your own stable id for this purchase, the same every time you
   send it (letters, digits, `.`, `-`, `:`; at most 80). A good one:
   the receipt's date, shop and receipt number, `2031-03-05-hoshi-mart-0042`.
+  An id another app already used for this person is refused (`field`
+  `clientId`): ids are never shared between apps, so a send can never
+  change, or undo, another app's purchase.
 
 ## Never send
 
 - A card number. More than the last 4 digits of a card anywhere refuses the
-  purchase. The last 4 are optional.
+  purchase, however it is spaced (spaces, tabs, dashes, full-width digits).
+  The last 4 are optional. A trip name that holds one is refused too.
 - Photos or files. This takes text only; send what you read.
 - Account numbers, phone numbers, ID numbers, passwords or keys.
 - A balance, a "who owes whom", a reimbursement or a settle-up. Splits in
@@ -159,7 +166,8 @@ with everyday sharing.
   that name (any case, spaces trimmed) and no open trip already covers those
   days; with `ownSplitsGroup` it gets its own Splits group of the same name,
   which it follows. A second request with the same name reuses the trip. A
-  trip nothing ended up on is taken away again. The name must be plain words
+  trip nothing ended up on is taken away again (one whose purchases need a
+  look stays, so they show on its Needs a look). The name must be plain words
   (no address, email, key or long number).
 - Settling up is done in Monies Map, by the person. Never send a balance or
   a settle-up, and once purchases are sent, show the person Monies Map's own
@@ -173,17 +181,31 @@ a Worker on the same account uses [WORKER.md](WORKER.md)) with
 `{ "operation": …, "senderTripId": "trip-7f3a", … }`. Monies Map pairs the id
 with one trip once, so a rename can never make a second trip.
 
-- `start` `{ name, startDay, endDay?, ownSplitsGroup? (default true) }`:
-  makes the trip with its own Splits group and links it; starting the same
-  `senderTripId` again changes nothing. If a trip of that name, or one
-  covering those days, is already there, the answer (409) offers it as
-  `candidate`: ask the person, then `start` with `linkTripId` to use it.
+- `start` `{ name, startDay, endDay?, ownSplitsGroup? (default true),
+  allowSecond? }`: makes the trip with its own Splits group and links it;
+  starting the same `senderTripId` again changes nothing. If a trip of that
+  name, or one covering those days, is already there, the answer (409)
+  offers it as `candidate`: ask the person, then `start` with `linkTripId` to
+  use it, or, when they chose "make a new one", `start` again with
+  `"allowSecond": true`. A second trip of a name already there is named with
+  its month and year ("Spring trip (Mar 2031)", then "… 2"), and gets its
+  own group; nothing already in Monies Map is moved onto it (a purchase
+  naming no trip, on a day both cover, goes on neither, flag
+  `trip_unclear`). Its own group is never a twin of a group already there:
+  one of the name gets the month-year name too, and the reply says so. At
+  most 10 trips a day from one app.
 - `list`: open trips (name, days, whether they follow a Splits group, any
   `senderTripId` already linked), at most 100, to offer "already in Monies
   Map, use it?".
 - `rename` `{ name }`: renames the trip, and its Splits group when the group
-  was made for it and still has the old name. A name the person changed in
-  Monies Map is kept and the reply says `kept: changed in Monies Map`.
+  was made for it and still has the name it was made with. A name the person
+  changed in Monies Map is kept and the reply says `kept: changed in Monies
+  Map`.
+- `dates` `{ startDay?, endDay? }` (one or both): moves the trip's days, the
+  same way: days the person changed in Monies Map are kept (`kept: changed
+  in Monies Map`). Entries already on the trip stay on it; the reply counts
+  those now outside the days (`outside`). Send `"preview": true` first to
+  see the answer without a change.
 - `putAway`, `bringBack`: nothing is deleted.
 - `delete` `{ mode }`: `"unlink"` keeps everything in Monies Map (an ordinary
   trip again); `"takeBack"` undoes every purchase sent under the trip, keeps
@@ -196,7 +218,21 @@ with one trip once, so a rename can never make a second trip.
   needing a look.
 - `bookings` `{ search }` and `addEntries` `{ entryIds }`: entries from
   before the trip that look like its bookings, and putting chosen ones on it
-  (the person's tap, in your app).
+  (the person's tap, in your app). They show entries of the whole
+  household, so only the household's own app through the binding
+  (WORKER.md) may use them; a key gets 403 `binding_only`.
+
+Every trip reply's `trip` carries where it is in Monies Map, to link to:
+`path` (`/trips/<id>`, the trip's own page) and `link` (the same as a full
+address), and, when it follows a Splits group, `splitsGroupPath` and
+`splitsGroupLink`. Purchase replies keep their entry's `link`. These pages
+are behind the household's sign-in; a person who is signed out signs in and
+lands on the same page.
+
+A trip you linked is yours: another app (or another person's key) does not
+see its `senderTripId` in `list` (it shows `linkedByAnotherApp: true`),
+cannot rename, re-date or take it back, and its purchases naming your id are
+put on no trip. `takeBack` undoes only what you sent.
 
 Purchases then carry `senderTripId` instead of `trip`. An id never started
 saves the purchase on no trip with the note `No trip is linked as …`.

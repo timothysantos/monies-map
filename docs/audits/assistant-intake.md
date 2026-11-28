@@ -43,6 +43,19 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
   (415), and a photo or file anywhere is refused (415).
 - `clientId` makes a purchase idempotent: the same id and content returns the
   first answer and writes nothing.
+- Senders (contract 4, audit 2026-11-29): the household's own app through
+  the binding (either person, key id `binding:<person>`) is one sender, a
+  person's keys another (`sameSender`). A `clientId` another sender already
+  used for that person is refused (it was a resend over the other app's
+  purchase before); Undo reaches only the caller's own purchases; a trip
+  pairing is seen, changed and taken back only by the sender that made it
+  (`list` shows another app's as `linkedByAnotherApp` without its id); a
+  purchase naming another sender's `senderTripId` goes on no trip. Status
+  stays readable across one person's senders (read only). `bookings` and
+  `addEntries` (the whole household's entries) are for the binding only.
+  `start` is capped at 10 a day per sender (each makes a Splits group the
+  app never deletes; counted from the `assistant_intake_trip_linked` audit
+  lines, which now carry the key id).
 
 ## Privacy
 
@@ -51,7 +64,11 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
   checksum) refuses the purchase before it is read further, and `paidWith`
   may carry at most 4 digits; a refused purchase is never stored, so the
   number is in no row and no log line (tested). A 13-digit product barcode
-  is allowed in an item's note.
+  is allowed in an item's note. Detection reads full-width digits and any
+  run of spaces, tabs, no-break spaces or dashes between groups, and any run
+  of whole groups (so "order 1 4111…" and a card followed by its expiry are
+  caught; two barcodes are not); trip names (createTrip, start, rename) are
+  checked the same way, and every string of a trip operation.
 - Stored per purchase: the record (`assistant_intake_purchases`: the client
   id, a hash of the content, the day, the shop, what was done, the answer
   given, what Undo reverses and what the intake wrote), the entry or Splits
@@ -110,6 +127,11 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
   unsure in its day, shop, total, currency, charged amount, payer or split:
   nothing is saved; it is kept as "needs a look" with its candidates and
   shows on the trip's Needs a look.
+- Who paid follows the Split Payer rule: a card with one owner (by its last
+  4 digits or its name, surely) is its owner's money, so its owner paid even
+  when the purchase named the other person (flag `payer_from_card`; before
+  2026-11-29 the entry landed on the other person's card with the named
+  person as payer, and Splits and the trip totals disagreed).
 - No match: paid by the key's person, a new entry through
   `createEntryRecord` (a Foreign Currency Estimate in another currency, or
   the charged amount the assistant saw) with `external_reference`
@@ -189,8 +211,10 @@ takes a balance or a settle-up.
   address, an email, a key or a long number are refused; at most 60
   characters and 120 days.
 - All-or-nothing with the purchases is kept by taking the trip away again
-  (one guarded batch) when nothing ended up on it: every purchase refused or
-  needing a look. A batch's Undo takes the trip away once it is empty. The
+  (one guarded batch) when nothing ended up on it: every purchase refused.
+  A trip whose purchases need a look stays, so their lines show on its
+  Needs a look (before 2026-11-29 it was taken away and the lines were
+  nowhere). A batch's Undo takes the trip away once it is empty. The
   app has no Splits group delete: a group that never held anything goes with
   the trip; one that held an undone split stays, empty of open records, with
   the split in its Splits history.
@@ -204,7 +228,8 @@ purchase refused inside one), never ignored, so a newer sender cannot write
 by accident against an older server. Amounts in requests and replies are
 decimal numbers as printed with their currency (JPY 1280); the app stores
 hundredths for every currency, yen too, and converts only at the edge
-(`decimalAmount`). Three decimals are refused (no supported currency).
+(`decimalAmount`). Three decimals are refused (no supported currency), and a
+fraction of yen, won, dong or rupiah too (a thousands mark misread).
 
 ## Words
 
@@ -219,17 +244,33 @@ not checked". The retired names are in `src/domain/retired-names.ts`.
 
 `POST /api/intake/trips` (`src/server/assistant-intake-trips.ts`). The
 pairing (`intake_trip_links`: household, sender's id, trip, the group made
-for it, the name last written) is additive and every reader tolerates it
-missing. `start` makes the trip and its group through `saveTripEvent`
+for it, the name, days and group name last written) is additive and every
+reader tolerates it missing; the three "last written" columns of contract 4
+are added on the first trip operation to a table made before
+(`ensureIntakeTripLinkDateColumns`; the purchase path never reads them).
+`dates` moves the days through `saveTripEvent` with the pairing's new days
+in its batch, only while the trip still has the days last written (else
+kept, "changed in Monies Map"; a pairing from before has none written and
+the sender's days apply); entries on it stay. `start` with `allowSecond`
+makes a second trip of a name or days already there ("Spring trip (Mar
+2031)", `distinctTripEventName`) and never moves anything; its own group is
+never a twin of an existing group's name. Every reply's `trip` names its
+page (`/trips/<id>`) and its group's (`/splits?split_group=<id>`), as path
+and full address on `SHORTCUT_APP_ORIGIN`. `start` makes the trip and its group through `saveTripEvent`
 (`newSplitGroup`) with the pairing and its audit line in the same batch, or
 pairs an existing trip the person picked; the same id again is a no-op; a
-trip of that name or one covering those days is offered, never doubled.
+trip of that name or one covering those days is offered, never doubled
+unless the sender says `allowSecond`.
 `rename` goes through `saveTripEvent` with the pairing's new name and the
 group's rename (only while the group still has the old name; guarded in
 SQL) in its batch; a name changed in Monies Map is kept. `putAway` and
 `bringBack` are the trip command's own. `delete` `unlink` removes the
-pairing only; `takeBack` runs the intake's Undo for each purchase on the
-trip, keeps a statement-certified entry (taking off only the note while it is
+pairing only; `takeBack` runs the intake's Undo for each purchase this sender sent on the
+trip (each one all-or-nothing on its own; one in a settled-up Splits record
+stays, is named, and keeps the trip, rather than failing the request
+half-way as before 2026-11-29; a matched entry its statement certified goes
+through the ordinary Undo, which never deletes it, so the split that was
+sent comes off and a trip tag the person set stays), keeps a statement-certified entry (taking off only the note while it is
 still as written, the link and the trip tag), deletes the trip with the trip
 command's own Undo only when nothing else is on it, and leaves the Splits
 group (the app has no group delete); `preview: true` runs it on the

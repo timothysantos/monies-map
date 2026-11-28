@@ -21,7 +21,8 @@ no AI call for this and uses none of its daily allowance.
    `https://receipts.example`) under **Apps that may link back**. With
    nothing there, no link is kept.
 6. Optional: for a trip to settle on its own, have it sent with
-   `createTrip` and `"ownSplitsGroup": true` (see README.md), and check
+   `createTrip` and `"ownSplitsGroup": true`, or started by its own id with
+   `POST /api/intake/trips` (see README.md, "Trips by your own id"), and check
    first with `node assistant-intake/send.mjs --preview <file>`, which shows
    who would owe whom without saving anything.
 7. Tell your app or assistant: "Read `assistant-intake/README.md` in the Monies Map
