@@ -23,7 +23,7 @@ import { buildPlanDate, inferMonthKeyFromPlanRow, mapAccountKind, shiftPlanDate,
 import { getCurrentMonthKey } from "../lib/month";
 import { ensureDefaultCategoryMatchRules } from "./app-repository-category-match-rules";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
-import { isShowcaseSeeded, reseedShowcaseData } from "./app-repository-showcase-seed";
+import { existingTables, isShowcaseSeeded, reseedShowcaseData } from "./app-repository-showcase-seed";
 
 const demoPeople = defaultHousehold.people;
 
@@ -322,6 +322,8 @@ async function reassignPersonReferences(db: D1Database, fromPersonId: string, to
     .run();
 }
 
+const DEMO_INTAKE_CLEAR_TABLES = ["assistant_intake_purchases", "source_links", "intake_trip_links", "assistant_keys"] as const;
+
 export async function clearDemoData(db: D1Database) {
   // Payment ways name people and accounts, which are replaced below. The
   // Shortcut settings stay: an installed shortcut depends on their key.
@@ -344,6 +346,13 @@ export async function clearDemoData(db: D1Database) {
   ]).catch(() => undefined);
   // Apple Pay taps waiting for their amount (additive, so maybe missing).
   await db.prepare("DELETE FROM waiting_taps").run().catch(() => undefined);
+  // Purchases from another app: keys, purchase records, source links and
+  // trip pairings are made on first use, so one read finds which exist and
+  // one batch clears them (children first). The reseed route is demo-only.
+  const intakeTables = await existingTables(db, DEMO_INTAKE_CLEAR_TABLES);
+  if (intakeTables.length > 0) {
+    await db.batch(intakeTables.map((table) => db.prepare(`DELETE FROM ${table}`)));
+  }
   await db.prepare("PRAGMA defer_foreign_keys = ON").run();
   const deletions = [
     "DELETE FROM split_activity_history",

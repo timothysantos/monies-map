@@ -262,8 +262,25 @@ export const SHOWCASE_ADDITIVE_CLEAR_TABLES = [
   "waiting_taps",
   "waiting_file_chunks",
   "waiting_files",
-  "waiting_file_daily_counts"
+  "waiting_file_daily_counts",
+  // Purchases from another app (children first): made on first use, and
+  // they name the household's people, entries and trips.
+  "assistant_intake_purchases",
+  "source_links",
+  "intake_trip_links",
+  "assistant_keys"
 ] as const;
+
+/** Which of these tables exist, from one read (never a probe per table). */
+export async function existingTables(db: D1Database, tables: readonly string[]) {
+  const marks = tables.map(() => "?").join(", ");
+  const { results } = await db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${marks})`)
+    .bind(...tables)
+    .all<{ name: string }>();
+  const found = new Set((results ?? []).map((row) => row.name));
+  return tables.filter((table) => found.has(table));
+}
 
 // `guardStatements` go first: one that fails (a guard that finds the seed
 // already moved on) rolls the whole batch back before anything is replaced.
@@ -320,9 +337,9 @@ export async function reseedShowcaseData(
   await ensureDemoSchema(db);
   await ensureAppSettingsTable(db);
   const dataset = buildShowcaseDataset(resolveShowcaseSeedWindow(options.seedMonth, options.now));
-  const hasTable = (table: string) => db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).all().then(() => true, () => false);
-  const [withTripEvents, ...present] = await Promise.all([hasTable("trip_events"), ...SHOWCASE_ADDITIVE_CLEAR_TABLES.map(hasTable)]);
-  const additiveTables = SHOWCASE_ADDITIVE_CLEAR_TABLES.filter((_, index) => present[index]);
+  const present = await existingTables(db, ["trip_events", ...SHOWCASE_ADDITIVE_CLEAR_TABLES]);
+  const withTripEvents = present.includes("trip_events");
+  const additiveTables = SHOWCASE_ADDITIVE_CLEAR_TABLES.filter((table) => present.includes(table));
   await db.batch(buildShowcaseSeedStatements(db, dataset, options.extraStatements ?? [], options.guardStatements ?? [], { withTripEvents, additiveTables }));
   await refreshMonthlySnapshots(db, dataset.months);
   return dataset;
