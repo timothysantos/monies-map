@@ -620,3 +620,27 @@
 .trip-review-group .trip-review-note {
   padding: 0 12px 10px;
 }
+
+/* A trip's link back to its own page elsewhere (DOMAIN.md "Source Link"). */
+.trip-sheet-item .trip-sheet-source {
+  grid-column: 1 / -1;
+  margin: 0 0 6px 44px;
+  font-size: 0.82rem;
+}
+
+/* A link back to where a purchase came from (source-link-note.jsx): a quiet
+   line under the card; a long label wraps rather than widening the card. */
+.source-link-note {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.source-link-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--accent-strong-rgb) / 0.4);
+  text-underline-offset: 2px;
+}

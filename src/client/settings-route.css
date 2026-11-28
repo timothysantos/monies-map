@@ -1209,3 +1209,43 @@
 .settings-habit-row .settings-row-text .lsd-chip {
   justify-self: start;
 }
+
+/* Settings > Receipts from an assistant (settings-assistant-keys-section.jsx):
+   whose and name side by side on a wide screen, stacked on a phone; each key a
+   row with its name and when it was made and last used, and Stop beside it. */
+.settings-assistant-key-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.settings-assistant-key-list {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-assistant-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--card-border);
+}
+
+.settings-assistant-key-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-assistant-made-key input {
+  min-height: 44px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}

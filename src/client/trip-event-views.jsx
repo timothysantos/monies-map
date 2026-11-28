@@ -24,6 +24,7 @@ import { fetchQueryWithLease } from "./query-leases";
 import { isWithinTripEventDates } from "../domain/trip-events";
 import { todayInAppTimeZone } from "./app-dates";
 import { formatForeignMoney } from "./trip-event-review-sheet";
+import { SourceLinkNote } from "./source-link-note";
 
 const money = (minor) => moniesClient.format.money(minor);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -305,6 +306,7 @@ export function TripEventsSheet({ open, onOpenChange, viewId, month, selectedSco
             <ChevronRight size={18} aria-hidden="true" />
           </button>
         ) : null}
+        {trip.sourceLink ? <SourceLinkNote link={trip.sourceLink} className="trip-sheet-source" /> : null}
       </li>
     );
   };

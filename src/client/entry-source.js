@@ -7,12 +7,14 @@ const copy = entriesMessages.source;
 
 const PROVISIONAL_LABELS = {
   apple_pay_shortcut: copy.applePayProvisional,
-  ask: copy.askProvisional
+  ask: copy.askProvisional,
+  receipt: copy.receiptProvisional
 };
 
 const ADDED_BY_LABELS = {
   apple_pay_shortcut: copy.applePayShortcut,
-  ask: copy.ask
+  ask: copy.ask,
+  receipt: copy.receipt
 };
 
 const GLYPHS = {

@@ -1,0 +1,120 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+
+import { expectFits } from "./fit-check.js";
+import { seedStressHousehold, STRESS } from "./fit-stress-fixture.js";
+
+// Receipts from an assistant (DOMAIN.md "Assistant Intake", "Assistant Key",
+// "Source Link"): Settings makes a key (shown once), lists it, stops it; a
+// purchase sent with it shows in Entries marked "From a receipt · not
+// checked" with its link back, and the marker goes once the person saves it.
+// The phone fit check runs with the heavy household (fit-stress-fixture.js).
+// Set ASSISTANT_INTAKE_SHOT_DIR to save the owner's screenshots.
+
+const SHOT_DIR = process.env.ASSISTANT_INTAKE_SHOT_DIR ?? "";
+const PHONES = [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }];
+const LONG_LABEL = "Family receipt box and travel notebook";
+
+async function shot(page, name) {
+  if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`), fullPage: false });
+}
+
+async function makeKey(page, name = "Laptop assistant") {
+  const response = await page.request.post("/api/settings/assistant-keys/create", { data: { personId: "person-tim", name } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return (await response.json()).key;
+}
+
+async function send(page, key, purchases) {
+  const response = await page.request.post("/api/intake/purchases", {
+    headers: { authorization: `Bearer ${key}`, "x-monies-nonce": randomUUID().replace(/-/g, ""), "x-monies-timestamp": String(Date.now()) },
+    data: { purchases }
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return (await response.json()).results;
+}
+
+function todayInSingapore() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+async function openAssistantSection(page) {
+  await page.goto("/settings?view=person-tim");
+  await page.getByRole("button", { name: /Receipts from an assistant/ }).first().click({ timeout: 60_000 });
+  await expect(page.locator("#settings-assistant-keys").getByText(/Let an assistant on your computer/)).toBeVisible();
+}
+
+test("Settings makes a key shown once, lists it with its name, and stops it in two taps; it fits a phone", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
+  await seedStressHousehold(page);
+  for (const size of [{ width: 1440, height: 900 }, ...PHONES]) {
+    await page.setViewportSize(size);
+    await openAssistantSection(page);
+    const section = page.locator("#settings-assistant-keys");
+    await section.getByLabel("Name").fill(`Assistant ${size.width}`);
+    await section.getByRole("button", { name: "Make a key" }).click();
+    const made = section.locator("[data-assistant-made-key] input");
+    await expect(made).toHaveValue(/^mm_ai_/);
+    await expect(section.getByText("Copy this key now: it is not shown again.", { exact: false })).toBeVisible();
+    await expect(section.locator(`[data-assistant-key="Assistant ${size.width}"]`)).toContainText("not used yet");
+    if (size.width === 390 || size.width === 1440) await shot(page, `settings-key-${size.width}x${size.height}`);
+    if (size.width < 760) await expectFits(page);
+  }
+  // Reopened, the key itself is never shown again; Stop asks once in place.
+  await openAssistantSection(page);
+  const section = page.locator("#settings-assistant-keys");
+  await expect(section.locator("[data-assistant-made-key]")).toHaveCount(0);
+  const row = section.locator('[data-assistant-key="Assistant 1440"]');
+  await row.getByRole("button", { name: "Stop this key" }).click();
+  await row.getByRole("button", { name: "Yes, stop it" }).click();
+  await expect(section.getByRole("status")).toHaveText("Assistant 1440 is stopped. What it sent stays.");
+  await expect(row).toHaveCount(0);
+});
+
+test("a purchase an assistant sent is marked in Entries, links back to its receipt, and loses the mark once saved", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
+  await seedStressHousehold(page);
+  const origins = await page.request.post("/api/settings/assistant-keys/origins", { data: { origins: ["https://receipts.example"] } });
+  expect(origins.ok()).toBeTruthy();
+  const key = await makeKey(page);
+  const day = todayInSingapore();
+  const [result] = await send(page, key, [{
+    clientId: "e2e-bakery-1",
+    day,
+    shop: "Blue Door Bakery and Neighbourhood Coffee Roasters",
+    total: "23.40",
+    currency: "SGD",
+    paidWith: "UOB One",
+    category: "food",
+    items: [{ name: "Sourdough loaf", amount: "12.00" }, { name: "Flat white", amount: "6.40" }, { name: "Almond croissant", amount: "5.00" }],
+    source: { label: LONG_LABEL, url: "https://receipts.example/p/bakery-0001#items" }
+  }]);
+  expect(result.outcome).toBe("saved");
+
+  for (const size of [{ width: 1440, height: 900 }, ...PHONES]) {
+    await page.setViewportSize(size);
+    await page.goto(`/entries?view=household&month=${day.slice(0, 7)}&editing_entry=${result.entryId}`);
+    const editor = page.locator(".entry-edit-card").first();
+    await expect(editor.getByText("From a receipt · not checked")).toBeVisible({ timeout: 60_000 });
+    const link = editor.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` });
+    await expect(link).toHaveAttribute("href", "https://receipts.example/p/bakery-0001#items");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    if (size.width === 390 || size.width === 1440) await shot(page, `entry-marked-${size.width}x${size.height}`);
+    if (size.width < 760) await expectFits(page);
+  }
+
+  // Saved by the person: the mark goes (the link stays).
+  const update = await page.request.post("/api/entries/update", {
+    data: { entryId: result.entryId, date: day, description: "Blue Door Bakery and Neighbourhood Coffee Roasters", accountName: "UOB One", categoryName: "Food & Drinks", ownershipType: "direct", ownerName: STRESS.tim }
+  });
+  expect(update.ok(), await update.text()).toBeTruthy();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/entries?view=household&month=${day.slice(0, 7)}&editing_entry=${result.entryId}`);
+  const editor = page.locator(".entry-edit-card").first();
+  await expect(editor.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` })).toBeVisible({ timeout: 60_000 });
+  await expect(editor.getByText("From a receipt · not checked")).toHaveCount(0);
+});

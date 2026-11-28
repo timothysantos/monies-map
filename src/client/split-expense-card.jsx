@@ -14,6 +14,7 @@ import { todayInAppTimeZone } from "./app-dates";
 import { formatCurrencyMinor } from "../domain/split-currency";
 import { CategoryGlyph } from "./ui-components";
 import { ChipDateField, ChipSelectField, DetailRow, DetailRows, LeadCard, MetaChip, MoreDetails } from "./ui/lead-support-detail";
+import { SourceLinkNote } from "./source-link-note";
 
 const { categories: categoryService, format: formatService } = moniesClient;
 const copy = splitsMessages;
@@ -415,6 +416,7 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
           </MoreDetails>
         ) : otherRows}
       </DetailRows>
+      <SourceLinkNote link={dialog?.sourceLink} />
       {selectedGroup?.expenseSource === "cash" || selectedGroup?.expenseSource === "ledger" ? (
         <p className="lsd-note split-expense-source-note">
           {selectedGroup.expenseSource === "cash"

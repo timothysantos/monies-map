@@ -1535,3 +1535,20 @@ body[data-entry-inline-editor] > .entries-ask-chip {
   padding-top: 10px;
   padding-bottom: 10px;
 }
+
+/* A link back to where a purchase came from (source-link-note.jsx): a quiet
+   line under the card; a long label wraps rather than widening the card. */
+.source-link-note {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.source-link-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--accent-strong-rgb) / 0.4);
+  text-underline-offset: 2px;
+}

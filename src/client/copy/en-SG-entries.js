@@ -67,6 +67,10 @@ export const entriesMessages = {
   source: {
     applePayProvisional: "Apple Pay · provisional",
     askProvisional: "Ask · provisional",
+    // An entry an assistant saved from a receipt (DOMAIN.md "Assistant
+    // Intake"), until the person saves it or its statement confirms it.
+    receiptProvisional: "From a receipt · not checked",
+    receipt: "A receipt your assistant sent",
     addedBy: "Added by",
     applePayShortcut: "Apple Pay shortcut",
     ask: "Ask",

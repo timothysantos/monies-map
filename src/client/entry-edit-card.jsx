@@ -12,6 +12,7 @@ import { moniesClient } from "./monies-client-service";
 import { PrivateMoney, useMoneyPrivacy } from "./money-privacy";
 import { DateRow, GrowingTextarea, PickerRow, TimeRow } from "./detail-field-rows";
 import { addedByLabel, bankStateChipLabel, moreDetailsSummary } from "./entry-source";
+import { SourceLinkNote } from "./source-link-note";
 import { CategoryGlyph } from "./ui-components";
 import { ChipDateField, ChipSelectField, DetailRow, DetailRows, LeadCard, MetaChip, MoreDetails } from "./ui/lead-support-detail";
 import { useRouteWorkBusy } from "./use-route-work-status";
@@ -446,6 +447,7 @@ export function EntryEditCard({
           </MoreDetails>
         ) : bankRows}
       </DetailRows>
+      <SourceLinkNote link={entry.sourceLink} />
     </div>
   );
 }

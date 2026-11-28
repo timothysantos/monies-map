@@ -16,6 +16,7 @@ export function buildExpenseDraft(item, categoryOptions, people) {
     linkedTransactionId: item.linkedTransactionId,
     linkedTransactionNote: item.linkedTransactionNote ?? "",
     linkedTransactionCategoryName: item.linkedTransactionCategoryName ?? "",
+    sourceLink: item.sourceLink ?? null,
     groupId: item.groupId,
     currency: item.currency ?? "SGD",
     date: item.date,

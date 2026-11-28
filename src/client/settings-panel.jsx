@@ -45,6 +45,7 @@ import { SettingsAccountsSection } from "./settings-accounts-section";
 import { SettingsColoursSection } from "./settings-colours-section";
 import { SettingsAskRemembersSection } from "./settings-ask-remembers-section";
 import { SettingsFileIntakeSection } from "./settings-file-intake-section";
+import { SettingsAssistantKeysSection } from "./settings-assistant-keys-section";
 import { SettingsCardRewardsSection } from "./settings-card-rewards-section";
 import { SettingsLeadViewSection } from "./settings-lead-view-section";
 import { SettingsCategoryDialog, SettingsCategoryMatchRuleDialog, SettingsPersonDialog } from "./settings-dialogs";
@@ -165,6 +166,7 @@ export function SettingsPanel({
     accounts: false,
     shortcutApi: false,
     fileIntake: false,
+    assistantKeys: false,
     askAi: false,
     askRemembers: false,
     cardRewards: false,
@@ -1414,6 +1416,13 @@ export function SettingsPanel({
         <SettingsFileIntakeSection
           isOpen={settingsSectionsOpen.fileIntake}
           onToggle={() => toggleSettingsSection("fileIntake")}
+        />
+      </GuardedSettingsSection>
+
+      <GuardedSettingsSection>
+        <SettingsAssistantKeysSection
+          isOpen={settingsSectionsOpen.assistantKeys}
+          onToggle={() => toggleSettingsSection("assistantKeys")}
         />
       </GuardedSettingsSection>
 
