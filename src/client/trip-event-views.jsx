@@ -306,7 +306,7 @@ export function TripEventsSheet({ open, onOpenChange, viewId, month, selectedSco
             <ChevronRight size={18} aria-hidden="true" />
           </button>
         ) : null}
-        {trip.sourceLink ? <SourceLinkNote link={trip.sourceLink} className="trip-sheet-source" /> : null}
+        {trip.sourceLink ? <SourceLinkNote link={trip.sourceLink} className="trip-sheet-source" trip /> : null}
       </li>
     );
   };

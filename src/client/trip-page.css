@@ -305,6 +305,23 @@
   white-space: normal;
 }
 
+/* A link back to where a receipt or the trip came from: quiet, the label
+   wraps rather than widening the card. */
+.trip-look-source,
+.trip-page-source {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.trip-look-source a,
+.trip-page-source a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--accent-strong-rgb) / 0.4);
+  text-underline-offset: 2px;
+}
+
 .trip-look-action {
   min-height: 44px;
   white-space: nowrap;

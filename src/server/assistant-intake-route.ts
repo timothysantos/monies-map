@@ -37,6 +37,8 @@ import {
   touchAssistantKey,
   undoIntakePurchase,
   type AssistantKeyRecord,
+  INTAKE_LOOK_CANDIDATES_KEPT,
+  type IntakeLookWhy,
   type IntakeRecordInput,
   type IntakeRecordRow,
   type IntakeUndo,
@@ -401,7 +403,7 @@ type MatchDecision =
   | { kind: "none" }
   | { kind: "entry"; entry: ReceiptMatchEntryFact }
   | { kind: "tap"; tap: ReceiptMatchTapFact }
-  | { kind: "look"; message: string; entries: ReceiptMatchEntryFact[]; taps: ReceiptMatchTapFact[] };
+  | { kind: "look"; why: IntakeLookWhy; message: string; entries: ReceiptMatchEntryFact[]; taps: ReceiptMatchTapFact[] };
 
 // Receipt Match's rule (receipt-match.ts), with what the intake knows more of:
 // one entry is sure when its amount is the same figure (or the kept Wallet
@@ -432,15 +434,15 @@ function decideMatch(
       && (!appTime || !tap.time || Math.abs(minutes(tap.time) - minutes(appTime)) <= ASSISTANT_INTAKE_BARE_TAP_MINUTES));
     const onCard = optionTaps.filter((tap) => walletId && (tap.accountId === walletId || tap.otherCurrencyAccountId === walletId));
     if (fits.length === 1 && onCard.length === 1) return { kind: "tap", tap: fits[0] };
-    return { kind: "look", message: INTAKE_RESULT_MESSAGES.needsLookBareTap(optionTaps.length), entries: [], taps: optionTaps };
+    return { kind: "look", why: "waiting_tap", message: INTAKE_RESULT_MESSAGES.needsLookBareTap(optionTaps.length), entries: [], taps: optionTaps };
   }
   if (result.kind === "several") {
-    return { kind: "look", message: INTAKE_RESULT_MESSAGES.needsLookSeveral(options.length), entries: optionEntries, taps: optionTaps };
+    return { kind: "look", why: "several", message: INTAKE_RESULT_MESSAGES.needsLookSeveral(options.length), entries: optionEntries, taps: optionTaps };
   }
   if (optionTaps.length === 1) {
     const tap = optionTaps[0];
     if (payerStated && tap.personId && tap.personId !== payerId) {
-      return { kind: "look", message: INTAKE_RESULT_MESSAGES.needsLookTapPerson(peopleNames.get(tap.personId) ?? "another person"), entries: [], taps: [tap] };
+      return { kind: "look", why: "waiting_tap", message: INTAKE_RESULT_MESSAGES.needsLookTapPerson(peopleNames.get(tap.personId) ?? "another person"), entries: [], taps: [tap] };
     }
     return { kind: "tap", tap };
   }
@@ -449,7 +451,7 @@ function decideMatch(
     || (entry.originalCurrency === purchase.currency && Math.abs(entry.originalAmountMinor ?? 0) === purchase.totalMinor)
     || (purchase.charged && purchase.charged.currency === entry.currency && purchase.charged.amountMinor === Math.abs(entry.amountMinor));
   if (!same) {
-    return { kind: "look", message: INTAKE_RESULT_MESSAGES.needsLookWeak(`${entry.description} on ${entry.date}`), entries: [entry], taps: [] };
+    return { kind: "look", why: "weak", message: INTAKE_RESULT_MESSAGES.needsLookWeak(`${entry.description} on ${entry.date}`), entries: [entry], taps: [] };
   }
   return { kind: "entry", entry };
 }
@@ -548,14 +550,24 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   }
 
   // Not sure enough to save: kept as needs a look, nothing saved.
-  const look = async (message: string, candidates: IntakeResult["candidates"] = []) => {
+  // The trip page's line needs why and which payments could be it, so a
+  // short note of that is kept with the record (IntakeWritten.look).
+  const look = async (message: string, why: IntakeLookWhy, candidates: IntakeResult["candidates"] = []) => {
     const result = withFlags({ clientId: purchase.clientId, outcome: "needs_a_look", message, ...(candidates.length ? { candidates } : {}) });
-    await recordIntakeOutcome(ctx.env.DB, { ...recordBase, outcome: "needs_look", result, undo: {}, written: { ...recordBase.written, link: source ? { label: source.label, url: source.url } : null } });
+    const entryIds = candidates.filter((candidate) => candidate.kind === "entry").map((candidate) => candidate.id).slice(0, INTAKE_LOOK_CANDIDATES_KEPT);
+    const tapId = candidates.find((candidate) => candidate.kind === "tap")?.id;
+    await recordIntakeOutcome(ctx.env.DB, {
+      ...recordBase,
+      outcome: "needs_look",
+      result,
+      undo: {},
+      written: { ...recordBase.written, link: source ? { label: source.label, url: source.url } : null, look: { why, count: candidates.length, ...(entryIds.length ? { entryIds } : {}), ...(tapId ? { tapId } : {}) } }
+    });
     return result;
   };
   const decisive = purchase.unsure.filter((field) => ["day", "shop", "total", "currency", "charged", "paidBy", "split"].includes(field));
-  if (decisive.length) return look(INTAKE_RESULT_MESSAGES.needsLookUnsure(decisive));
-  if (!wallet.ok) return look(INTAKE_RESULT_MESSAGES.needsLookCashWallet(payer.name));
+  if (decisive.length) return look(INTAKE_RESULT_MESSAGES.needsLookUnsure(decisive), "unsure");
+  if (!wallet.ok) return look(INTAKE_RESULT_MESSAGES.needsLookCashWallet(payer.name), "no_wallet");
   const walletAccount = wallet.account;
   if (!wallet.certain && !purchase.unsure.includes("paidWith")) {
     flags.push({ code: "wallet_not_certain", message: INTAKE_FLAG_MESSAGES.walletNotCertain(walletAccount.name) });
@@ -570,7 +582,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   const categoryId = facts.categories.find((row) => row.name === category)?.id ?? null;
 
   if (decision.kind === "look") {
-    return look(decision.message, [
+    return look(decision.message, decision.why, [
       ...decision.entries.map((entry) => ({ kind: "entry" as const, id: entry.id, description: entry.description, date: entry.date, amount: moneyText(entry.amountMinor, entry.currency), link: entryLink(ctx, entry.id, entry.date) })),
       ...decision.taps.map((tap) => ({ kind: "tap" as const, id: tap.id, description: tap.merchant || `Payment on ${tap.accountName || "a card"}${tap.time ? ` at ${tap.time}` : ""}`, date: tap.date, amount: null, link: pageLink(ctx, "/entries", tap.date.slice(0, 7)) }))
     ]);

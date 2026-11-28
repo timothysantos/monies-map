@@ -339,7 +339,24 @@ export interface IntakeRecordInput {
   replacesRecordId?: string;
 }
 
+// Why a purchase was not saved, kept for the trip page's Needs a look line:
+// `several` more than one payment could be it, `weak` one could be it but
+// the amounts are not close enough, `waiting_tap` an Apple Pay payment is
+// waiting and it is not clearly this one, `unsure` the assistant marked a
+// deciding field unsure, `no_wallet` the payer has no cash wallet.
+export type IntakeLookWhy = "several" | "weak" | "waiting_tap" | "unsure" | "no_wallet";
+export const INTAKE_LOOK_CANDIDATES_KEPT = 6;
+export interface IntakeLook {
+  why: IntakeLookWhy;
+  // How many payments could be it, and the entries among them.
+  count: number;
+  entryIds?: string[];
+  tapId?: string;
+}
+
 export interface IntakeWritten {
+  // Only for a purchase kept as needs a look.
+  look?: IntakeLook;
   // The purchase's bank facts as sent, which a resend never changes.
   facts?: { day: string; shop: string; totalMinor: number; currency: string };
   // The whole note the intake left, and how a resend rebuilds it: on a new
@@ -739,6 +756,11 @@ export interface IntakeLookRow {
   date: string;
   name: string;
   sourceLink?: { label: string; url: string };
+  // Absent on a line kept before the reason was recorded.
+  why?: IntakeLookWhy;
+  count?: number;
+  entryIds?: string[];
+  tapId?: string;
 }
 
 /** Purchases an assistant sent for this trip that were not saved because they need the person. */
@@ -755,15 +777,29 @@ export function buildIntakeNeedsLookStatement(db: D1Database, tripEventId: strin
     .bind(DEFAULT_HOUSEHOLD_ID, tripEventId);
 }
 
+const LOOK_WHY = new Set<string>(["several", "weak", "waiting_tap", "unsure", "no_wallet"]);
+
 export function readIntakeNeedsLookRows(rows: Array<{ id: string; purchase_date: string; merchant: string; written_json: string | null }>): IntakeLookRow[] {
   return rows.map((row) => {
-    let link: IntakeWritten["link"] = null;
+    let written: IntakeWritten = {};
     try {
-      link = (JSON.parse(row.written_json || "{}") as IntakeWritten).link ?? null;
+      written = JSON.parse(row.written_json || "{}") as IntakeWritten;
     } catch {
-      link = null;
+      written = {};
     }
-    return { id: row.id, date: row.purchase_date, name: row.merchant, ...(link?.url.startsWith("https://") ? { sourceLink: { label: link.label, url: link.url } } : {}) };
+    const link = written.link ?? null;
+    const look = written.look;
+    const known = look && LOOK_WHY.has(look.why) ? look : null;
+    return {
+      id: row.id,
+      date: row.purchase_date,
+      name: row.merchant,
+      ...(link?.url.startsWith("https://") ? { sourceLink: { label: link.label, url: link.url } } : {}),
+      ...(known ? { why: known.why } : {}),
+      ...(known && Number.isInteger(known.count) && known.count > 0 ? { count: known.count } : {}),
+      ...(known && Array.isArray(known.entryIds) && known.entryIds.length ? { entryIds: known.entryIds.filter((id) => typeof id === "string").slice(0, INTAKE_LOOK_CANDIDATES_KEPT) } : {}),
+      ...(known && typeof known.tapId === "string" ? { tapId: known.tapId } : {})
+    };
   });
 }
 

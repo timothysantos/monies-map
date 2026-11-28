@@ -421,7 +421,7 @@ export function SettingsPaymentWaysSection({
   onToggle
 }) {
   return (
-    <SettingsSection title={settingsMessages.paymentWaysTitle} value={summary?.text} isOpen={isOpen} onToggle={onToggle}>
+    <SettingsSection id="settings-payment-ways" title={settingsMessages.paymentWaysTitle} value={summary?.text} isOpen={isOpen} onToggle={onToggle}>
       <div className="settings-payment-ways">
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         {status ? <p className="settings-shortcut-status" role="status" aria-live="polite">{status}</p> : null}

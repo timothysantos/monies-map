@@ -143,7 +143,7 @@ test("the trip page sends no list for 30 ordinary certified entries, and each re
   assert.equal(listed.find((item) => item.reason === "old_estimate").id, estimate);
 });
 
-// The page reads the list as sent, drops what it has no words for, and each
+// The page reads the list as sent, shows a generic line for what it has no words for, and each
 // line's one action goes to the place that already fixes it.
 test("the page reads the lines and sends each action where it is fixed", () => {
   const body = {
@@ -162,7 +162,7 @@ test("the page reads the lines and sends each action where it is fixed", () => {
   };
   const page = readTripPage(body);
   assert.deepEqual(page.firmness, { parts: [{ part: "confirmed", amountMinor: 60, entryIds: ["a"] }, { part: "waiting", amountMinor: 40 }], noAmountCount: 2 });
-  assert.deepEqual(page.needsLook.map((item) => item.id), ["tap-1", "e-1", "e-5"]);
+  assert.deepEqual(page.needsLook.map((item) => [item.reason, item.id]), [["no_amount", "tap-1"], ["maybe_copy", "e-1"], ["unknown", "e-3"], ["unknown", "e-4"], ["other_category", "e-5"]]);
   // An older answer without the fields reads as nothing to show.
   const old = readTripPage({ ok: true, tripPage: { tripEvent: { id: "trip-1", name: "Seoul trip" }, spentMinor: 0 } });
   assert.deepEqual([old.firmness, old.needsLook], [{ parts: [], noAmountCount: 0 }, []]);
@@ -174,7 +174,7 @@ test("the page reads the lines and sends each action where it is fixed", () => {
   };
   assert.deepEqual(target(page.needsLook[0]), ["/entries", { view: "household", month: "2026-11", waiting_tap: "tap-1" }]);
   assert.deepEqual(target(page.needsLook[1]), ["/entries", { view: "household", month: "2026-11", scope: "direct_plus_shared", entries_scope: "direct_plus_shared", entry_trip: "trip-1", entry_id: "e-1,e-2" }]);
-  assert.deepEqual(target(page.needsLook[2]), ["/entries", { view: "household", month: "2026-11", scope: "direct_plus_shared", entries_scope: "direct_plus_shared", entry_trip: "trip-1", editing_entry: "e-5" }]);
+  assert.deepEqual(target(page.needsLook[4]),["/entries", { view: "household", month: "2026-11", scope: "direct_plus_shared", entries_scope: "direct_plus_shared", entry_trip: "trip-1", editing_entry: "e-5" }]);
 });
 
 let template;

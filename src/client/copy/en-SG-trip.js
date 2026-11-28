@@ -57,7 +57,21 @@ export const tripPageCopy = Object.freeze({
     shared_not_on_splits: () => "Marked Shared, but not on Splits.",
     splits_no_group: (item, groupName) => (groupName ? `On Splits, but not in ${groupName}.` : "On Splits, but not in this trip's group."),
     other_category: () => "In Other, so it has no category yet.",
-    maybe_copy: (item) => `Same day and amount as ${item.otherName}. One may be a copy.`
+    maybe_copy: (item) => `Same day and amount as ${item.otherName}. One may be a copy.`,
+    // A purchase an assistant sent that was not saved (DOMAIN.md "Assistant
+    // Intake"): why, in the words of what the person can do about it.
+    receipt_unsure: (item) => {
+      switch (item.why) {
+        case "several": return item.count > 1 ? `A receipt was sent, but ${item.count === 2 ? "two" : item.count} payments could be it.` : "A receipt was sent, but more than one payment could be it.";
+        case "weak": return "A receipt was sent, but the payment that may be it doesn't match closely enough.";
+        case "waiting_tap": return "A receipt was sent, but it isn't clear which waiting Apple Pay payment it belongs to.";
+        case "unsure": return "A receipt was sent, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.";
+        case "no_wallet": return "A receipt was sent, but there is no cash wallet to put it on.";
+        default: return "A receipt was sent, but no payment matches it surely.";
+      }
+    },
+    // A reason this page has no words for: still a line, never nothing.
+    unknown: () => "This needs a look."
   },
   lookAction: {
     no_amount: "Add the amount",
@@ -65,7 +79,9 @@ export const tripPageCopy = Object.freeze({
     shared_not_on_splits: "Add to Splits",
     splits_no_group: "Open",
     other_category: "Open",
-    maybe_copy: "See both"
+    maybe_copy: "See both",
+    receipt_unsure: { several: "See them", weak: "See it", waiting_tap: "Add the details", no_wallet: "Choose a cash wallet", other: "Open Entries" },
+    unknown: "Open Entries"
   },
   lookActionLabel: (action, name) => `${action}: ${name}`,
   // A payment with no shop (DOMAIN.md "Bare Tap").

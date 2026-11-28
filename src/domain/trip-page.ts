@@ -154,6 +154,13 @@ export interface TripLookItem {
   personName?: string;
   // receipt_unsure: where the receipt came from, when its address is listed.
   sourceLink?: { label: string; url: string };
+  // receipt_unsure: why it was not saved (IntakeLookWhy; absent on a line
+  // kept before the reason was recorded), how many payments could be it,
+  // the entries among them and the waiting payment.
+  why?: "several" | "weak" | "waiting_tap" | "unsure" | "no_wallet";
+  count?: number;
+  entryIds?: string[];
+  tapId?: string;
 }
 
 // The order lines show in: a missing amount first, then the entries' own

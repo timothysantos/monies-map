@@ -273,6 +273,27 @@ sits under Entries: route `/trips/<id>`, tab id `trip`
   entry opens its editor (`editing_entry`) in the household's trip view,
   whose lead's "Open Seoul trip" is the way back; two that may be one
   purchase open the trip view with both `entry_id`s.
+- Receipts an assistant sent that were not saved (`receipt_unsure`, DOMAIN.md
+  "Assistant Intake"): the server keeps why (`why`: `several`, `weak`,
+  `waiting_tap`, `unsure`, `no_wallet`, in the record's `written_json.look`),
+  how many payments could be it (`count`) and the entries (`entryIds`, at
+  most 6) or waiting payment (`tapId`) among them; a line kept before this
+  has none and reads as "no payment matches it surely". One line each
+  (`needsLookLine`, trip-page-model.js): `several` "See them" and `weak`
+  "See it" open Entries with just those `entry_id`s (household view, the
+  line's month, no trip filter, since they may be off the trip);
+  `waiting_tap` "Add the details" opens Entries with `waiting_tap`;
+  `no_wallet` "Choose a cash wallet" opens Settings with
+  `settings_section=paymentWays`; `unsure` has no action in the app (the
+  fix is to send it again); a line with no reason or no entries falls back
+  to "Open Entries" at its month. A line with a source link adds "Open
+  receipt in {label}". Any reason the page has no words for, or a known one
+  missing what its action needs, is read as `unknown` and shown as "This
+  needs a look." with "Open Entries" (`readLookItem`, trip-page-api.js),
+  never dropped (tests/trip-intake-look.test.mjs).
+- The trip's own link (`tripEvent.sourceLink`): a quiet "Open in {label}" under
+  the header's dates, and the same wording on the Trips & events list (new
+  tab, `rel="noopener noreferrer"`; copy in `copy/source-link-copy.js`).
 - Figures: the household's whole amounts (`data-fig-view="household"`);
   each opens the trip view on Entries narrowed (a day or payer by
   `entry_id`, a category by `entry_category`), whose Spent lead is the

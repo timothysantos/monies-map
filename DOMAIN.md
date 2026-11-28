@@ -3741,7 +3741,10 @@ Canonical terms:
 - `assistant intake` (in Settings, "Receipts from an assistant")
 - `intake purchase`: one purchase as sent, with the sender's `clientId`
 - `needs a look`: a purchase not saved because it could be more than one
-  entry or was marked unsure; shown on its trip's Needs a look
+  entry, may be one entry but not surely, may be a waiting Apple Pay payment,
+  was marked unsure, or has no cash wallet to go on (its `why`; kept in the
+  record's `written_json.look` with the count and entries that could be it);
+  shown on its trip's Needs a look with one action where it is fixed
 - `From a receipt · not checked`: the marker on an entry it saved, until the
   person saves the entry or its statement certifies it
 

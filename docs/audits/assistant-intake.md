@@ -171,5 +171,9 @@ this rather than keeping its own copy as the truth.
   invented JSON as `send.mjs` would).
 - The production Shortcut Worker answering the new paths (the route tests
   run the Worker with `SHORTCUT_API_ONLY`).
-- The trip page rendering `receipt_unsure` lines and the trip's link: the
-  DTO carries them; the trip page client is another builder's.
+- (Done) The trip page renders `receipt_unsure` lines and the trip's link:
+  the server now also sends `why`, `count`, `entryIds` and `tapId` (a short
+  note kept in the record's `written_json.look`; no receipt text, only
+  entry ids the household already has), and the page shows one plain line
+  and one action per reason. A line kept before this reads as "no payment
+  matches it surely". Docs: docs/flows/entries-flow.md "Trip page".

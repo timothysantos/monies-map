@@ -50,7 +50,8 @@ export function readTripPage(body) {
       endDate: isText(trip.endDate) ? trip.endDate : undefined,
       currency: isText(trip.currency) ? trip.currency : undefined,
       splitGroupId: isText(trip.splitGroupId) ? trip.splitGroupId : undefined,
-      splitGroupName: isText(trip.splitGroupName) ? trip.splitGroupName : undefined
+      splitGroupName: isText(trip.splitGroupName) ? trip.splitGroupName : undefined,
+      sourceLink: readLink(trip.sourceLink)
     },
     firstDate: isText(page.firstDate) ? page.firstDate : "",
     lastDate: isText(page.lastDate) ? page.lastDate : "",
@@ -82,7 +83,13 @@ export function readTripPage(body) {
 }
 
 const FIRMNESS_PARTS = new Set(["confirmed", "waiting", "estimate"]);
-const LOOK_REASONS = new Set(["no_amount", "maybe_copy", "shared_not_on_splits", "splits_no_group", "old_estimate", "other_category"]);
+const LOOK_REASONS = new Set(["no_amount", "receipt_unsure", "maybe_copy", "shared_not_on_splits", "splits_no_group", "old_estimate", "other_category"]);
+const LOOK_WHY = new Set(["several", "weak", "waiting_tap", "unsure", "no_wallet"]);
+
+// A kept link back to where something came from (https only, as the server checks).
+function readLink(value) {
+  return isObject(value) && isText(value.label) && isText(value.url) && value.url.startsWith("https://") ? { label: value.label, url: value.url } : undefined;
+}
 
 // How firm Spent is: the parts the server sent (the one without ids is
 // worked out by trip-page-model.js), and the payments with no amount yet.
@@ -96,10 +103,17 @@ function readFirmness(value) {
   };
 }
 
-// One "Needs a look" line; a reason the page has no words for is dropped.
+// One "Needs a look" line. A reason the page has no words for, or a line
+// missing what its reason needs, is read as `unknown` and shown as a
+// generic line: a doubt is never silently dropped.
 function readLookItem(item) {
-  if (!isObject(item) || !LOOK_REASONS.has(item.reason) || !isText(item.id) || !isText(item.date) || !isText(item.name)) return null;
-  if (item.reason === "maybe_copy" && (!isText(item.otherId) || !isText(item.otherName))) return null;
+  if (!isObject(item)) return null;
+  const whole = isText(item.id) && isText(item.date) && isText(item.name);
+  const known = LOOK_REASONS.has(item.reason) && whole && !(item.reason === "maybe_copy" && (!isText(item.otherId) || !isText(item.otherName)));
+  const link = readLink(item.sourceLink);
+  if (!known) {
+    return { reason: "unknown", id: isText(item.id) ? item.id : "", date: isText(item.date) ? item.date : "", name: isText(item.name) ? item.name : "", ...(link ? { sourceLink: link } : {}) };
+  }
   return {
     reason: item.reason,
     id: item.id,
@@ -107,7 +121,12 @@ function readLookItem(item) {
     name: item.name,
     ...(isText(item.otherId) ? { otherId: item.otherId, otherName: item.otherName } : {}),
     ...(isFiniteNumber(item.days) ? { days: item.days } : {}),
-    ...(isText(item.personName) ? { personName: item.personName } : {})
+    ...(isText(item.personName) ? { personName: item.personName } : {}),
+    ...(link ? { sourceLink: link } : {}),
+    ...(LOOK_WHY.has(item.why) ? { why: item.why } : {}),
+    ...(isFiniteNumber(item.count) ? { count: item.count } : {}),
+    ...(Array.isArray(item.entryIds) && ids(item.entryIds).length ? { entryIds: ids(item.entryIds) } : {}),
+    ...(isText(item.tapId) ? { tapId: item.tapId } : {})
   };
 }
 

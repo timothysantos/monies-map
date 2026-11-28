@@ -972,6 +972,16 @@ whoever you are looking at in the rest of the app:
   Splits, a payment still in Other, or two payments on the same day for the
   same amount at the same shop) and has one button that takes you where to
   fix it. A line goes away by itself once it is fixed.
+  If an assistant sent a receipt for the trip that could not be saved with
+  certainty, it is here too: "A receipt was sent, but two payments could be
+  it." has **See them** (just those payments, to pick the right one), a
+  receipt that may match one payment has **See it**, one that may be a
+  payment still waiting for its details has **Add the details**, one with no
+  cash wallet to go on has **Choose a cash wallet**, and one the assistant
+  marked unsure says to send it again once it is checked. If the receipt has
+  a link, **Open receipt in …** is under the line.
+- If the trip came with a link to where it is kept, a quiet **Open in …**
+  link sits under its dates (and in the Trips and events list).
 - **Where it went**: the same ring of categories as on Summary.
 - **Day by day**: one line for each day money was spent, with a bar. Tap a
   day to see what was bought that day, right there. Each purchase shows the
@@ -1429,8 +1439,9 @@ and what it already sent stays.
 **Where receipts come from.** If you keep your receipts somewhere else (an
 app or a web page), your assistant can send a link to each one. Add that
 place's address under **Where receipts come from** in the same section, and
-the entry, its Splits expense and its trip show a quiet **Open receipt in …**
-link. With no address there, no link is kept. Monies Map never opens the
+the entry and its Splits expense show a quiet **Open receipt in …** link,
+a trip shows **Open in …**, and a receipt waiting on the trip's **Needs a
+look** has **Open receipt in …** under its line. With no address there, no link is kept. Monies Map never opens the
 link itself.
 
 ### Paying while travelling

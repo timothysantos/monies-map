@@ -479,7 +479,9 @@ test("a kept link shows where each screen shows it: the entry, its Splits expens
   const tripPage = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage;
   assert.deepEqual(tripPage.tripEvent.sourceLink, tripLink);
   const look = tripPage.needsLook.find((item) => item.reason === "receipt_unsure");
-  assert.deepEqual(look, { reason: "receipt_unsure", id: look.id, date: dayBack(1), name: "Tide Kiosk", sourceLink: { label: "Receipt box", url: "https://receipts.example/p/kiosk" } });
+  const kiosk = (await rows(db, "SELECT id FROM transactions WHERE description = 'Tide Kiosk' ORDER BY id")).map((row) => row.id);
+  assert.deepEqual(look, { reason: "receipt_unsure", id: look.id, date: dayBack(1), name: "Tide Kiosk", sourceLink: { label: "Receipt box", url: "https://receipts.example/p/kiosk" }, why: "several", count: 2, entryIds: look.entryIds });
+  assert.deepEqual([...look.entryIds].sort(), kiosk);
 
   // Undo takes the purchase's links with it, and the unsure line leaves the trip.
   await undo(fetchWorker, key, { clientIds: ["dinner-1", "unsure-1"] });
@@ -487,4 +489,28 @@ test("a kept link shows where each screen shows it: the entry, its Splits expens
   const after = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage;
   assert.equal(after.needsLook?.some((item) => item.reason === "receipt_unsure") ?? false, false);
   assert.equal(after.tripEvent.sourceLink, undefined);
+});
+
+test("each reason a purchase is kept as needs a look reaches the trip page with why, how many and which entries", async (t) => {
+  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
+  const key = await makeKey(fetchWorker);
+  const trip = await api("/api/trip-events/save", { name: "Harbour weekend", startDate: dayBack(5), endDate: dayBack(0), currency: "SGD" });
+  const tripId = trip.payload.tripEvent.id;
+  await saveYenRate(db);
+  const tide = await api("/api/entries/create", { accountName: "UOB One", categoryName: "Other", date: dayBack(1), description: "Tide Kiosk", amountMinor: 1143, entryType: "expense", ownershipType: "direct" });
+  const reply = await send(fetchWorker, key, [
+    // The one entry that day is in SGD and the receipt in yen, close at the day's rate: not sure.
+    { clientId: "weak-1", day: dayBack(1), shop: "Tide Kiosk", total: "1280", currency: "JPY", trip: "Harbour weekend" },
+    { clientId: "unsure-total", day: dayBack(2), shop: "Pier Cafe", total: "12.00", currency: "SGD", unsure: ["total"], trip: "Harbour weekend" }
+  ]);
+  const outcomes = reply.payload.results.map((result) => [result.clientId, result.outcome]);
+  assert.deepEqual(outcomes, [["weak-1", "needs_a_look"], ["unsure-total", "needs_a_look"]], JSON.stringify(reply.payload));
+  const lines = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage.needsLook.filter((item) => item.reason === "receipt_unsure");
+  const byName = Object.fromEntries(lines.map((item) => [item.name, item]));
+  assert.deepEqual(byName["Tide Kiosk"], { reason: "receipt_unsure", id: byName["Tide Kiosk"].id, date: dayBack(1), name: "Tide Kiosk", why: "weak", count: 1, entryIds: [tide.payload.entryId] });
+  assert.deepEqual(byName["Pier Cafe"], { reason: "receipt_unsure", id: byName["Pier Cafe"].id, date: dayBack(2), name: "Pier Cafe", why: "unsure" });
+  // A line kept before the reason was recorded still lists, with no reason.
+  await db.prepare("UPDATE assistant_intake_purchases SET written_json = '{}' WHERE merchant = 'Pier Cafe'").run();
+  const old = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage.needsLook.find((item) => item.name === "Pier Cafe");
+  assert.deepEqual(old, { reason: "receipt_unsure", id: old.id, date: dayBack(2), name: "Pier Cafe" });
 });

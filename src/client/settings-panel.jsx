@@ -273,12 +273,12 @@ export function SettingsPanel({
 
   useEffect(() => {
     const targetSection = searchParams.get("settings_section");
-    if (targetSection !== "categoryRules" && targetSection !== "errorDiagnostics") {
+    if (targetSection !== "categoryRules" && targetSection !== "errorDiagnostics" && targetSection !== "paymentWays") {
       return;
     }
 
-    const sectionKey = targetSection === "errorDiagnostics" ? "errorDiagnostics" : "categoryRules";
-    const elementId = targetSection === "errorDiagnostics" ? "settings-error-diagnostics" : "settings-category-rules";
+    const sectionKey = targetSection === "errorDiagnostics" ? "errorDiagnostics" : targetSection === "paymentWays" ? "paymentWays" : "categoryRules";
+    const elementId = targetSection === "errorDiagnostics" ? "settings-error-diagnostics" : targetSection === "paymentWays" ? "settings-payment-ways" : "settings-category-rules";
     setSettingsSectionsOpen((current) => ({ ...current, [sectionKey]: true }));
     window.requestAnimationFrame(() => {
       document.getElementById(elementId)?.scrollIntoView({ block: "start", behavior: "smooth" });

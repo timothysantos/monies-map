@@ -16,7 +16,8 @@ import { TripEventGlyph } from "./trip-event-glyph";
 import { formatForeignMoney } from "./trip-event-review-sheet";
 import { readTripPageId } from "./trip-figure-search";
 import { createTripPageOwner } from "./trip-page-owner";
-import { firmnessParts, needsLookTarget } from "./trip-page-model";
+import { firmnessParts, needsLookLine } from "./trip-page-model";
+import { openReceiptIn, openTripIn } from "./copy/source-link-copy";
 import { spendingMixCopy } from "./copy/spending-mix-copy";
 import { EmptyState, ErrorPanel } from "./ui-states";
 import { useRouteWorkReport } from "./use-route-work-status";
@@ -109,6 +110,11 @@ function TripLead({ page, hidden, onOpenEntries }) {
         <div className="trip-page-title">
           <h2 id="trip-page-title">{trip.name}</h2>
           <p className="trip-page-meta">{meta}</p>
+          {trip.sourceLink ? (
+            <p className="trip-page-meta trip-page-source" data-source-link="">
+              <a href={trip.sourceLink.url} target="_blank" rel="noopener noreferrer">{openTripIn(trip.sourceLink.label)}</a>
+            </p>
+          ) : null}
         </div>
         <button type="button" className="subtle-action trip-page-open" onClick={onOpenEntries}>{copy.openInEntries}</button>
       </div>
@@ -162,7 +168,7 @@ const LOOK_TOP_COUNT = 3;
 // Needs a look: only real doubts (trip-page.ts tripNeedsLook), each with
 // why and one way to fix it; not shown at all when there are none. The
 // fold is Spending mix's "Show all N".
-function NeedsLook({ page, onOpen }) {
+function NeedsLook({ page, search, onOpen }) {
   const [showAll, setShowAll] = useState(false);
   const items = page.needsLook ?? [];
   const shown = showAll ? items : items.slice(0, LOOK_TOP_COUNT);
@@ -170,20 +176,28 @@ function NeedsLook({ page, onOpen }) {
     <section className="chart-card trip-page-look" aria-label={copy.needsLook}>
       <CardHead title={copy.needsLook} subtitle={copy.needsLookSub} />
       <ul className="trip-entry-list">
-        {shown.map((item) => {
-          // A payment that came with no shop (DOMAIN.md "Bare Tap").
-          const bare = item.reason === "no_amount" && !item.name;
-          const action = bare ? copy.lookBareAction : copy.lookAction[item.reason];
-          const name = bare ? copy.lookBareName : item.name;
+        {shown.map((item, index) => {
+          // The line's words and its one action (trip-page-model.js): a
+          // payment with no shop is a Bare Tap; a reason with no words is
+          // a generic line; an action is absent when the app cannot fix it.
+          const { name, why, action, target } = needsLookLine(item, { tripId: page.tripEvent.id, search, groupName: page.tripEvent.splitGroupName });
+          const day = item.date ? `${dayLabel(item.date)} · ` : "";
           return (
-            <li key={`${item.reason}-${item.id}`} className="trip-entry trip-look" data-trip-look={item.reason}>
+            <li key={`${item.reason}-${item.id || index}`} className="trip-entry trip-look" data-trip-look={item.reason}>
               <span className="trip-entry-text">
-                <span className="trip-entry-name">{name}</span>
-                <span className="trip-entry-meta trip-look-why">{`${dayLabel(item.date)} · ${copy.lookWhy[item.reason](item, page.tripEvent.splitGroupName)}`}</span>
+                {name ? <span className="trip-entry-name">{name}</span> : null}
+                <span className="trip-entry-meta trip-look-why">{`${day}${why}`}</span>
+                {item.sourceLink ? (
+                  <span className="trip-entry-meta trip-look-source" data-source-link="">
+                    <a href={item.sourceLink.url} target="_blank" rel="noopener noreferrer">{openReceiptIn(item.sourceLink.label)}</a>
+                  </span>
+                ) : null}
               </span>
-              <button type="button" className="subtle-action trip-look-action" aria-label={copy.lookActionLabel(action, name)} onClick={() => onOpen(item)}>
-                {action}
-              </button>
+              {action && target ? (
+                <button type="button" className="subtle-action trip-look-action" aria-label={copy.lookActionLabel(action, name || copy.needsLook)} onClick={() => onOpen(target)}>
+                  {action}
+                </button>
+              ) : null}
             </li>
           );
         })}
@@ -366,7 +380,7 @@ export function TripPanel({ fetchRequiredQuery, categories = [], onCategoryAppea
     if (group) params.set("split_group", group);
     navigate({ pathname: "/splits", search: `?${params.toString()}`, hash: "#splits-activity" });
   };
-  const openLook = (item) => navigate(needsLookTarget(item, { tripId, search: location.search }));
+  const openLook = (target) => navigate(target);
   const toggleDay = (day) => {
     setOpen((current) => {
       const next = new Set(current);
@@ -410,7 +424,7 @@ export function TripPanel({ fetchRequiredQuery, categories = [], onCategoryAppea
         </div>
         {page.needsLook?.length ? (
           <div className="summary-card-slot" data-trip-card="look" style={{ "--s12": 12, "--s2": 2 }}>
-            <NeedsLook page={page} onOpen={openLook} />
+            <NeedsLook page={page} search={location.search} onOpen={openLook} />
           </div>
         ) : null}
         {page.entryCount ? (

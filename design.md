@@ -4866,5 +4866,9 @@ DOMAIN.md "Assistant Intake", "Assistant Key", "Source Link".
 - A source link is one quiet line, `source-link-note.jsx` ("Open receipt in
   {label}", new tab, `rel="noopener noreferrer"`), under the entry editor,
   the Splits expense card and a trip row in Trips & events; a long label
-  wraps. The trip page gets `tripEvent.sourceLink` and `receipt_unsure`
-  Needs a look lines in its DTO; its own client renders them.
+  wraps. The trip page shows `tripEvent.sourceLink` as a quiet "Open in
+  {label}" under its dates (the Trips & events list says the same, not
+  "receipt"), and `receipt_unsure` Needs a look lines through
+  `needsLookLine` (trip-page-model.js): one plain line per reason, one
+  action where it is fixed, "Open receipt in {label}" under it, and a
+  generic "This needs a look." for a reason it has no words for.

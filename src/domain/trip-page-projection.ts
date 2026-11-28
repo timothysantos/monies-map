@@ -417,7 +417,7 @@ function readNeedsLook(trip: TripRow, rows: LookRow[], taps: TapRow[], today: st
     now
   });
   // Purchases an assistant sent that were not saved: they need the person.
-  const intakeItems: TripLookItem[] = intake.map((row) => ({ reason: "receipt_unsure", id: row.id, date: row.date, name: row.name, ...(row.sourceLink ? { sourceLink: row.sourceLink } : {}) }));
+  const intakeItems: TripLookItem[] = intake.map((row) => ({ reason: "receipt_unsure", id: row.id, date: row.date, name: row.name, ...(row.sourceLink ? { sourceLink: row.sourceLink } : {}), ...(row.why ? { why: row.why } : {}), ...(row.count ? { count: row.count } : {}), ...(row.entryIds?.length ? { entryIds: row.entryIds } : {}), ...(row.tapId ? { tapId: row.tapId } : {}) }));
   const all = [...items.filter((item) => item.reason === "no_amount"), ...intakeItems, ...items.filter((item) => item.reason !== "no_amount")].slice(0, NEEDS_LOOK_MAX_ITEMS);
   return all.length ? { needsLook: all } : {};
 }
