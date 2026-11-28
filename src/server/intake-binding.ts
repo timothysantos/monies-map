@@ -6,6 +6,7 @@
 import { ensureAssistantIntakeTables, type AssistantKeyRecord } from "../domain/app-repository-assistant-intake";
 import { DEFAULT_HOUSEHOLD_ID } from "../domain/app-repository-constants";
 import { ASSISTANT_INTAKE_CONTRACT } from "../domain/assistant-intake-config";
+import { classifyRefusal, unavailableAnswer } from "./assistant-intake-answer";
 import { consumeRequestLimit, handleAuthenticatedIntake, type AssistantIntakeEnv } from "./assistant-intake-route";
 
 export type IntakeOperation = keyof typeof ASSISTANT_INTAKE_CONTRACT.operations;
@@ -45,11 +46,21 @@ export async function bindingCaller(db: D1Database, email: string): Promise<Assi
 export async function callIntake(env: AssistantIntakeEnv, operation: string, email: string, body: unknown): Promise<IntakeReply> {
   const path = (ASSISTANT_INTAKE_CONTRACT.operations as Record<string, string>)[operation];
   const reply = async (response: Response) => ({ status: response.status, body: await response.json() as Record<string, unknown> });
-  if (!path) return { status: 400, body: { ok: false, code: "operation", error: INTAKE_BINDING_MESSAGES.badOperation, contract: ASSISTANT_INTAKE_CONTRACT } };
-  if (typeof email !== "string" || !EMAIL.test(email.trim())) return { status: 401, body: { ok: false, error: INTAKE_BINDING_MESSAGES.noEmail, contract: ASSISTANT_INTAKE_CONTRACT } };
-  await ensureAssistantIntakeTables(env.DB);
-  const caller = await bindingCaller(env.DB, email.trim());
-  if (!caller) return { status: 403, body: { ok: false, error: INTAKE_BINDING_MESSAGES.unknownEmail, contract: ASSISTANT_INTAKE_CONTRACT } };
+  const refuse = (status: number, body: Record<string, unknown>) => ({ status, body: { ...classifyRefusal(status, body), contract: ASSISTANT_INTAKE_CONTRACT } });
+  if (!path) return refuse(400, { ok: false, code: "operation", field: "operation", error: INTAKE_BINDING_MESSAGES.badOperation });
+  if (typeof email !== "string" || !EMAIL.test(email.trim())) return refuse(401, { ok: false, code: "email", field: "email", error: INTAKE_BINDING_MESSAGES.noEmail });
+  try {
+    await ensureAssistantIntakeTables(env.DB);
+    const caller = await bindingCaller(env.DB, email.trim());
+    if (!caller) return refuse(403, { ok: false, code: "email", field: "email", error: INTAKE_BINDING_MESSAGES.unknownEmail });
+    return await callAs(env, operation, path, caller, body, reply);
+  } catch (error) {
+    console.error("Assistant intake binding failed", error instanceof Error ? error.name : "unknown");
+    return reply(unavailableAnswer());
+  }
+}
+
+async function callAs(env: AssistantIntakeEnv, operation: string, path: string, caller: AssistantKeyRecord, body: unknown, reply: (response: Response) => Promise<IntakeReply>) {
   // A fresh nonce per call: replay is not a risk inside a binding, but the
   // per-minute limit is the HTTP route's, counted the same way.
   const limited = await consumeRequestLimit(env, caller, crypto.randomUUID().replace(/-/g, ""), operation === "preview");

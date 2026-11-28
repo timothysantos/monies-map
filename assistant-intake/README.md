@@ -31,7 +31,10 @@ three (such a total is refused).
 
 ## What to read off a receipt (the purchase)
 
-- **day**: the date printed, `YYYY-MM-DD`.
+- **day**: the date printed, `YYYY-MM-DD`. It may be today where the
+  purchase was made: with `timeZone` or `utcOffset` stated, a day after
+  today there (two hours of leeway) is refused; with neither, Singapore's
+  today and tomorrow are allowed.
 - **time** (optional): the time printed, `HH:MM`, 24-hour, with **timeZone**
   (`"Asia/Tokyo"`) or **utcOffset** (`"+09:00"`) for where the shop is. A
   time with neither is dropped.
@@ -301,7 +304,62 @@ person to paste it to you, never print it, never put it in a command.
   so fix it and send again with the same id.
 
 Notes under a line say what was assumed (card not certain, Other, items did
-not add up, link not kept).
+not add up, link not kept). Who paid, and how Monies Map knows, is its own
+field: `payer` `{ person, from }` with `from` `said` (in the purchase),
+`card` (the card's one owner: a card with one owner is that owner's money,
+whoever held it), `sender` (your own person) or `apple_pay` (the phone the
+payment was tapped on).
+
+## Refusals and retry
+
+Every refusal, of a whole request or of one purchase, says whether sending
+the same thing again can work (contract 5):
+
+- `"retry": "later"`, with `retryAfterSeconds` when it is known: send the
+  same request (the same `clientId`s) again after that long.
+- `"retry": "never"`, with `field`: it can only work once that field (or
+  header) is changed. Sending it again unchanged gets the same answer.
+
+| Refusal | Status | `code` | retry | `field` / after |
+|---|---|---|---|---|
+| No key, or a key not known or stopped | 401 | `key` | never | `Authorization` |
+| Nonce missing or malformed | 400 | `nonce` | never | `X-Monies-Nonce` |
+| Request too old or clock wrong | 401 | `timestamp` | never | `X-Monies-Timestamp` (send a new request with the time now) |
+| Nonce used before | 409 | `replayed` | never | `X-Monies-Nonce` |
+| Not JSON, or a photo or file | 415 | `content_type`, `photo` | never | `Content-Type`, `body` |
+| Body too large | 413 | `too_large` | never | `body` |
+| No purchases, more than 20, an id twice | 400, 413 | `no_purchases`, `too_many`, `duplicate_client_id` | never | `purchases` |
+| A field this server does not know | 400 | `unknown_field` | never | that field |
+| `preview` on the saving address | 400 | `preview_flag` | never | `preview` |
+| `createTrip` not readable | 400 | `create_trip` | never | `createTrip` |
+| Status or Undo ids not readable, or none of this person's | 400, 404 | `clientIds`, `not_found` | never | `clientIds` |
+| 10 requests a minute (6 previews) | 429 | `per_minute` | later | 60 seconds |
+| 150 purchases a day | 429 | `daily` | later | until the oldest of the day's leaves the count |
+| 10 trips started a day | 429 | `daily` | later | the same |
+| Monies Map or its database failed | 503 | `unavailable` | later | 30 seconds; nothing was half-saved |
+| Through the binding: an email not known | 401, 403 | `email` | never | `email` |
+| Trip operations: no such linked trip, deleted, id used by another app | 404, 410, 409 | `not_linked`, `trip_gone`, `id_taken` | never | `senderTripId` |
+| Trip operations: a trip of that name, or one on those days | 409 | `name_taken`, `overlaps` | never | `name`, `startDay` (use `linkTripId` or `allowSecond`) |
+| Trip operations: bookings or addEntries with a key | 403 | `binding_only` | never | `operation` |
+| Trip operations: anything else not readable | 400 | the field's name | never | that field |
+
+One purchase refused (`"outcome": "refused"`) carries the same:
+
+| Why | retry | `field` / after |
+|---|---|---|
+| Any field not readable or not allowed (a card number, the day, the total, a share, a link, an unknown field…) | never | that field |
+| A day after today where it was made, or over 400 days back | never | `day` |
+| A person not in the household | never | `paidBy` |
+| An id another app already used, or an undone purchase sent again | never | `clientId` |
+| A share that does not add up | never | `split` |
+| No exchange rate for its currency just now | later | 600 seconds |
+| Monies Map failed while saving it | later | 30 seconds |
+
+Not refusals: **NEEDS A LOOK** is kept for the person to sort in Monies Map
+(a corrected purchase sent again under the same id is read in full), and
+**NOTHING TO RECORD** is final. Notes under a purchase (`flags`) are facts
+about what was saved; a purchase that saved nothing carries none about a
+category, a card or a trip.
 
 ## Sending again
 

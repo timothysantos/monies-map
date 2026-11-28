@@ -280,12 +280,12 @@ export async function touchAssistantKey(db: D1Database, keyId: string) {
 }
 
 /** Purchases this key sent in the last day (the daily cap), the table's own count. */
-export async function countIntakeToday(db: D1Database, keyId: string) {
+export async function countIntakeToday(db: D1Database, keyId: string): Promise<{ count: number; oldest: string | null }> {
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM assistant_intake_purchases WHERE key_id = ? AND received_at >= datetime('now', '-1 day')")
+    .prepare("SELECT COUNT(*) AS n, MIN(received_at) AS oldest FROM assistant_intake_purchases WHERE key_id = ? AND received_at >= datetime('now', '-1 day')")
     .bind(keyId)
-    .first<{ n: number }>();
-  return Number(row?.n ?? 0);
+    .first<{ n: number; oldest: string | null }>();
+  return { count: Number(row?.n ?? 0), oldest: row?.oldest ?? null };
 }
 
 // ---- Apps that may link back (the allowed origins) ----------------------------------
@@ -1326,11 +1326,11 @@ export function buildIntakeTripLinkInsert(db: D1Database, input: { senderTripId:
 /** Trips this sender started in the last day (the daily cap on `start`). */
 export async function countIntakeTripStartsToday(db: D1Database, keyId: string) {
   const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM audit_events WHERE household_id = ? AND entity_type = ? AND action = 'assistant_intake_trip_linked' AND created_at >= datetime('now', '-1 day') AND json_extract(detail, '$.keyId') = ?")
+    .prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM audit_events WHERE household_id = ? AND entity_type = ? AND action = 'assistant_intake_trip_linked' AND created_at >= datetime('now', '-1 day') AND json_extract(detail, '$.keyId') = ?")
     .bind(DEFAULT_HOUSEHOLD_ID, AUDIT_ENTITY, keyId)
-    .first<{ n: number }>()
+    .first<{ n: number; oldest: string | null }>()
     .catch(() => null);
-  return Number(row?.n ?? 0);
+  return { count: Number(row?.n ?? 0), oldest: row?.oldest ?? null };
 }
 
 /** The days a sender wrote, kept with the pairing in the trip save's batch. */

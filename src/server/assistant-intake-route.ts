@@ -89,6 +89,7 @@ import {
   readIntakeRequest,
   readSourceOrigins,
   INTAKE_TRIP_MESSAGES,
+  latestPurchaseDay,
   type IntakeCreateTrip,
   type IntakePerson,
   type IntakePurchase,
@@ -151,7 +152,10 @@ export const INTAKE_AUTH_MESSAGES = {
   failed: "Monies Map could not save these just now. Nothing was half-saved; send them again."
 };
 
-import { answer, unknownField } from "./assistant-intake-answer";
+import { answer, RETRY_AFTER_OUTAGE_SECONDS, secondsUntilDayFrees, unavailableAnswer, unknownField } from "./assistant-intake-answer";
+
+// No exchange rate just now: rates are fetched again within minutes.
+const NO_RATE_RETRY_SECONDS = 600;
 import { handleIntakeTrips } from "./assistant-intake-trips";
 
 function readKey(request: Request) {
@@ -164,16 +168,16 @@ function readKey(request: Request) {
 // right to be read at all. The nonce table is the Shortcut's own.
 async function authenticate(request: Request, env: AssistantIntakeEnv, now: number, preview = false): Promise<{ ok: true; key: AssistantKeyRecord } | { ok: false; response: Response }> {
   const keyText = readKey(request);
-  if (!keyText) return { ok: false, response: answer(401, { ok: false, error: INTAKE_AUTH_MESSAGES.noKey }) };
+  if (!keyText) return { ok: false, response: answer(401, { ok: false, code: "key", field: "Authorization", error: INTAKE_AUTH_MESSAGES.noKey }) };
   const key = await findAssistantKey(env.DB, keyText);
-  if (!key) return { ok: false, response: answer(401, { ok: false, error: INTAKE_AUTH_MESSAGES.wrongKey }) };
+  if (!key) return { ok: false, response: answer(401, { ok: false, code: "key", field: "Authorization", error: INTAKE_AUTH_MESSAGES.wrongKey }) };
   const nonce = request.headers.get("X-Monies-Nonce")?.trim() ?? "";
   const stamp = Number(request.headers.get("X-Monies-Timestamp")?.trim());
   if (!/^[A-Za-z0-9_-]{16,100}$/.test(nonce) || !Number.isFinite(stamp)) {
-    return { ok: false, response: answer(400, { ok: false, error: INTAKE_AUTH_MESSAGES.noNonce }) };
+    return { ok: false, response: answer(400, { ok: false, code: "nonce", field: "X-Monies-Nonce", error: INTAKE_AUTH_MESSAGES.noNonce }) };
   }
   if (Math.abs(now - stamp) > ASSISTANT_INTAKE_REQUEST_MAX_AGE_MS) {
-    return { ok: false, response: answer(401, { ok: false, error: INTAKE_AUTH_MESSAGES.expired }) };
+    return { ok: false, response: answer(401, { ok: false, code: "timestamp", field: "X-Monies-Timestamp", error: INTAKE_AUTH_MESSAGES.expired }) };
   }
   const limited = await consumeRequestLimit(env, key, nonce, preview);
   return limited ? { ok: false, response: limited } : { ok: true, key };
@@ -193,7 +197,7 @@ export async function consumeRequestLimit(env: AssistantIntakeEnv, key: Assistan
     .bind(scope)
     .first<{ n: number }>();
   if (Number(recent?.n ?? 0) >= perMinute) {
-    return answer(429, { ok: false, error: preview ? INTAKE_AUTH_MESSAGES.tooFastPreview : INTAKE_AUTH_MESSAGES.tooFast });
+    return answer(429, { ok: false, code: "per_minute", error: preview ? INTAKE_AUTH_MESSAGES.tooFastPreview : INTAKE_AUTH_MESSAGES.tooFast, retry: "later", retryAfterSeconds: 60 });
   }
   try {
     await env.DB.batch([
@@ -201,7 +205,7 @@ export async function consumeRequestLimit(env: AssistantIntakeEnv, key: Assistan
       env.DB.prepare("INSERT INTO shortcut_request_nonces (nonce, scope) VALUES (?, ?)").bind(`intake:${nonce}`, scope)
     ]);
   } catch {
-    return answer(409, { ok: false, error: INTAKE_AUTH_MESSAGES.replayed });
+    return answer(409, { ok: false, code: "replayed", field: "X-Monies-Nonce", error: INTAKE_AUTH_MESSAGES.replayed });
   }
   return null;
 }
@@ -209,7 +213,7 @@ export async function consumeRequestLimit(env: AssistantIntakeEnv, key: Assistan
 async function readBody(request: Request): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
   const type = request.headers.get("content-type") ?? "";
   if (!/^application\/json\b/i.test(type)) {
-    return { ok: false, response: answer(415, { ok: false, error: INTAKE_AUTH_MESSAGES.notJsonType }) };
+    return { ok: false, response: answer(415, { ok: false, code: "content_type", field: "Content-Type", error: INTAKE_AUTH_MESSAGES.notJsonType }) };
   }
   try {
     const bytes = await readBodyBytes(request, ASSISTANT_INTAKE_MAX_BODY_BYTES);
@@ -220,7 +224,7 @@ async function readBody(request: Request): Promise<{ ok: true; body: unknown } |
     }
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {
-      return { ok: false, response: answer(413, { ok: false, error: INTAKE_AUTH_MESSAGES.tooLarge }) };
+      return { ok: false, response: answer(413, { ok: false, code: "too_large", field: "body", error: INTAKE_AUTH_MESSAGES.tooLarge }) };
     }
     throw error;
   }
@@ -298,6 +302,12 @@ export type IntakeResult = {
   candidates?: Array<{ kind: "entry" | "tap"; id: string; description: string; date: string; amount: string | null; link: string }>;
   replayed?: boolean;
   field?: string;
+  // Who paid and how Monies Map knows: said in the purchase, the card's one
+  // owner, the sender's own person, or the Apple Pay phone it was tapped on.
+  payer?: { person: string; from: "said" | "card" | "sender" | "apple_pay" };
+  // On a refusal: whether the same purchase can work later.
+  retry?: "never" | "later";
+  retryAfterSeconds?: number;
   // A resend: what was not changed because Monies Map has it otherwise now.
   kept?: Array<{ field: string; reason: string }>;
   // The amount in the wallet's (or Splits group's) currency, and each
@@ -367,9 +377,28 @@ function pageLink(ctx: Context, pathname: string, month?: string) {
   return url.toString();
 }
 
+// A purchase not saved. `retry` says whether the same purchase can work
+// later (`later`: no exchange rate just now, Monies Map briefly failing) or
+// only once it is changed (`never`, with the field to change when there is
+// one). docs/audits/assistant-intake.md "Refusals and retry".
 function refused(clientId: string, message: string, field?: string): IntakeResult {
-  return { clientId, outcome: "refused", message, ...(field ? { field } : {}) };
+  return { clientId, outcome: "refused", message, ...(field ? { field } : {}), retry: "never" };
 }
+
+// Notes that talk about what was saved (its category, its card, its trip,
+// its items) are left off a purchase that saved nothing, so its answer never
+// contradicts itself.
+const SAVED_ONLY_FLAGS = new Set(["category_other", "wallet_not_certain", "items_dont_add_up", "trip_not_found", "trip_not_linked", "trip_unclear", "charged_other_currency", "already_on_splits"]);
+export function coherentFlags(outcome: IntakeResult["outcome"], flags: Flag[]) {
+  const savedNothing = outcome === "needs_a_look" || outcome === "nothing_to_record" || outcome === "refused";
+  return savedNothing ? flags.filter((flag) => !SAVED_ONLY_FLAGS.has(flag.code)) : flags;
+}
+
+function refusedForNow(clientId: string, message: string, retryAfterSeconds: number): IntakeResult {
+  return { clientId, outcome: "refused", message, retry: "later", retryAfterSeconds };
+}
+
+
 
 // The wallet a purchase was paid from, for the person who paid, and whether
 // it is sure: the one active card with that last 4 digits, a card or wallet
@@ -563,13 +592,13 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       return { ...first, replayed: true, message: `${INTAKE_RESULT_MESSAGES.replayed} ${first.message}` };
     }
     if (previous.undone_at) {
-      return { clientId: purchase.clientId, outcome: "refused", message: INTAKE_RESULT_MESSAGES.resendUndone };
+      return refused(purchase.clientId, INTAKE_RESULT_MESSAGES.resendUndone, "clientId");
     }
     if (previous.outcome === "split_only") {
       return { ...first, replayed: true, message: INTAKE_RESULT_MESSAGES.resendSplitOnly, kept: [{ field: "split", reason: "kept: a Splits expense on its own is not changed by a resend" }] };
     }
   }
-  if (!facts.people) return refused(purchase.clientId, "Monies Map needs two people in the household for this.");
+  if (!facts.people) return refused(purchase.clientId, "Monies Map needs two people in the household for this.", "paidBy");
   const people = facts.people;
   const flags: Flag[] = [];
   const peopleNames = new Map(facts.allPeople.map((person) => [person.id, person.name]));
@@ -579,15 +608,23 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   if (purchase.time && !purchase.zone) flags.push({ code: "time_without_zone", message: INTAKE_FLAG_MESSAGES.timeWithoutZone });
   const date = instant ? isoDateInAppTimeZone(instant) : purchase.day;
   const appTime = instant ? entryTimeInAppTimeZone(instant) : null;
-  const ahead = daysBetween(facts.today, date);
-  if (ahead > ASSISTANT_INTAKE_LIMITS.daysAhead || ahead < -ASSISTANT_INTAKE_LIMITS.daysBack) {
-    return refused(purchase.clientId, `The day ${purchase.day} is not a day this purchase could have been made (at most ${ASSISTANT_INTAKE_LIMITS.daysBack} days back).`, "day");
+  // Not after today where it was made (its stated zone), never the
+  // Worker's UTC date; at most a year and a bit back.
+  const latest = latestPurchaseDay(purchase.zone, ctx.now, facts.today);
+  if (purchase.day > latest) {
+    return refused(purchase.clientId, INTAKE_RESULT_MESSAGES.dayAhead(purchase.day, latest), "day");
+  }
+  if (daysBetween(facts.today, date) < -ASSISTANT_INTAKE_LIMITS.daysBack) {
+    return refused(purchase.clientId, INTAKE_RESULT_MESSAGES.dayTooOld(purchase.day, ASSISTANT_INTAKE_LIMITS.daysBack), "day");
   }
 
   // Who paid: the one named, else the wallet's one owner, else the key's person.
   const named = matchIntakePerson(purchase.paidBy, facts.allPeople, key.personId);
   if (named === "none") return refused(purchase.clientId, `${purchase.paidBy} is not in the household. Say who paid by first name, or "unknown".`, "paidBy");
   let payerId = named?.id ?? key.personId;
+  // Who paid, and how Monies Map knows (a separate fact in the reply).
+  let payerFrom: "said" | "card" | "sender" = named ? "said" : "sender";
+  let payerCard: string | null = null;
   let wallet = resolveWallet(facts, purchase, payerId);
   if (wallet.ok && wallet.certain && wallet.account.ownerPersonId && !wallet.account.isJoint && wallet.account.ownerPersonId !== payerId) {
     // The Split Payer rule: a card with one owner is that owner's money, so
@@ -596,9 +633,11 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
     const card = wallet.account;
     if (named) {
       const owner = facts.allPeople.find((person) => person.id === card.ownerPersonId)?.name ?? "the other person";
-      flags.push({ code: "payer_from_card", message: INTAKE_FLAG_MESSAGES.payerFromCard(card.name, owner, named.name) });
+      flags.push({ code: "payer_from_card", message: INTAKE_FLAG_MESSAGES.payerFromCard(card.name, owner) });
     }
     payerId = card.ownerPersonId!;
+    payerFrom = "card";
+    payerCard = card.name;
   }
   if (!named && wallet.ok && !wallet.certain) wallet = resolveWallet(facts, purchase, payerId);
   const payer = facts.allPeople.find((person) => person.id === payerId)!;
@@ -629,7 +668,13 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
     // A purchase that saved nothing before is processed again in full.
     ...(previous && (previous.outcome === "needs_look" || previous.outcome === "nothing_to_record") ? { replacesRecordId: previous.id } : {})
   };
-  const withFlags = (result: IntakeResult): IntakeResult => (flags.length ? { ...result, flags } : result);
+  // One coherent answer: a purchase that saved nothing carries no note that
+  // talks as if it was saved (its category, its card, its trip).
+  const withFlags = (result: IntakeResult): IntakeResult => {
+    const kept = coherentFlags(result.outcome, flags);
+    return kept.length ? { ...result, flags: kept } : result;
+  };
+  const payerFact = (personId: string, from: "said" | "card" | "sender" | "apple_pay" = payerFrom) => ({ person: peopleNames.get(personId) ?? "", from });
 
   // Sent again after it changed at the source: field by field, never over
   // what was changed in Monies Map since.
@@ -640,7 +685,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       const message = error instanceof Error ? error.message : "";
       if (/^(Split|This group|Who paid|This entry)/.test(message)) return refused(purchase.clientId, `Not saved: ${message}`);
       console.error("Assistant intake resend failed", error instanceof Error ? error.name : "unknown");
-      return refused(purchase.clientId, INTAKE_AUTH_MESSAGES.failed);
+      return refusedForNow(purchase.clientId, INTAKE_AUTH_MESSAGES.failed, RETRY_AFTER_OUTAGE_SECONDS);
     }
   }
 
@@ -749,7 +794,8 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
           entryId,
           link: entryLink(ctx, entryId, entryDate),
           amount: { amount: decimalAmount(amount.amountMinor), currency },
-          shares: sharesList(people, map, currency)
+          shares: sharesList(people, map, currency),
+          payer: payerFact(entryPayerId, tap?.personId ? "apple_pay" : payerFrom)
         });
         made = result;
         const undo: IntakeUndo = { entryId, ...(tap ? { tapId: tap.id } : {}), links: [] };
@@ -789,7 +835,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       }
       if (made) return made;
       const record = (await loadIntakeRecords(ctx.env.DB, key.personId, [purchase.clientId])).get(purchase.clientId);
-      return record ? JSON.parse(record.result_json) as IntakeResult : refused(purchase.clientId, INTAKE_AUTH_MESSAGES.failed);
+      return record ? JSON.parse(record.result_json) as IntakeResult : refusedForNow(purchase.clientId, INTAKE_AUTH_MESSAGES.failed, RETRY_AFTER_OUTAGE_SECONDS);
     }
 
     // Paid by the other person, nothing in the ledger yet.
@@ -800,7 +846,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
     if (shares.kind === "refused") return refused(purchase.clientId, shares.message, shares.field);
     const payerShare = shares.kind === "shares" ? (payerId === people[0].id ? shares.firstMinor : shares.secondMinor) : amount.amountMinor;
     if (payerShare === amount.amountMinor) {
-      const result = withFlags({ clientId: purchase.clientId, outcome: "nothing_to_record", message: INTAKE_RESULT_MESSAGES.nothingToRecord(payer.name, purchase.shop) });
+      const result = withFlags({ clientId: purchase.clientId, outcome: "nothing_to_record", message: INTAKE_RESULT_MESSAGES.nothingToRecord(payer.name, purchase.shop, payerCard, /^cash$/i.test(purchase.paidWith.trim())), payer: payerFact(payerId) });
       await recordIntakeOutcome(ctx.env.DB, { ...recordBase, outcome: "nothing_to_record", result, undo: {} });
       return result;
     }
@@ -824,7 +870,8 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       const result = withFlags({
         clientId: purchase.clientId,
         outcome: "added_to_splits",
-        message: INTAKE_RESULT_MESSAGES.splitOnly(payer.name, purchase.shop, moneyText(amount.amountMinor, splitCurrency), other.name, moneyText(amount.amountMinor - payerShare, splitCurrency), cash),
+        message: INTAKE_RESULT_MESSAGES.splitOnly(payer.name, purchase.shop, moneyText(amount.amountMinor, splitCurrency), other.name, moneyText(amount.amountMinor - payerShare, splitCurrency), cash, payerCard),
+        payer: payerFact(payerId),
         splitExpenseId,
         link: pageLink(ctx, "/splits", date.slice(0, 7)),
         amount: { amount: decimalAmount(amount.amountMinor), currency: splitCurrency },
@@ -844,7 +891,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
     return saved!;
   } catch (error) {
     if (error instanceof FxRateUnavailableError) {
-      return refused(purchase.clientId, INTAKE_RESULT_MESSAGES.noRate(purchase.currency, (walletAccount?.currency ?? HOME_CURRENCY).toUpperCase()));
+      return refusedForNow(purchase.clientId, INTAKE_RESULT_MESSAGES.noRate(purchase.currency, (walletAccount?.currency ?? HOME_CURRENCY).toUpperCase()), NO_RATE_RETRY_SECONDS);
     }
     // Lost a race with the same client id: the first answer stands.
     const record = (await loadIntakeRecords(ctx.env.DB, key.personId, [purchase.clientId]).catch(() => new Map<string, IntakeRecordRow>())).get(purchase.clientId);
@@ -852,7 +899,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
     const message = error instanceof Error ? error.message : "";
     if (/^(Unknown|Split|This group|Who paid|This entry)/.test(message)) return refused(purchase.clientId, `Not saved: ${message}`);
     console.error("Assistant intake purchase failed", error instanceof Error ? error.name : "unknown");
-    return refused(purchase.clientId, INTAKE_AUTH_MESSAGES.failed);
+    return refusedForNow(purchase.clientId, INTAKE_AUTH_MESSAGES.failed, RETRY_AFTER_OUTAGE_SECONDS);
   }
 }
 
@@ -972,7 +1019,7 @@ async function updateMatchedEntry(ctx: Context, input: {
     `)
     .bind(DEFAULT_HOUSEHOLD_ID, fact.id)
     .first<{ id: string; note: string | null; category_id: string | null; owner_person_id: string | null; amount_minor: number; currency: string; transaction_date: string; description: string; account_owner_person_id: string | null; is_joint: number; account_kind: "bank" | "credit_card" | "loan" | "cash" | "investment"; on_trip: number; on_splits: number }>();
-  if (!row) return refused(purchase.clientId, INTAKE_AUTH_MESSAGES.failed);
+  if (!row) return refusedForNow(purchase.clientId, INTAKE_AUTH_MESSAGES.failed, RETRY_AFTER_OUTAGE_SECONDS);
   const amountMinor = Math.abs(Number(row.amount_minor));
   const shares = input.sharesFor(amountMinor);
   if (shares.kind === "refused") return refused(purchase.clientId, shares.message, shares.field);
@@ -1040,10 +1087,15 @@ export async function handleAssistantIntake(request: Request, env: AssistantInta
   const now = new Date();
   const url = new URL(request.url);
   const preview = url.pathname === ASSISTANT_INTAKE_PREVIEW_PATH;
-  await ensureAssistantIntakeTables(env.DB);
-  const auth = await authenticate(request, env, now.getTime(), preview);
-  if (!auth.ok) return auth.response;
-  return handleAuthenticatedIntake(request, env, auth.key);
+  try {
+    await ensureAssistantIntakeTables(env.DB);
+    const auth = await authenticate(request, env, now.getTime(), preview);
+    if (!auth.ok) return auth.response;
+    return await handleAuthenticatedIntake(request, env, auth.key);
+  } catch (error) {
+    console.error("Assistant intake failed", error instanceof Error ? error.name : "unknown");
+    return unavailableAnswer();
+  }
 }
 
 /**
@@ -1080,18 +1132,20 @@ export async function handleAuthenticatedIntake(request: Request, env: Assistant
   // "preview": true on the saving address is refused rather than saved: a
   // sender that meant a preview must never write by mistake.
   if (!preview && bodyObject.preview !== undefined) {
-    return answer(400, { ok: false, code: "preview_flag", error: INTAKE_AUTH_MESSAGES.previewFlag });
+    return answer(400, { ok: false, code: "preview_flag", field: "preview", error: INTAKE_AUTH_MESSAGES.previewFlag });
   }
   const createTrip = readCreateTrip(bodyObject.createTrip);
-  if (typeof createTrip === "string") return answer(400, { ok: false, code: "create_trip", error: createTrip });
+  if (typeof createTrip === "string") return answer(400, { ok: false, code: "create_trip", field: "createTrip", error: createTrip });
   const { preview: _preview, createTrip: _createTrip, ...purchasesBody } = bodyObject;
   const read = await readIntakeRequest(purchasesBody);
-  if (!read.ok) return answer(read.status, { ok: false, code: read.code, error: read.error });
+  if (!read.ok) return answer(read.status, { ok: false, code: read.code, field: read.code === "not_json" || read.code === "photo" ? "body" : "purchases", error: read.error });
   const clientIds = read.purchases.map((item) => (item.ok ? item.purchase.clientId : "")).filter(Boolean);
-  const [previous, sentToday] = await Promise.all([loadIntakeRecords(env.DB, key.personId, clientIds), preview ? Promise.resolve(0) : countIntakeToday(env.DB, key.id)]);
+  const [previous, today] = await Promise.all([loadIntakeRecords(env.DB, key.personId, clientIds), preview ? Promise.resolve({ count: 0, oldest: null }) : countIntakeToday(env.DB, key.id)]);
+  const sentToday = today.count;
+  const oldestToday = today.oldest;
   const fresh = read.purchases.filter((item) => item.ok && !previous.has(item.purchase.clientId)).length;
   if (!preview && sentToday + fresh > ASSISTANT_INTAKE_PURCHASES_PER_DAY) {
-    return answer(429, { ok: false, error: INTAKE_AUTH_MESSAGES.daily(sentToday) });
+    return answer(429, { ok: false, code: "daily", error: INTAKE_AUTH_MESSAGES.daily(sentToday), retry: "later", retryAfterSeconds: secondsUntilDayFrees(oldestToday, now) });
   }
   if (!preview) await touchAssistantKey(env.DB, key.id);
   const runEnv = preview ? { ...env, DB: dryRunDatabase(env.DB) } : env;
@@ -1284,7 +1338,7 @@ async function handleStatus(env: AssistantIntakeEnv, request: Request, key: Assi
   const value = body && typeof body === "object" ? body as { clientIds?: unknown } : {};
   const ids = value.clientIds;
   if (!Array.isArray(ids) || !ids.length || ids.length > ASSISTANT_INTAKE_MAX_STATUS_IDS || !ids.every((id) => typeof id === "string" && id.length > 0 && id.length <= 80)) {
-    return answer(400, { ok: false, error: `Send { "clientIds": [ … ] } with 1 to ${ASSISTANT_INTAKE_MAX_STATUS_IDS} ids.` });
+    return answer(400, { ok: false, code: "clientIds", field: "clientIds", error: `Send { "clientIds": [ … ] } with 1 to ${ASSISTANT_INTAKE_MAX_STATUS_IDS} ids.` });
   }
   const unique = [...new Set(ids as string[])];
   const statuses = await loadIntakeStatus(env.DB, key.personId, unique);
@@ -1315,10 +1369,10 @@ async function handleUndo(env: AssistantIntakeEnv, key: AssistantKeyRecord, body
     records = (value.clientIds as string[]).map((id) => found.get(id)).filter((row): row is IntakeRecordRow => Boolean(row));
     const missing = (value.clientIds as string[]).filter((id) => !found.has(id));
     if (missing.length && !records.length) {
-      return answer(404, { ok: false, error: "No purchase was sent with these ids by this person." });
+      return answer(404, { ok: false, code: "not_found", field: "clientIds", error: "No purchase was sent with these ids by this person." });
     }
   } else {
-    return answer(400, { ok: false, error: "Send { \"clientIds\": [ … ] } (at most 20) or { \"batchId\": \"…\" }." });
+    return answer(400, { ok: false, code: "clientIds", field: "clientIds", error: "Send { \"clientIds\": [ … ] } (at most 20) or { \"batchId\": \"…\" }." });
   }
   const results: Array<{ clientId: string; undone: boolean; message: string }> = [];
   // Only what this sender sent: another app's purchases are undone there, or in Monies Map.

@@ -327,6 +327,30 @@ function zoneOffsetMinutes(zone: NonNullable<IntakePurchase["zone"]>, at: number
   return Math.round((asUtc - Math.floor(at / 60_000) * 60_000) / 60_000);
 }
 
+// A sender's clock or stated zone may be slightly off: a purchase may be
+// dated up to this far into the next day where it was made.
+export const PURCHASE_DAY_TOLERANCE_MS = 2 * 60 * 60 * 1000;
+
+function dayInZone(zone: NonNullable<IntakePurchase["zone"]>, at: number) {
+  if (zone.kind === "offset") return new Date(at + zone.minutes * 60_000).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone.name, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+}
+
+/**
+ * The latest day a purchase may be dated (DOMAIN.md "Assistant Intake",
+ * "Today where it was made"): today where it was made, by its stated
+ * `timeZone` or `utcOffset` (a receipt in Auckland is dated Auckland's
+ * today, which can be Singapore's tomorrow), with a two-hour tolerance.
+ * With no zone stated, Singapore's today and the day after (the sender may
+ * be ahead of Singapore). Never the Worker's UTC date.
+ */
+export function latestPurchaseDay(zone: IntakePurchase["zone"], now: Date, singaporeToday: string) {
+  if (zone) return dayInZone(zone, now.getTime() + PURCHASE_DAY_TOLERANCE_MS);
+  const next = new Date(`${singaporeToday}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
 /** The moment a purchase happened, when its day, time and zone are all known. */
 export function purchaseInstant(purchase: Pick<IntakePurchase, "day" | "time" | "zone">): Date | null {
   if (!purchase.time || !purchase.zone) return null;
@@ -722,20 +746,24 @@ export const INTAKE_RESULT_MESSAGES = {
   unchanged: (shop: string) => `${shop} is already in Entries with these details. Nothing changed.`,
   completedTap: (shop: string, amount: string, wallet: string) =>
     `Finished the Apple Pay payment that was waiting for its details: ${shop}, ${amount} on ${wallet}.`,
-  splitOnly: (payer: string, shop: string, amount: string, other: string, share: string, cash = false) =>
-    `${payer} paid ${shop}, ${amount}. Added to Splits: ${other}'s share is ${share}. ${cash ? "It was paid in cash, so no statement will bring it." : `${payer}'s own card statement brings the payment itself.`}`,
-  nothingToRecord: (payer: string, shop: string) =>
-    `${payer} paid ${shop} for themselves, so there is nothing to record now. It comes in with ${payer}'s statement.`,
+  // One sentence of what happened; who paid and how Monies Map knows is also
+  // its own field (`payer`). "card" is the card that made the payer theirs.
+  splitOnly: (payer: string, shop: string, amount: string, other: string, share: string, cash = false, card: string | null = null) =>
+    `${payer} paid ${shop}, ${amount}${card ? ` with ${card}, ${payer}'s card` : ""}. Added to Splits: ${other}'s share is ${share}. ${cash ? "It was paid in cash, so no statement will bring it." : `${payer}'s own card statement brings the payment itself.`}`,
+  nothingToRecord: (payer: string, shop: string, card: string | null = null, cash = false) =>
+    `${payer} paid ${shop}${card ? ` with ${card}, ${payer}'s card,` : ""} and it was all ${payer}'s own, so there is nothing to record now${cash ? "." : `. It comes in with ${payer}'s statement.`}`,
   needsLookSeveral: (count: number) => `Not saved: it could be any of ${count} entries already there. Pick the right one in Monies Map, or send it again once that is sorted.`,
   needsLookWeak: (description: string) => `Not saved: it may be ${description}, already in Entries, but the amounts are not close enough to be sure.`,
   needsLookBareTap: (count: number) => count === 1
     ? "Not saved: an Apple Pay payment with no details is waiting, but it is not clearly this one. Finish it in Entries, or say which card was used."
     : `Not saved: ${count} Apple Pay payments with no details are waiting and any could be this one. Finish the right one in Entries.`,
   needsLookTapPerson: (person: string) => `Not saved: an Apple Pay payment at this shop is waiting on ${person}'s phone, but the receipt says someone else paid.`,
-  needsLookUnsure: (fields: string[]) => `Not saved: you marked ${fields.join(", ")} as unsure. Check the receipt and send it again.`,
+  needsLookUnsure: (fields: string[]) => `Not saved: ${fields.join(", ")} ${fields.length === 1 ? "was" : "were"} marked unsure. Check the receipt and send it again.`,
   needsLookCashWallet: (person: string) => `Not saved: ${person} has no cash wallet set. Choose one in Settings, Payment ways, then send it again.`,
   noRate: (currency: string, home: string) => `Not saved: no ${currency} to ${home} exchange rate could be found just now. Send it again in a few minutes.`,
   replayed: "Already sent with this id; this is the first answer. Nothing changed.",
+  dayAhead: (day: string, latest: string) => `The day ${day} is after today where it was made (${latest} there), so it cannot be the receipt's day. Send the day printed on it.`,
+  dayTooOld: (day: string, back: number) => `The day ${day} is more than ${back} days ago. Add a purchase that old in Monies Map itself.`,
   replayedDifferent: "This id was already used for a different purchase, so nothing changed. Give a new purchase a new id.",
   undoOtherSender: (shop: string) => `${shop}: not undone. Another app sent it; undo it there, or delete it in Monies Map.`,
   otherSender: (clientId: string) => `Not saved: another app already sent a purchase with the id ${clientId} for this person. Give this one its own id.`,
@@ -756,12 +784,12 @@ export const INTAKE_FLAG_MESSAGES = {
   timeWithoutZone: "A time without a time zone was left out.",
   tripNotFound: (trip: string) => `Trip not found: ${trip}. It is on no trip; no trip was made. Add createTrip to make it, or make it in Monies Map.`,
   tripUnclear: "Two trips cover this day, so it is on neither. Put it on one in Monies Map, or name the trip with senderTripId.",
-  payerFromCard: (card: string, owner: string, said: string) => `${card} is ${owner}'s card, so ${owner} is counted as the one who paid, not ${said}. Splits follows the card.`,
+  payerFromCard: (card: string, owner: string) => `${card} is ${owner}'s card, so the payment counts as ${owner}'s (Splits follows the card).`,
   tripNotLinked: (id: string) => `No trip is linked as ${id}. It is on no trip; start the trip first.`,
   alreadyOnSplits: "It was already on Splits, so its split was left as it was.",
   chargedOtherCurrency: (currency: string) => `The charged amount is in ${currency}, not the wallet's currency, so the day's rate was used instead.`,
-  unsureWallet: "You marked the card as unsure.",
-  unsureCategory: "You marked the category as unsure, so it is in Other.",
+  unsureWallet: "The card was marked unsure.",
+  unsureCategory: "The category was marked unsure, so it is in Other.",
   linkNotAllowed: (origin: string) => `The link to ${origin} was not kept: that address is not on the list in Settings, "Apps that may link back".`,
   linkNoList: "The link was not kept: no address is on the list in Settings, \"Apps that may link back\".",
   tripLinkNeedsTrip: "The trip's link was not kept: the purchase is on no trip."

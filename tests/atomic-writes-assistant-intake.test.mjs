@@ -111,7 +111,8 @@ test("a trip made with its own Splits group (saveTripEvent's newSplitGroup and w
       status = 500;
     }
     assert.equal(failing.state.fired, true, String(pattern));
-    assert.equal(status, 500, String(pattern));
+    // Not a bare 500: a 503 that says to send it again later (contract 5).
+    assert.equal(status, 503, String(pattern));
     assertSameDatabase(withoutRequestRows(await dumpDatabase(db)), withoutRequestRows(before));
   }
 });

@@ -184,7 +184,7 @@ test("start is all-or-nothing: the trip, its group and the link land together or
       body: JSON.stringify(start)
     }), { DB: failing.db, ...template.config.vars }).catch(() => ({ status: 500 }));
     assert.equal(failing.state.fired, true, String(pattern));
-    assert.equal(response.status, 500, String(pattern));
+    assert.equal(response.status, 503, String(pattern));
     assertSameDatabase(withoutRequestRows(await dumpDatabase(db)), withoutRequestRows(before));
   }
   // A rename whose group step fails renames nothing.

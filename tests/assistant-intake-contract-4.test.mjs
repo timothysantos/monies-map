@@ -298,7 +298,8 @@ test("yen with cents is a misread and refused; a card that is the other person's
   const [result] = reply.payload.results;
   assert.equal(result.outcome, "added_to_splits", JSON.stringify(result));
   assert.deepEqual(result.flags.map((flag) => flag.code), ["payer_from_card", "category_other"]);
-  assert.match(result.flags[0].message, /is Joyce's card, so Joyce is counted as the one who paid, not Tim/);
+  assert.match(result.flags[0].message, /is Joyce's card, so the payment counts as Joyce's/);
+  assert.deepEqual(result.payer, { person: "Joyce", from: "card" });
   const [split] = await rows(db, "SELECT payer_person_id FROM split_expenses WHERE id = ?", result.splitExpenseId);
   assert.equal(split.payer_person_id, JOYCE);
 });

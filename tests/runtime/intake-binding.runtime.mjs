@@ -76,7 +76,9 @@ try {
   const extra = await call("send", "tim@household.example", { purchases: [purchase], dryRun: true });
   assert.deepEqual([extra.status, extra.body.field], [400, "dryRun"]);
   const contract = await (await fetch(`${base}/contract`)).json();
-  assert.equal(contract.version, 4);
+  assert.equal(contract.version, 5);
+  const refused = await call("send", "tim@household.example", { purchases: [{ ...purchase, clientId: "binding-2", total: "-1" }] });
+  assert.deepEqual([refused.body.results[0].retry, refused.body.results[0].field], ["never", "total"]);
   // Contract 4 through the binding: a trip, its page's address, its days
   // moved (a preview first), a deliberate second one of the same name.
   const trip = { operation: "start", senderTripId: "rt-trip-1", name: "Runtime trip", startDay: day(6), endDay: day(1) };
@@ -99,7 +101,7 @@ try {
   // The entrypoint is not an address: Monies Map's own fetch has no path for it.
   const direct = await fetch(`${base}/app/IntakeEntrypoint/send`, { method: "POST", body: "{}" });
   assert.notEqual(direct.status, 200);
-  console.log("intake binding: ok (send, replay, unknown email, unknown field, contract 4, trip page address, dates with preview, a second trip, no public address)");
+  console.log("intake binding: ok (send, replay, unknown email, unknown field, contract 5 (retry on a refusal), trip page address, dates with preview, a second trip, no public address)");
 } catch (error) {
   console.error(error);
   console.error(log.slice(-3000));

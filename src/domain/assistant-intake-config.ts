@@ -68,6 +68,9 @@ export const ASSISTANT_INTAKE_LIMITS = {
   // Days back a purchase may be dated (a receipt found in a coat pocket);
   // more than a day ahead is a misread.
   daysBack: 400,
+  // With no time zone stated, a purchase may be dated Singapore's tomorrow
+  // (the sender may be ahead); with one, today where it was made
+  // (latestPurchaseDay in assistant-intake.ts).
   daysAhead: 1
 } as const;
 
@@ -93,8 +96,15 @@ export const ASSISTANT_KEY_PREFIX = "mm_ai_";
 // and changes only what it sent itself (a clientId or senderTripId another
 // sender already used is refused; bookings and addEntries are for the
 // household's own app through the binding only).
+// Version 5 (2026-11-29): every refusal (a whole request, or one purchase)
+// carries `retry`: "later" (with `retryAfterSeconds` when known) when the
+// same thing can work later, "never" with the `field` to change otherwise;
+// an unexpected failure is 503 "later", never a bare 500. A purchase's day
+// may be today where it was made (its stated zone). Purchase results carry
+// `payer` { person, from }. A purchase that saved nothing carries no note
+// about a category, card or trip.
 export const ASSISTANT_INTAKE_CONTRACT = {
-  version: 4,
+  version: 5,
   operations: {
     send: ASSISTANT_INTAKE_PATH,
     preview: ASSISTANT_INTAKE_PREVIEW_PATH,
@@ -116,5 +126,8 @@ export const ASSISTANT_INTAKE_CONTRACT = {
     "clientId", "day", "time", "timeZone", "utcOffset", "shop", "total", "currency", "charged", "paidWith", "paidBy",
     "items", "split", "category", "trip", "senderTripId", "note", "unsure", "source", "tripSource"
   ],
+  // What a refusal says about sending it again, and the fields a result may carry.
+  refusals: { retry: ["never", "later"], fields: ["retry", "retryAfterSeconds", "field", "code"] },
+  resultFields: ["clientId", "outcome", "message", "entryId", "splitExpenseId", "link", "flags", "candidates", "replayed", "field", "kept", "amount", "shares", "payer", "retry", "retryAfterSeconds", "preview"],
   amounts: "Decimal numbers as printed on the receipt (JPY 1280, SGD 11.43), with the currency beside each; never minor units."
 } as const;

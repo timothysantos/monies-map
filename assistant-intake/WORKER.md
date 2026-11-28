@@ -97,6 +97,13 @@ trip links). What your app sent is its own: a `clientId` or `senderTripId`
 another app already used is refused, and Undo and take back reach only
 what your app sent.
 
+From contract 5 every refusal (`reply.body`, or one purchase in
+`reply.body.results`) says `retry: "later"` (with `retryAfterSeconds`:
+queue it and send the same thing again then) or `retry: "never"` with the
+`field` to change (show the person what to fix). A failure inside Monies
+Map is `{ status: 503, retry: "later" }`, never a thrown error. The full
+list is in README.md, "Refusals and retry".
+
 ## Local development
 
 Run both Workers in one `wrangler dev`, your app first:

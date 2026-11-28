@@ -164,6 +164,38 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
   line (the note holds what was sent: a wallet not certain, an exchange
   estimate, the item lines).
 
+## Refusals and retry (contract 5)
+
+Every refusal carries `retry`: `later` (a per-minute limit, 60 s; the daily
+caps, until the oldest counted item leaves the 24 hours; no exchange rate,
+600 s; Monies Map or D1 failing, 503 and 30 s, `unavailableAnswer`) or
+`never` with the `field` to change (everything else). Classified in one
+place (`classifyRefusal`, src/server/assistant-intake-answer.ts: 429 and 5xx
+later, the rest never, the field from the code); per purchase in
+`refused`/`refusedForNow`. An exception inside the route or the binding is
+caught and answered 503 later, never a bare 500 (the all-or-nothing tests
+now expect 503). The full list is in assistant-intake/README.md "Refusals
+and retry"; each class is proved in tests/assistant-intake-contract-5.test.mjs.
+
+## Today where it was made
+
+A purchase may be dated today where it was made: with `timeZone` or
+`utcOffset`, its day must not be after that zone's date two hours from now
+(`latestPurchaseDay`); with neither, Singapore's today and tomorrow. Never
+the Worker's UTC date. Before 2026-11-29 the check was Singapore's date plus
+one day for every purchase: a zone ahead of Singapore was never refused, but
+a day after today in a zone behind it (Honolulu) was accepted.
+
+## One coherent answer
+
+Each purchase's `message` is one plain sentence of what happened; who paid
+and how Monies Map knows is `payer` `{ person, from }`. A purchase that
+saved nothing (needs a look, nothing to record, refused) carries no flag
+about a category, a card, items or a trip (`coherentFlags`). The card-owner
+rule is said in the sentence ("Joyce paid Lily Florist with Citi Rewards,
+Joyce's card, and it was all Joyce's own …") and as a neutral fact
+(`payer_from_card`), never as a correction of what the sender said.
+
 ## Sending again
 
 The same id with changed content (the source corrected it) changes only a

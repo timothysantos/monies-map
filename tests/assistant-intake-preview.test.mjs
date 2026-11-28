@@ -216,7 +216,7 @@ test("amounts in the contract are decimal numbers as printed, yen included; the 
     clientId: "yen-joyce", state: "added_to_splits", confirmed: false, amount: 1280, currency: "JPY", date: undefined,
     shares: [{ person: "Tim", amount: 640, currency: "JPY" }, { person: "Joyce", amount: 640, currency: "JPY" }]
   });
-  assert.equal(sent.payload.contract.version, 4);
+  assert.equal(sent.payload.contract.version, 5);
   assert.deepEqual(sent.payload.contract.fields.send, ["purchases", "createTrip"]);
   // Three decimals are not an amount any supported currency prints.
   const three = await preview(fetchWorker, key, [{ ...purchase, clientId: "three", total: "12.345", currency: "SGD", trip: undefined }]);
@@ -229,7 +229,7 @@ test("a field this server does not know is refused, never ignored", async (t) =>
   const before = await dumpDatabase(db);
   const topLevel = await send(fetchWorker, key, [sharedDinner()], undefined, { dryRun: true });
   assert.deepEqual([topLevel.status, topLevel.payload.code, topLevel.payload.field], [400, "unknown_field", "dryRun"]);
-  assert.equal(topLevel.payload.contract.version, 4);
+  assert.equal(topLevel.payload.contract.version, 5);
   assert.deepEqual([topLevel.payload.contract.tripOperations.includes("dates"), topLevel.payload.contract.fields.trips.includes("allowSecond"), topLevel.payload.contract.tripPreview], [true, true, ["dates", "delete"]]);
   const onPreview = await preview(fetchWorker, key, [sharedDinner()], undefined, { preview: true });
   assert.deepEqual([onPreview.status, onPreview.payload.field], [400, "preview"]);

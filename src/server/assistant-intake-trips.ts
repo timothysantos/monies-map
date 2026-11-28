@@ -53,6 +53,7 @@ import { HOME_CURRENCY } from "../domain/trip-event-suggestions";
 import { distinctTripEventName, tripEventNameKey, type TripEventDto } from "../domain/trip-events";
 import { todayInAppTimeZone } from "../lib/app-calendar";
 import { answer, unknownField, unknownFieldAnswer } from "./assistant-intake-answer";
+import { secondsUntilDayFrees } from "./assistant-intake-answer";
 import { dryRunDatabase } from "./dry-run-database";
 import { buildShortcutAppUrl } from "./shortcut-gateway";
 
@@ -95,6 +96,7 @@ export const INTAKE_TRIP_OP_MESSAGES = {
   added: (count: number, name: string) => `Put ${count} ${count === 1 ? "entry" : "entries"} on ${name}.`,
   bindingOnly: "Bookings are offered only to the household's own app on its Cloudflare account, as they show entries from the whole household.",
   tooManyStarts: `At most ${ASSISTANT_INTAKE_TRIP_STARTS_PER_DAY} trips a day may be started from another app. Start the rest tomorrow, or make them in Monies Map.`,
+  keptSettled: "Sent by this app and since settled up on Splits, so it stays. Change it in Monies Map if it should go.",
   cardNumber: (field: string) => `What looks like a card number is in ${field}. Never send card numbers. Nothing was done.`
 };
 
@@ -201,8 +203,9 @@ export async function handleIntakeTrips(env: { DB: D1Database; SHORTCUT_APP_ORIG
     if (operation === "start") {
       if (takenElsewhere) return answer(409, { ok: false, code: "id_taken", error: INTAKE_TRIP_OP_MESSAGES.idTakenElsewhere });
       if (link && linkedTrip) return answer(200, { ok: true, outcome: "already_linked", message: INTAKE_TRIP_OP_MESSAGES.alreadyLinked(linkedTrip.name), trip: view(linkedTrip, link) });
-      if (Number(await countIntakeTripStartsToday(env.DB, key.id)) >= ASSISTANT_INTAKE_TRIP_STARTS_PER_DAY) {
-        return answer(429, { ok: false, code: "daily", error: INTAKE_TRIP_OP_MESSAGES.tooManyStarts });
+      const starts = await countIntakeTripStartsToday(env.DB, key.id);
+      if (starts.count >= ASSISTANT_INTAKE_TRIP_STARTS_PER_DAY) {
+        return answer(429, { ok: false, code: "daily", error: INTAKE_TRIP_OP_MESSAGES.tooManyStarts, retry: "later", retryAfterSeconds: secondsUntilDayFrees(starts.oldest, new Date()) });
       }
       if (typeof body.linkTripId === "string" && body.linkTripId) {
         const chosen = trips.find((trip) => trip.id === body.linkTripId);
@@ -347,7 +350,7 @@ export async function handleIntakeTrips(env: { DB: D1Database; SHORTCUT_APP_ORIG
     if (body.mode !== "takeBack") return answer(400, { ok: false, code: "mode", error: "delete needs mode \"unlink\" (keep everything) or \"takeBack\" (undo what was sent under this trip)." });
     return answer(200, { ok: true, ...(preview ? { preview: true } : {}), ...(await takeBack(db, trip, link, preview, groups, key)) });
   } catch (error) {
-    if (error instanceof TripEventRefusedError) return answer(400, { ok: false, code: "trip", error: error.message });
+    if (error instanceof TripEventRefusedError) return answer(400, { ok: false, code: "trip", field: operation === "dates" ? "startDay" : operation === "start" ? "name" : "operation", error: error.message });
     throw error;
   }
 }
@@ -432,6 +435,10 @@ async function takeBack(db: D1Database, trip: TripEventDto, link: IntakeTripLink
   const removed: Array<{ what: string; name: string }> = [];
   const kept: Array<{ what: string; name: string; why: string }> = [];
   const leavesTrip = new Set<string>();
+  // Entries this app sent that stay (settled up since, or confirmed by a
+  // statement before Undo could remove them): its own, so never counted as
+  // entries it did not send.
+  const keptOwn = new Set<string>();
   let stuck = 0;
   for (const record of records) {
     const entryId = record.entry_id ?? "";
@@ -462,16 +469,18 @@ async function takeBack(db: D1Database, trip: TripEventDto, link: IntakeTripLink
         }
       } else {
         stuck += 1;
+        if (entryId) keptOwn.add(entryId);
         kept.push({ what: "purchase", name: record.merchant, why: result.reason });
       }
     } catch (error) {
       if (!(error instanceof SplitSettlementLockedError)) throw error;
       stuck += 1;
-      kept.push({ what: "purchase", name: record.merchant, why: "It is part of a Splits record that was already settled up, so it stays. Change it in Monies Map if it should go." });
+      if (entryId) keptOwn.add(entryId);
+      kept.push({ what: "purchase", name: record.merchant, why: INTAKE_TRIP_OP_MESSAGES.keptSettled });
     }
   }
   const holdings = await loadTripHoldings(db, trip.id, trip.splitGroupId ?? null);
-  const others = holdings.entryIds.filter((id) => !leavesTrip.has(id));
+  const others = holdings.entryIds.filter((id) => !leavesTrip.has(id) && !keptOwn.has(id));
   let tripDeleted = false;
   if (!others.length && !stuck) {
     await deleteTripEvent(db, { tripEventId: trip.id });
@@ -479,9 +488,9 @@ async function takeBack(db: D1Database, trip: TripEventDto, link: IntakeTripLink
     tripDeleted = true;
     removed.push({ what: "trip", name: trip.name });
   } else if (others.length) {
-    kept.push({ what: "trip", name: trip.name, why: `${others.length} ${others.length === 1 ? "entry" : "entries"} this app did not send ${others.length === 1 ? "is" : "are"} on it.` });
+    kept.push({ what: "trip", name: trip.name, why: `${others.length} ${others.length === 1 ? "entry" : "entries"} this app did not send ${others.length === 1 ? "is" : "are"} on it${keptOwn.size ? `, and ${keptOwn.size} it sent ${keptOwn.size === 1 ? "stays" : "stay"} (above)` : ""}.` });
   } else {
-    kept.push({ what: "trip", name: trip.name, why: "Something sent under it could not be taken back (above), so the trip stays." });
+    kept.push({ what: "trip", name: trip.name, why: `${keptOwn.size || stuck} ${(keptOwn.size || stuck) === 1 ? "purchase" : "purchases"} this app sent ${(keptOwn.size || stuck) === 1 ? "stays" : "stay"} on it (above), so the trip stays.` });
   }
   if (trip.splitGroupId) {
     const name = groups.get(trip.splitGroupId) ?? trip.name;
