@@ -246,6 +246,10 @@ export async function applyHabitsToNewEntry(
     const loaded = await loadEntryHabitPlan(db, entryId);
     if (!loaded || (!loaded.plan.category && !loaded.plan.split)) return done;
     const { plan, row } = loaded;
+    // A purchase another app sent (DOMAIN.md "Assistant Intake") came with
+    // its category and split as read off the receipt: habits never change
+    // them by themselves. The safe set is for Apple Pay and manual adds.
+    if ((row.external_reference ?? "").startsWith("receipt")) return done;
     const entry = {
       importId: row.import_id,
       bankCertificationStatus: row.bank_certification_status,

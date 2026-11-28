@@ -693,6 +693,11 @@ export function EntriesPanel({
     () => editingEntryId ? entries.find((entry) => entry.id === editingEntryId) ?? null : null,
     [editingEntryId, entries]
   );
+  // A purchase another app sent stays "not checked" until the person saves
+  // it (DOMAIN.md "Assistant Intake"): Save is open even with nothing
+  // changed, as saving it as it is is the check.
+  const editingEntryCanSave = hasEditingEntryChanges
+    || (activeEditingEntry?.addedBy === "receipt" && activeEditingEntry?.bankCertificationStatus !== "statement_certified");
   // A settlement lock belongs to the entry whose save it refused, and shows
   // only while that error (or the undo confirmation) is still up.
   const activeEntrySettlementLock = entrySettlementLock
@@ -1743,7 +1748,7 @@ export function EntriesPanel({
             : null}
           saveLabel={savingEntryId === activeEditingEntry.id ? messages.common.saving : "Save"}
           cancelLabel={hasEditingEntryChanges ? entriesMessages.cancelEdit : messages.common.close}
-          isSaveDisabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !hasEditingEntryChanges}
+          isSaveDisabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !editingEntryCanSave}
           isSubmitting={Boolean(savingEntryId) || Boolean(deletingEntryId) || Boolean(addingToSplitsEntryId)}
           isDirty={hasEditingEntryChanges}
           footerContent={mobileEditExpenseFooterMode === "picker" && activeEditingEntry.entryType === "expense"
@@ -1785,7 +1790,7 @@ export function EntriesPanel({
                       <button
                         type="submit"
                         className="lsd-primary"
-                        disabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !hasEditingEntryChanges}
+                        disabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !editingEntryCanSave}
                       >
                         {savingEntryId === activeEditingEntry.id ? messages.common.saving : "Save"}
                       </button>
@@ -1921,7 +1926,7 @@ export function EntriesPanel({
           entrySettlementLock={activeEntrySettlementLock}
           isUndoingEntrySettlementLock={isUndoingEntrySettlementLock}
           onUndoEntrySettlementLock={() => void undoEntrySettlementLock()}
-          hasEditingChanges={hasEditingEntryChanges}
+          hasEditingChanges={editingEntryCanSave}
           renderInlineEditor={!useMobileEntrySheet}
           getTripChip={getTripChip}
           onOpenTripPicker={(entry, element) => openTripPicker([entry], element)}

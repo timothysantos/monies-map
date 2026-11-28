@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 import { expectFits } from "./fit-check.js";
-import { seedStressHousehold, STRESS } from "./fit-stress-fixture.js";
+import { seedStressHousehold } from "./fit-stress-fixture.js";
 
 // Purchases from another app (DOMAIN.md "Assistant Intake", "Assistant Key",
 // "Source Link"): Settings makes a key (shown once), lists it, stops it; a
@@ -107,11 +107,15 @@ test("a purchase an assistant sent is marked in Entries, links back to its recei
     if (size.width < 760) await expectFits(page);
   }
 
-  // Saved by the person: the mark goes (the link stays).
-  const update = await page.request.post("/api/entries/update", {
-    data: { entryId: result.entryId, date: day, description: "Blue Door Bakery and Neighbourhood Coffee Roasters", accountName: "UOB One", categoryName: "Food & Drinks", ownershipType: "direct", ownerName: STRESS.tim }
-  });
-  expect(update.ok(), await update.text()).toBeTruthy();
+  // Checked by the person: Save is open with nothing changed (saving it as
+  // it is is the check), and the mark goes (the link stays).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/entries?view=household&month=${day.slice(0, 7)}&editing_entry=${result.entryId}`);
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled({ timeout: 60_000 });
+  const saved = page.waitForResponse((response) => response.url().includes("/api/entries/update") && response.request().method() === "POST");
+  await save.click();
+  expect((await saved).ok()).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/entries?view=household&month=${day.slice(0, 7)}&editing_entry=${result.entryId}`);
   const editor = page.locator(".entry-edit-card").first();
@@ -133,14 +137,15 @@ test("Settings lists the trips another app linked, and unlinks one in two taps, 
     await openAssistantSection(page);
     const row = page.locator('[data-linked-trip="app-trip-2031-spring"]');
     await expect(row).toContainText("Spring in the hills and the old harbour town");
-    await expect(row).toContainText("Linked as app-trip-2031-spring");
+    await expect(row).toContainText("Its name and days follow the other app");
+    await expect(row).not.toContainText("app-trip-2031-spring");
     if (size.width < 760) await expectFits(page);
     if (size.width === 390 || size.width === 1440) await shot(page, `settings-linked-trip-${size.width}x${size.height}`);
   }
   const row = page.locator('[data-linked-trip="app-trip-2031-spring"]');
-  await row.getByRole("button", { name: "Unlink" }).click();
-  await row.getByRole("button", { name: "Yes, unlink" }).click();
-  await expect(page.locator("#settings-assistant-keys").getByRole("status")).toHaveText("Spring in the hills and the old harbour town is unlinked. It stays in Monies Map with everything on it.");
+  await row.getByRole("button", { name: "Stop following" }).click();
+  await row.getByRole("button", { name: "Yes, stop" }).click();
+  await expect(page.locator("#settings-assistant-keys").getByRole("status")).toHaveText("Spring in the hills and the old harbour town no longer follows the other app. It stays in Monies Map with everything on it.");
   const tripsNow = await (await page.request.get("/api/trip-events")).json();
   expect(tripsNow.tripEvents.some((trip) => trip.name === "Spring in the hills and the old harbour town")).toBe(true);
 });

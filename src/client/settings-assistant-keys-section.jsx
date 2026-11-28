@@ -187,7 +187,7 @@ export function SettingsAssistantKeysSection({ isOpen, onToggle }) {
                 <li key={trip.senderTripId} className="settings-assistant-key-row" data-linked-trip={trip.senderTripId}>
                   <span className="settings-assistant-key-text">
                     <strong>{trip.name}</strong>
-                    <span className="settings-hint">{copy.linkedTripsRow(trip.senderTripId)}</span>
+                    <span className="settings-hint">{copy.linkedTripsRow()}</span>
                   </span>
                   {confirmStop === `trip:${trip.senderTripId}` ? (
                     <span className="settings-actions">

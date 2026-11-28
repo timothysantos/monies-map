@@ -1454,10 +1454,10 @@ stop a key, tap **Stop this key** and then **Yes, stop it**; it stops at once
 and what it already sent stays.
 
 **Trips linked to another app.** If the app keeps your trips, it links each
-one to a trip here, so renaming it there renames it here (unless you renamed
-it here yourself, which is kept). The section lists them; **Unlink** (then
-**Yes, unlink**) stops the link, and the trip stays here with everything on
-it.
+one to a trip here, so renaming it or changing its days there does the same
+here (unless you changed it here yourself, which is kept). The section lists
+them; **Stop following** (then **Yes, stop**) ends that, and the trip stays
+here with everything on it.
 
 **Apps that may link back.** If you keep your receipts somewhere else (an
 app or a web page), your assistant can send a link to each one. Add that

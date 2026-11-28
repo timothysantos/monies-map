@@ -113,9 +113,16 @@ const FIRMNESS_SQL = `CASE WHEN t.bank_certification_status = 'statement_certifi
 // tripNeedsLook decides. Same day and amount is counted over the trip's
 // expenses by a window, and only where one of them is not on a statement.
 // Binds: household, trip id, the estimate cut-off day, household, trip id.
+// The note an entry is named by (trip-page.ts tripEntryName). An entry
+// another app made from a purchase (external reference receipt:, or
+// receipt-checked: once saved) has a note of what was sent (a wallet that
+// was not certain, an exchange estimate, the receipt's item lines), never a
+// name the person gave, so it is named by its shop.
+const NAME_NOTE = "CASE WHEN t.external_reference LIKE 'receipt%' THEN NULL ELSE substr(t.note, 1, 400) END";
+
 const NEEDS_LOOK_SQL = `
   SELECT * FROM (
-    SELECT t.id, t.transaction_date, t.description, substr(t.note, 1, 400) AS note, t.amount_minor,
+    SELECT t.id, t.transaction_date, t.description, ${NAME_NOTE} AS note, t.amount_minor,
       COALESCE(c.name, 'Other') AS category_name, t.bank_certification_status,
       t.original_amount_minor, t.original_currency, t.currency, t.owner_person_id,
       COALESCE(a.is_joint, 0) AS is_joint, se.id AS split_id, se.split_group_id,
@@ -186,7 +193,7 @@ function addDays(isoDate: string, days: number) {
 }
 
 const ENTRY_COLUMNS = `
-    t.id, t.transaction_date, t.description, substr(t.note, 1, 400) AS note, t.amount_minor, t.entry_type,
+    t.id, t.transaction_date, t.description, ${NAME_NOTE} AS note, t.amount_minor, t.entry_type,
     COALESCE(c.name, 'Other') AS category_name, payer.display_name AS payer_name,
     t.original_amount_minor, t.original_currency, t.currency, t.bank_certification_status`;
 

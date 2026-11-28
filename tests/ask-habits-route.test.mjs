@@ -168,13 +168,17 @@ test("every excluded case is left alone: low confidence, old, certified, importe
   const certified = await createEntry(api, shop("Gate Shop"));
   const imported = await createEntry(api, shop("Gate Shop"));
   const hours = await createEntry(api, shop("Gate Shop"));
+  // A purchase another app sent: its split is what the sender read off the
+  // receipt, so Ask never adds one by habit (assistant-intake audit 2026-11-29).
+  const sent = await createEntry(api, shop("Gate Shop"));
+  await db.prepare("UPDATE transactions SET external_reference = 'receipt:intake-sent-1' WHERE id = ?").bind(sent).run();
   await db.prepare("UPDATE transactions SET created_at = datetime('now', '-3 hours') WHERE id IN (?, ?)").bind(old, hours).run();
   await db.prepare("UPDATE transactions SET bank_certification_status = 'statement_certified' WHERE id = ?").bind(certified).run();
   await db.prepare("INSERT INTO imports (id, household_id, source_type, source_label) VALUES ('import-elsewhere', 'household-1', 'csv', 'statement.csv')").run();
   await db.prepare("UPDATE transactions SET import_id = 'import-elsewhere' WHERE id = ?").bind(imported).run();
   await teachShop(api, "Gate Shop", { times: 3, split: true });
   assert.equal((await habits(api)).habits.find((habit) => habit.kind === "split").sure, true);
-  for (const entryId of [old, certified, imported, hours]) {
+  for (const entryId of [old, certified, imported, hours, sent]) {
     const result = await api("/api/ask/entry-habits", { entryId });
     assert.deepEqual(result.payload.done, [], entryId);
     assert.equal((await entryState(db, entryId)).onSplits, false, entryId);

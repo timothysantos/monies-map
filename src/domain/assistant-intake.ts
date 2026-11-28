@@ -722,8 +722,8 @@ export const INTAKE_RESULT_MESSAGES = {
   unchanged: (shop: string) => `${shop} is already in Entries with these details. Nothing changed.`,
   completedTap: (shop: string, amount: string, wallet: string) =>
     `Finished the Apple Pay payment that was waiting for its details: ${shop}, ${amount} on ${wallet}.`,
-  splitOnly: (payer: string, shop: string, amount: string, other: string, share: string) =>
-    `${payer} paid ${shop}, ${amount}. Added to Splits: ${other}'s share is ${share}. ${payer}'s own card statement brings the payment itself.`,
+  splitOnly: (payer: string, shop: string, amount: string, other: string, share: string, cash = false) =>
+    `${payer} paid ${shop}, ${amount}. Added to Splits: ${other}'s share is ${share}. ${cash ? "It was paid in cash, so no statement will bring it." : `${payer}'s own card statement brings the payment itself.`}`,
   nothingToRecord: (payer: string, shop: string) =>
     `${payer} paid ${shop} for themselves, so there is nothing to record now. It comes in with ${payer}'s statement.`,
   needsLookSeveral: (count: number) => `Not saved: it could be any of ${count} entries already there. Pick the right one in Monies Map, or send it again once that is sorted.`,

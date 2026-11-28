@@ -262,10 +262,12 @@ export const settingsMessages = {
   assistantKeysFailed: "Could not save this. Try again.",
   // Trips another app linked by its own id (DOMAIN.md "Sender Trip").
   linkedTripsTitle: "Trips linked to another app",
-  linkedTripsRow: (id) => `Linked as ${id}`,
-  linkedTripsUnlink: "Unlink",
-  linkedTripsUnlinkConfirm: "Yes, unlink",
-  linkedTripsUnlinked: (name) => `${name} is unlinked. It stays in Monies Map with everything on it.`,
+  // What the row says: the trip follows the other app (its own id for the
+  // trip means nothing to a person, so it is not shown).
+  linkedTripsRow: () => "Its name and days follow the other app",
+  linkedTripsUnlink: "Stop following",
+  linkedTripsUnlinkConfirm: "Yes, stop",
+  linkedTripsUnlinked: (name) => `${name} no longer follows the other app. It stays in Monies Map with everything on it.`,
   assistantOriginsTitle: "Apps that may link back",
   assistantOriginsHelp: "Addresses an entry may link back to, like https://receipts.example. One per line, at most 5. With none, no link is kept.",
   assistantOriginsSave: "Save addresses",

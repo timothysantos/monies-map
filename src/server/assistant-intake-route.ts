@@ -824,7 +824,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       const result = withFlags({
         clientId: purchase.clientId,
         outcome: "added_to_splits",
-        message: INTAKE_RESULT_MESSAGES.splitOnly(payer.name, purchase.shop, moneyText(amount.amountMinor, splitCurrency), other.name, moneyText(amount.amountMinor - payerShare, splitCurrency)),
+        message: INTAKE_RESULT_MESSAGES.splitOnly(payer.name, purchase.shop, moneyText(amount.amountMinor, splitCurrency), other.name, moneyText(amount.amountMinor - payerShare, splitCurrency), cash),
         splitExpenseId,
         link: pageLink(ctx, "/splits", date.slice(0, 7)),
         amount: { amount: decimalAmount(amount.amountMinor), currency: splitCurrency },

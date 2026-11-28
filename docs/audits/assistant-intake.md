@@ -151,6 +151,19 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
   owner), people, accounts, categories, trips (it only puts entries on an
   existing one).
 
+## In Monies Map
+
+- The entry is marked "From {label} · not checked" until the person saves
+  it (Save is open with nothing changed: saving it as it is is the check;
+  before 2026-11-29 Save stayed disabled until something was changed, so the
+  mark could not be cleared without an edit) or its statement certifies it.
+- Ask's hands-off habits never touch an entry another app sent: its
+  category and split are what the sender read (`applyHabitsToNewEntry`;
+  before 2026-11-29 a sure split habit could add one to Splits on its own).
+- The trip page names such an entry by its shop, not by its note's first
+  line (the note holds what was sent: a wallet not certain, an exchange
+  estimate, the item lines).
+
 ## Sending again
 
 The same id with changed content (the source corrected it) changes only a

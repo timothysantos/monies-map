@@ -359,3 +359,21 @@ test("a pairing table made before contract 4 gets its new columns on the first t
   const sent = await send(fetchWorker, key, [{ clientId: "o-1", day: dayBack(5), shop: "Pier Cafe", total: "8.00", currency: "SGD", paidWith: "UOB One", senderTripId: "old-1" }]);
   assert.deepEqual(await rows(db, "SELECT trip_event_id FROM trip_event_entries WHERE transaction_id = ?", sent.payload.results[0].entryId), [{ trip_event_id: "trip-old" }]);
 });
+
+test("the trip page names a purchase another app sent by its shop, not by the lines sent in its note; a cash Splits expense is not promised a statement", async (t) => {
+  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
+  const key = await makeKey(fetchWorker);
+  const started = await trips(fetchWorker, key, start);
+  const sent = await send(fetchWorker, key, [
+    { ...sharedDinner({ paidWith: "unknown" }), senderTripId: "app-trip-42" },
+    { clientId: "cash-1", day: dayBack(2), shop: "Kiosk Ferry Snacks", total: "12.40", currency: "SGD", paidBy: "Joyce", paidWith: "cash", split: [{ person: "Joyce", share: "half" }] }
+  ]);
+  const [dinner, kiosk] = sent.payload.results;
+  assert.match((await rows(db, "SELECT note FROM transactions WHERE id = ?", dinner.entryId))[0].note, /^Wallet not certain/);
+  const page = await api(`/api/trip-page?trip=${encodeURIComponent(started.payload.trip.tripId)}`);
+  const text = JSON.stringify(page.payload);
+  assert.ok(text.includes('"name":"Lantern Noodle House"'), text.slice(0, 600));
+  assert.ok(!text.includes('"name":"Wallet not certain'), "never named by the wallet line");
+  assert.equal(kiosk.outcome, "added_to_splits", JSON.stringify(kiosk));
+  assert.match(kiosk.message, /It was paid in cash, so no statement will bring it\.$/);
+});
