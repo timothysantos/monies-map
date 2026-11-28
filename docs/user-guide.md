@@ -2263,6 +2263,13 @@ The groups are:
 - **Plan problems**
 - **Settle-up mistakes**
 - **Tidy-ups**
+- **Purchases from another app that need a look**: purchases another app sent
+  that were not saved because something about them was not sure, and that
+  are on no trip (one on a trip shows on that trip's page instead). Each says
+  why, in the same words as the trip page, with the same button: **See
+  them** for the payments that could be it, **Add the details** for a
+  waiting Apple Pay payment, **Choose a cash wallet**. One marked unsure is
+  fixed in the app that sent it.
 
 Select a group's name to open or close it. The first group starts open and
 the rest start closed; the app remembers which you opened on this device. A

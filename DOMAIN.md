@@ -4347,7 +4347,10 @@ Canonical terms:
   `unmatched_transfer`, `statement_gap`, `statement_join`, `stale_estimate`,
   `balance_mismatch`, `plan_overspent`, `plan_line_unpaid`,
   `plan_line_no_category`, `settled_period_error`, `other_category`,
-  `odd_entry`, `quiet_account`
+  `odd_entry`, `quiet_account`, `sent_purchase_look` (a purchase another app
+  sent that needs a look and is on no trip, or on a trip since deleted: the
+  trip page's own line and action, `src/domain/intake-look.ts`; one on a trip
+  shows on that trip's page)
 - `evidence key`: the hash of the facts that make a finding true
 - `dismissal` ("This is fine")
 - `clear transfer pair`: two unlinked transfer entries that can be linked with
@@ -4357,7 +4360,7 @@ Canonical terms:
 What the page calls them (user-facing names; the canonical terms above never
 reach the screen, `src/client/copy/check-copy.js`): a `finding` is "a problem"
 or "a thing"; `high`, `check` and `note` are the three sections "Needs fixing",
-"Worth checking" and "Good to know"; the fifteen `kind`s sit under nine
+"Worth checking" and "Good to know"; the sixteen `kind`s sit under ten
 headings, one group each: "Purchases that may be on the wrong card"
 (`wrong_card_duplicate`), "Possible duplicates" (`duplicate_entry`,
 `duplicate_split`), "Transfers waiting for their other side"
@@ -4365,8 +4368,9 @@ headings, one group each: "Purchases that may be on the wrong card"
 bank never confirmed" (`stale_estimate`), "Balances that don't match"
 (`balance_mismatch`, `statement_join`), "Plan problems" (`plan_overspent`,
 `plan_line_unpaid`, `plan_line_no_category`), "Settle-up mistakes"
-(`settled_period_error`) and "Tidy-ups" (`other_category`, `odd_entry`,
-`quiet_account`); a dismissal is "This is fine" (hidden, with "Undo" and "Show
+(`settled_period_error`), "Tidy-ups" (`other_category`, `odd_entry`,
+`quiet_account`) and "Purchases from another app that need a look"
+(`sent_purchase_look`, in Worth checking); a dismissal is "This is fine" (hidden, with "Undo" and "Show
 again"); the evidence is "the entries or statements behind it".
 
 Fixing from the page (2026-10-29; `docs/flows/check-flow.md`, "Fixing and

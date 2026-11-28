@@ -19,7 +19,9 @@ export const FINDING_KINDS = [
   "settled_period_error",
   "other_category",
   "odd_entry",
-  "quiet_account"
+  "quiet_account",
+  // A purchase another app sent that needs a look, on no trip.
+  "sent_purchase_look"
 ] as const;
 export type FindingKind = typeof FINDING_KINDS[number];
 

@@ -13,7 +13,9 @@ import { detectPlanProblems } from "../src/domain/ledger-checkup/plan-problems.t
 import { CHECKUP_DETECTORS } from "../src/domain/ledger-checkup/registry.ts";
 import { compareFindings, runLedgerCheckup } from "../src/domain/ledger-checkup/runner.ts";
 import { detectDuplicateSplits, detectSettledPeriodErrors, planSettledCorrections } from "../src/domain/ledger-checkup/split-duplicates.ts";
+import { detectSentPurchaseLooks } from "../src/domain/ledger-checkup/sent-purchases.ts";
 import { detectStaleEstimates } from "../src/domain/ledger-checkup/stale-estimates.ts";
+import { needsLookLine } from "../src/client/trip-page-model.js";
 import { buildStatementChain, detectBalanceMismatches, detectStatementGaps, detectStatementJoins } from "../src/domain/ledger-checkup/statements.ts";
 import { detectUnmatchedTransfers } from "../src/domain/ledger-checkup/unmatched-transfers.ts";
 import { detectWrongCardDuplicates } from "../src/domain/ledger-checkup/wrong-card.ts";
@@ -808,8 +810,46 @@ test("runner: the registry runs every kind once over empty facts without a findi
   assert.deepEqual(report.unavailableKinds, []);
   const declared = CHECKUP_DETECTORS.flatMap((detector) => detector.kinds);
   assert.equal(new Set(declared).size, declared.length, "no kind has two owners");
-  assert.equal(declared.length, 15);
+  assert.equal(declared.length, 16);
   assert.equal(compareFindings(sample("a"), sample("a")), 0);
+});
+
+// ---- A purchase another app sent that needs a look, on no trip -------------------------------
+
+function sentLook(why, extra = {}) {
+  return { id: `intake-${why}`, date: "2026-10-03", shop: "Pier Cafe", personId: "person-tim", why, count: 0, entryIds: [], tapId: null, sourceLabel: "Receipt box", ...extra };
+}
+
+test("sent purchases: each line and action is the trip page's own, one finding per purchase, in Worth checking", () => {
+  const looks = [
+    sentLook("several", { count: 2, entryIds: ["txn-a", "txn-b"] }),
+    sentLook("weak", { count: 1, entryIds: ["txn-c"] }),
+    sentLook("waiting_tap", { count: 1, tapId: "tap-1" }),
+    sentLook("no_wallet"),
+    sentLook("unsure"),
+    sentLook(null, { sourceLabel: null })
+  ];
+  const findings = detectSentPurchaseLooks({ looks }, context);
+  assert.equal(findings.length, 6);
+  for (const [index, item] of findings.entries()) {
+    const look = looks[index];
+    const line = needsLookLine({ reason: "receipt_unsure", id: look.id, date: look.date, name: look.shop, why: look.why ?? undefined, count: look.count, entryIds: look.entryIds, tapId: look.tapId ?? undefined, sourceLink: look.sourceLabel ? { label: look.sourceLabel, url: "https://receipts.example/p/1" } : undefined }, { tripId: "trip-x" });
+    assert.equal(item.kind, "sent_purchase_look");
+    assert.equal(item.tier, "check");
+    assert.equal(item.title, "Pier Cafe");
+    assert.equal(item.summary, line.why, look.why);
+    assert.equal(item.fix?.label ?? null, line.action, look.why);
+    assert.equal(item.fix?.path ?? null, line.target ? `${line.target.pathname}${line.target.search}` : null, look.why);
+    assert.deepEqual(item.personIds, ["person-tim"]);
+  }
+  assert.equal(findings[0].summary, "A purchase was sent from Receipt box, but two payments could be it.");
+  assert.equal(findings[0].fix.path, "/entries?view=household&month=2026-10&scope=direct_plus_shared&entries_scope=direct_plus_shared&entry_id=txn-a&entry_id=txn-b");
+  assert.equal(findings[3].fix.path, "/settings?settings_section=paymentWays");
+  // Marked unsure: the fix is in the app that sent it.
+  assert.deepEqual([findings[4].fix, findings[4].fixNote], [null, "It is fixed where it was sent from, not here."]);
+  assert.equal(findings[5].summary, "A purchase was sent from another app, but no payment matches it surely.");
+  // The same purchase again with the same facts is the same finding (a hidden one stays hidden).
+  assert.deepEqual(detectSentPurchaseLooks({ looks: [looks[0]] }, context)[0].evidenceFacts, findings[0].evidenceFacts);
 });
 
 // ---- Plain words -----------------------------------------------------------------------------
@@ -826,6 +866,7 @@ test("every sentence a detector writes passes the plain-words lint", () => {
     ...detectStatementJoins(chain({ printed: { "2026-08": 69_000, "2026-09": 64_000, "2026-10": 61_000 } }), context),
     ...detectStaleEstimates({ estimates: [estimate("txn-est00001")], postingLagDays: {}, coverages: [] }, context),
     ...detectPlanProblems({ rows: planRows([plannedRow("plan-save", { section: "budget_buckets", label: "Savings", plannedMinor: 120_000, planDate: null }), plannedRow("plan-misc", { categoryId: null, categoryName: null, planDate: null })]), candidates: [] }, context),
+    ...detectSentPurchaseLooks({ looks: [sentLook("several", { count: 2, entryIds: ["txn-a", "txn-b"] }), sentLook("unsure")] }, context),
     ...detectHygiene({ otherEntries: [hygieneEntry("txn-oth00001")], oddEntries: [hygieneEntry("txn-zero0001", { amountMinor: 0 })], categoryNames: ["Food & Drinks"], rules: [rule("KOPITIAM", "Food & Drinks")], habits: [] }, { ...context, accounts: new Map([...context.accounts, ["acct-one", { ...context.accounts.get("acct-one"), lastEntryDate: "2026-01-01" }]]) })
   ];
   assert.ok(findings.length >= 10);

@@ -3,6 +3,8 @@
 // Words the trip view on Entries already uses ("Spent", "Day by day",
 // "Where it went") are the same here.
 
+import { INTAKE_LOOK_ACTIONS, intakeLookWhy } from "../../domain/intake-look";
+
 const plural = (count, one, many) => (count === 1 ? one : many);
 
 export const tripPageCopy = Object.freeze({
@@ -61,17 +63,8 @@ export const tripPageCopy = Object.freeze({
     // A purchase another app sent that was not saved (DOMAIN.md "Receipt,
     // Purchase, Sender", "Assistant Intake"): the receipt itself never comes,
     // the purchase does. Named after the sender when its link was kept.
-    receipt_unsure: (item) => {
-      const sent = `A purchase was sent from ${item.sourceLink?.label || "another app"}`;
-      switch (item.why) {
-        case "several": return item.count > 1 ? `${sent}, but ${item.count === 2 ? "two" : item.count} payments could be it.` : `${sent}, but more than one payment could be it.`;
-        case "weak": return `${sent}, but the payment that may be it doesn't match closely enough.`;
-        case "waiting_tap": return `${sent}, but it isn't clear which waiting Apple Pay payment it belongs to.`;
-        case "unsure": return `${sent}, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.`;
-        case "no_wallet": return `${sent}, but there is no cash wallet to put it on.`;
-        default: return `${sent}, but no payment matches it surely.`;
-      }
-    },
+    // The same words Check my books uses for one on no trip (intake-look.ts).
+    receipt_unsure: (item) => intakeLookWhy(item),
     // A reason this page has no words for: still a line, never nothing.
     unknown: () => "This needs a look."
   },
@@ -82,7 +75,7 @@ export const tripPageCopy = Object.freeze({
     splits_no_group: "Open",
     other_category: "Open",
     maybe_copy: "See both",
-    receipt_unsure: { several: "See them", weak: "See it", waiting_tap: "Add the details", no_wallet: "Choose a cash wallet", other: "Open Entries" },
+    receipt_unsure: INTAKE_LOOK_ACTIONS,
     unknown: "Open Entries"
   },
   lookActionLabel: (action, name) => `${action}: ${name}`,

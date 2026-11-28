@@ -32,7 +32,8 @@ const HEADING_BY_KIND = {
   settled_period_error: "settle_up",
   other_category: "tidy",
   odd_entry: "tidy",
-  quiet_account: "tidy"
+  quiet_account: "tidy",
+  sent_purchase_look: "sent"
 };
 
 export function headingIdForKind(kind) {

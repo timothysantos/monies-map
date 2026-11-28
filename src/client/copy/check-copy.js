@@ -48,7 +48,10 @@ export const checkCopy = {
     balances: "Balances that don't match",
     plan: "Plan problems",
     settle_up: "Settle-up mistakes",
-    tidy: "Tidy-ups"
+    tidy: "Tidy-ups",
+    // DOMAIN.md "Assistant Intake": a purchase another app sent that was not
+    // saved, on no trip (one on a trip shows on its trip's page).
+    sent: "Purchases from another app that need a look"
   },
 
   group: {

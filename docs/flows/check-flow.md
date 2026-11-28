@@ -153,7 +153,12 @@ Every string the page shows (all in `check-copy.js`):
 - Group headings: "Purchases that may be on the wrong card", "Possible
   duplicates", "Transfers waiting for their other side", "Missing statements",
   "Estimates the bank never confirmed", "Balances that don't match", "Plan
-  problems", "Settle-up mistakes", "Tidy-ups".
+  problems", "Settle-up mistakes", "Tidy-ups", "Purchases from another app
+  that need a look" (2026-11-29: a purchase another app sent that was not
+  saved and is on no trip, with the trip page's own line and action from
+  `src/domain/intake-look.ts`; marked unsure, it has no action here and says
+  "It is fixed where it was sent from, not here."; read beside round trip 2,
+  tolerating the intake's table missing).
 - Groups: "Show N more", "Show fewer", "Showing 50 of 137", "There may be more
   than shown", "N more are not listed yet. Sort out the ones above first."
 - A problem: its title and sentence (from the report), its lines (label, date ·

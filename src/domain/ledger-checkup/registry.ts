@@ -5,6 +5,7 @@ import { detectDuplicateEntries, type DuplicateEntryFacts } from "./duplicate-en
 import { detectHygiene, type HygieneFacts } from "./hygiene";
 import { detectPlanProblems, type PlanFacts } from "./plan-problems";
 import { detectDuplicateSplits, detectSettledPeriodErrors, type SplitPairFacts } from "./split-duplicates";
+import { detectSentPurchaseLooks, type SentPurchaseFacts } from "./sent-purchases";
 import { detectStaleEstimates, type StaleEstimateFacts } from "./stale-estimates";
 import { detectBalanceMismatches, detectStatementGaps, detectStatementJoins, type StatementFacts } from "./statements";
 import type { CheckupContext, DetectedFinding, FindingKind } from "./types";
@@ -22,6 +23,7 @@ export interface CheckupFacts {
   estimates: StaleEstimateFacts;
   plan: PlanFacts;
   hygiene: HygieneFacts;
+  sentPurchases: SentPurchaseFacts;
   // Kinds whose read hit its row limit: the list may be longer than shown.
   incomplete: FindingKind[];
 }
@@ -43,5 +45,6 @@ export const CHECKUP_DETECTORS: readonly CheckupDetector[] = [
   { id: "balance-mismatches", kinds: ["balance_mismatch"], run: (facts) => detectBalanceMismatches(facts.statements, facts.context) },
   { id: "plan-problems", kinds: ["plan_overspent", "plan_line_unpaid", "plan_line_no_category"], run: (facts) => detectPlanProblems(facts.plan, facts.context) },
   { id: "settled-period", kinds: ["settled_period_error"], run: (facts) => detectSettledPeriodErrors(facts.splitPairs, facts.context) },
-  { id: "hygiene", kinds: ["other_category", "odd_entry", "quiet_account"], run: (facts) => detectHygiene(facts.hygiene, facts.context) }
+  { id: "hygiene", kinds: ["other_category", "odd_entry", "quiet_account"], run: (facts) => detectHygiene(facts.hygiene, facts.context) },
+  { id: "sent-purchases", kinds: ["sent_purchase_look"], run: (facts) => detectSentPurchaseLooks(facts.sentPurchases, facts.context) }
 ];

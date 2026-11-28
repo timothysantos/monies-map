@@ -3,6 +3,7 @@
 // them on the page DTO exactly as the panel does.
 
 import { tripPageCopy as copy } from "./copy/en-SG-trip";
+import { intakeLookAction } from "../domain/intake-look";
 
 const LOOK_WHY = new Set(["several", "weak", "waiting_tap", "unsure", "no_wallet"]);
 
@@ -64,24 +65,17 @@ export function needsLookLine(item, { tripId, search = "", groupName = "" }) {
   const name = bare ? copy.lookBareName : item.name ?? "";
   const entriesAtDay = () => (item.date ? needsLookTarget({ ...item, reason: "other" }, { tripId, search, entriesOnly: true }) : null);
   if (item.reason === "receipt_unsure") {
+    // The same line and action as Check my books shows for one on no trip
+    // (src/domain/intake-look.ts).
     const why = LOOK_WHY.has(item.why) ? item.why : "";
-    const entryIds = item.entryIds ?? [];
-    let action = copy.lookAction.receipt_unsure.other;
-    let target = entriesAtDay();
-    if ((why === "several" || why === "weak") && entryIds.length) {
-      action = copy.lookAction.receipt_unsure[why];
-      target = needsLookTarget(item, { tripId, search });
-    } else if (why === "waiting_tap" && item.tapId) {
-      action = copy.lookAction.receipt_unsure.waiting_tap;
-      target = needsLookTarget(item, { tripId, search });
-    } else if (why === "no_wallet") {
-      action = copy.lookAction.receipt_unsure.no_wallet;
-      target = needsLookTarget(item, { tripId, search });
-    } else if (why === "unsure") {
-      action = null;
-      target = null;
-    }
-    return { name, why: copy.lookWhy.receipt_unsure({ ...item, why }), action, target: action ? target : null };
+    const action = item.date ? intakeLookAction({ ...item, why }) : null;
+    const [pathname, query] = action ? action.path.split("?") : ["", ""];
+    return {
+      name,
+      why: copy.lookWhy.receipt_unsure({ ...item, why }),
+      action: action ? action.label : null,
+      target: action ? { pathname, search: query ? `?${query}` : "" } : null
+    };
   }
   if (item.reason === "unknown" || !copy.lookWhy[item.reason]) {
     return { name, why: copy.lookWhy.unknown(), action: copy.lookAction.unknown, target: entriesAtDay() };

@@ -40,6 +40,7 @@ import type { CheckupFacts } from "./registry";
 import type { DeletedSettledFact, SplitPairFact, SplitPairFacts, SplitRecordFact } from "./split-duplicates";
 import { STATEMENT_CHAIN_LENGTH, accountsNeedingMismatchCause, type LaterEntriesFact } from "./statements";
 import type { EstimateFact } from "./stale-estimates";
+import type { SentPurchaseLookFact } from "./sent-purchases";
 import type { PlanCandidateFact, PlanRowFact } from "./plan-problems";
 import { planMonths } from "./plan-problems";
 import type { TransferCandidateFact, TransferFact, UnmatchedTransferFacts } from "./unmatched-transfers";
@@ -759,10 +760,12 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   if (otherEntries.length) {
     add("categories", db.prepare("SELECT name FROM categories WHERE household_id = ?").bind(household));
   }
-  const [phaseTwoResults, rules, habits] = await Promise.all([
+  const [phaseTwoResults, rules, habits, sentLookRows] = await Promise.all([
     phaseTwo.length ? db.batch(phaseTwo) : Promise.resolve([]),
     otherEntries.length ? loadCategoryMatchRules(db).catch(() => []) : Promise.resolve([]),
-    otherEntries.length ? loadAskHabits(db).catch(() => ({ available: false, habits: [] })) : Promise.resolve({ available: false, habits: [] })
+    otherEntries.length ? loadAskHabits(db).catch(() => ({ available: false, habits: [] })) : Promise.resolve({ available: false, habits: [] }),
+    // Beside round trip 2, not after it; the intake's table may not exist.
+    db.prepare(SENT_PURCHASE_LOOKS_SQL).bind(household).all<Row>().then((result) => result.results).catch(() => [] as Row[])
   ]);
   const second = (name: string) => (name in slots ? rowsOf(phaseTwoResults[slots[name]]) : []);
 
@@ -868,8 +871,43 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
       rules: rules as Awaited<ReturnType<typeof loadCategoryMatchRules>>,
       habits: (habits as Awaited<ReturnType<typeof loadAskHabits>>).habits
     },
+    sentPurchases: { looks: sentPurchaseLooks(sentLookRows, incomplete) },
     incomplete: [...incomplete]
   };
+}
+
+// Purchases another app sent that need a look and are on no trip (or on a
+// trip since deleted): on a trip, the trip page lists them.
+const SENT_PURCHASE_LOOKS_SQL = `
+  SELECT p.id, p.purchase_date, p.merchant, p.person_id, p.written_json
+  FROM assistant_intake_purchases AS p
+  LEFT JOIN trip_events AS te ON te.id = p.trip_event_id AND te.household_id = p.household_id
+  WHERE p.household_id = ? AND p.outcome = 'needs_look' AND p.undone_at IS NULL AND te.id IS NULL
+  ORDER BY p.purchase_date DESC, p.id
+  LIMIT ${SMALL_LIMIT + 1}`;
+
+function sentPurchaseLooks(rows: Row[], incomplete: Set<FindingKind>): SentPurchaseLookFact[] {
+  if (rows.length > SMALL_LIMIT) incomplete.add("sent_purchase_look");
+  return rows.slice(0, SMALL_LIMIT).map((row) => {
+    let written: { look?: { why?: unknown; count?: unknown; entryIds?: unknown; tapId?: unknown }; link?: { label?: unknown } | null } = {};
+    try {
+      written = JSON.parse(str(row.written_json) || "{}");
+    } catch {
+      written = {};
+    }
+    const look = written.look ?? {};
+    return {
+      id: str(row.id),
+      date: str(row.purchase_date),
+      shop: str(row.merchant),
+      personId: str(row.person_id),
+      why: typeof look.why === "string" ? look.why : null,
+      count: Number.isInteger(look.count) ? Number(look.count) : 0,
+      entryIds: Array.isArray(look.entryIds) ? look.entryIds.filter((id): id is string => typeof id === "string").slice(0, 6) : [],
+      tapId: typeof look.tapId === "string" ? look.tapId : null,
+      sourceLabel: written.link && typeof written.link.label === "string" ? written.link.label : null
+    };
+  });
 }
 
 function nextMonthStart(month: string) {

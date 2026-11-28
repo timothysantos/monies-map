@@ -58,7 +58,7 @@ test("a settled-period mistake is corrected in place, from the record in its own
 });
 
 test("everything else stays a page to open, and a problem with no fix has no fix here", () => {
-  for (const kind of ["wrong_card_duplicate", "duplicate_entry", "duplicate_split", "statement_gap", "statement_join", "balance_mismatch", "stale_estimate", "plan_overspent", "plan_line_unpaid", "plan_line_no_category", "other_category", "odd_entry", "quiet_account"]) {
+  for (const kind of ["wrong_card_duplicate", "duplicate_entry", "duplicate_split", "statement_gap", "statement_join", "balance_mismatch", "stale_estimate", "plan_overspent", "plan_line_unpaid", "plan_line_no_category", "other_category", "odd_entry", "quiet_account", "sent_purchase_look"]) {
     assert.equal(inPlaceFor(finding({ id: `${kind}:x`, kind })), null, kind);
   }
   assert.equal(inPlaceFor(finding({ fix: null })), null);

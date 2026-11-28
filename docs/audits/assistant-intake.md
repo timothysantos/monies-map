@@ -153,6 +153,12 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
 
 ## In Monies Map
 
+- A purchase that needs a look and is on no trip (or on a trip since
+  deleted) is listed in Check my books, "Purchases from another app that
+  need a look" (`sent_purchase_look`, Worth checking), with the trip page's
+  own line and action (`src/domain/intake-look.ts`, shared by both). Before
+  2026-11-29 it was shown nowhere in the app.
+
 - The entry is marked "From {label} · not checked" until the person saves
   it (Save is open with nothing changed: saving it as it is is the check;
   before 2026-11-29 Save stayed disabled until something was changed, so the

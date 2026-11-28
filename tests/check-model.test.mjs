@@ -85,8 +85,9 @@ test("every kind sits under one of the nine plain headings, and related kinds sh
   assert.equal(new Set([
     "wrong_card_duplicate", "duplicate_split", "duplicate_entry", "unmatched_transfer", "statement_gap", "statement_join",
     "stale_estimate", "balance_mismatch", "plan_overspent", "plan_line_unpaid", "plan_line_no_category", "settled_period_error",
-    "other_category", "odd_entry", "quiet_account"
-  ].map(headingIdForKind)).size, 9);
+    "other_category", "odd_entry", "quiet_account", "sent_purchase_look"
+  ].map(headingIdForKind)).size, 10);
+  assert.equal(headingIdForKind("sent_purchase_look"), "sent");
 });
 
 test("the summary counts match the report and read in plain words", () => {

@@ -187,3 +187,31 @@ test("one coherent answer per purchase: nothing saved carries no note about a ca
   assert.deepEqual(dinner.payer, { person: "Tim", from: "said" });
   assert.ok(!/you marked/i.test(JSON.stringify(reply.payload.results.map((result) => [result.message, result.flags]))), "no reply blames the sender");
 });
+
+test("Check my books lists a purchase that needs a look and is on no trip (or on a trip since deleted), with the trip page's line and action; one on a trip stays on its trip page", async (t) => {
+  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
+  await api("/api/settings/assistant-keys/origins", { origins: ["https://receipts.example"] });
+  const key = await makeKey(fetchWorker);
+  await trips(fetchWorker, key, { operation: "start", senderTripId: "t-look", name: "Coast trip", startDay: dayBack(9), endDay: dayBack(7) });
+  const reply = await send(fetchWorker, key, [
+    { clientId: "loose-look", day: dayBack(2), shop: "Pier Cafe", total: "12.00", currency: "SGD", unsure: ["total"], source: { label: "Receipt box", url: "https://receipts.example/p/1" } },
+    { clientId: "trip-look", day: dayBack(8), shop: "Harbour Kiosk", total: "6.00", currency: "SGD", unsure: ["shop"], senderTripId: "t-look" }
+  ]);
+  assert.deepEqual(reply.payload.results.map((result) => result.outcome), ["needs_a_look", "needs_a_look"]);
+  const sentOf = async () => (await api("/api/ledger-checkup")).payload.findings.filter((item) => item.kind === "sent_purchase_look");
+  const listed = await sentOf();
+  assert.deepEqual(listed.map((item) => [item.title, item.tier, item.summary, item.fix, item.fixNote]), [
+    ["Pier Cafe", "check", "A purchase was sent from Receipt box, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.", null, "It is fixed where it was sent from, not here."]
+  ]);
+  const report = (await api("/api/ledger-checkup")).payload;
+  assert.equal(report.kindCounts.sent_purchase_look.check, 1);
+
+  // The trip is deleted in Monies Map: its purchase now has nowhere else, so it is listed too.
+  const [trip] = await rows(db, "SELECT id FROM trip_events WHERE name = 'Coast trip'");
+  await api("/api/trip-events/delete", { tripEventId: trip.id });
+  assert.deepEqual((await sentOf()).map((item) => item.title).sort(), ["Harbour Kiosk", "Pier Cafe"]);
+
+  // Sorted: the sender sends it again, checked, and it is saved: it leaves the list.
+  await send(fetchWorker, key, [{ clientId: "loose-look", day: dayBack(2), shop: "Pier Cafe", total: "12.00", currency: "SGD", paidWith: "UOB One" }]);
+  assert.deepEqual((await sentOf()).map((item) => item.title), ["Harbour Kiosk"]);
+});
