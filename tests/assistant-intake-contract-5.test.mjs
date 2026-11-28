@@ -181,7 +181,7 @@ test("one coherent answer per purchase: nothing saved carries no note about a ca
   assert.equal(own.flags[0].message, `${card.account_name} is Joyce's card, so the payment counts as Joyce's (Splits follows the card).`);
 
   assert.equal(look.outcome, "needs_a_look");
-  assert.equal(look.message, "Not saved: total was marked unsure. Check the receipt and send it again.");
+  assert.equal(look.message, "Not saved: the total was marked unsure. Check the receipt and send it again.");
   assert.equal(look.flags, undefined, "no note that talks as if it was saved");
 
   assert.deepEqual(dinner.payer, { person: "Tim", from: "said" });

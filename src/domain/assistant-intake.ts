@@ -736,6 +736,9 @@ export function moneyText(amountMinor: number, currency: string) {
 
 // What the assistant is told, per purchase. Plain words: what happened to the
 // money, then where to look.
+// The fields a purchase may be unsure in, as a sentence names them.
+const UNSURE_WORDS: Record<string, string> = { day: "the day", shop: "the shop", total: "the total", currency: "the currency", charged: "the amount charged", paidBy: "who paid", split: "the split" };
+
 export const INTAKE_RESULT_MESSAGES = {
   saved: (shop: string, amount: string, wallet: string) =>
     `Saved ${shop}, ${amount} on ${wallet}. It is marked not checked until you check it or its statement confirms it.`,
@@ -758,7 +761,11 @@ export const INTAKE_RESULT_MESSAGES = {
     ? "Not saved: an Apple Pay payment with no details is waiting, but it is not clearly this one. Finish it in Entries, or say which card was used."
     : `Not saved: ${count} Apple Pay payments with no details are waiting and any could be this one. Finish the right one in Entries.`,
   needsLookTapPerson: (person: string) => `Not saved: an Apple Pay payment at this shop is waiting on ${person}'s phone, but the receipt says someone else paid.`,
-  needsLookUnsure: (fields: string[]) => `Not saved: ${fields.join(", ")} ${fields.length === 1 ? "was" : "were"} marked unsure. Check the receipt and send it again.`,
+  needsLookUnsure: (fields: string[]) => {
+    const words = fields.map((field) => UNSURE_WORDS[field] ?? field);
+    const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0];
+    return `Not saved: ${list} ${words.length === 1 ? "was" : "were"} marked unsure. Check the receipt and send it again.`;
+  },
   needsLookCashWallet: (person: string) => `Not saved: ${person} has no cash wallet set. Choose one in Settings, Payment ways, then send it again.`,
   noRate: (currency: string, home: string) => `Not saved: no ${currency} to ${home} exchange rate could be found just now. Send it again in a few minutes.`,
   replayed: "Already sent with this id; this is the first answer. Nothing changed.",
