@@ -4,6 +4,7 @@
 // sheet was started from a group that already exists.
 
 import { distinctTripEventName, tripEventNameKey } from "../domain/trip-events";
+import { todayInAppTimeZone } from "./app-dates";
 
 /**
  * @param {{ editing: boolean, people: number, startGroupId?: string }} input
@@ -22,7 +23,7 @@ export function shouldMakeOwnGroup({ editing, people, startGroupId = "" }) {
  * @param {{ editing: boolean, form: { name: string, startDate?: string, ownGroup: boolean, separateGroup?: boolean }, splitGroups: Array<{ id: string, name: string }>, today?: string }} input
  * @returns {{ clashGroup: { id: string, name: string } | null, separateName: string }}
  */
-export function ownGroupChoice({ editing, form, splitGroups, today = new Date().toISOString().slice(0, 10) }) {
+export function ownGroupChoice({ editing, form, splitGroups, today = todayInAppTimeZone() }) {
   const key = tripEventNameKey(form.name);
   if (editing || !form.ownGroup || !key) return { clashGroup: null, separateName: "" };
   const clash = splitGroups.find((group) => tripEventNameKey(group.name) === key) ?? null;

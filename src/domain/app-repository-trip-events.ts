@@ -12,6 +12,7 @@
 // trip before and after (and a deleted trip's own fields), keyed by an undo
 // id; undoTripEventChange reads it back and puts things as they were.
 
+import { todayInAppTimeZone } from "../lib/app-calendar";
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { buildSplitGroupInsertStatement } from "./app-repository-splits";
@@ -262,7 +263,7 @@ export async function readOwnSplitsGroup(
   // "separate": the person chose a group of its own although one of the
   // name is there; it gets the name with the trip's month and year.
   if (input.ownSplitsGroup === "separate") {
-    const day = typeof input.startDate === "string" && input.startDate ? input.startDate : new Date().toISOString().slice(0, 10);
+    const day = typeof input.startDate === "string" && input.startDate ? input.startDate : todayInAppTimeZone();
     return { name: distinctTripEventName(name, day, groups.results.map((group) => group.group_name)), currency: HOME_CURRENCY };
   }
   const clash = groups.results.find((group) => tripEventNameKey(group.group_name) === tripEventNameKey(name));
