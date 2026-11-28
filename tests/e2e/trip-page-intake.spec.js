@@ -137,6 +137,8 @@ test.describe("desktop", () => {
     await expect(generic).toContainText("This needs a look.");
     await generic.getByRole("button", { name: /^Open Entries:/ }).click();
     await expect(page).toHaveURL(/\/entries\?/);
+    // The page may still be reading the trip as it leaves: let that go.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("an ordinary trip has no link and no receipt line", async ({ page }) => {
