@@ -1,4 +1,4 @@
-// Receipts from an assistant (DOMAIN.md "Assistant Intake"): the request an
+// Purchases from another app (DOMAIN.md "Assistant Intake"): the request an
 // outside assistant sends, read and checked here, and the arithmetic the
 // server does for it. Pure: no database, network or model.
 //
@@ -17,6 +17,7 @@
 import { RECEIPT_CURRENCY_ALLOWLIST } from "./receipt-read";
 import { readReceiptItems, receiptItemNoteLines, receiptItemShares, type ReceiptItem } from "./receipt-items";
 import {
+  ASSISTANT_INTAKE_CONTRACT,
   ASSISTANT_INTAKE_ITEM_NOTE_IN_LINE,
   ASSISTANT_INTAKE_LIMITS,
   ASSISTANT_INTAKE_MAX_PER_REQUEST
@@ -365,6 +366,10 @@ export async function readIntakePurchase(raw: unknown, index: number): Promise<I
   if (hasPhoto(value)) {
     return refuse(label, "photo", "purchase", INTAKE_REQUEST_MESSAGES.photo);
   }
+  const unknownField = Object.keys(value).find((field) => !(ASSISTANT_INTAKE_CONTRACT.purchaseFields as readonly string[]).includes(field));
+  if (unknownField) {
+    return refuse(label, "bad_purchase", unknownField, `This server does not know the field "${unknownField}", so this purchase was not saved.`);
+  }
   for (const [path, textValue] of strings(value, "")) {
     if (containsCardNumber(textValue)) {
       return refuse(label, "card_number", path, `What looks like a card number is in ${path}. Never send card numbers; at most the last 4 digits, in paidWith. Nothing was saved for this purchase.`);
@@ -499,7 +504,7 @@ export async function readIntakeRequest(body: unknown): Promise<IntakeReadReques
     return { ok: false, status: 400, code: "not_json", error: INTAKE_REQUEST_MESSAGES.notJson };
   }
   const record = body as Record<string, unknown>;
-  if (Object.keys(record).some((key) => key !== "purchases" && PHOTO_KEY.test(key)) || hasPhoto(record.purchases)) {
+  if (Object.keys(record).some((key) => key !== "purchases" && PHOTO_KEY.test(key)) || hasPhoto(record.purchases) || hasPhoto(record.createTrip)) {
     return { ok: false, status: 415, code: "photo", error: INTAKE_REQUEST_MESSAGES.photo };
   }
   const list = record.purchases;
@@ -684,10 +689,11 @@ export function moneyText(amountMinor: number, currency: string) {
 // money, then where to look.
 export const INTAKE_RESULT_MESSAGES = {
   saved: (shop: string, amount: string, wallet: string) =>
-    `Saved ${shop}, ${amount} on ${wallet}. It shows "From a receipt · not checked" until you check it or its statement confirms it.`,
+    `Saved ${shop}, ${amount} on ${wallet}. It is marked not checked until you check it or its statement confirms it.`,
   savedShared: (other: string, share: string) => ` Added to Splits: ${other}'s share is ${share}.`,
   updated: (shop: string, date: string, amount: string, changes: string[]) =>
     `${shop} was already in Entries (${date}, ${amount}). Added ${changes.join(", ")}. Its amount, date and wallet stay as they were.`,
+  preview: "Preview: nothing was saved.",
   unchanged: (shop: string) => `${shop} is already in Entries with these details. Nothing changed.`,
   completedTap: (shop: string, amount: string, wallet: string) =>
     `Finished the Apple Pay payment that was waiting for its details: ${shop}, ${amount} on ${wallet}.`,
@@ -721,13 +727,55 @@ export const INTAKE_FLAG_MESSAGES = {
     : "No category was given and none is usual for this shop, so it is in Other.",
   itemsDontAddUp: "The items do not add up to the total, so only the total was kept (and no split by item).",
   timeWithoutZone: "A time without a time zone was left out.",
-  tripNotFound: (trip: string) => `No trip called "${trip}", so it is on no trip.`,
+  tripNotFound: (trip: string) => `Trip not found: ${trip}. It is on no trip; no trip was made. Add createTrip to make it, or make it in Monies Map.`,
   tripUnclear: "Two trips cover this day, so it is on neither. Put it on one in Monies Map.",
   alreadyOnSplits: "It was already on Splits, so its split was left as it was.",
   chargedOtherCurrency: (currency: string) => `The charged amount is in ${currency}, not the wallet's currency, so the day's rate was used instead.`,
   unsureWallet: "You marked the card as unsure.",
   unsureCategory: "You marked the category as unsure, so it is in Other.",
-  linkNotAllowed: (origin: string) => `The link to ${origin} was not kept: that address is not on the list in Settings, "Where receipts come from".`,
-  linkNoList: "The link was not kept: no address is on the list in Settings, \"Where receipts come from\".",
+  linkNotAllowed: (origin: string) => `The link to ${origin} was not kept: that address is not on the list in Settings, "Apps that may link back".`,
+  linkNoList: "The link was not kept: no address is on the list in Settings, \"Apps that may link back\".",
   tripLinkNeedsTrip: "The trip's link was not kept: the purchase is on no trip."
+};
+
+// ---- Making a trip for the purchases ------------------------------------------
+
+export interface IntakeCreateTrip {
+  name: string;
+  startDay: string;
+  endDay: string;
+  ownSplitsGroup: boolean;
+}
+
+// The longest trip the instruction may make: a long holiday, not a year.
+const CREATE_TRIP_MAX_DAYS = 120;
+
+/**
+ * The request's optional `createTrip` (DOMAIN.md "Assistant Intake", "Trip
+ * and group"): a trip the sender asks Monies Map to make once, with its own
+ * Splits group when asked. A name that looks like an address, an email, a
+ * key or a long number is refused, so nothing secret becomes a visible name.
+ */
+export function readCreateTrip(raw: unknown): IntakeCreateTrip | null | string {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) return "createTrip must be { \"name\", \"startDay\", \"endDay\", \"ownSplitsGroup\" }.";
+  const value = raw as Record<string, unknown>;
+  const name = text(value.name, 60);
+  if (!name) return "createTrip needs a name of at most 60 characters.";
+  if (/:\/\/|www\.|@|=|\d{8,}|[A-Za-z0-9_-]{24,}/i.test(name)) return "createTrip's name looks like an address, a key or a number. Give it a plain name, like \"Spring trip\".";
+  const startDay = typeof value.startDay === "string" && DAY.test(value.startDay) ? value.startDay : "";
+  const endDay = value.endDay === undefined || value.endDay === null || value.endDay === "" ? startDay : typeof value.endDay === "string" && DAY.test(value.endDay) ? value.endDay : "";
+  if (!startDay || !endDay || endDay < startDay) return "createTrip needs startDay (and optional endDay, not before it) as YYYY-MM-DD.";
+  const span = Math.round((Date.parse(`${endDay}T00:00:00Z`) - Date.parse(`${startDay}T00:00:00Z`)) / 86_400_000);
+  if (!(span <= CREATE_TRIP_MAX_DAYS)) return `createTrip may cover at most ${CREATE_TRIP_MAX_DAYS} days.`;
+  if (value.ownSplitsGroup !== undefined && typeof value.ownSplitsGroup !== "boolean") return "createTrip's ownSplitsGroup must be true or false.";
+  return { name, startDay, endDay, ownSplitsGroup: value.ownSplitsGroup === true };
+}
+
+export const INTAKE_TRIP_MESSAGES = {
+  created: (name: string, group: boolean) => `Made the trip ${name}${group ? " with its own Splits group of the same name" : ""}.`,
+  wouldCreate: (name: string, group: boolean) => `Would make the trip ${name}${group ? " with its own Splits group of the same name" : ""}.`,
+  reused: (name: string, group: string | null) => `The trip ${name} is already there${group ? ` and follows the Splits group ${group}` : " and follows no Splits group"}; the purchases go on it.`,
+  overlaps: (name: string, other: string) => `Did not make ${name}: ${other} already covers some of those days. Name ${other} on the purchases, or change its days in Monies Map.`,
+  removedEmpty: (name: string) => `Took the trip ${name} away again: none of the purchases was saved onto it.`
 };

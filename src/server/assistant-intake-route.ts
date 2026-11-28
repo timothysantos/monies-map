@@ -1,4 +1,4 @@
-// Receipts from an assistant (DOMAIN.md "Assistant Intake"; README for the
+// Purchases from another app (DOMAIN.md "Assistant Intake"; README for the
 // assistant in assistant-intake/; docs/audits/assistant-intake.md):
 //
 // - POST /api/intake/purchases        up to 20 purchases an outside assistant read
@@ -43,8 +43,15 @@ import {
   type IntakeRecordRow,
   type IntakeUndo,
   applyIntakeResend,
-  loadIntakeStatus
+  buildIntakeTripCreatedStatement,
+  loadIntakeStatus,
+  loadIntakeTripCreated,
+  loadIntakeTripTotals,
+  removeEmptyIntakeTrip
 } from "../domain/app-repository-assistant-intake";
+import { loadOpenSplitOwed } from "../domain/app-repository-splits";
+import { saveTripEvent, TripEventRefusedError } from "../domain/app-repository-trip-events";
+import { dryRunDatabase } from "./dry-run-database";
 import { loadShortcutAccountReferences, loadShortcutConnectionRecords, selectShortcutAccount, shortcutConnectionPriorityIds } from "../domain/app-repository-shortcuts";
 import { loadTripEvents } from "../domain/app-repository-trip-events";
 import { DEFAULT_HOUSEHOLD_ID } from "../domain/app-repository-constants";
@@ -59,7 +66,10 @@ import {
   ASSISTANT_INTAKE_REQUESTS_PER_MINUTE,
   ASSISTANT_INTAKE_UNDO_PATH,
   ASSISTANT_INTAKE_LIMITS,
-  ASSISTANT_INTAKE_MAX_STATUS_IDS
+  ASSISTANT_INTAKE_MAX_STATUS_IDS,
+  ASSISTANT_INTAKE_PREVIEW_PATH,
+  ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE,
+  ASSISTANT_INTAKE_CONTRACT
 } from "../domain/assistant-intake-config";
 import {
   INTAKE_FLAG_MESSAGES,
@@ -71,8 +81,11 @@ import {
   moneyText,
   purchaseInstant,
   readIntakeItems,
+  readCreateTrip,
   readIntakeRequest,
   readSourceOrigins,
+  INTAKE_TRIP_MESSAGES,
+  type IntakeCreateTrip,
   type IntakePerson,
   type IntakePurchase,
   type IntakeReadPurchase,
@@ -125,14 +138,24 @@ export const INTAKE_AUTH_MESSAGES = {
   expired: "This request is too old or its clock is wrong. Send it again with the time now.",
   replayed: "This request was already received. Send a new one with a new nonce.",
   tooFast: `At most ${ASSISTANT_INTAKE_REQUESTS_PER_MINUTE} requests a minute. Wait a minute and send again.`,
+  tooFastPreview: `At most ${ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE} previews a minute. Wait a minute and preview again.`,
+  previewFlag: `To see what would happen without saving, send to ${ASSISTANT_INTAKE_PREVIEW_PATH}. This address saves.`,
   daily: (sent: number) => `This key has sent ${sent} purchases in the last day; the most is ${ASSISTANT_INTAKE_PURCHASES_PER_DAY}. Send the rest tomorrow.`,
   tooLarge: "The request is too large. Send fewer purchases at once, and never photos.",
   notJsonType: "Send JSON (Content-Type: application/json). Photos and files are not accepted here.",
   failed: "Monies Map could not save these just now. Nothing was half-saved; send them again."
 };
 
+// Every reply names the contract, so a sender can tell what this server
+// knows before relying on a field (assistant-intake-config.ts).
 function answer(status: number, body: Record<string, unknown>) {
-  return json(body, status, { "cache-control": "no-store" });
+  return json({ ...body, contract: ASSISTANT_INTAKE_CONTRACT }, status, { "cache-control": "no-store" });
+}
+
+// A field this server does not know is refused, never ignored: a sender
+// built for a newer contract must not write by accident against this one.
+function unknownField(body: Record<string, unknown>, known: readonly string[]) {
+  return Object.keys(body).find((field) => !known.includes(field)) ?? null;
 }
 
 function readKey(request: Request) {
@@ -143,7 +166,7 @@ function readKey(request: Request) {
 
 // The key, a fresh nonce and time, and the per-minute limit: the request's
 // right to be read at all. The nonce table is the Shortcut's own.
-async function authenticate(request: Request, env: AssistantIntakeEnv, now: number): Promise<{ ok: true; key: AssistantKeyRecord } | { ok: false; response: Response }> {
+async function authenticate(request: Request, env: AssistantIntakeEnv, now: number, preview = false): Promise<{ ok: true; key: AssistantKeyRecord } | { ok: false; response: Response }> {
   const keyText = readKey(request);
   if (!keyText) return { ok: false, response: answer(401, { ok: false, error: INTAKE_AUTH_MESSAGES.noKey }) };
   const key = await findAssistantKey(env.DB, keyText);
@@ -156,13 +179,15 @@ async function authenticate(request: Request, env: AssistantIntakeEnv, now: numb
   if (Math.abs(now - stamp) > ASSISTANT_INTAKE_REQUEST_MAX_AGE_MS) {
     return { ok: false, response: answer(401, { ok: false, error: INTAKE_AUTH_MESSAGES.expired }) };
   }
-  const scope = `intake:${key.id}`;
+  // A preview counts against its own small limit, never a send's.
+  const scope = `${preview ? "intake-preview" : "intake"}:${key.id}`;
+  const perMinute = preview ? ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE : ASSISTANT_INTAKE_REQUESTS_PER_MINUTE;
   const recent = await env.DB
     .prepare("SELECT COUNT(*) AS n FROM shortcut_request_nonces WHERE scope = ? AND created_at >= datetime('now', '-60 seconds')")
     .bind(scope)
     .first<{ n: number }>();
-  if (Number(recent?.n ?? 0) >= ASSISTANT_INTAKE_REQUESTS_PER_MINUTE) {
-    return { ok: false, response: answer(429, { ok: false, error: INTAKE_AUTH_MESSAGES.tooFast }) };
+  if (Number(recent?.n ?? 0) >= perMinute) {
+    return { ok: false, response: answer(429, { ok: false, error: preview ? INTAKE_AUTH_MESSAGES.tooFastPreview : INTAKE_AUTH_MESSAGES.tooFast }) };
   }
   try {
     await env.DB.batch([
@@ -206,6 +231,7 @@ interface IntakeFacts {
   connections: Awaited<ReturnType<typeof loadShortcutConnectionRecords>>;
   trips: Awaited<ReturnType<typeof loadTripEvents>>["tripEvents"];
   splitGroupCurrency: Map<string, string>;
+  splitGroupNames: Map<string, string>;
   cashAccountByPerson: Map<string, string>;
   origins: string[];
   today: string;
@@ -220,7 +246,7 @@ async function loadIntakeFacts(db: D1Database, now: Date): Promise<IntakeFacts> 
     db.prepare("SELECT id, last4 FROM accounts WHERE household_id = ? AND is_active = 1 AND last4 IS NOT NULL AND last4 <> ''").bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; last4: string }>(),
     loadShortcutConnectionRecords(db),
     loadTripEvents(db),
-    db.prepare("SELECT id, currency FROM split_groups WHERE household_id = ?").bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; currency: string | null }>(),
+    db.prepare("SELECT id, currency, group_name FROM split_groups WHERE household_id = ?").bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; currency: string | null; group_name: string }>(),
     db.prepare("SELECT value_json FROM app_settings WHERE key = ?").bind(PAYMENT_WAYS_SETTINGS_KEY).first<{ value_json: string }>().catch(() => null),
     loadSourceOrigins(db)
   ]);
@@ -240,6 +266,7 @@ async function loadIntakeFacts(db: D1Database, now: Date): Promise<IntakeFacts> 
     connections,
     trips: trips.tripEvents,
     splitGroupCurrency: new Map(groups.results.map((row) => [row.id, String(row.currency ?? HOME_CURRENCY).toUpperCase()])),
+    splitGroupNames: new Map(groups.results.map((row) => [row.id, row.group_name])),
     cashAccountByPerson,
     origins,
     today: isoDateInAppTimeZone(now)
@@ -263,7 +290,29 @@ export type IntakeResult = {
   field?: string;
   // A resend: what was not changed because Monies Map has it otherwise now.
   kept?: Array<{ field: string; reason: string }>;
+  // The amount in the wallet's (or Splits group's) currency, and each
+  // person's share to the cent.
+  // Decimal numbers as printed (JPY 1280, SGD 11.43), never minor units.
+  amount?: { amount: number; currency: string };
+  shares?: Array<{ person: string; amount: number; currency: string }>;
+  preview?: true;
 };
+
+function shareMap(people: [IntakePerson, IntakePerson], shares: ReturnType<typeof intakeShares>, payerId: string, amountMinor: number): Record<string, number> {
+  return shares.kind === "shares"
+    ? { [people[0].id]: shares.firstMinor, [people[1].id]: shares.secondMinor }
+    : { [payerId]: amountMinor };
+}
+
+// The app keeps every amount as hundredths, yen too (JPY 1,280 is 128000);
+// the contract speaks decimal numbers as printed.
+export function decimalAmount(minor: number) {
+  return Math.round(minor) / 100;
+}
+
+function sharesList(people: IntakePerson[], map: Record<string, number>, currency: string) {
+  return people.filter((person) => map[person.id] !== undefined).map((person) => ({ person: person.name, amount: decimalAmount(map[person.id]), currency }));
+}
 
 interface Context {
   env: AssistantIntakeEnv;
@@ -272,7 +321,24 @@ interface Context {
   facts: IntakeFacts;
   batchId: string;
   now: Date;
+  // A preview: env.DB reads for real and writes nothing (dry-run-database.ts).
+  preview: boolean;
+  // What each purchase does to Splits and to its trip, for the balances.
+  effects: IntakeEffect[];
 }
+
+// One purchase's effect: on a Splits group (the payer, each one's share) and
+// on a trip's totals in the home currency (what each paid, each one's share).
+interface IntakeEffect {
+  group?: { groupId: string | null; currency: string; payerId: string; shares: Record<string, number> };
+  trip?: { tripId: string; paid: Record<string, number>; share: Record<string, number> };
+}
+
+// A trip a preview would make: it stands in for the real one in the facts
+// and the balances, and is never passed to a command.
+const PREVIEW_TRIP_ID = "trip-preview-new";
+const PREVIEW_GROUP_ID = "split-group-preview-new";
+const realGroupId = (groupId: string | null) => (groupId === PREVIEW_GROUP_ID ? null : groupId);
 
 function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -567,9 +633,11 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   };
   const decisive = purchase.unsure.filter((field) => ["day", "shop", "total", "currency", "charged", "paidBy", "split"].includes(field));
   if (decisive.length) return look(INTAKE_RESULT_MESSAGES.needsLookUnsure(decisive), "unsure");
-  if (!wallet.ok) return look(INTAKE_RESULT_MESSAGES.needsLookCashWallet(payer.name), "no_wallet");
-  const walletAccount = wallet.account;
-  if (!wallet.certain && !purchase.unsure.includes("paidWith")) {
+  // A wallet is needed only for an entry the key's person paid; the other
+  // person's own statement brings theirs.
+  if (!wallet.ok && payerId === key.personId) return look(INTAKE_RESULT_MESSAGES.needsLookCashWallet(payer.name), "no_wallet");
+  const walletAccount = wallet.ok ? wallet.account : null;
+  if (walletAccount && wallet.ok && !wallet.certain && !purchase.unsure.includes("paidWith") && payerId === key.personId) {
     flags.push({ code: "wallet_not_certain", message: INTAKE_FLAG_MESSAGES.walletNotCertain(walletAccount.name) });
   }
 
@@ -577,7 +645,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   const shareByItems = !purchase.split.length && purchase.items.some((item) => item.whose) && items.status === "ok";
   const itemLines = intakeItemNoteLines(purchase, items, facts.allPeople, key.personId, shareByItems);
   const matchFacts = await loadReceiptMatchFacts(ctx.env.DB, { merchant: purchase.shop, date: purchase.day, totalMinor: purchase.totalMinor, currency: purchase.currency }, { today: facts.today, now: ctx.now.getTime() });
-  const decision = decideMatch(purchase, matchFacts, [...itemLines, purchase.note].filter(Boolean), payerId, Boolean(named), walletAccount.id, appTime, peopleNames);
+  const decision = decideMatch(purchase, matchFacts, [...itemLines, purchase.note].filter(Boolean), payerId, Boolean(named), walletAccount?.id ?? null, appTime, peopleNames);
   const category = resolveCategory(facts, purchase, matchFacts.habitCategory ?? null, flags);
   const categoryId = facts.categories.find((row) => row.name === category)?.id ?? null;
 
@@ -603,6 +671,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       const account = tap
         ? (tapAccount && tapAccount.currency.toUpperCase() === purchase.currency ? tapAccount : tapOther ?? tapAccount ?? walletAccount)
         : walletAccount;
+      if (!account) return look(INTAKE_RESULT_MESSAGES.needsLookCashWallet(payer.name), "no_wallet");
       const entryPayerId = tap?.personId ?? payerId;
       const currency = account.currency.toUpperCase();
       const amount = await amountInCurrency(ctx, purchase, currency, flags);
@@ -612,10 +681,12 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       const shared = shares.kind === "shares" && payerShare !== amount.amountMinor;
       const otherPerson = people.find((person) => person.id !== entryPayerId)!;
       const groupId = trip?.splitGroupId && facts.splitGroupCurrency.get(trip.splitGroupId) === currency ? trip.splitGroupId : null;
+      const map = shareMap(people, shares, entryPayerId, amount.amountMinor);
+      let made: IntakeResult | null = null;
       const entryDate = tap ? tap.date : date;
       const entryTime = tap ? (tap.time || null) : appTime;
       const description = tap?.merchant || purchase.shop;
-      const noteFixed = boundNote([amount.note, !wallet.certain && !tap ? `Wallet not certain: ${account.name}` : ""]);
+      const noteFixed = boundNote([amount.note, wallet.ok && !wallet.certain && !tap ? `Wallet not certain: ${account.name}` : ""]);
       const note = boundNote([noteFixed, ...itemLines, purchase.note]);
       const outcome = tap ? "completed_tap" as const : "created" as const;
       const tripLink = trip ? await planTripLink(ctx, trip.id, tripSource, recordId) : null;
@@ -631,7 +702,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
         ownershipType: shared ? "shared" : "direct",
         ownerName: peopleNames.get(entryPayerId),
         note: note || undefined,
-        ...(shared && shares.kind === "shares" ? { splitAmountMinor: shares.firstMinor, splitGroupId: groupId } : {}),
+        ...(shared && shares.kind === "shares" ? { splitAmountMinor: shares.firstMinor, splitGroupId: realGroupId(groupId) } : {}),
         externalReference: `receipt:${recordId}`,
         time: entryTime
       }, (entryId) => {
@@ -642,7 +713,16 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
           ? INTAKE_RESULT_MESSAGES.completedTap(description, amountText, account.name)
           : INTAKE_RESULT_MESSAGES.saved(description, amountText, account.name)
             + (shared && shares.kind === "shares" ? INTAKE_RESULT_MESSAGES.savedShared(otherPerson.name, moneyText(amount.amountMinor - payerShare, currency)) : "");
-        const result = withFlags({ clientId: purchase.clientId, outcome: tap ? "finished_waiting_payment" : "saved", message, entryId, link: entryLink(ctx, entryId, entryDate) });
+        const result = withFlags({
+          clientId: purchase.clientId,
+          outcome: tap ? "finished_waiting_payment" : "saved",
+          message,
+          entryId,
+          link: entryLink(ctx, entryId, entryDate),
+          amount: { amount: decimalAmount(amount.amountMinor), currency },
+          shares: sharesList(people, map, currency)
+        });
+        made = result;
         const undo: IntakeUndo = { entryId, ...(tap ? { tapId: tap.id } : {}), links: [] };
         const statements: D1PreparedStatement[] = [];
         if (tap) statements.push(...tapCompletedStatements(ctx.env.DB, tap.id, entryId, ctx.now.toISOString()));
@@ -674,6 +754,11 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
         }));
         return statements;
       });
+      if (shared) ctx.effects.push({ group: { groupId, currency, payerId: entryPayerId, shares: map } });
+      if (trip && currency === HOME_CURRENCY) {
+        ctx.effects.push({ trip: { tripId: trip.id, paid: { [entryPayerId]: amount.amountMinor }, share: map } });
+      }
+      if (made) return made;
       const record = (await loadIntakeRecords(ctx.env.DB, key.personId, [purchase.clientId])).get(purchase.clientId);
       return record ? JSON.parse(record.result_json) as IntakeResult : refused(purchase.clientId, INTAKE_AUTH_MESSAGES.failed);
     }
@@ -693,8 +778,9 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
     const other = people.find((person) => person.id !== payerId)!;
     const cash = /^cash$/i.test(purchase.paidWith.trim());
     let saved: IntakeResult | null = null;
+    const map = shareMap(people, shares, payerId, amount.amountMinor);
     await createSplitExpenseRecord(ctx.env.DB, {
-      groupId,
+      groupId: realGroupId(groupId),
       date,
       description: purchase.shop,
       categoryName: category,
@@ -711,7 +797,9 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
         outcome: "added_to_splits",
         message: INTAKE_RESULT_MESSAGES.splitOnly(payer.name, purchase.shop, moneyText(amount.amountMinor, splitCurrency), other.name, moneyText(amount.amountMinor - payerShare, splitCurrency)),
         splitExpenseId,
-        link: pageLink(ctx, "/splits", date.slice(0, 7))
+        link: pageLink(ctx, "/splits", date.slice(0, 7)),
+        amount: { amount: decimalAmount(amount.amountMinor), currency: splitCurrency },
+        shares: sharesList(people, map, splitCurrency)
       });
       saved = result;
       const undo: IntakeUndo = { splitExpenseId, links: [] };
@@ -723,10 +811,11 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
       statements.push(...buildIntakeRecordStatements(ctx.env.DB, { ...recordBase, outcome: "split_only", splitExpenseId, result, undo }));
       return statements;
     });
+    ctx.effects.push({ group: { groupId, currency: splitCurrency, payerId, shares: map } });
     return saved!;
   } catch (error) {
     if (error instanceof FxRateUnavailableError) {
-      return refused(purchase.clientId, INTAKE_RESULT_MESSAGES.noRate(purchase.currency, walletAccount.currency.toUpperCase()));
+      return refused(purchase.clientId, INTAKE_RESULT_MESSAGES.noRate(purchase.currency, (walletAccount?.currency ?? HOME_CURRENCY).toUpperCase()));
     }
     // Lost a race with the same client id: the first answer stands.
     const record = (await loadIntakeRecords(ctx.env.DB, key.personId, [purchase.clientId]).catch(() => new Map<string, IntakeRecordRow>())).get(purchase.clientId);
@@ -890,17 +979,26 @@ async function updateMatchedEntry(ctx: Context, input: {
     categoryId,
     tripEventId: input.trip?.id ?? null,
     tripAddedBy: input.trip?.addedBy ?? "person",
-    split: shared && shares.kind === "shares" ? { firstMinor: shares.firstMinor, splitGroupId: groupId } : null,
+    split: shared && shares.kind === "shares" ? { firstMinor: shares.firstMinor, splitGroupId: realGroupId(groupId) } : null,
     source: input.source,
     tripSource: input.tripSource
   });
+  const map = shareMap(people, shares, payerId ?? "", amountMinor);
+  if (applied.changes.includes("split") && payerId) {
+    ctx.effects.push({ group: { groupId, currency: row.currency.toUpperCase(), payerId, shares: map } });
+  }
+  if (applied.changes.includes("trip") && input.trip && payerId && row.currency.toUpperCase() === HOME_CURRENCY) {
+    const onSplitsBefore = Boolean(Number(row.on_splits));
+    ctx.effects.push({ trip: { tripId: input.trip.id, paid: { [payerId]: amountMinor }, share: applied.changes.includes("split") || !onSplitsBefore ? map : {} } });
+  }
   // The record holds the answer as it was when saved; the message is
   // filled in here and written back in the same row's JSON below.
   const words: Record<string, string> = { note: "the receipt's lines to its note", category: "its category", trip: "it to the trip", split: "it to Splits", link: "a link to the receipt" };
   const result: IntakeResult = applied.outcome === "unchanged"
     ? { ...pending, outcome: "already_there", message: INTAKE_RESULT_MESSAGES.unchanged(row.description) }
     : { ...pending, message: INTAKE_RESULT_MESSAGES.updated(row.description, row.transaction_date, amountText, applied.changes.map((change) => words[change] ?? change)) };
-  const final = input.flags.length ? { ...result, flags: input.flags } : result;
+  const withMoney: IntakeResult = { ...result, amount: { amount: decimalAmount(amountMinor), currency: row.currency.toUpperCase() }, ...(shared ? { shares: sharesList(people, map, row.currency.toUpperCase()) } : {}) };
+  const final = input.flags.length ? { ...withMoney, flags: input.flags } : withMoney;
   await db.prepare("UPDATE assistant_intake_purchases SET result_json = ? WHERE household_id = ? AND id = ?").bind(JSON.stringify(final), DEFAULT_HOUSEHOLD_ID, input.recordBase.id).run();
   return final;
 }
@@ -909,14 +1007,23 @@ async function updateMatchedEntry(ctx: Context, input: {
 
 export async function handleAssistantIntake(request: Request, env: AssistantIntakeEnv): Promise<Response> {
   const now = new Date();
+  const url = new URL(request.url);
+  const preview = url.pathname === ASSISTANT_INTAKE_PREVIEW_PATH;
   await ensureAssistantIntakeTables(env.DB);
-  const auth = await authenticate(request, env, now.getTime());
+  const auth = await authenticate(request, env, now.getTime(), preview);
   if (!auth.ok) return auth.response;
   const key = auth.key;
-  const url = new URL(request.url);
   const body = await readBody(request);
   if (!body.ok) return body.response;
 
+  const fieldsSent = body.body && typeof body.body === "object" && !Array.isArray(body.body) ? body.body as Record<string, unknown> : {};
+  const known = url.pathname === ASSISTANT_INTAKE_UNDO_PATH ? ASSISTANT_INTAKE_CONTRACT.fields.undo
+    : url.pathname === ASSISTANT_INTAKE_STATUS_PATH ? ASSISTANT_INTAKE_CONTRACT.fields.status
+      : preview ? ASSISTANT_INTAKE_CONTRACT.fields.preview : [...ASSISTANT_INTAKE_CONTRACT.fields.send, "preview"];
+  const unknown = unknownField(fieldsSent, known);
+  if (unknown) {
+    return answer(400, { ok: false, code: "unknown_field", field: unknown, error: `This server does not know the field "${unknown}", so nothing was done. Its contract is in "contract".` });
+  }
   if (url.pathname === ASSISTANT_INTAKE_UNDO_PATH) {
     return handleUndo(env, key, body.body);
   }
@@ -924,23 +1031,186 @@ export async function handleAssistantIntake(request: Request, env: AssistantInta
     return handleStatus(env, request, key, body.body);
   }
 
-  const read = await readIntakeRequest(body.body);
+  const bodyObject = body.body && typeof body.body === "object" ? body.body as Record<string, unknown> : {};
+  // "preview": true on the saving address is refused rather than saved: a
+  // sender that meant a preview must never write by mistake.
+  if (!preview && bodyObject.preview !== undefined) {
+    return answer(400, { ok: false, code: "preview_flag", error: INTAKE_AUTH_MESSAGES.previewFlag });
+  }
+  const createTrip = readCreateTrip(bodyObject.createTrip);
+  if (typeof createTrip === "string") return answer(400, { ok: false, code: "create_trip", error: createTrip });
+  const { preview: _preview, createTrip: _createTrip, ...purchasesBody } = bodyObject;
+  const read = await readIntakeRequest(purchasesBody);
   if (!read.ok) return answer(read.status, { ok: false, code: read.code, error: read.error });
   const clientIds = read.purchases.map((item) => (item.ok ? item.purchase.clientId : "")).filter(Boolean);
-  const [previous, sentToday] = await Promise.all([loadIntakeRecords(env.DB, key.personId, clientIds), countIntakeToday(env.DB, key.id)]);
+  const [previous, sentToday] = await Promise.all([loadIntakeRecords(env.DB, key.personId, clientIds), preview ? Promise.resolve(0) : countIntakeToday(env.DB, key.id)]);
   const fresh = read.purchases.filter((item) => item.ok && !previous.has(item.purchase.clientId)).length;
-  if (sentToday + fresh > ASSISTANT_INTAKE_PURCHASES_PER_DAY) {
+  if (!preview && sentToday + fresh > ASSISTANT_INTAKE_PURCHASES_PER_DAY) {
     return answer(429, { ok: false, error: INTAKE_AUTH_MESSAGES.daily(sentToday) });
   }
-  await touchAssistantKey(env.DB, key.id);
-  const facts = await loadIntakeFacts(env.DB, now);
-  const ctx: Context = { env, request, key, facts, batchId: `intake-batch-${crypto.randomUUID()}`, now };
+  if (!preview) await touchAssistantKey(env.DB, key.id);
+  const runEnv = preview ? { ...env, DB: dryRunDatabase(env.DB) } : env;
+  const facts = await loadIntakeFacts(runEnv.DB, now);
+  const ctx: Context = { env: runEnv, request, key, facts, batchId: `intake-batch-${crypto.randomUUID()}`, now, preview, effects: [] };
+  const trip = createTrip ? await makeRequestedTrip(ctx, createTrip) : null;
   const results: IntakeResult[] = [];
   // One after another: a later purchase can match an entry an earlier one made.
   for (const item of read.purchases) {
-    results.push(await processPurchase(ctx, item, item.ok ? previous.get(item.purchase.clientId) : undefined));
+    const result = await processPurchase(ctx, item, item.ok ? previous.get(item.purchase.clientId) : undefined);
+    results.push(preview ? previewResult(result) : result);
   }
-  return answer(200, { ok: true, batchId: ctx.batchId, results, summary: summarize(results) });
+  // A trip this request made that nothing went on is taken away again.
+  if (trip?.outcome === "created" && !preview && !ctx.effects.some((effect) => effect.trip?.tripId === trip.tripEventId) && !results.some((result) => result.outcome === "added_to_splits")) {
+    const removed = await removeEmptyIntakeTrip(env.DB, { batchId: ctx.batchId, tripEventId: trip.tripEventId, splitGroupId: trip.splitGroupId });
+    if (removed.removed) {
+      trip.outcome = "removed";
+      trip.message = INTAKE_TRIP_MESSAGES.removedEmpty(trip.name);
+    }
+  }
+  const balances = await buildBalances(ctx, preview);
+  return answer(200, {
+    ok: true,
+    ...(preview ? { preview: true } : { batchId: ctx.batchId }),
+    results,
+    summary: summarize(results),
+    ...(trip ? { createTrip: { name: trip.name, outcome: trip.outcome, message: trip.message } } : {}),
+    balances
+  });
+}
+
+// A preview's answer for one purchase: the same words and figures, without
+// the ids a real send would have made (an existing entry keeps its own).
+function previewResult(result: IntakeResult): IntakeResult {
+  const made = result.outcome === "saved" || result.outcome === "finished_waiting_payment" || result.outcome === "added_to_splits";
+  const { entryId, splitExpenseId: _splitExpenseId, link, ...rest } = result;
+  return {
+    ...rest,
+    ...(made ? {} : { ...(entryId ? { entryId } : {}), ...(link ? { link } : {}) }),
+    message: `${INTAKE_RESULT_MESSAGES.preview} ${result.message}`,
+    preview: true
+  };
+}
+
+type MadeTrip = { name: string; outcome: "created" | "would_create" | "reused" | "refused" | "removed"; message: string; tripEventId: string; splitGroupId: string | null };
+
+/**
+ * The request's createTrip: honoured only when no trip has that name
+ * (case-insensitive, trimmed) and no open trip covers those days. A name
+ * already there is reused. Made through the trip command, with its own
+ * Splits group in the same batch when asked, and the request's record of it.
+ * A preview only says it would, and stands a placeholder in for it.
+ */
+async function makeRequestedTrip(ctx: Context, request: IntakeCreateTrip): Promise<MadeTrip> {
+  const { facts } = ctx;
+  const key = tripEventNameKey(request.name);
+  const named = facts.trips.find((trip) => tripEventNameKey(trip.name) === key);
+  if (named) {
+    const groupName = named.splitGroupId ? named.splitGroupName ?? (await ctx.env.DB.prepare("SELECT group_name FROM split_groups WHERE household_id = ? AND id = ?").bind(DEFAULT_HOUSEHOLD_ID, named.splitGroupId).first<{ group_name: string }>())?.group_name ?? null : null;
+    return { name: named.name, outcome: "reused", message: INTAKE_TRIP_MESSAGES.reused(named.name, groupName), tripEventId: named.id, splitGroupId: named.splitGroupId ?? null };
+  }
+  const overlap = facts.trips.find((trip) => !trip.putAway && trip.startDate && (trip.endDate ?? trip.startDate) >= request.startDay && trip.startDate <= request.endDay);
+  if (overlap) {
+    return { name: request.name, outcome: "refused", message: INTAKE_TRIP_MESSAGES.overlaps(request.name, overlap.name), tripEventId: "", splitGroupId: null };
+  }
+  if (ctx.preview) {
+    facts.trips.push({ id: PREVIEW_TRIP_ID, name: request.name, iconKey: "plane", startDate: request.startDay, endDate: request.endDay, ...(request.ownSplitsGroup ? { splitGroupId: PREVIEW_GROUP_ID } : {}), entryCount: 0, lastUsedAt: ctx.now.toISOString() });
+    if (request.ownSplitsGroup) {
+      facts.splitGroupCurrency.set(PREVIEW_GROUP_ID, HOME_CURRENCY);
+      facts.splitGroupNames.set(PREVIEW_GROUP_ID, request.name);
+    }
+    return { name: request.name, outcome: "would_create", message: INTAKE_TRIP_MESSAGES.wouldCreate(request.name, request.ownSplitsGroup), tripEventId: PREVIEW_TRIP_ID, splitGroupId: request.ownSplitsGroup ? PREVIEW_GROUP_ID : null };
+  }
+  try {
+    const saved = await saveTripEvent(ctx.env.DB, { name: request.name, startDate: request.startDay, endDate: request.endDay }, {
+      newSplitGroup: request.ownSplitsGroup ? { name: request.name, currency: HOME_CURRENCY } : null,
+      withSave: (ids) => [buildIntakeTripCreatedStatement(ctx.env.DB, { batchId: ctx.batchId, tripEventId: ids.tripEventId, splitGroupId: ids.splitGroupId, name: request.name })]
+    });
+    facts.trips.push(saved.tripEvent);
+    if (saved.tripEvent.splitGroupId) {
+      facts.splitGroupCurrency.set(saved.tripEvent.splitGroupId, HOME_CURRENCY);
+      facts.splitGroupNames.set(saved.tripEvent.splitGroupId, saved.tripEvent.name);
+    }
+    return { name: saved.tripEvent.name, outcome: "created", message: INTAKE_TRIP_MESSAGES.created(saved.tripEvent.name, request.ownSplitsGroup), tripEventId: saved.tripEvent.id, splitGroupId: saved.tripEvent.splitGroupId ?? null };
+  } catch (error) {
+    if (error instanceof TripEventRefusedError) {
+      return { name: request.name, outcome: "refused", message: `Did not make ${request.name}: ${error.message}`, tripEventId: "", splitGroupId: null };
+    }
+    throw error;
+  }
+}
+
+type Balance = { owes: string; to: string; amount: number; currency: string; text: string } | { settled: true; text: string };
+
+function balanceOf(people: [IntakePerson, IntakePerson], owedMinor: number, currency: string): Balance {
+  // Positive: the first person owes the second.
+  if (owedMinor === 0) return { settled: true, text: "Nobody owes anything." };
+  const [debtor, creditor] = owedMinor > 0 ? [people[0], people[1]] : [people[1], people[0]];
+  const amountMinor = Math.abs(owedMinor);
+  return { owes: debtor.name, to: creditor.name, amount: decimalAmount(amountMinor), currency, text: `${debtor.name} owes ${creditor.name} ${moneyText(amountMinor, currency)}.` };
+}
+
+/**
+ * For a sender to verify: per Splits group and per trip these purchases
+ * touched, the balance between the two people and each one's paid and own
+ * share in the home currency. A real send gives them as they are now (after
+ * the purchases); a preview gives them now and after. Two reads, grouped in
+ * SQL: the open Splits balances per group, and the trips' totals.
+ */
+async function buildBalances(ctx: Context, preview: boolean) {
+  const people = ctx.facts.people;
+  if (!people) return { groups: [], trips: [] };
+  const groupIds = [...new Set(ctx.effects.filter((effect) => effect.group).map((effect) => effect.group!.groupId))];
+  const tripIds = [...new Set(ctx.effects.filter((effect) => effect.trip).map((effect) => effect.trip!.tripId))];
+  const realTripIds = tripIds.filter((id) => id !== PREVIEW_TRIP_ID);
+  const [owed, totals] = await Promise.all([
+    groupIds.length ? loadOpenSplitOwed(ctx.env.DB, { debtorId: people[0].id, creditorId: people[1].id }) : Promise.resolve([]),
+    loadIntakeTripTotals(ctx.env.DB, realTripIds, HOME_CURRENCY)
+  ]);
+  const groupNames = ctx.facts.splitGroupNames;
+  const groups = groupIds.map((groupId) => {
+    const row = owed.find((item) => (item.groupId ?? null) === (groupId ?? null));
+    const currency = row?.currency ?? (groupId ? ctx.facts.splitGroupCurrency.get(groupId) ?? HOME_CURRENCY : HOME_CURRENCY);
+    const now = row?.owedMinor ?? 0;
+    let delta = 0;
+    for (const effect of ctx.effects) {
+      if (!effect.group || (effect.group.groupId ?? null) !== (groupId ?? null)) continue;
+      // The other person owes the payer their share.
+      if (effect.group.payerId === people[1].id) delta += effect.group.shares[people[0].id] ?? 0;
+      else if (effect.group.payerId === people[0].id) delta -= effect.group.shares[people[1].id] ?? 0;
+    }
+    const name = (groupId ? groupNames.get(groupId) : "") || row?.groupName || "";
+    return {
+      group: groupId ? name || "Splits group" : "Not in a group",
+      currency,
+      ...(preview ? { now: balanceOf(people, now, currency), after: balanceOf(people, now + delta, currency) } : { now: balanceOf(people, now, currency) })
+    };
+  });
+  const trips = tripIds.map((tripId) => {
+    const trip = ctx.facts.trips.find((item) => item.id === tripId);
+    const rows = totals.filter((row) => row.trip_event_id === tripId);
+    const totalsFor = (personId: string) => {
+      const row = rows.find((item) => item.person_id === personId);
+      return { paid: Number(row?.paid ?? 0), share: Number(row?.share ?? 0) };
+    };
+    return {
+      trip: trip?.name ?? "",
+      currency: HOME_CURRENCY,
+      people: people.map((person) => {
+        const now = totalsFor(person.id);
+        let paid = 0;
+        let share = 0;
+        for (const effect of ctx.effects) {
+          if (effect.trip?.tripId !== tripId) continue;
+          paid += effect.trip.paid[person.id] ?? 0;
+          share += effect.trip.share[person.id] ?? 0;
+        }
+        return preview
+          ? { person: person.name, paidNow: decimalAmount(now.paid), paidAfter: decimalAmount(now.paid + paid), shareNow: decimalAmount(now.share), shareAfter: decimalAmount(now.share + share) }
+          : { person: person.name, paid: decimalAmount(now.paid), share: decimalAmount(now.share) };
+      })
+    };
+  });
+  return { groups, trips };
 }
 
 const SUMMARY_WORDS: Record<IntakeResult["outcome"], string> = {
@@ -975,7 +1245,12 @@ async function handleStatus(env: AssistantIntakeEnv, request: Request, key: Assi
   const statuses = await loadIntakeStatus(env.DB, key.personId, unique);
   return answer(200, {
     ok: true,
-    purchases: statuses.map(({ entryId, ...status }) => {
+    purchases: statuses.map(({ entryId, amountMinor, shares, ...rest }) => {
+      const status = {
+        ...rest,
+        ...(amountMinor !== undefined ? { amount: decimalAmount(amountMinor) } : {}),
+        ...(shares ? { shares: shares.map((share) => ({ person: share.person, amount: decimalAmount(share.amountMinor), currency: rest.currency ?? "" })) } : {})
+      };
       if (!entryId || !status.date) return status;
       const url = buildShortcutAppUrl("/entries", request.url, env.SHORTCUT_APP_ORIGIN);
       url.searchParams.set("editing_entry", entryId);
@@ -1000,7 +1275,7 @@ async function handleUndo(env: AssistantIntakeEnv, key: AssistantKeyRecord, body
   } else {
     return answer(400, { ok: false, error: "Send { \"clientIds\": [ … ] } (at most 20) or { \"batchId\": \"…\" }." });
   }
-  const results = [];
+  const results: Array<{ clientId: string; undone: boolean; message: string }> = [];
   for (const record of records) {
     try {
       const undone = await undoIntakePurchase(env.DB, record, (entryId, withDelete) => deleteEntryRecord(env.DB, { entryId, withLinkedSplit: true }, withDelete));
@@ -1009,6 +1284,13 @@ async function handleUndo(env: AssistantIntakeEnv, key: AssistantKeyRecord, body
         : { clientId: record.client_id, undone: false, message: `${record.merchant}: ${undone.reason}` });
     } catch (error) {
       results.push({ clientId: record.client_id, undone: false, message: `${record.merchant}: ${error instanceof Error ? error.message : "could not be undone."}` });
+    }
+  }
+  if (typeof value.batchId === "string") {
+    const made = await loadIntakeTripCreated(env.DB, value.batchId);
+    if (made) {
+      const removed = await removeEmptyIntakeTrip(env.DB, { batchId: value.batchId, tripEventId: made.tripEventId, splitGroupId: made.splitGroupId });
+      if (removed.removed) results.push({ clientId: "", undone: true, message: INTAKE_TRIP_MESSAGES.removedEmpty(made.name) });
     }
   }
   return answer(200, { ok: true, results });

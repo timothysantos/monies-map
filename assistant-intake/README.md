@@ -1,18 +1,35 @@
-# Sending receipts to Monies Map (for an AI assistant)
+# Sending purchases to Monies Map (for another app or an assistant)
 
-You are an assistant (or an app) that has read one or more receipts for a
-person who uses Monies Map, a household money app. Your job is to send what
-you read, as written, with `send.mjs` in this folder. Monies Map does the
+Three words, used the same way everywhere here:
+
+- **Receipt**: the paper or its photo. It stays with you, the sender.
+  Monies Map never receives one.
+- **Purchase**: the facts read from a receipt (shop, day, total, items, who
+  paid, whose is whose). This is what you send.
+- **Sender**: you, the app or assistant that sends purchases.
+
+You have read one or more receipts for a person who uses Monies Map, a
+household money app. Your job is to send the purchases, as printed, with
+`send.mjs` in this folder (or the same requests from your own code). Monies Map does the
 rest: it checks every purchase, looks for it among the entries it already
 has (an Apple Pay payment, a bank row), works out amounts in the household's
 currency, the category, the card, the trip and each person's share, and
-saves it at once marked **From a receipt · not checked**. The person can
+saves it at once marked **From <your app> · not checked**. The person can
 undo any of it.
 
 Never compute what Monies Map can work out. Send what is printed or what
 the person said, in their words.
 
-## What to read off a receipt
+## Amounts
+
+Every amount, in what you send and in every reply, is a **decimal number as
+printed on the receipt, with its currency beside it**: `"¥1,280"` or `1280`
+with `JPY`, `"18.45"` or `18.45` with `SGD`. Never minor units (no cents
+counts, no ×100). Yen, won, dong and rupiah have no cents: send `1280`, and
+replies give `1280`. At most two decimals; no supported currency prints
+three (such a total is refused).
+
+## What to read off a receipt (the purchase)
 
 - **day**: the date printed, `YYYY-MM-DD`.
 - **time** (optional): the time printed, `HH:MM`, 24-hour, with **timeZone**
@@ -126,9 +143,59 @@ A shared dinner where each person had their own dish, paid by Tim's card:
 Monies Map works out Tim's share as SGD 28.29 and Joyce's as SGD 25.91
 (own dishes, half the gyoza, service and GST spread in proportion).
 
+## A trip of its own, and settling up
+
+Splits (who owes whom) lives in Monies Map. For each trip to settle on its
+own, the trip should follow **its own Splits group**; then its balance is
+"Joyce owes Tim SGD 25.91" for that trip alone, and settling it does not mix
+with everyday sharing.
+
+- Name the trip on each purchase with `trip`. A trip that is not in Monies
+  Map is **never made by itself**: the purchase is saved on no trip and its
+  reply says `Trip not found: <name>`.
+- To have Monies Map make the trip, send `createTrip` once with the
+  purchases: `{ "name": "Spring trip", "startDay": "2031-03-04", "endDay":
+  "2031-03-12", "ownSplitsGroup": true }`. It is made only when no trip has
+  that name (any case, spaces trimmed) and no open trip already covers those
+  days; with `ownSplitsGroup` it gets its own Splits group of the same name,
+  which it follows. A second request with the same name reuses the trip. A
+  trip nothing ended up on is taken away again. The name must be plain words
+  (no address, email, key or long number).
+- Settling up is done in Monies Map, by the person. Never send a balance or
+  a settle-up, and once purchases are sent, show the person Monies Map's own
+  figures (the reply's `balances`, or `--status`), not a balance of your own.
+
+## Preview first
+
+`node send.mjs --preview purchases.json` (or `POST
+/api/intake/purchases/preview` with the same body) answers exactly what a
+send would answer, purchase by purchase, and saves **nothing**: no entries,
+no splits, no links, no record, no audit line, nothing counted against the
+day's limit (previews have their own small limit, 6 a minute). Its reply
+also carries `balances`: per Splits group and per trip these purchases
+touch, who owes whom now and after, and what each person paid and their own
+share in the home currency. A real send's reply carries the same
+`balances` as they are after it. Use the preview to check the figures with
+the person before sending.
+
+Purchases in one preview are each checked against what Monies Map has now;
+two copies of one purchase in the same preview both say "saved", although a
+send would find the second already there.
+
+## Fields this server does not know
+
+A field Monies Map does not know is **refused, never ignored**: at the top
+level the whole request is refused (400, `"code": "unknown_field"`, naming
+the field), in a purchase that purchase is refused. Every reply carries
+`contract`: its `version`, the addresses (`operations`), the fields each
+address takes, the fields a purchase takes, and how amounts are written.
+Check `contract.version` before relying on a newer field. `"preview": true`
+sent to the saving address is refused (use the preview address).
+
 ## Sending
 
 ```sh
+node send.mjs --preview purchases.json  # what it would do; nothing saved
 node send.mjs purchases.json          # at most 20 at a time
 node send.mjs --status ID [ID …]      # what Monies Map holds now
 node send.mjs --undo ID [ID …]        # undo purchases
@@ -140,7 +207,7 @@ person to paste it to you, never print it, never put it in a command.
 
 ## What comes back, per purchase
 
-- **SAVED**: a new entry, marked "From a receipt · not checked" until the
+- **SAVED**: a new entry, marked "From <your app> · not checked" until the
   person opens and saves it or the card's statement confirms it. In another
   currency it is an estimate at the day's rate (or the charged amount you
   sent) until the statement.
@@ -180,7 +247,7 @@ to the person.
 `source` is a pointer back to where the receipt is kept (its photo, its
 items). Monies Map never opens, fetches or previews it, and keeps it only
 when its address (`https://receipts.example`) is on the household's list in
-Settings, "Where receipts come from"; otherwise the reply says it was not
+Settings, "Apps that may link back"; otherwise the reply says it was not
 kept. Build a stable link with no secret in it: `https`, a short page id or
 `#anchor`, no `key=`, `token=`, `secret=`, `sig=` and no long query value
 (those are refused). If your pages need a sign-in, the person signs in

@@ -1,7 +1,7 @@
-// Receipts from an assistant (DOMAIN.md "Assistant Intake", "Assistant
-// Key"; docs/audits/assistant-intake.md): an outside assistant the person
-// runs (Codex, Claude Code, any agent with a shell) reads receipt photos and
-// sends the purchases here. Every limit is a judgement call, not a platform
+// Purchases from another app (DOMAIN.md "Assistant Intake", "Assistant
+// Key"; docs/audits/assistant-intake.md): another app, or an assistant the
+// person runs on their computer, reads the receipts and sends the purchases
+// here; the receipts themselves never come. Every limit is a judgement call, not a platform
 // limit; change it here only.
 
 // The one public path (POST only) the assistant sends purchases to, and its
@@ -14,7 +14,11 @@ export const ASSISTANT_INTAKE_UNDO_PATH = "/api/intake/purchases/undo";
 // so a sender can show the bank-confirmed amount and each share without
 // keeping its own copy as the truth.
 export const ASSISTANT_INTAKE_STATUS_PATH = "/api/intake/purchases/status";
-export const ASSISTANT_INTAKE_PATHS = [ASSISTANT_INTAKE_PATH, ASSISTANT_INTAKE_UNDO_PATH, ASSISTANT_INTAKE_STATUS_PATH] as const;
+// What a send would do, without saving anything (DOMAIN.md "Assistant
+// Intake", "Preview"): the same body, the same answers, and the balances
+// before and after.
+export const ASSISTANT_INTAKE_PREVIEW_PATH = "/api/intake/purchases/preview";
+export const ASSISTANT_INTAKE_PATHS = [ASSISTANT_INTAKE_PATH, ASSISTANT_INTAKE_UNDO_PATH, ASSISTANT_INTAKE_STATUS_PATH, ASSISTANT_INTAKE_PREVIEW_PATH] as const;
 
 // Purchases in one request. A day of travel receipts is rarely more.
 export const ASSISTANT_INTAKE_MAX_PER_REQUEST = 20;
@@ -31,6 +35,8 @@ export const ASSISTANT_INTAKE_MAX_BODY_BYTES = 256 * 1024;
 // day is about 30 receipts.
 export const ASSISTANT_INTAKE_REQUESTS_PER_MINUTE = 10;
 export const ASSISTANT_INTAKE_PURCHASES_PER_DAY = 150;
+// Previews have their own small limit and never count toward a send's.
+export const ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE = 6;
 
 // A request carries a one-time nonce and its send time; one older or newer
 // than this (or a nonce seen before) is refused, so a copied request cannot
@@ -70,3 +76,28 @@ export const ASSISTANT_INTAKE_BARE_TAP_MINUTES = 60;
 
 // The key's look: a prefix the person can recognise, then 32 random bytes.
 export const ASSISTANT_KEY_PREFIX = "mm_ai_";
+
+// The contract a sender can read from every reply (`contract`): its version,
+// the fields each address takes (any other is refused, 400, naming it), the
+// fields a purchase takes, and how amounts are written. Bump the version when
+// a field is added; a sender feature-detects with it.
+export const ASSISTANT_INTAKE_CONTRACT = {
+  version: 2,
+  operations: {
+    send: ASSISTANT_INTAKE_PATH,
+    preview: ASSISTANT_INTAKE_PREVIEW_PATH,
+    undo: ASSISTANT_INTAKE_UNDO_PATH,
+    status: ASSISTANT_INTAKE_STATUS_PATH
+  },
+  fields: {
+    send: ["purchases", "createTrip"],
+    preview: ["purchases", "createTrip"],
+    undo: ["clientIds", "batchId"],
+    status: ["clientIds"]
+  },
+  purchaseFields: [
+    "clientId", "day", "time", "timeZone", "utcOffset", "shop", "total", "currency", "charged", "paidWith", "paidBy",
+    "items", "split", "category", "trip", "note", "unsure", "source", "tripSource"
+  ],
+  amounts: "Decimal numbers as printed on the receipt (JPY 1280, SGD 11.43), with the currency beside each; never minor units."
+} as const;

@@ -7,14 +7,12 @@ const copy = entriesMessages.source;
 
 const PROVISIONAL_LABELS = {
   apple_pay_shortcut: copy.applePayProvisional,
-  ask: copy.askProvisional,
-  receipt: copy.receiptProvisional
+  ask: copy.askProvisional
 };
 
 const ADDED_BY_LABELS = {
   apple_pay_shortcut: copy.applePayShortcut,
-  ask: copy.ask,
-  receipt: copy.receipt
+  ask: copy.ask
 };
 
 const GLYPHS = {
@@ -26,18 +24,29 @@ const GLYPHS = {
  * The bank state chip's words: a provisional entry a tool saved names the
  * tool ("Apple Pay · provisional"); a certified one and any other entry keep
  * their bank state label ("Statement certified", "Manual provisional").
- * @param {{ addedBy?: string, bankCertificationStatus?: string }} entry
+ * @param {{ addedBy?: string, bankCertificationStatus?: string, sourceLink?: { label: string } }} entry
  * @param {string} bankStateLabel
  */
 export function bankStateChipLabel(entry, bankStateLabel) {
   if (entry?.bankCertificationStatus === "statement_certified") {
     return bankStateLabel;
   }
+  // Purchases from another app (DOMAIN.md "Assistant Intake"): named after
+  // the sender when its link back was kept.
+  if (entry?.addedBy === "receipt") {
+    return copy.fromAppProvisional(entry.sourceLink?.label ?? "");
+  }
   return PROVISIONAL_LABELS[entry?.addedBy] ?? bankStateLabel;
 }
 
-/** "Apple Pay shortcut" or "Ask", or null when the source is not known. */
-export function addedByLabel(addedBy) {
+/**
+ * "Apple Pay shortcut", "Ask", the sending app's name (or "Another app"), or
+ * null when the source is not known.
+ * @param {string | null | undefined} addedBy
+ * @param {{ label: string } | null} [sourceLink]
+ */
+export function addedByLabel(addedBy, sourceLink = null) {
+  if (addedBy === "receipt") return copy.fromApp(sourceLink?.label ?? "");
   return ADDED_BY_LABELS[addedBy] ?? null;
 }
 

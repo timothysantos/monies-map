@@ -12,7 +12,7 @@ function shortDate(value) {
   return Number.isNaN(date.getTime()) ? "" : shortMonthText(new Intl.DateTimeFormat("en-SG", { day: "numeric", month: "short", timeZone: "Asia/Singapore" }).format(date));
 }
 
-// Settings > Receipts from an assistant (DOMAIN.md "Assistant Key",
+// Settings > Purchases from another app (DOMAIN.md "Assistant Key",
 // "Source Link"): make a key for a person (shown once), see each key's
 // name and last use, stop one, and list the addresses links may point to.
 // Reads its own route when opened, so the Settings payload carries none of

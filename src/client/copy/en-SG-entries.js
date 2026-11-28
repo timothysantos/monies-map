@@ -69,8 +69,10 @@ export const entriesMessages = {
     askProvisional: "Ask · provisional",
     // An entry an assistant saved from a receipt (DOMAIN.md "Assistant
     // Intake"), until the person saves it or its statement confirms it.
-    receiptProvisional: "From a receipt · not checked",
-    receipt: "A receipt your assistant sent",
+    // The sender's own name for itself when its link was kept ("From Receipt
+    // box · not checked"), else "another app".
+    fromAppProvisional: (label) => `From ${label || "another app"} · not checked`,
+    fromApp: (label) => label || "Another app",
     addedBy: "Added by",
     applePayShortcut: "Apple Pay shortcut",
     ask: "Ask",

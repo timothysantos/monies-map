@@ -14,6 +14,7 @@
 
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { buildSplitGroupInsertStatement } from "./app-repository-splits";
 import { readSourceLink, sourceLinkSql } from "./source-link";
 import {
   MAX_TRIP_EVENT_CHANGE,
@@ -252,7 +253,15 @@ const newUndoId = () => `tripundo-${crypto.randomUUID()}`;
 // split group link.
 export async function saveTripEvent(
   db: D1Database,
-  body: { tripEventId?: unknown; name?: unknown; iconKey?: unknown; startDate?: unknown; endDate?: unknown; currency?: unknown; splitGroupId?: unknown }
+  body: { tripEventId?: unknown; name?: unknown; iconKey?: unknown; startDate?: unknown; endDate?: unknown; currency?: unknown; splitGroupId?: unknown },
+  options: {
+    // A new trip made with its own new Splits group (same batch): the
+    // group is made and the trip follows it.
+    newSplitGroup?: { name: string; currency: string } | null;
+    // Writes that must land with the save or not at all (the assistant
+    // intake's record of a trip it made).
+    withSave?: (ids: { tripEventId: string; splitGroupId: string | null }) => D1PreparedStatement[];
+  } = {}
 ): Promise<{ tripEvent: TripEventDto; created: boolean }> {
   await assertTablesExist(db);
   const input = readTripEventInput(body);
@@ -261,7 +270,9 @@ export async function saveTripEvent(
   const existing = existingId ? tripEvents.find((trip) => trip.id === existingId) : null;
   if (existingId && !existing) throw new TripEventRefusedError("That trip or event was not found.");
   assertNameFree(tripEvents, input.name, existingId);
-  await assertSplitGroupExists(db, input.splitGroupId);
+  const newGroup = !existing && options.newSplitGroup ? buildSplitGroupInsertStatement(db, { ...options.newSplitGroup, expenseSource: "mixed" }) : null;
+  if (newGroup) input.splitGroupId = newGroup.id;
+  else await assertSplitGroupExists(db, input.splitGroupId);
 
   const id = existing?.id ?? newTripEventId();
   const write = existing
@@ -274,13 +285,15 @@ export async function saveTripEvent(
       .bind(input.name, input.iconKey, input.startDate, input.endDate, input.currency, input.splitGroupId, DEFAULT_HOUSEHOLD_ID, id)
     : insertTripEventStatement(db, id, input);
   await db.batch([
+    ...(newGroup ? [newGroup.statement] : []),
     write,
     buildAuditEventStatement(db, {
       entityType: AUDIT_ENTITY,
       entityId: id,
       action: existing ? "trip_event_updated" : "trip_event_created",
-      detail: JSON.stringify({ kind: existing ? "update" : "create", tripEventId: id, before: existing ?? null, after: input })
-    })
+      detail: JSON.stringify({ kind: existing ? "update" : "create", tripEventId: id, before: existing ?? null, after: input, ...(newGroup ? { newSplitGroupId: newGroup.id } : {}) })
+    }),
+    ...(options.withSave?.({ tripEventId: id, splitGroupId: input.splitGroupId }) ?? [])
   ]);
   const saved = await loadTripEvent(db, id);
   return { tripEvent: saved!, created: !existing };

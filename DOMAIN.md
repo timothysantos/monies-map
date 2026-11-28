@@ -3726,6 +3726,18 @@ Important distinctions:
 - Untouched items (all Shared) keep the card's split: half each, or the
   shop's habitual split. A share set by hand wins over the items.
 
+### Receipt, Purchase, Sender
+
+Three words for the assistant intake, used the same way in its strings,
+docs and the pack a sender reads:
+
+- `receipt`: the paper or its photo. It stays with the person or the app
+  that read it; the intake never receives one.
+- `purchase`: the facts read from a receipt (shop, day, total, items, who
+  paid, whose is whose). This is what is sent.
+- `sender` (on screen, "another app"): the app or assistant that sends
+  purchases.
+
 ### Assistant Intake
 
 Purchases an outside assistant (or app) has read from receipts, sent by the
@@ -3738,14 +3750,14 @@ Pay tap (`docs/audits/assistant-intake.md`; the pack an assistant reads is
 `assistant-intake/README.md`).
 
 Canonical terms:
-- `assistant intake` (in Settings, "Receipts from an assistant")
+- `assistant intake` (in Settings, "Purchases from another app")
 - `intake purchase`: one purchase as sent, with the sender's `clientId`
 - `needs a look`: a purchase not saved because it could be more than one
   entry, may be one entry but not surely, may be a waiting Apple Pay payment,
   was marked unsure, or has no cash wallet to go on (its `why`; kept in the
   record's `written_json.look` with the count and entries that could be it);
   shown on its trip's Needs a look with one action where it is fixed
-- `From a receipt · not checked`: the marker on an entry it saved, until the
+- `From {label} · not checked`: the marker on an entry it saved, until the
   person saves the entry or its statement certifies it
 
 Code and storage:
@@ -3771,6 +3783,15 @@ Important distinctions:
   balance or a settle-up: Splits owns who owes whom.
 - A resend under the same id changes only fields still exactly as the
   intake last wrote them; what the person changed is kept and named.
+- `preview` (`POST /api/intake/purchases/preview`): the same answers and
+  `balances` (who owes whom now and after, per Splits group and trip),
+  nothing saved.
+- `trip and group`: a trip named on a purchase is used only if it exists
+  (else "Trip not found"); `createTrip` makes one, with its own Splits group
+  when asked, only when no trip has the name and no open trip covers its
+  days.
+- `contract`: in every reply; an unknown field is refused, never ignored;
+  amounts are decimal numbers as printed with their currency.
 
 ### Assistant Key
 
@@ -3791,7 +3812,7 @@ Code and storage:
 A pointer from an entry, a Splits expense or a trip to the page where its
 receipt (or trip) is kept elsewhere, sent with an intake purchase as
 `source` / `tripSource` `{ label, url }`. Kept only when its origin is on the
-household's list in Settings ("Where receipts come from", empty by default);
+household's list in Settings ("Apps that may link back", empty by default);
 https only, no credentials, no secret-looking query key, no long query
 value. Monies Map never follows, fetches or previews it; pages show it as a
 quiet link ("Open receipt in {label}") that opens in a new tab with

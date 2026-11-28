@@ -898,17 +898,27 @@ export async function createSplitGroupRecord(
   db: D1Database,
   input: { name: string; currency?: string; expenseSource?: SplitGroupDto["expenseSource"] }
 ) {
+  const { id, statement } = buildSplitGroupInsertStatement(db, input);
+  await statement.run();
+
+  return { groupId: id };
+}
+
+// A new Splits group's row, for createSplitGroupRecord or another command's
+// own batch (a trip made with its own group, saveTripEvent).
+export function buildSplitGroupInsertStatement(
+  db: D1Database,
+  input: { name: string; currency?: string; expenseSource?: SplitGroupDto["expenseSource"] }
+) {
   const id = newSplitRecordId(`split-group-${slugify(input.name)}`);
-  await db
+  const statement = db
     .prepare(`
       INSERT INTO split_groups (
         id, household_id, group_name, currency, expense_source, sort_order
       ) VALUES (?, ?, ?, ?, ?, ?)
     `)
-    .bind(id, DEFAULT_HOUSEHOLD_ID, input.name.trim(), normalizeSplitCurrency(input.currency), input.expenseSource ?? "mixed", Date.now())
-    .run();
-
-  return { groupId: id };
+    .bind(id, DEFAULT_HOUSEHOLD_ID, input.name.trim(), normalizeSplitCurrency(input.currency), input.expenseSource ?? "mixed", Date.now());
+  return { id, statement };
 }
 
 export async function createSplitExpenseRecord(

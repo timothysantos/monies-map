@@ -304,8 +304,8 @@ export function EntryEditCard({
       locked: bankFactsLocked
     }) : null,
     // Who added it (an in-app tool), shown only when known; nobody changes it.
-    addedByLabel(entry.addedBy)
-      ? <DetailRow key="addedBy" label={copy.source.addedBy} value={addedByLabel(entry.addedBy)} readOnly data-row="addedBy" />
+    addedByLabel(entry.addedBy, entry.sourceLink)
+      ? <DetailRow key="addedBy" label={copy.source.addedBy} value={addedByLabel(entry.addedBy, entry.sourceLink)} readOnly data-row="addedBy" />
       : null
   ].filter(Boolean);
 

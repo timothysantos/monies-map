@@ -1,4 +1,4 @@
-# Receipts from an assistant: privacy, cost and write boundaries
+# Purchases from another app: privacy, cost and write boundaries
 
 Owner decision 2026-11-28 (a rule change): a purchase the person sends
 through this intake is saved straight away, marked as from a receipt and not
@@ -12,7 +12,8 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
 
 ## The route and where it lives
 
-- `POST /api/intake/purchases` (1 to 20 purchases),
+- `POST /api/intake/purchases` (1 to 20 purchases), `POST
+  /api/intake/purchases/preview` (the same, saving nothing),
   `POST /api/intake/purchases/undo` (`clientIds` or `batchId`),
   `POST /api/intake/purchases/status` (1 to 20 `clientIds`).
 - On the Shortcut Worker (`monies-map-shortcuts`, `SHORTCUT_API_ONLY`) beside
@@ -59,7 +60,7 @@ assistant reads: `assistant-intake/README.md`, `send.mjs`, `SETUP.md`.
 - Logs: only the error's name on an unexpected failure; never a key, body,
   shop or amount.
 - Source links: a pointer only. Kept only when the link's origin is on the
-  household's list in Settings ("Where receipts come from"; empty by
+  household's list in Settings ("Apps that may link back"; empty by
   default, so nothing is kept until the person adds an address). https
   only; refused when it carries a user name or password, a query key that
   names a secret (`key`, `token`, `secret`, `sig`, `auth`, `password`,
@@ -142,6 +143,77 @@ deleted in Monies Map is not brought back ("removed in Monies Map"); an
 undone purchase is not either. A Splits expense on its own is not changed by
 a resend. One batch with the record's new answer and an
 `assistant_intake_resent` audit event.
+
+## Preview
+
+`POST /api/intake/purchases/preview` (a sibling address, so the choice is
+made before anything is read and a send can never be a preview by a
+misspelt flag; `"preview": true` sent to the saving address is refused)
+runs the very same code as a send against a database that reads for real
+and writes nothing (`src/server/dry-run-database.ts`: a statement that is
+not a SELECT, PRAGMA, EXPLAIN or a WITH naming no write answers as an empty
+success without running; a batch runs its reads only). So the validation,
+matching, shares and the home-currency amount are the send's own. It does
+not touch the key's last use or the day's count; it has its own limit (6 a
+minute, the one row it writes is that limit's nonce). Proof:
+`tests/assistant-intake-preview.test.mjs` dumps every table before and after
+(the same rows `scripts/persisted-state-snapshot.mjs` compares) for a mixed
+request, a batch of 20, a batch with a refusal and a createTrip, and checks
+that a send then answers the same and lands on the balances the preview
+said. A preview cannot see what an earlier purchase in the same preview
+would have made (two copies both say "saved").
+
+## Balances for verification
+
+Every send and preview answers with `balances`: per Splits group and per
+trip the purchases touched, who owes whom (open records only, the Splits
+page's rule, `loadOpenSplitOwed`, one grouped statement) and each person's
+paid and own share in the home currency (`loadIntakeTripTotals`, one
+statement grouped by trip and person, bounded by the trips named). A
+preview gives now and after (now plus these purchases); a send gives them
+as they are after it. Settling up stays in Monies Map: the intake never
+takes a balance or a settle-up.
+
+## Trip and group
+
+- A purchase that names a trip Monies Map does not have is saved on no trip
+  with the flag `Trip not found: <name>`; no trip is ever made by itself.
+- `createTrip` (once per request): made only when no trip has the name
+  (case-insensitive, trimmed) and no open trip covers any of those days;
+  otherwise reused (same name) or refused (overlap). Made through the trip
+  command (`saveTripEvent`), with `ownSplitsGroup` making a Splits group of
+  the same name in the same batch that the trip follows
+  (`buildSplitGroupInsertStatement`, also behind `createSplitGroupRecord`),
+  and the request's `assistant_intake_trip_created` audit line in that batch
+  too (proved by `failingStatement` on each insert). Names that look like an
+  address, an email, a key or a long number are refused; at most 60
+  characters and 120 days.
+- All-or-nothing with the purchases is kept by taking the trip away again
+  (one guarded batch) when nothing ended up on it: every purchase refused or
+  needing a look. A batch's Undo takes the trip away once it is empty. The
+  app has no Splits group delete: a group that never held anything goes with
+  the trip; one that held an undone split stays, empty of open records, with
+  the split in its Splits history.
+
+## Contract and amounts
+
+Every reply carries `contract` (version, addresses, the fields each takes,
+the fields a purchase takes, how amounts are written). A field the server
+does not know is refused (400 `unknown_field` at the top level; the
+purchase refused inside one), never ignored, so a newer sender cannot write
+by accident against an older server. Amounts in requests and replies are
+decimal numbers as printed with their currency (JPY 1280); the app stores
+hundredths for every currency, yen too, and converts only at the edge
+(`decimalAmount`). Three decimals are refused (no supported currency).
+
+## Words
+
+A **receipt** is the paper or its photo; it never reaches this route. A
+**purchase** is the facts read from it, which is what is sent. The
+**sender** is the app or assistant that sends them. Visible names: Settings
+"Purchases from another app", "Apps that may link back"; the entry marker
+"From {the sender's link label} · not checked", else "From another app ·
+not checked". The retired names are in `src/domain/retired-names.ts`.
 
 ## How to undo
 

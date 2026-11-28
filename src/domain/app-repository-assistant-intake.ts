@@ -1,4 +1,4 @@
-// Storage and commands for receipts from an assistant (DOMAIN.md "Assistant
+// Storage and commands for purchases from another app (DOMAIN.md "Assistant
 // Key", "Assistant Intake", "Source Link"; docs/audits/assistant-intake.md).
 //
 // - Keys: made in Settings, shown once, kept only as a SHA-256, named,
@@ -243,7 +243,7 @@ export async function countIntakeToday(db: D1Database, keyId: string) {
   return Number(row?.n ?? 0);
 }
 
-// ---- Where receipts come from (the allowed origins) ----------------------------------
+// ---- Apps that may link back (the allowed origins) ----------------------------------
 
 export async function loadSourceOrigins(db: D1Database): Promise<string[]> {
   await ensureAppSettingsTable(db);
@@ -1093,4 +1093,113 @@ export async function loadIntakeStatus(db: D1Database, personId: string, clientI
       entryId: entry.id
     };
   });
+}
+
+// ---- A trip the intake made -----------------------------------------------------
+
+export function buildIntakeTripCreatedStatement(db: D1Database, input: { batchId: string; tripEventId: string; splitGroupId: string | null; name: string }) {
+  return buildAuditEventStatement(db, {
+    entityType: AUDIT_ENTITY,
+    entityId: input.batchId,
+    action: "assistant_intake_trip_created",
+    detail: JSON.stringify({ tripEventId: input.tripEventId, splitGroupId: input.splitGroupId, name: input.name })
+  });
+}
+
+/**
+ * Takes away a trip (and the Splits group made with it) that a request made
+ * when nothing ended up on it: the request's purchases were all refused or
+ * need a look, or its Undo took them off. Guarded in SQL, so a trip or group
+ * that holds anything stays. One batch with an audit event.
+ */
+export async function removeEmptyIntakeTrip(db: D1Database, input: { batchId: string; tripEventId: string; splitGroupId: string | null }) {
+  const statements: D1PreparedStatement[] = [
+    db.prepare(`
+      DELETE FROM trip_events WHERE household_id = ? AND id = ?
+        AND NOT EXISTS (SELECT 1 FROM trip_event_entries WHERE trip_event_id = ?)
+    `).bind(DEFAULT_HOUSEHOLD_ID, input.tripEventId, input.tripEventId)
+  ];
+  if (input.splitGroupId) {
+    const empty = `
+      NOT EXISTS (SELECT 1 FROM split_expenses WHERE split_group_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM split_settlements WHERE split_group_id = ?)
+      AND NOT EXISTS (SELECT 1 FROM trip_events WHERE split_group_id = ?)`;
+    statements.push(
+      db.prepare(`DELETE FROM split_batches WHERE household_id = ? AND split_group_id = ? AND ${empty}`)
+        .bind(DEFAULT_HOUSEHOLD_ID, input.splitGroupId, input.splitGroupId, input.splitGroupId, input.splitGroupId),
+      db.prepare(`DELETE FROM split_groups WHERE household_id = ? AND id = ? AND ${empty}`)
+        .bind(DEFAULT_HOUSEHOLD_ID, input.splitGroupId, input.splitGroupId, input.splitGroupId, input.splitGroupId)
+    );
+  }
+  statements.push(buildAuditEventStatement(db, {
+    entityType: AUDIT_ENTITY,
+    entityId: input.batchId,
+    action: "assistant_intake_trip_removed",
+    detail: JSON.stringify({ tripEventId: input.tripEventId, splitGroupId: input.splitGroupId })
+  }));
+  const results = await db.batch(statements);
+  return { removed: Number(results[0]?.meta?.changes ?? 0) > 0 };
+}
+
+/** The trip a request made, if any (for its batch's Undo). */
+export async function loadIntakeTripCreated(db: D1Database, batchId: string) {
+  const row = await db
+    .prepare("SELECT detail FROM audit_events WHERE household_id = ? AND entity_type = ? AND entity_id = ? AND action = 'assistant_intake_trip_created' LIMIT 1")
+    .bind(DEFAULT_HOUSEHOLD_ID, AUDIT_ENTITY, batchId)
+    .first<{ detail: string }>();
+  if (!row) return null;
+  try {
+    return JSON.parse(row.detail) as { tripEventId: string; splitGroupId: string | null; name: string };
+  } catch {
+    return null;
+  }
+}
+
+// ---- Balances for a sender to verify --------------------------------------------
+
+export interface IntakeTripTotalsRow {
+  trip_event_id: string;
+  person_id: string | null;
+  paid: number;
+  share: number;
+}
+
+/**
+ * Each touched trip's totals per person in the home currency: what each
+ * paid (the wallet's one owner, else the entry's owner) and each one's own
+ * share (from Splits, else all the payer's). Grouped in SQL over the trips'
+ * own entries; bounded by the trips named.
+ */
+export async function loadIntakeTripTotals(db: D1Database, tripEventIds: string[], homeCurrency: string): Promise<IntakeTripTotalsRow[]> {
+  if (!tripEventIds.length) return [];
+  try {
+    const result = await db
+      .prepare(`
+        WITH te AS (
+          SELECT tee.trip_event_id, ABS(t.amount_minor) AS amount,
+            COALESCE(CASE WHEN a.is_joint = 1 THEN t.owner_person_id END, a.owner_person_id, t.owner_person_id) AS payer,
+            se.id AS split_id, se.total_amount_minor AS split_total
+          FROM trip_event_entries AS tee
+          INNER JOIN transactions AS t ON t.id = tee.transaction_id AND t.household_id = tee.household_id
+          INNER JOIN accounts AS a ON a.id = t.account_id
+          LEFT JOIN imports AS i ON i.id = t.import_id
+          LEFT JOIN split_expenses AS se ON se.household_id = t.household_id AND se.linked_transaction_id = t.id AND se.deleted_at IS NULL
+          WHERE tee.household_id = ? AND tee.trip_event_id IN (SELECT value FROM json_each(?))
+            AND t.entry_type = 'expense' AND upper(t.currency) = ?
+            AND (t.import_id IS NULL OR i.status = 'completed')
+        )
+        SELECT trip_event_id, person_id, SUM(paid) AS paid, SUM(share) AS share FROM (
+          SELECT trip_event_id, payer AS person_id, amount AS paid, CASE WHEN split_id IS NULL THEN amount ELSE 0 END AS share FROM te
+          UNION ALL
+          SELECT te.trip_event_id, s.person_id, 0, CASE WHEN te.split_total > 0 THEN (s.amount_minor * te.amount) / te.split_total ELSE 0 END
+          FROM te INNER JOIN split_expense_shares AS s ON s.split_expense_id = te.split_id
+        )
+        GROUP BY trip_event_id, person_id
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, JSON.stringify(tripEventIds), homeCurrency)
+      .all<IntakeTripTotalsRow>();
+    return result.results;
+  } catch {
+    return [];
+  }
 }

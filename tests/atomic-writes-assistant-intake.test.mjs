@@ -1,4 +1,4 @@
-// Receipts from an assistant are all-or-nothing per purchase (docs/code-spec.md
+// Purchases from another app are all-or-nothing per purchase (docs/code-spec.md
 // "Persistence Atomicity Contract"; DOMAIN.md "Assistant Intake"): the entry
 // (or Splits expense, or the matched entry's note), its split, trip, source
 // link, the purchase's record and its audit event commit in one batch; so do
@@ -93,4 +93,25 @@ test("a resend: a failing record update leaves the entry as it was", async (t) =
   await send(failingFetch(failing.db), key, [sharedDinner({ note: "Birthday dinner", split: [{ person: "Joyce", share: "all" }] })]);
   assert.equal(failing.state.fired, true);
   assertSameDatabase(withoutRequestRows(await dumpDatabase(db)), withoutRequestRows(before));
+});
+
+test("a trip made with its own Splits group (saveTripEvent's newSplitGroup and withSave): a failure anywhere makes neither", async (t) => {
+  const { db, fetch: fetchWorker } = await openSeededDatabase(t, template);
+  const key = await makeKey(fetchWorker);
+  const createTrip = { name: "Spring trip", startDay: dayBack(6), ownSplitsGroup: true };
+  // The group, the trip, the trip's own audit event and the intake's record
+  // of it (the second audit statement in that batch).
+  for (const [pattern, skip] of [[/INSERT INTO split_groups/, 0], [/INSERT INTO trip_events/, 0], [/INSERT INTO audit_events/, 0], [/INSERT INTO audit_events/, 1]]) {
+    const before = await dumpDatabase(db);
+    const failing = failingStatement(db, pattern, { skip });
+    let status = 0;
+    try {
+      status = (await send(failingFetch(failing.db), key, [sharedDinner({ trip: "Spring trip" })], undefined, { createTrip })).status;
+    } catch {
+      status = 500;
+    }
+    assert.equal(failing.state.fired, true, String(pattern));
+    assert.equal(status, 500, String(pattern));
+    assertSameDatabase(withoutRequestRows(await dumpDatabase(db)), withoutRequestRows(before));
+  }
 });

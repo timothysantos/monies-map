@@ -5,7 +5,7 @@ import path from "node:path";
 import { expectFits } from "./fit-check.js";
 import { seedStressHousehold, STRESS } from "./fit-stress-fixture.js";
 
-// Receipts from an assistant (DOMAIN.md "Assistant Intake", "Assistant Key",
+// Purchases from another app (DOMAIN.md "Assistant Intake", "Assistant Key",
 // "Source Link"): Settings makes a key (shown once), lists it, stops it; a
 // purchase sent with it shows in Entries marked "From a receipt · not
 // checked" with its link back, and the marker goes once the person saves it.
@@ -41,8 +41,8 @@ function todayInSingapore() {
 
 async function openAssistantSection(page) {
   await page.goto("/settings?view=person-tim");
-  await page.getByRole("button", { name: /Receipts from an assistant/ }).first().click({ timeout: 60_000 });
-  await expect(page.locator("#settings-assistant-keys").getByText(/Let an assistant on your computer/)).toBeVisible();
+  await page.getByRole("button", { name: /Purchases from another app/ }).first().click({ timeout: 60_000 });
+  await expect(page.locator("#settings-assistant-keys").getByText(/Another app, or an assistant on your computer/)).toBeVisible();
 }
 
 test("Settings makes a key shown once, lists it with its name, and stops it in two taps; it fits a phone", async ({ page }) => {
@@ -98,7 +98,7 @@ test("a purchase an assistant sent is marked in Entries, links back to its recei
     await page.setViewportSize(size);
     await page.goto(`/entries?view=household&month=${day.slice(0, 7)}&editing_entry=${result.entryId}`);
     const editor = page.locator(".entry-edit-card").first();
-    await expect(editor.getByText("From a receipt · not checked")).toBeVisible({ timeout: 60_000 });
+    await expect(editor.getByText(`From ${LONG_LABEL} · not checked`)).toBeVisible({ timeout: 60_000 });
     const link = editor.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` });
     await expect(link).toHaveAttribute("href", "https://receipts.example/p/bakery-0001#items");
     await expect(link).toHaveAttribute("target", "_blank");
@@ -116,5 +116,5 @@ test("a purchase an assistant sent is marked in Entries, links back to its recei
   await page.goto(`/entries?view=household&month=${day.slice(0, 7)}&editing_entry=${result.entryId}`);
   const editor = page.locator(".entry-edit-card").first();
   await expect(editor.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` })).toBeVisible({ timeout: 60_000 });
-  await expect(editor.getByText("From a receipt · not checked")).toHaveCount(0);
+  await expect(editor.getByText(`From ${LONG_LABEL} · not checked`)).toHaveCount(0);
 });

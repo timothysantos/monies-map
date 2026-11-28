@@ -1,13 +1,14 @@
-# Setting up an assistant to send receipts (one page)
+# Setting up another app to send purchases (one page)
 
-For the person who uses Monies Map. Works with any assistant that can run a
-command on your computer (Codex, Claude Code, or similar). It reads your
-receipt photos; Monies Map checks and saves what it read. Monies Map makes
+For the person who uses Monies Map. Works with any app or assistant that can
+run a command on your computer. It reads your receipts and sends the
+purchases (shop, day, total, items, who paid); the receipts themselves stay
+with it. Monies Map checks and saves the purchases. Monies Map makes
 no AI call for this and uses none of its daily allowance.
 
-1. In Monies Map, open **Settings**, then **Receipts from an assistant**.
+1. In Monies Map, open **Settings**, then **Purchases from another app**.
 2. Choose whose key it is and give it a name you will recognise (like
-   "Laptop assistant"), then tap **Make a key**. The key is shown once:
+   "Travel app"), then tap **Make a key**. The key is shown once:
    tap **Copy key**.
 3. On your computer, make the folder `~/.config/monies-map` and save the key
    in a file named `assistant-key` in it (just the key, nothing else). Keep
@@ -17,13 +18,17 @@ no AI call for this and uses none of its daily allowance.
    in the same folder.
 5. Optional: if the app or page where you keep your receipts should be
    linked from your entries, add its address (like
-   `https://receipts.example`) under **Where receipts come from**. With
+   `https://receipts.example`) under **Apps that may link back**. With
    nothing there, no link is kept.
-6. Tell your assistant: "Read `assistant-intake/README.md` in the Monies Map
-   repository, then read these receipt photos and send them with
+6. Optional: for a trip to settle on its own, have it sent with
+   `createTrip` and `"ownSplitsGroup": true` (see README.md), and check
+   first with `node assistant-intake/send.mjs --preview <file>`, which shows
+   who would owe whom without saving anything.
+7. Tell your app or assistant: "Read `assistant-intake/README.md` in the Monies Map
+   repository, then read these receipts and send the purchases with
    `node assistant-intake/send.mjs`." Never paste the key into the chat.
-7. Check the reply: each purchase says what happened. New ones show as
-   **From a receipt · not checked** in Entries until you open and save them
+8. Check the reply: each purchase says what happened. New ones show as
+   **From <your app> · not checked** in Entries until you open and save them
    or the card statement confirms them.
 
 To undo: `node assistant-intake/send.mjs --undo <id>` (or `--undo-batch`

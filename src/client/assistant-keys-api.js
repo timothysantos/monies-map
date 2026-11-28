@@ -1,4 +1,4 @@
-// Settings > Receipts from an assistant (src/server/assistant-intake-route.ts,
+// Settings > Purchases from another app (src/server/assistant-intake-route.ts,
 // DOMAIN.md "Assistant Key"). Behind Cloudflare Access; the key itself only
 // ever comes back from "create", once.
 

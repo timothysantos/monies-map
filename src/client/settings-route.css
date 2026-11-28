@@ -1210,7 +1210,7 @@
   justify-self: start;
 }
 
-/* Settings > Receipts from an assistant (settings-assistant-keys-section.jsx):
+/* Settings > Purchases from another app (settings-assistant-keys-section.jsx):
    whose and name side by side on a wide screen, stacked on a phone; each key a
    row with its name and when it was made and last used, and Stop beside it. */
 .settings-assistant-key-form {

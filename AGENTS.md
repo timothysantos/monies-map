@@ -431,14 +431,14 @@ Details and the reasons are in `docs/code-spec.md` and
   redacts it), and never given to AI. A locked file stops at the first read,
   so it cannot reach OCR or the statement fallback undecrypted. Do not add
   logging around the unlock path.
-- Receipts from an assistant (owner decision, 2026-11-28; DOMAIN.md
+- Purchases from another app (owner decision, 2026-11-28; DOMAIN.md
   "Assistant Intake", `docs/audits/assistant-intake.md`) is not Ask and not
   the app's AI writing: the person's own outside assistant reads the
   receipt and the person explicitly sends it, with their own Assistant Key,
   to `POST /api/intake/purchases`. Monies Map makes no AI call there and
   validates every field deterministically against the household's data.
   A purchase that checks out is saved straight away as provisional, marked
-  "From a receipt · not checked" until the person saves it or a statement
+  "From {label} · not checked" until the person saves it or a statement
   certifies it, on the same footing as an Apple Pay tap. It never changes
   bank facts (a matched entry gets only its note, a catch-all category, a
   trip, a split and a link), never takes a balance or a settle-up, and a

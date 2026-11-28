@@ -13,7 +13,12 @@ export const RETIRED_NAMES: ReadonlyArray<{ pattern: RegExp; retired: string; us
   { pattern: /\bintent (?:vs\.?|versus) outcome\b/i, retired: "Intent vs Outcome", use: "Plan vs actual" },
   { pattern: /\bbudget buckets?\b/i, retired: "Budget bucket", use: "Monthly budget" },
   { pattern: /\bplanned items?\b/i, retired: "Planned items", use: "Bills and dated payments" },
-  { pattern: /\bfrom its statement\b/i, retired: "from its statement", use: "as the statement says" }
+  { pattern: /\bfrom its statement\b/i, retired: "from its statement", use: "as the statement says" },
+  // Purchases from another app (2026-11-28): a receipt is the paper or its
+  // photo, which never reaches Monies Map; what is sent is a purchase.
+  { pattern: /\breceipts from an assistant\b/i, retired: "Receipts from an assistant", use: "Purchases from another app" },
+  { pattern: /\bwhere receipts come from\b/i, retired: "Where receipts come from", use: "Apps that may link back" },
+  { pattern: /\bfrom a receipt · not checked\b/i, retired: "From a receipt · not checked", use: "From {app} · not checked" }
 ];
 
 // Returns the retired names a line uses, each with its replacement.

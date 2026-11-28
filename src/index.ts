@@ -1594,7 +1594,7 @@ export default {
       return handleWaitingFilesIntake(request, env);
     }
 
-    // Receipts from an assistant: its purchases, their Undo and status
+    // Purchases from another app: its purchases, their Undo and status
     // (POST, the person's assistant key), and Settings' keys.
     if (isAssistantIntakePath(url.pathname) && request.method === "POST") {
       return handleAssistantIntake(request, env);

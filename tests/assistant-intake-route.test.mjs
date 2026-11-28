@@ -1,4 +1,4 @@
-// Receipts from an assistant (DOMAIN.md "Assistant Intake"; docs/audits/
+// Purchases from another app (DOMAIN.md "Assistant Intake"; docs/audits/
 // assistant-intake.md): POST /api/intake/purchases, its Undo and status
 // reads, and Settings' key routes. Real Worker, real local D1 (demo
 // household: Tim the owner, Joyce the partner). Every receipt is invented.
@@ -437,15 +437,16 @@ test("status: what Monies Map holds now, for this person's own ids only, at most
   assert.equal(mine.status, 200);
   const [dinner, missing] = mine.payload.purchases;
   assert.deepEqual({ ...dinner, link: undefined }, {
-    clientId: "dinner-1", state: "saved", confirmed: true, amountMinor: 5430, currency: "SGD", date: dayBack(3),
-    shares: [{ person: "Tim", amountMinor: 2829 }, { person: "Joyce", amountMinor: 2591 }], link: undefined
+    clientId: "dinner-1", state: "saved", confirmed: true, amount: 54.3, currency: "SGD", date: dayBack(3),
+    shares: [{ person: "Tim", amount: 28.29, currency: "SGD" }, { person: "Joyce", amount: 25.91, currency: "SGD" }], link: undefined
   });
   assert.match(dinner.link, /editing_entry=/);
   assert.deepEqual(missing, { clientId: "never-sent", state: "not_found" });
   // Joyce's key does not see Tim's purchases.
   assert.deepEqual((await status(fetchWorker, joyceKey, ["dinner-1"])).payload.purchases, [{ clientId: "dinner-1", state: "not_found" }]);
   assert.equal((await status(fetchWorker, timKey, Array.from({ length: 21 }, (_, index) => `id-${index}`))).status, 400);
-  assert.ok(JSON.stringify(mine.payload).length < 2000);
+  // Bounded: 20 ids at most, each a handful of fields (the contract rides along).
+  assert.ok(JSON.stringify(mine.payload).length < 3000);
 });
 
 test("a kept link shows where each screen shows it: the entry, its Splits expense, the trip in the list and on its page, and a Needs a look line", async (t) => {

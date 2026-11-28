@@ -1,4 +1,4 @@
-// Receipts from an assistant in route tests (DOMAIN.md "Assistant Intake"):
+// Purchases from another app in route tests (DOMAIN.md "Assistant Intake"):
 // a key made through Settings' route, and purchases sent the way
 // assistant-intake/send.mjs sends them (Bearer key, a fresh nonce and the
 // time). Every shop, amount and person here is invented.
@@ -52,7 +52,8 @@ export async function post(fetchWorker, key, pathname, body, { nonce = randomUUI
   return { status: response.status, payload };
 }
 
-export const send = (fetchWorker, key, purchases, options) => post(fetchWorker, key, "/api/intake/purchases", { purchases }, options);
+export const send = (fetchWorker, key, purchases, options, extra = {}) => post(fetchWorker, key, "/api/intake/purchases", { purchases, ...extra }, options);
+export const preview = (fetchWorker, key, purchases, options, extra = {}) => post(fetchWorker, key, "/api/intake/purchases/preview", { purchases, ...extra }, options);
 export const undo = (fetchWorker, key, body, options) => post(fetchWorker, key, "/api/intake/purchases/undo", body, options);
 export const status = (fetchWorker, key, clientIds, options) => post(fetchWorker, key, "/api/intake/purchases/status", { clientIds }, options);
 

@@ -90,10 +90,13 @@ test("the retired names are rejected in plan copy, and their replacements pass",
     ["Intent vs Outcome", "Plan vs actual"],
     ["Add a budget bucket", "Add a monthly budget"],
     ["Planned items", "Bills and dated payments"],
-    ["Worth $5 on 1 Jan, from its statement", "$5 on 1 Jan, as the statement says"]
+    ["Worth $5 on 1 Jan, from its statement", "$5 on 1 Jan, as the statement says"],
+    ["Receipts from an assistant", "Purchases from another app"],
+    ["Where receipts come from", "Apps that may link back"],
+    ["From a receipt · not checked", "From Receipt box · not checked"]
   ]) {
     assert.equal(findRetiredNames(old).length, 1, old);
     assert.deepEqual(findRetiredNames(now), [], now);
   }
-  assert.equal(RETIRED_NAMES.length, 8);
+  assert.equal(RETIRED_NAMES.length, 11);
 });

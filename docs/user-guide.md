@@ -1397,19 +1397,19 @@ to Home?" **Half each in Home** turns Splits on for the new entry (it is
 saved when you tap **Save**); **Not this time** puts the question away. It
 only looks at your own past entries and never guesses from one purchase.
 
-### Receipts from an assistant
+### Purchases from another app
 
-If you already use an assistant on your computer (such as Codex or Claude
-Code) you can drop your receipt photos into it and have it send what it
-reads to Monies Map. Nothing to type and no Save to tap: each purchase is
+If you already use another app, or an assistant on your computer, to read
+your receipts, it can send the purchases to Monies Map: the shop, day,
+total, items and who paid. The receipts themselves stay with that app. Nothing to type and no Save to tap: each purchase is
 saved straight away, like an Apple Pay payment. Monies Map itself makes no
 AI call for this, so it uses none of the app's daily allowance.
 
 To set it up:
 
-1. Open **Settings**, then **Receipts from an assistant**.
+1. Open **Settings**, then **Purchases from another app**.
 2. Choose **Whose key** it is, give it a **Name** you will recognise (like
-   "Laptop assistant") and tap **Make a key**.
+   "Travel app") and tap **Make a key**.
 3. Tap **Copy key**. The key is shown only this once. Save it in a file on
    your computer (the steps for your assistant are in the Monies Map
    repository, `assistant-intake/SETUP.md`). Never paste it into a chat.
@@ -1418,7 +1418,8 @@ To set it up:
 
 What you see afterwards:
 
-- A new purchase shows in Entries marked **From a receipt · not checked**.
+- A new purchase shows in Entries marked **From Receipt box · not checked**
+  (the sending app's own name), or **From another app · not checked**.
   The mark goes when you open the entry and save it, or when your card's
   statement confirms it. A purchase in another currency is an estimate at
   the day's rate until the statement.
@@ -1432,15 +1433,21 @@ What you see afterwards:
 - If you change something in Monies Map and the assistant sends the receipt
   again, your change stays.
 
-To undo, ask your assistant to undo it, or delete the entry in Entries. To
+Before sending, the app can ask Monies Map what would happen: nothing is
+saved, and the answer says who would owe whom on Splits afterwards. For a
+trip to settle on its own, the app can ask Monies Map to make the trip with
+its own Splits group; a trip that is not in Monies Map is never made by
+itself. Settling up is always done in Monies Map.
+
+To undo, ask the app to undo it, or delete the entry in Entries. To
 stop a key, tap **Stop this key** and then **Yes, stop it**; it stops at once
 and what it already sent stays.
 
-**Where receipts come from.** If you keep your receipts somewhere else (an
+**Apps that may link back.** If you keep your receipts somewhere else (an
 app or a web page), your assistant can send a link to each one. Add that
-place's address under **Where receipts come from** in the same section, and
+place's address under **Apps that may link back** in the same section, and
 the entry and its Splits expense show a quiet **Open receipt in …** link,
-a trip shows **Open in …**, and a receipt waiting on the trip's **Needs a
+a trip shows **Open in …**, and a purchase waiting on the trip's **Needs a
 look** has **Open receipt in …** under its line. With no address there, no link is kept. Monies Map never opens the
 link itself.
 

@@ -4848,7 +4848,7 @@ again.
   TanStack Query, `query-leases.js` or `refresh-notice.js` (an import from a route
   chunk splits the entry chunk; `tests/client-route-chunks.test.mjs`).
 
-## Receipts From An Assistant
+## Purchases From Another App
 
 DOMAIN.md "Assistant Intake", "Assistant Key", "Source Link".
 
@@ -4859,7 +4859,7 @@ DOMAIN.md "Assistant Intake", "Assistant Key", "Source Link".
   each key's name, whose it is, when it was made and last used, and Stop
   this key, which asks "Yes, stop it" in place (no browser confirm).
 - The marker on an entry is the existing bank state chip: `entry-source.js`
-  maps `addedBy: "receipt"` to "From a receipt · not checked" (the butter
+  maps `addedBy: "receipt"` to "From {label} · not checked" (the butter
   provisional tone), and More details' Added by row to "A receipt your
   assistant sent". Saving the entry turns the reference into
   `receipt-checked:` and the chip goes back to the plain provisional one.

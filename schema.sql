@@ -1044,7 +1044,7 @@ CREATE TABLE IF NOT EXISTS waiting_taps (
 CREATE INDEX IF NOT EXISTS idx_waiting_taps_household_status
   ON waiting_taps (household_id, status, received_at);
 
--- Receipts from an assistant (DOMAIN.md "Assistant Key", "Assistant
+-- Purchases from another app (DOMAIN.md "Assistant Key", "Assistant
 -- Intake"; docs/audits/assistant-intake.md). An outside assistant the person
 -- runs reads receipt photos and sends the purchases to POST
 -- /api/intake/purchases with that person's key. Only a SHA-256 of the key is
