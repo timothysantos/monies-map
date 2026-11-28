@@ -102,7 +102,9 @@ test("the page and its three sections carry the owner's words", () => {
     "Balances that don't match",
     "Plan problems",
     "Settle-up mistakes",
-    "Tidy-ups"
+    "Tidy-ups",
+    // Approved 2026-11-29 (purchases from another app on no trip).
+    "Purchases from another app that need a look"
   ]);
   assert.equal(checkCopy.checking, "Checking…");
   assert.equal(checkCopy.checkAgain, "Check again");
