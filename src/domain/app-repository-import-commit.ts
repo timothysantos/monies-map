@@ -49,6 +49,7 @@ import {
   type TransferLinkPlan
 } from "./import-transfer-links";
 import { buildTripEventCarryStatements } from "./app-repository-trip-events";
+import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildEstimateReopen, buildNoLongerListedEntryRemoval, buildNoLongerListedEntryRestore, findLaterNoLongerListedChange } from "./import-no-longer-listed-entries";
 import { buildWrongCardDuplicateRemoval, buildWrongCardDuplicateRestore, hasLaterWrongCardRemovalCovering, type WrongCardRemovalRequest } from "./import-wrong-card-duplicates";
 import {
@@ -972,11 +973,15 @@ export async function commitImportBatch(
   // A removed wrong-card Apple Pay copy's trip or event moves to its twin
   // (the bank's row in the ledger or in this file), after the twin's insert.
   if (!isOfficialStatementImport && input.wrongCardDuplicates?.length) {
-    const carry = await buildTripEventCarryStatements(db, input.wrongCardDuplicates.flatMap((request) => {
+    const survivors = input.wrongCardDuplicates.flatMap((request) => {
       const survivorEntryId = request.twinKind === "ledger" ? request.twinId : insertedTransactionIdByRowId.get(request.twinId);
       return survivorEntryId ? [{ removedEntryId: request.transactionId, survivorEntryId }] : [];
-    }));
+    });
+    const carry = await buildTripEventCarryStatements(db, survivors);
     carry.forEach(write);
+    // A purchase another app sent for a removed copy follows it to its twin,
+    // after the trip carry and the removal, in this same batch.
+    (await buildIntakeFollowStatements(db, survivors)).forEach(write);
   }
 
   for (const statement of await buildInvestmentValueSaveStatements(db, importId, investmentValueSaves)) {
@@ -1590,6 +1595,7 @@ export async function rollbackImportBatch(
   const supersededRestore = await buildSupersededStatementRowRestore(db, input.importId);
   const noLongerListedRestore = await buildNoLongerListedEntryRestore(db, input.importId);
   const wrongCardRestore = await buildWrongCardDuplicateRestore(db, input.importId);
+  const wrongCardIntakeFollowBack = await buildIntakeFollowBackStatements(db, wrongCardRestore.entryIds);
   // Bank entries this import paired with a statement row go back as they were;
   // a value it replaced is put back.
   const transferLinkRestore = await buildTransferLinkRollbackStatements(db, input.importId);
@@ -1649,6 +1655,8 @@ export async function rollbackImportBatch(
     ...supersededRestore.statements,
     ...noLongerListedRestore.statements,
     ...wrongCardRestore.statements,
+    // A purchase another app sent that followed a restored copy goes back to it.
+    ...wrongCardIntakeFollowBack,
     ...transferLinkRestore.statements,
     ...investmentValueRestore,
     // Before the cleanup: a restored entry no longer carries this import's

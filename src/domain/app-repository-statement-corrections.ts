@@ -5,6 +5,7 @@
 // Both are recorded in statement_corrections and can be undone. Each command
 // reads and checks first, then writes everything in one batch.
 import { buildTripEventCarryStatements } from "./app-repository-trip-events";
+import { buildIntakeFollowBackStatements, buildIntakeFollowStatements, type IntakeSurvivorPair } from "./app-repository-assistant-intake-follow";
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { getSignedLedgerAmountMinor } from "./app-repository-helpers";
@@ -87,6 +88,7 @@ export async function applyStatementCorrections(db: D1Database, input: {
   const months = new Set<string>();
   const statements: D1PreparedStatement[] = [];
   const correctionIds: string[] = [];
+  const survivors: IntakeSurvivorPair[] = [];
   for (const correction of input.corrections) {
     const entry = entriesById.get(correction.entryId)!;
     addEntryMonths(months, entry);
@@ -121,6 +123,7 @@ export async function applyStatementCorrections(db: D1Database, input: {
     }
 
     const covering = entriesById.get(correction.coveredByEntryId)!;
+    survivors.push({ removedEntryId: entry.id, survivorEntryId: covering.id });
     const accountName = accountsById.get(entry.account_id)!.name;
     statements.push(
       // The removed copy's trip or event moves to the copy that stays.
@@ -150,6 +153,9 @@ export async function applyStatementCorrections(db: D1Database, input: {
     );
   }
 
+  // A purchase another app sent for a removed copy follows it to the copy
+  // that stays, after the removals, in this same batch.
+  statements.push(...await buildIntakeFollowStatements(db, survivors));
   await db.batch([...statements, ...buildMonthlySnapshotRefreshMarkers(db, months)]);
   await refreshMonthlySnapshotsAfterWrite(db, Array.from(months));
   return { correctionIds, appliedCount: input.corrections.length };
@@ -186,6 +192,7 @@ export async function undoStatementCorrections(db: D1Database, input: { correcti
   const entriesById = await loadCorrectionEntries(db, corrections.map((correction) => correction.transaction_id));
   const months = new Set<string>();
   const statements: D1PreparedStatement[] = [];
+  const restoredEntryIds: string[] = [];
   for (const correction of corrections) {
     const entry = entriesById.get(correction.transaction_id);
     if (correction.correction_kind === "move_to_statement_account") {
@@ -217,6 +224,7 @@ export async function undoStatementCorrections(db: D1Database, input: { correcti
         throw new StatementCorrectionRefusedError(`${snapshot.description} came from an import that has since been rolled back, so it can't be restored.`);
       }
       addEntryMonths(months, snapshot as unknown as CorrectionEntry);
+      restoredEntryIds.push(correction.transaction_id);
       const columns = Object.keys(snapshot);
       statements.push(
         db
@@ -237,6 +245,8 @@ export async function undoStatementCorrections(db: D1Database, input: { correcti
     );
   }
 
+  // A purchase another app sent that followed a restored copy goes back to it.
+  statements.push(...await buildIntakeFollowBackStatements(db, restoredEntryIds));
   await db.batch([...statements, ...buildMonthlySnapshotRefreshMarkers(db, months)]);
   await refreshMonthlySnapshotsAfterWrite(db, Array.from(months));
   return { undoneCount: corrections.length };

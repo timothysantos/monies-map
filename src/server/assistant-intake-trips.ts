@@ -442,9 +442,12 @@ async function takeBack(db: D1Database, trip: TripEventDto, link: IntakeTripLink
   let stuck = 0;
   for (const record of records) {
     const entryId = record.entry_id ?? "";
-    const made = record.outcome === "created" || record.outcome === "completed_tap";
+    const sentEntry = record.outcome === "created" || record.outcome === "completed_tap";
+    // An entry a clean-up replaced with its twin is no longer one this app made.
+    const followed = Boolean((JSON.parse(record.undo_json || "{}") as { followed?: unknown }).followed);
+    const made = sentEntry && !followed;
     try {
-      if (made && entryId && certified.has(entryId)) {
+      if (sentEntry && entryId && certified.has(entryId)) {
         // The bank confirmed it: the entry stays, only what was sent comes off.
         await stripIntakeFromCertifiedEntry(db, record, trip.id);
         leavesTrip.add(entryId);
@@ -456,7 +459,7 @@ async function takeBack(db: D1Database, trip: TripEventDto, link: IntakeTripLink
         if (made) {
           if (entryId) leavesTrip.add(entryId);
           removed.push({ what: "entry", name: record.merchant });
-        } else if (record.outcome === "updated") {
+        } else if (record.outcome === "updated" || followed) {
           // A matched entry was already there; it leaves the trip only if the sender put it on.
           const undo = JSON.parse(record.undo_json || "{}") as { tripEventId?: string | null };
           if (undo.tripEventId && entryId) leavesTrip.add(entryId);

@@ -437,6 +437,10 @@ export interface IntakeUndo {
   // it made on its own.
   linkedSplit?: boolean;
   splitExpenseId?: string | null;
+  // Set when a clean-up replaced the entry this purchase made or changed with
+  // a twin that stays (app-repository-assistant-intake-follow.ts): the entry
+  // is now the bank's, never the intake's to delete.
+  followed?: { from: string };
   // Source links written, each with the link it replaced.
   links?: Array<{ kind: SourceLinkKind; id: string; before: { label: string; url: string; intakeId: string | null } | null }>;
 }
@@ -723,7 +727,11 @@ export async function undoIntakePurchase(
     ...buildSourceLinkUndoStatements(db, record.id, undo.links)
   ];
 
-  if (record.outcome === "created" || record.outcome === "completed_tap") {
+  // An entry a clean-up replaced with its twin is the twin's: Undo reverses
+  // only what was sent (trip tag, link), as for a matched entry, and never
+  // deletes the survivor.
+  const sentEntry = record.outcome === "created" || record.outcome === "completed_tap";
+  if (sentEntry && !undo.followed) {
     const entry = record.entry_id
       ? await db
         .prepare("SELECT id, bank_certification_status FROM transactions WHERE household_id = ? AND id = ?")
@@ -746,7 +754,7 @@ export async function undoIntakePurchase(
     return { undone: true, outcome: record.outcome, detail: "reversed", kept: [] };
   }
 
-  if (record.outcome === "updated") {
+  if (record.outcome === "updated" || (sentEntry && undo.followed)) {
     const entryId = undo.entryId ?? record.entry_id ?? "";
     const current = await db
       .prepare(`

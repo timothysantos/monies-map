@@ -3793,6 +3793,14 @@ Important distinctions:
   days.
 - `contract`: in every reply; an unknown field is refused, never ignored;
   amounts are decimal numbers as printed with their currency.
+- An entry a purchase made or changed that a clean-up replaces with its twin
+  (a wrong-card Apple Pay copy; a statement's second copy) hands the
+  purchase over: its record, source link, "not checked" marker and trip move
+  to the twin in the clean-up's own batch (status then reads the twin, a
+  resend updates it, Undo and take back never delete it). A removal with no
+  twin leaves the record reading `removed`
+  (`docs/audits/assistant-intake.md`, "When an entry the intake points at is
+  removed or replaced").
 
 ### Sender Trip
 

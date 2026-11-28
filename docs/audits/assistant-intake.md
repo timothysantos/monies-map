@@ -389,6 +389,48 @@ amount Monies Map holds now in its own currency, each person's share to the
 cent and the entry's link. Nothing else of the household. A sender shows
 this rather than keeping its own copy as the truth.
 
+## When an entry the intake points at is removed or replaced
+
+A purchase's record holds the id of the entry it made or changed. Every
+command that can remove that entry (audit 2026-11-29, M31):
+
+| Command | Survivor | What happens to the record |
+|---|---|---|
+| Wrong-card clean-up in an import commit (Apple Pay copy replaced by the bank's row, in the ledger or in the same file) | the twin | follows it |
+| Statement compare removing a second copy | the copy the statement matched | follows it |
+| Estimate paired with its bank row (import commit) | the same entry, updated in place | nothing to do: the id is kept |
+| A statement certifying an entry | the same entry | nothing to do |
+| Delete from Entries; rolling an import back; deleting or resetting a month; an export that no longer lists a row; a statement replacing an earlier export's rows it does not list | none | "removed" (read from the entry's absence) |
+
+Following (`app-repository-assistant-intake-follow.ts`), in the clean-up's own
+`db.batch()` after its removal and trip carry, each statement guarded by "the
+removed entry is gone and the survivor is there": the record's `entry_id`
+(and `undo_json.entryId`), its source link (`source_links.entity_id`), the
+"not checked" marker (`receipt:<record id>` on the survivor, only when the
+survivor has no reference of its own and the removed entry carried it), its
+trip (the existing carry puts the survivor on the trip; the record's trip
+follows the survivor's) and an audit event. The receipt's note and category
+were written on the removed entry, so the record stops claiming them. The
+record keeps what it was in `undo_json.followed` so rolling the import back
+or undoing the statement correction (which bring the removed entry back)
+puts the record, link, marker and trip back, in that command's batch.
+
+- Status reads the survivor (confirmed once a statement certified it); a
+  resend updates it (link, trip, split as the intake wrote them; bank facts
+  and a note the bank's row already has are never written); take back and
+  Undo treat it as the bank's: it stays, only the trip tag and link the
+  sender wrote come off, and Undo never deletes a survivor.
+- No split is moved or doubled: both clean-ups refuse an entry that is on
+  Splits, so a sent purchase that put its entry there is never removed
+  by them (tested).
+- The intake's tables are made on first use: the one read of the records
+  (by the removed entries' ids) is tried and a missing table gives no
+  statements; a clean-up that removes entries nobody sent a purchase for
+  adds that one read and no write.
+- Left: undoing a clean-up restores the record as it was at the move, so a
+  resend made between the clean-up and its undo is not kept; a survivor that
+  is itself removed later makes the record read "removed".
+
 ## Unverified
 
 - A real outside assistant reading real receipts end to end (the tests send

@@ -493,12 +493,14 @@ export async function hasLaterWrongCardRemovalCovering(db: D1Database, importId:
 export async function buildWrongCardDuplicateRestore(db: D1Database, importId: string) {
   const statements: D1PreparedStatement[] = [];
   const months = new Set<string>();
+  const entryIds: string[] = [];
   const removed = await db
     .prepare("SELECT transaction_id, entry_snapshot_json FROM import_wrong_card_duplicates WHERE household_id = ? AND import_id = ?")
     .bind(DEFAULT_HOUSEHOLD_ID, importId)
     .all<{ transaction_id: string; entry_snapshot_json: string }>();
   for (const row of removed.results) {
     const snapshot = JSON.parse(row.entry_snapshot_json) as Record<string, unknown>;
+    entryIds.push(row.transaction_id);
     // The columns come from the saved row itself, never from a request.
     const columns = Object.keys(snapshot).filter((column) => /^[a-z][a-z0-9_]*$/.test(column));
     statements.push(
@@ -519,5 +521,5 @@ export async function buildWrongCardDuplicateRestore(db: D1Database, importId: s
   statements.push(db
     .prepare("DELETE FROM import_wrong_card_duplicates WHERE household_id = ? AND import_id = ?")
     .bind(DEFAULT_HOUSEHOLD_ID, importId));
-  return { statements, months };
+  return { statements, months, entryIds };
 }
