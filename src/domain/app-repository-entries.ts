@@ -1,6 +1,7 @@
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { offsetsCategory } from "./category-offset";
 import { entryAddedByFromReference } from "./entry-source";
+import { readSourceLink } from "./source-link";
 import { getMonthBounds, groupSplits } from "./app-repository-helpers";
 import { getCurrentMonthKey } from "../lib/month";
 import { readEntryTime } from "../lib/entry-time";
@@ -190,6 +191,7 @@ export async function loadEntriesForDateRange(db: D1Database, monthStart: string
         ${shown("transactions.statement_certified_at AS statement_certified_at")}
         transactions.import_id,
         ${shown("transactions.external_reference AS external_reference")}
+        ${shown(`(SELECT json_object('label', source_links.label, 'url', source_links.url) FROM source_links WHERE source_links.household_id = transactions.household_id AND source_links.entity_kind = 'entry' AND source_links.entity_id = transactions.id) AS source_link`)}
         ${shown("imports.source_type AS import_source_type")}
         ${shown("imports.source_label AS import_source_label")}
         split_expenses.id AS linked_split_expense_id,
@@ -255,6 +257,7 @@ export async function loadEntriesForDateRange(db: D1Database, monthStart: string
       statement_certified_at: string | null;
       import_id: string | null;
       external_reference: string | null;
+      source_link?: string | null;
       import_source_type: "csv" | "pdf" | "manual" | null;
       import_source_label: string | null;
       linked_split_expense_id: string | null;
@@ -346,6 +349,8 @@ export async function loadEntriesForDateRange(db: D1Database, monthStart: string
       statementCertifiedAt: row.statement_certified_at ?? undefined,
       // Only the derived source, never the reference; left out when unknown.
       addedBy: entryAddedByFromReference(row.external_reference) ?? undefined,
+      // Where it came from (DOMAIN.md "Source Link"); only when there is one.
+      ...readSourceLink(row.source_link),
       linkedTransfer,
       linkedSplitExpenseId: row.linked_split_expense_id ?? undefined,
       linkedSplitGroupName: row.linked_split_group_name ?? undefined,
@@ -470,3 +475,4 @@ function getEntryBankCertificationLabel(row: {
 
   return row.import_id ? "Import provisional" : "Manual provisional";
 }
+

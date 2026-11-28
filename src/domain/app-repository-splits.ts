@@ -1,4 +1,5 @@
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { readSourceLink } from "./source-link";
 import { transferPurposeSettleUpRefusal } from "./transfer-purpose-links";
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { splitPayerForEntry } from "./split-payer";
@@ -195,7 +196,8 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
         transactions.description AS linked_transaction_description,
         transactions.note AS linked_transaction_note,
         linked_categories.name AS linked_transaction_category_name,
-        linked_accounts.account_kind AS linked_transaction_account_kind
+        linked_accounts.account_kind AS linked_transaction_account_kind,
+        COALESCE((SELECT json_object('label', source_links.label, 'url', source_links.url) FROM source_links WHERE source_links.household_id = split_expenses.household_id AND source_links.entity_kind = 'split_expense' AND source_links.entity_id = split_expenses.id), (SELECT json_object('label', source_links.label, 'url', source_links.url) FROM source_links WHERE source_links.household_id = split_expenses.household_id AND source_links.entity_kind = 'entry' AND source_links.entity_id = split_expenses.linked_transaction_id)) AS source_link
       FROM split_expenses
       LEFT JOIN split_groups ON split_groups.id = split_expenses.split_group_id
       LEFT JOIN split_batches ON split_batches.id = split_expenses.split_batch_id
@@ -232,6 +234,7 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
       linked_transaction_note: string | null;
       linked_transaction_category_name: string | null;
       linked_transaction_account_kind: "bank" | "credit_card" | "loan" | "cash" | "investment" | null;
+      source_link: string | null;
     }>();
 
   const shares = await db
@@ -292,6 +295,7 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
     linkedTransactionDescription: row.linked_transaction_description ?? undefined,
     linkedTransactionNote: row.linked_transaction_note ?? undefined,
     linkedTransactionCategoryName: row.linked_transaction_category_name ?? undefined,
+    ...readSourceLink(row.source_link),
     shares: shareMap.get(row.id) ?? []
   }));
 }

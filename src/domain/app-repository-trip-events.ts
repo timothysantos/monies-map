@@ -14,6 +14,7 @@
 
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { readSourceLink, sourceLinkSql } from "./source-link";
 import {
   MAX_TRIP_EVENT_CHANGE,
   TripEventRefusedError,
@@ -65,6 +66,7 @@ interface TripEventRow {
   created_at: string;
   entry_count: number;
   last_added_at: string | null;
+  source_link?: string | null;
 }
 
 function toTripEvent(row: TripEventRow): TripEventDto {
@@ -78,6 +80,7 @@ function toTripEvent(row: TripEventRow): TripEventDto {
     ...(row.split_group_id ? { splitGroupId: row.split_group_id } : {}),
     ...(row.put_away_at ? { putAway: true as const } : {}),
     entryCount: Number(row.entry_count ?? 0),
+    ...readSourceLink(row.source_link),
     lastUsedAt: [row.last_added_at, row.created_at].filter(Boolean).sort().at(-1) ?? row.created_at
   };
 }
@@ -91,7 +94,8 @@ export async function loadTripEvents(db: D1Database): Promise<{ available: boole
         SELECT trip_events.id, trip_events.name, trip_events.icon_key, trip_events.start_date, trip_events.end_date,
           trip_events.currency, trip_events.split_group_id, trip_events.put_away_at, trip_events.created_at,
           COUNT(trip_event_entries.transaction_id) AS entry_count,
-          MAX(trip_event_entries.added_at) AS last_added_at
+          MAX(trip_event_entries.added_at) AS last_added_at,
+          ${sourceLinkSql("trip", "trip_events.id", "trip_events.household_id")} AS source_link
         FROM trip_events
         LEFT JOIN trip_event_entries
           ON trip_event_entries.trip_event_id = trip_events.id

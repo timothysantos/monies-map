@@ -331,7 +331,7 @@ function refuse(clientId: string, code: IntakeRefusalCode, field: string, messag
 function readShareValue(value: unknown): Pick<IntakeShareStatement, "kind" | "value"> | null {
   if (typeof value === "string") {
     const words = value.trim().toLowerCase();
-    if (words === "half" || words === "50/50") return { kind: "percent", value: 50 };
+    if (words === "half" || /^50\s*\/\s*50$/.test(words)) return { kind: "percent", value: 50 };
     if (words === "all" || words === "everything" || words === "all of it") return { kind: "percent", value: 100 };
     if (words === "none" || words === "nothing") return { kind: "percent", value: 0 };
     const percent = /^(\d{1,3}(?:\.\d{1,2})?)\s*(%|percent)$/.exec(words);

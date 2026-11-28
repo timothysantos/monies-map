@@ -694,6 +694,24 @@ async function ensureDemoSchemaOnce(rawDb: D1Database) {
     `)
     .run();
 
+  // Source links (DOMAIN.md "Source Link"): the entries and Splits reads
+  // join it, so it exists before any page read; empty until the person lists
+  // an address in Settings and an assistant sends a link.
+  await db
+    .prepare(`
+      CREATE TABLE IF NOT EXISTS source_links (
+        household_id TEXT NOT NULL,
+        entity_kind TEXT NOT NULL CHECK (entity_kind IN ('entry', 'split_expense', 'trip')),
+        entity_id TEXT NOT NULL,
+        label TEXT NOT NULL CHECK (length(label) <= 40),
+        url TEXT NOT NULL CHECK (length(url) <= 300 AND substr(url, 1, 8) = 'https://'),
+        intake_purchase_id TEXT,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (household_id, entity_kind, entity_id)
+      )
+    `)
+    .run();
+
   const checkpointColumns = await db
     .prepare("PRAGMA table_info(account_balance_checkpoints)")
     .all<{ name: string }>();

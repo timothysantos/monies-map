@@ -379,6 +379,7 @@ function buildSplitActivity(
       linkedTransactionId: expense.linkedTransactionId,
       linkedTransactionDescription: expense.linkedTransactionDescription,
       linkedTransactionNote: expense.linkedTransactionNote,
+      ...(expense.sourceLink ? { sourceLink: expense.sourceLink } : {}),
       matched: Boolean(expense.linkedTransactionId),
       settlementCheckpointId: expense.settlementCheckpoint?.id,
       settlementCheckpointStatus: expense.settlementCheckpoint?.status,

@@ -736,26 +736,35 @@ export async function undoIntakePurchase(
 
 export interface IntakeLookRow {
   id: string;
-  purchase_date: string;
-  merchant: string;
+  date: string;
+  name: string;
+  sourceLink?: { label: string; url: string };
 }
 
 /** Purchases an assistant sent for this trip that were not saved because they need the person. */
-export async function loadIntakeNeedsLook(db: D1Database, tripEventId: string): Promise<IntakeLookRow[]> {
-  try {
-    const result = await db
-      .prepare(`
-        SELECT id, purchase_date, merchant FROM assistant_intake_purchases
-        WHERE household_id = ? AND trip_event_id = ? AND outcome = 'needs_look' AND undone_at IS NULL
-        ORDER BY purchase_date, id
-        LIMIT 50
-      `)
-      .bind(DEFAULT_HOUSEHOLD_ID, tripEventId)
-      .all<IntakeLookRow>();
-    return result.results;
-  } catch {
-    return [];
-  }
+// The read, for a page that sends it in one batch with its other reads
+// (the trip page), and its rows as the page gets them.
+export function buildIntakeNeedsLookStatement(db: D1Database, tripEventId: string) {
+  return db
+    .prepare(`
+      SELECT id, purchase_date, merchant, written_json FROM assistant_intake_purchases
+      WHERE household_id = ? AND trip_event_id = ? AND outcome = 'needs_look' AND undone_at IS NULL
+      ORDER BY purchase_date, id
+      LIMIT 50
+    `)
+    .bind(DEFAULT_HOUSEHOLD_ID, tripEventId);
+}
+
+export function readIntakeNeedsLookRows(rows: Array<{ id: string; purchase_date: string; merchant: string; written_json: string | null }>): IntakeLookRow[] {
+  return rows.map((row) => {
+    let link: IntakeWritten["link"] = null;
+    try {
+      link = (JSON.parse(row.written_json || "{}") as IntakeWritten).link ?? null;
+    } catch {
+      link = null;
+    }
+    return { id: row.id, date: row.purchase_date, name: row.merchant, ...(link?.url.startsWith("https://") ? { sourceLink: { label: link.label, url: link.url } } : {}) };
+  });
 }
 
 // ---- A resend: a purchase sent again under its id after it changed at the source ----

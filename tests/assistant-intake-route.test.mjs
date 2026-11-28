@@ -447,3 +447,44 @@ test("status: what Monies Map holds now, for this person's own ids only, at most
   assert.equal((await status(fetchWorker, timKey, Array.from({ length: 21 }, (_, index) => `id-${index}`))).status, 400);
   assert.ok(JSON.stringify(mine.payload).length < 2000);
 });
+
+test("a kept link shows where each screen shows it: the entry, its Splits expense, the trip in the list and on its page, and a Needs a look line", async (t) => {
+  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
+  const key = await makeKey(fetchWorker);
+  await setOrigins(fetchWorker, ["https://receipts.example"]);
+  const trip = await api("/api/trip-events/save", { name: "Harbour weekend", startDate: dayBack(5), endDate: dayBack(0), currency: "SGD" });
+  assert.equal(trip.status, 200, JSON.stringify(trip.payload));
+  const tripId = trip.payload.tripEvent.id;
+  const entryLink = { label: "Receipt box", url: "https://receipts.example/p/dinner#items" };
+  const tripLink = { label: "Receipt box", url: "https://receipts.example/trips/harbour" };
+  // Two entries that could be it for the second purchase: a Needs a look line.
+  for (const accountName of ["UOB One", "UOB Lady's"]) {
+    await api("/api/entries/create", { accountName, categoryName: "Other", date: dayBack(1), description: "Tide Kiosk", amountMinor: 900, entryType: "expense", ownershipType: "direct" });
+  }
+  const reply = await send(fetchWorker, key, [
+    { ...sharedDinner(), trip: "Harbour weekend", source: entryLink, tripSource: tripLink },
+    { clientId: "unsure-1", day: dayBack(1), shop: "Tide Kiosk", total: "9.00", currency: "SGD", trip: "Harbour weekend", source: { label: "Receipt box", url: "https://receipts.example/p/kiosk" } }
+  ]);
+  const [dinner, unsure] = reply.payload.results;
+  assert.equal(dinner.outcome, "saved", JSON.stringify(dinner));
+  assert.equal(unsure.outcome, "needs_a_look", JSON.stringify(unsure));
+
+  const month = dayBack(3).slice(0, 7);
+  const entriesPage = await (await fetchWorker(`/api/entries-page?month=${month}&view=household`)).json();
+  assert.match(JSON.stringify(entriesPage), /"sourceLink":\{"label":"Receipt box","url":"https:\/\/receipts\.example\/p\/dinner#items"\}/);
+  const splitsPage = await (await fetchWorker(`/api/splits-page?month=${month}&view=household`)).json();
+  assert.match(JSON.stringify(splitsPage), /receipts\.example\/p\/dinner#items/);
+  const tripList = await (await fetchWorker("/api/trip-events")).json();
+  assert.deepEqual(tripList.tripEvents.find((item) => item.id === tripId).sourceLink, tripLink);
+  const tripPage = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage;
+  assert.deepEqual(tripPage.tripEvent.sourceLink, tripLink);
+  const look = tripPage.needsLook.find((item) => item.reason === "receipt_unsure");
+  assert.deepEqual(look, { reason: "receipt_unsure", id: look.id, date: dayBack(1), name: "Tide Kiosk", sourceLink: { label: "Receipt box", url: "https://receipts.example/p/kiosk" } });
+
+  // Undo takes the purchase's links with it, and the unsure line leaves the trip.
+  await undo(fetchWorker, key, { clientIds: ["dinner-1", "unsure-1"] });
+  assert.deepEqual(await rows(db, "SELECT * FROM source_links"), []);
+  const after = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage;
+  assert.equal(after.needsLook?.some((item) => item.reason === "receipt_unsure") ?? false, false);
+  assert.equal(after.tripEvent.sourceLink, undefined);
+});

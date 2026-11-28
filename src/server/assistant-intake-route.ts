@@ -550,7 +550,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   // Not sure enough to save: kept as needs a look, nothing saved.
   const look = async (message: string, candidates: IntakeResult["candidates"] = []) => {
     const result = withFlags({ clientId: purchase.clientId, outcome: "needs_a_look", message, ...(candidates.length ? { candidates } : {}) });
-    await recordIntakeOutcome(ctx.env.DB, { ...recordBase, outcome: "needs_look", result, undo: {} });
+    await recordIntakeOutcome(ctx.env.DB, { ...recordBase, outcome: "needs_look", result, undo: {}, written: { ...recordBase.written, link: source ? { label: source.label, url: source.url } : null } });
     return result;
   };
   const decisive = purchase.unsure.filter((field) => ["day", "shop", "total", "currency", "charged", "paidBy", "split"].includes(field));

@@ -37,6 +37,8 @@ export interface TripEventDto {
   // Entries"). Left out when there are none.
   splitCash?: Array<{ currency: string; amountMinor: number }>;
   splitGroupName?: string;
+  // Where the trip came from (DOMAIN.md "Source Link"), when one was sent.
+  sourceLink?: { label: string; url: string };
 }
 
 // What a page's rows need to show a chip: the trips those rows use.

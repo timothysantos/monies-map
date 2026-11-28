@@ -109,7 +109,9 @@ export function tripStillOwed(shares: TripOwedShare[]): TripDebt[] {
 //    confirmed are two real purchases).
 // The thresholds are in trip-needs-look-config.ts.
 
-export type TripLookReason = "no_amount" | "maybe_copy" | "shared_not_on_splits" | "splits_no_group" | "old_estimate" | "other_category";
+// receipt_unsure: a purchase an assistant sent for this trip that was not
+// saved because it could be more than one entry (DOMAIN.md "Assistant Intake").
+export type TripLookReason = "no_amount" | "receipt_unsure" | "maybe_copy" | "shared_not_on_splits" | "splits_no_group" | "old_estimate" | "other_category";
 
 // One of the trip's expenses, as the projection reads it.
 export interface TripLookEntry {
@@ -150,11 +152,13 @@ export interface TripLookItem {
   days?: number;
   // no_amount: whose tap it is.
   personName?: string;
+  // receipt_unsure: where the receipt came from, when its address is listed.
+  sourceLink?: { label: string; url: string };
 }
 
 // The order lines show in: a missing amount first, then the entries' own
 // reasons, most likely wrong first.
-const REASON_ORDER: TripLookReason[] = ["no_amount", "maybe_copy", "shared_not_on_splits", "splits_no_group", "old_estimate", "other_category"];
+const REASON_ORDER: TripLookReason[] = ["no_amount", "receipt_unsure", "maybe_copy", "shared_not_on_splits", "splits_no_group", "old_estimate", "other_category"];
 
 /** Two shop texts that name the same shop (wrong-card duplicate's own test, or the same words). */
 export function isSimilarShop(left: string, right: string): boolean {

@@ -343,8 +343,16 @@ export interface LinkedTransferDto {
 // its external reference on the server; absent when not known.
 export type EntryAddedBy = "apple_pay_shortcut" | "ask" | "receipt";
 
+// Where an entry, Splits expense or trip came from (DOMAIN.md "Source
+// Link"): a page the household listed in Settings; never fetched.
+export interface SourceLinkDto {
+  label: string;
+  url: string;
+}
+
 export interface EntryDto {
   id: string;
+  sourceLink?: SourceLinkDto;
   date: string;
   // Local "HH:MM" (Asia/Singapore) an Apple Pay or hand-made entry was made on
   // its day; absent for a bank row or a backdated entry (src/lib/entry-time.ts).
@@ -514,6 +522,8 @@ export interface SplitActivityDto {
   linkedTransactionDescription?: string;
   linkedTransactionNote?: string;
   linkedTransactionCategoryName?: string;
+  // Where the purchase came from (DOMAIN.md "Source Link"), when one was kept.
+  sourceLink?: SourceLinkDto;
   matched: boolean;
   settlementCheckpointId?: string;
   settlementCheckpointStatus?: "open" | "matched" | "partially_matched" | "internally_offset" | "reopened" | "voided";
@@ -588,6 +598,7 @@ export interface SplitMatchCandidateDto {
 
 export interface SplitExpenseDto {
   id: string;
+  sourceLink?: SourceLinkDto;
   groupId?: string;
   groupName: string;
   batchId?: string;

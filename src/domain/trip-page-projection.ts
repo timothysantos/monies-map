@@ -11,6 +11,8 @@
 // View entries leads Entries with that figure to the cent. The tables are
 // additive: with trip_events missing the page reads as "gone".
 
+import { buildIntakeNeedsLookStatement, readIntakeNeedsLookRows, type IntakeLookRow } from "./app-repository-assistant-intake";
+import { readSourceLink, sourceLinkSql } from "./source-link";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { buildLinkedSplitShareMap, type LinkedSplitShareRow } from "./app-repository-entries";
 import { spendingMinor } from "./category-offset";
@@ -26,7 +28,7 @@ import {
   type TripLookItem,
   type TripOwedShare
 } from "./trip-page";
-import { ESTIMATE_LOOK_AFTER_DAYS, NO_AMOUNT_KEPT_DAYS } from "./trip-needs-look-config";
+import { ESTIMATE_LOOK_AFTER_DAYS, NEEDS_LOOK_MAX_ITEMS, NO_AMOUNT_KEPT_DAYS } from "./trip-needs-look-config";
 import { isoDateInAppTimeZone } from "../lib/app-calendar";
 
 export interface TripPageEntryDto {
@@ -53,6 +55,8 @@ export interface TripPageDto {
     splitGroupId?: string;
     splitGroupName?: string;
     putAway?: true;
+    // Where the trip came from (DOMAIN.md "Source Link"), when one was sent.
+    sourceLink?: { label: string; url: string };
   };
   // The first and last day of the trip's entries, and how many it holds.
   firstDate?: string;
@@ -211,6 +215,7 @@ interface TripRow {
   split_group_id: string | null;
   put_away_at: string | null;
   split_group_name: string | null;
+  source_link?: string | null;
 }
 
 interface GroupRow {
@@ -241,14 +246,24 @@ function toEntry(row: EntryRow): TripPageEntryDto {
   };
 }
 
-// Waiting taps are additive: without the table nothing is waiting, and the
-// rest of the page still reads.
-async function readNoAmountTaps(db: D1Database, tripId: string, now: Date): Promise<{ results: TapRow[] }> {
+// Waiting taps and the purchases an assistant sent that need a look, in
+// one round trip. Both tables are additive: without them nothing is
+// waiting, and the rest of the page still reads.
+async function readNoAmountTaps(db: D1Database, tripId: string, now: Date): Promise<{ results: TapRow[]; intake: IntakeLookRow[] }> {
+  const keptFrom = new Date(now.getTime() - NO_AMOUNT_KEPT_DAYS * 86_400_000).toISOString();
+  const taps = () => db.prepare(NO_AMOUNT_SQL).bind(tripId, DEFAULT_HOUSEHOLD_ID, keptFrom);
   try {
-    const keptFrom = new Date(now.getTime() - NO_AMOUNT_KEPT_DAYS * 86_400_000).toISOString();
-    return await db.prepare(NO_AMOUNT_SQL).bind(tripId, DEFAULT_HOUSEHOLD_ID, keptFrom).all<TapRow>();
+    const [tapResult, intakeResult] = await db.batch([taps(), buildIntakeNeedsLookStatement(db, tripId)]);
+    return {
+      results: (tapResult.results ?? []) as TapRow[],
+      intake: readIntakeNeedsLookRows((intakeResult.results ?? []) as Array<{ id: string; purchase_date: string; merchant: string; written_json: string | null }>)
+    };
   } catch {
-    return { results: [] };
+    try {
+      return { results: (await taps().all<TapRow>()).results, intake: [] };
+    } catch {
+      return { results: [], intake: [] };
+    }
   }
 }
 
@@ -265,12 +280,12 @@ export async function buildTripPageDto(db: D1Database, tripEventId: unknown, now
   if (!tripId) return null;
   const household = DEFAULT_HOUSEHOLD_ID;
   const today = isoDateInAppTimeZone(now);
-  let results: [TripRow[], GroupRow[], EntryRow[], OwedRow[], LookRow[], TapRow[]];
+  let results: [TripRow[], GroupRow[], EntryRow[], OwedRow[], LookRow[], TapRow[], IntakeLookRow[]];
   try {
     const [trip, groups, biggest, owed, look, taps] = await Promise.all([
       db.prepare(`
         SELECT te.id, te.name, te.icon_key, te.start_date, te.end_date, te.currency, te.split_group_id, te.put_away_at,
-          sg.group_name AS split_group_name
+          sg.group_name AS split_group_name, ${sourceLinkSql("trip", "te.id", "te.household_id")} AS source_link
         FROM trip_events AS te
         LEFT JOIN split_groups AS sg ON sg.id = te.split_group_id AND sg.household_id = te.household_id
         WHERE te.household_id = ? AND te.id = ?
@@ -318,12 +333,12 @@ export async function buildTripPageDto(db: D1Database, tripEventId: unknown, now
       db.prepare(NEEDS_LOOK_SQL).bind(household, tripId, addDays(today, -ESTIMATE_LOOK_AFTER_DAYS), household, tripId).all<LookRow>(),
       readNoAmountTaps(db, tripId, now)
     ]);
-    results = [trip.results, groups.results, biggest.results, owed.results, look.results, taps.results];
+    results = [trip.results, groups.results, biggest.results, owed.results, look.results, taps.results, taps.intake];
   } catch {
     // The trips tables are additive: without them there is no trip.
     return null;
   }
-  const [[trip], groupRows, biggestRows, owedRows, lookRows, tapRows] = results;
+  const [[trip], groupRows, biggestRows, owedRows, lookRows, tapRows, intakeLookRows] = results;
   if (!trip) return null;
 
   const groups: TripPageGroup[] = groupRows.map((row) => ({
@@ -351,7 +366,8 @@ export async function buildTripPageDto(db: D1Database, tripEventId: unknown, now
       ...(trip.currency ? { currency: trip.currency } : {}),
       ...(trip.split_group_id ? { splitGroupId: trip.split_group_id } : {}),
       ...(trip.split_group_id && trip.split_group_name ? { splitGroupName: trip.split_group_name } : {}),
-      ...(trip.put_away_at ? { putAway: true as const } : {})
+      ...(trip.put_away_at ? { putAway: true as const } : {}),
+      ...readSourceLink(trip.source_link)
     },
     ...(daysSorted.length ? { firstDate: daysSorted[0], lastDate: daysSorted[daysSorted.length - 1] } : {}),
     entryCount: groups.reduce((sum, group) => sum + group.entryIds.length, 0),
@@ -366,7 +382,7 @@ export async function buildTripPageDto(db: D1Database, tripEventId: unknown, now
     biggest: biggestRows.map(toEntry),
     ...readOwed(trip, owedRows),
     firmness: { parts: firmnessParts(figures.byFirmness), noAmountCount: tapRows.length },
-    ...readNeedsLook(trip, lookRows, tapRows, today, now)
+    ...readNeedsLook(trip, lookRows, tapRows, today, now, intakeLookRows)
   };
 }
 
@@ -379,7 +395,7 @@ function firmnessParts(parts: ReturnType<typeof tripPageFigures>["byFirmness"]):
     : { part: part.part, amountMinor: part.amountMinor, entryIds: part.entryIds }));
 }
 
-function readNeedsLook(trip: TripRow, rows: LookRow[], taps: TapRow[], today: string, now: Date): { needsLook?: TripLookItem[] } {
+function readNeedsLook(trip: TripRow, rows: LookRow[], taps: TapRow[], today: string, now: Date, intake: IntakeLookRow[] = []): { needsLook?: TripLookItem[] } {
   const items = tripNeedsLook({
     entries: rows.map((row) => ({
       id: row.id,
@@ -400,7 +416,10 @@ function readNeedsLook(trip: TripRow, rows: LookRow[], taps: TapRow[], today: st
     today,
     now
   });
-  return items.length ? { needsLook: items } : {};
+  // Purchases an assistant sent that were not saved: they need the person.
+  const intakeItems: TripLookItem[] = intake.map((row) => ({ reason: "receipt_unsure", id: row.id, date: row.date, name: row.name, ...(row.sourceLink ? { sourceLink: row.sourceLink } : {}) }));
+  const all = [...items.filter((item) => item.reason === "no_amount"), ...intakeItems, ...items.filter((item) => item.reason !== "no_amount")].slice(0, NEEDS_LOOK_MAX_ITEMS);
+  return all.length ? { needsLook: all } : {};
 }
 
 // Still owed (trip-page.ts `tripStillOwed`), each share in the ledger's
