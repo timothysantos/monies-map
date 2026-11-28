@@ -515,3 +515,37 @@ test("each reason a purchase is kept as needs a look reaches the trip page with 
   const old = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage.needsLook.find((item) => item.name === "Pier Cafe");
   assert.deepEqual(old, { reason: "receipt_unsure", id: old.id, date: dayBack(2), name: "Pier Cafe" });
 });
+
+test("a waiting Apple Pay payment that may be it, and cash with no cash wallet, are kept as needs a look with their reason; paid by the other person in cash is still recorded", async (t) => {
+  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
+  await enableShortcut(db);
+  const trip = await api("/api/trip-events/save", { name: "Harbour weekend", startDate: dayBack(5), endDate: dayBack(0), currency: "SGD" });
+  const tripId = trip.payload.tripEvent.id;
+  // Two payments with no details on the same card the same day: either could be it.
+  for (const requestId of ["apple-pay-20261128090000000", "apple-pay-20261128091500000"]) {
+    const held = await shortcutPost(fetchWorker, { date: dayBack(0), name: "UOB One", requestId, clientVersion: "apple-pay-api-2026-11-17-v8", amount: "" });
+    assert.equal(held.status, 202, JSON.stringify(held.payload));
+  }
+  const key = await makeKey(fetchWorker);
+  const before = await entryCount(db);
+  const reply = await send(fetchWorker, key, [
+    { clientId: "tap-1", day: dayBack(0), shop: "Blue Door Bakery", total: "7.80", currency: "SGD", paidWith: "UOB One", trip: "Harbour weekend" },
+    { clientId: "cash-1", day: dayBack(1), shop: "Night Market Satay", total: "14.00", currency: "SGD", paidWith: "cash", trip: "Harbour weekend" },
+    { clientId: "cash-joyce", day: dayBack(1), shop: "Night Market Drinks", total: "6.00", currency: "SGD", paidWith: "cash", paidBy: "Joyce", split: [{ person: "Joyce", share: "half" }] }
+  ]);
+  const [tap, cash, joyce] = reply.payload.results;
+  assert.equal(tap.outcome, "needs_a_look", JSON.stringify(tap));
+  assert.match(tap.message, /2 Apple Pay payments with no details are waiting/);
+  assert.equal(tap.candidates.length, 2);
+  assert.equal(cash.outcome, "needs_a_look", JSON.stringify(cash));
+  assert.match(cash.message, /Tim has no cash wallet set/);
+  assert.equal(joyce.outcome, "added_to_splits", JSON.stringify(joyce));
+  assert.equal(await entryCount(db), before);
+  assert.deepEqual((await rows(db, "SELECT status FROM waiting_taps")).map((row) => row.status), ["waiting", "waiting"]);
+  const lines = (await (await fetchWorker(`/api/trip-page?trip=${tripId}`)).json()).tripPage.needsLook.filter((item) => item.reason === "receipt_unsure");
+  const byName = Object.fromEntries(lines.map((item) => [item.name, item]));
+  assert.equal(byName["Blue Door Bakery"].why, "waiting_tap");
+  assert.equal(byName["Blue Door Bakery"].count, 2);
+  assert.ok(byName["Blue Door Bakery"].tapId);
+  assert.equal(byName["Night Market Satay"].why, "no_wallet");
+});

@@ -6,7 +6,7 @@ import { expectFits } from "./fit-check.js";
 import { STRESS, seedStressHousehold } from "./fit-stress-fixture.js";
 import { gotoPageAfterApi, postJson } from "./helpers";
 
-// A trip page's lines for receipts an assistant sent that were not saved
+// A trip page's lines for purchases another app sent that were not saved
 // (DOMAIN.md "Assistant Intake", "Trip page"), and the trip's own link back:
 // one plain line per reason with its one action, "Open receipt in {label}"
 // on a line that has a link, "Open in {label}" in the header, and a generic
@@ -70,7 +70,7 @@ async function openTrip(page, tripEvent) {
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("each kept receipt has one plain line and one way to fix it, with its link; the trip has its own link", async ({ page }) => {
+  test("each purchase kept has one plain line and one way to fix it, with its link; the trip has its own link", async ({ page }) => {
     test.setTimeout(240_000);
     const tripEvent = await seedIntakeTrip(page);
     await openTrip(page, tripEvent);
@@ -86,7 +86,7 @@ test.describe("desktop", () => {
 
     // Two entries could be it.
     const several = lines.filter({ hasText: "Tide Kiosk" });
-    await expect(several).toContainText("A receipt was sent, but two payments could be it.");
+    await expect(several).toContainText(`A purchase was sent from ${LONG_LABEL}, but two payments could be it.`);
     const link = several.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` });
     await expect(link).toHaveAttribute("href", "https://receipts.example/p/kiosk");
     await expect(link).toHaveAttribute("target", "_blank");
@@ -94,13 +94,13 @@ test.describe("desktop", () => {
 
     // Marked unsure: the line says what to do, and there is nothing in the app to press.
     const unsure = lines.filter({ hasText: STRESS.noSpaceShop });
-    await expect(unsure).toContainText("A receipt was sent, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.");
+    await expect(unsure).toContainText(`A purchase was sent from ${LONG_LABEL}, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.`);
     await expect(unsure.getByRole("button")).toHaveCount(0);
     await expect(unsure.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` })).toHaveAttribute("href", "https://receipts.example/p/unsure");
 
     // No cash wallet, and no link on this one.
     const wallet = lines.filter({ hasText: STRESS.longShop });
-    await expect(wallet).toContainText("A receipt was sent, but there is no cash wallet to put it on.");
+    await expect(wallet).toContainText("A purchase was sent from another app, but there is no cash wallet to put it on.");
     await expect(wallet.getByRole("link")).toHaveCount(0);
     await shot(page, "trip-needs-a-look-1440x900");
 

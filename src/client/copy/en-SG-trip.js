@@ -58,16 +58,18 @@ export const tripPageCopy = Object.freeze({
     splits_no_group: (item, groupName) => (groupName ? `On Splits, but not in ${groupName}.` : "On Splits, but not in this trip's group."),
     other_category: () => "In Other, so it has no category yet.",
     maybe_copy: (item) => `Same day and amount as ${item.otherName}. One may be a copy.`,
-    // A purchase an assistant sent that was not saved (DOMAIN.md "Assistant
-    // Intake"): why, in the words of what the person can do about it.
+    // A purchase another app sent that was not saved (DOMAIN.md "Receipt,
+    // Purchase, Sender", "Assistant Intake"): the receipt itself never comes,
+    // the purchase does. Named after the sender when its link was kept.
     receipt_unsure: (item) => {
+      const sent = `A purchase was sent from ${item.sourceLink?.label || "another app"}`;
       switch (item.why) {
-        case "several": return item.count > 1 ? `A receipt was sent, but ${item.count === 2 ? "two" : item.count} payments could be it.` : "A receipt was sent, but more than one payment could be it.";
-        case "weak": return "A receipt was sent, but the payment that may be it doesn't match closely enough.";
-        case "waiting_tap": return "A receipt was sent, but it isn't clear which waiting Apple Pay payment it belongs to.";
-        case "unsure": return "A receipt was sent, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.";
-        case "no_wallet": return "A receipt was sent, but there is no cash wallet to put it on.";
-        default: return "A receipt was sent, but no payment matches it surely.";
+        case "several": return item.count > 1 ? `${sent}, but ${item.count === 2 ? "two" : item.count} payments could be it.` : `${sent}, but more than one payment could be it.`;
+        case "weak": return `${sent}, but the payment that may be it doesn't match closely enough.`;
+        case "waiting_tap": return `${sent}, but it isn't clear which waiting Apple Pay payment it belongs to.`;
+        case "unsure": return `${sent}, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.`;
+        case "no_wallet": return `${sent}, but there is no cash wallet to put it on.`;
+        default: return `${sent}, but no payment matches it surely.`;
       }
     },
     // A reason this page has no words for: still a line, never nothing.

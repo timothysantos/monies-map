@@ -972,14 +972,15 @@ whoever you are looking at in the rest of the app:
   Splits, a payment still in Other, or two payments on the same day for the
   same amount at the same shop) and has one button that takes you where to
   fix it. A line goes away by itself once it is fixed.
-  If an assistant sent a receipt for the trip that could not be saved with
-  certainty, it is here too: "A receipt was sent, but two payments could be
-  it." has **See them** (just those payments, to pick the right one), a
-  receipt that may match one payment has **See it**, one that may be a
-  payment still waiting for its details has **Add the details**, one with no
-  cash wallet to go on has **Choose a cash wallet**, and one the assistant
-  marked unsure says to send it again once it is checked. If the receipt has
-  a link, **Open receipt in …** is under the line.
+  If another app sent a purchase for the trip that could not be saved with
+  certainty, it is here too: "A purchase was sent from Receipt box, but two
+  payments could be it." (the app's own name, or "another app") has **See
+  them** (just those payments, to pick the right one), a purchase that may
+  match one payment has **See it**, one that may be a payment still waiting
+  for its details has **Add the details**, one with no cash wallet to go on
+  has **Choose a cash wallet**, and one the app marked unsure says to send it
+  again once it is checked. If it came with a link to its receipt, **Open
+  receipt in …** is under the line.
 - If the trip came with a link to where it is kept, a quiet **Open in …**
   link sits under its dates (and in the Trips and events list).
 - **Where it went**: the same ring of categories as on Summary.

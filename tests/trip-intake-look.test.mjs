@@ -1,4 +1,4 @@
-// The trip page's lines for receipts an assistant sent that were not saved
+// The trip page's lines for purchases another app sent that were not saved
 // (DOMAIN.md "Assistant Intake", "Trip page"), and the trip's own link back:
 // one plain line per reason, one action that goes where it is fixed, "Open
 // receipt in {label}" when the line has a link, and a generic line for any
@@ -21,10 +21,10 @@ const readOne = (item) => readTripPage({ ok: true, tripPage: { tripEvent: { id: 
 
 test("several payments could be it: the count in words, and See them opens exactly those entries", () => {
   const two = line({ ...base, why: "several", count: 2, entryIds: ["e-1", "e-2"] });
-  assert.equal(two.why, "A receipt was sent, but two payments could be it.");
+  assert.equal(two.why, "A purchase was sent from another app, but two payments could be it.");
   assert.equal(two.action, "See them");
   assert.deepEqual(params(two.target), ["/entries", { view: "household", month: "2026-11", scope: "direct_plus_shared", entries_scope: "direct_plus_shared", entry_id: "e-1,e-2" }]);
-  assert.equal(line({ ...base, why: "several", count: 4, entryIds: ["e-1", "e-2", "e-3", "e-4"] }).why, "A receipt was sent, but 4 payments could be it.");
+  assert.equal(line({ ...base, why: "several", count: 4, entryIds: ["e-1", "e-2", "e-3", "e-4"] }).why, "A purchase was sent from another app, but 4 payments could be it.");
   // Negative: with no entry among them (only waiting payments) there is nothing to filter to; Entries opens at that day's month.
   const none = line({ ...base, why: "several", count: 2 });
   assert.deepEqual(params(none.target), ["/entries", { view: "household", month: "2026-11" }]);
@@ -33,32 +33,32 @@ test("several payments could be it: the count in words, and See them opens exact
 
 test("one payment may be it but not surely: See it opens that entry", () => {
   const weak = line({ ...base, why: "weak", count: 1, entryIds: ["e-9"] });
-  assert.equal(weak.why, "A receipt was sent, but the payment that may be it doesn't match closely enough.");
+  assert.equal(weak.why, "A purchase was sent from another app, but the payment that may be it doesn't match closely enough.");
   assert.equal(weak.action, "See it");
   assert.deepEqual(params(weak.target), ["/entries", { view: "household", month: "2026-11", scope: "direct_plus_shared", entries_scope: "direct_plus_shared", entry_id: "e-9" }]);
 });
 
 test("a waiting Apple Pay payment: Add the details opens it at the top of Entries, as a payment with no amount does", () => {
   const waiting = line({ ...base, why: "waiting_tap", count: 1, tapId: "tap-5" });
-  assert.equal(waiting.why, "A receipt was sent, but it isn't clear which waiting Apple Pay payment it belongs to.");
+  assert.equal(waiting.why, "A purchase was sent from another app, but it isn't clear which waiting Apple Pay payment it belongs to.");
   assert.equal(waiting.action, "Add the details");
   assert.deepEqual(params(waiting.target), ["/entries", { view: "household", month: "2026-11", waiting_tap: "tap-5" }]);
 });
 
 test("marked unsure has no action in the app; no cash wallet opens Payment ways", () => {
   const unsure = line({ ...base, why: "unsure", count: 0 });
-  assert.equal(unsure.why, "A receipt was sent, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.");
+  assert.equal(unsure.why, "A purchase was sent from another app, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.");
   assert.equal(unsure.action, null);
   assert.equal(unsure.target, null);
   const wallet = line({ ...base, why: "no_wallet" });
-  assert.equal(wallet.why, "A receipt was sent, but there is no cash wallet to put it on.");
+  assert.equal(wallet.why, "A purchase was sent from another app, but there is no cash wallet to put it on.");
   assert.equal(wallet.action, "Choose a cash wallet");
   assert.deepEqual(params(wallet.target), ["/settings", { settings_section: "paymentWays" }]);
 });
 
 test("a line kept before the reason was recorded still says something true and opens Entries", () => {
   const old = line(base);
-  assert.equal(old.why, "A receipt was sent, but no payment matches it surely.");
+  assert.equal(old.why, "A purchase was sent from another app, but no payment matches it surely.");
   assert.equal(old.action, "Open Entries");
   assert.deepEqual(params(old.target), ["/entries", { view: "household", month: "2026-11" }]);
   // A reason the page has no words for is read as no reason.
@@ -114,4 +114,12 @@ test("every visible string is plain words and names no outside tool", () => {
   for (const text of strings) assert.deepEqual(findRetiredNames(text), [], text);
   assert.equal(openTripIn("Family receipt box"), "Open in Family receipt box");
   assert.equal(openReceiptIn("Family receipt box"), "Open receipt in Family receipt box");
+});
+
+test("a line names the purchase and the app that sent it, never a receipt sent (a receipt is the paper or its photo)", () => {
+  assert.equal(line({ ...base, why: "several", count: 2, entryIds: ["e-1", "e-2"], sourceLink: LINK }).why, "A purchase was sent from Family receipt box, but two payments could be it.");
+  assert.equal(line({ ...base, why: "unsure", sourceLink: LINK }).why, "A purchase was sent from Family receipt box, but part of it was marked unsure, so it wasn't saved. Send it again once it is checked.");
+  for (const why of ["several", "weak", "waiting_tap", "unsure", "no_wallet", "made_up"]) {
+    assert.doesNotMatch(line({ ...base, why, count: 2 }).why, /receipt was sent/i, why);
+  }
 });
