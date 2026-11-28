@@ -18,6 +18,7 @@ import { buildSplitGroupInsertStatement } from "./app-repository-splits";
 import { readSourceLink, sourceLinkSql } from "./source-link";
 import {
   MAX_TRIP_EVENT_CHANGE,
+  distinctTripEventName,
   TripEventRefusedError,
   isTripEventIcon,
   normalizeTripEventName,
@@ -245,21 +246,37 @@ function assertNameFree(tripEvents: TripEventDto[], name: string, ownId: string 
 // the list). `ownSplitsGroup` must be true or false when present.
 export async function readOwnSplitsGroup(
   db: D1Database,
-  input: { ownSplitsGroup?: unknown; name?: unknown; splitGroupId?: unknown }
+  input: { ownSplitsGroup?: unknown; name?: unknown; splitGroupId?: unknown; startDate?: unknown }
 ): Promise<{ name: string; currency: string } | null> {
   if (input.ownSplitsGroup === undefined || input.ownSplitsGroup === null || input.ownSplitsGroup === false) return null;
-  if (input.ownSplitsGroup !== true) throw new TripEventRefusedError("Choose whether it gets its own Splits group.");
+  if (input.ownSplitsGroup !== true && input.ownSplitsGroup !== "separate") throw new TripEventRefusedError("Choose whether it gets its own Splits group.");
   const name = normalizeTripEventName(input.name);
   if (!name) throw new TripEventRefusedError("Give it a name.");
   if (typeof input.splitGroupId === "string" && input.splitGroupId && input.splitGroupId !== "split-group-none") {
     throw new TripEventRefusedError("Choose one or the other: a Splits group that already exists, or its own.");
   }
-  const clash = await db
-    .prepare("SELECT group_name FROM split_groups WHERE household_id = ? AND lower(trim(group_name)) = lower(?)")
-    .bind(DEFAULT_HOUSEHOLD_ID, name)
-    .first<{ group_name: string }>();
-  if (clash) throw new TripEventRefusedError(`There is already a Splits group called ${clash.group_name}. Pick it from the list, or give the trip another name.`);
+  const groups = await db
+    .prepare("SELECT id, group_name FROM split_groups WHERE household_id = ?")
+    .bind(DEFAULT_HOUSEHOLD_ID)
+    .all<{ id: string; group_name: string }>();
+  // "separate": the person chose a group of its own although one of the
+  // name is there; it gets the name with the trip's month and year.
+  if (input.ownSplitsGroup === "separate") {
+    const day = typeof input.startDate === "string" && input.startDate ? input.startDate : new Date().toISOString().slice(0, 10);
+    return { name: distinctTripEventName(name, day, groups.results.map((group) => group.group_name)), currency: HOME_CURRENCY };
+  }
+  const clash = groups.results.find((group) => tripEventNameKey(group.group_name) === tripEventNameKey(name));
+  if (clash) throw new TripEventGroupExistsError({ id: clash.id, name: clash.group_name });
   return { name, currency: HOME_CURRENCY };
+}
+
+// "Its own Splits group" when a group of that name is already there: not a
+// dead end. The sheet switches to that group and says so (409 with the
+// group), and the person can still choose a separate one ("separate").
+export class TripEventGroupExistsError extends TripEventRefusedError {
+  constructor(readonly group: { id: string; name: string }) {
+    super(`There is already a Splits group called ${group.name}, so this trip will use it.`);
+  }
 }
 
 // How many people the household has (Splits needs two).

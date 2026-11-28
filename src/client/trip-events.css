@@ -507,6 +507,14 @@
   font-size: 0.86rem;
 }
 
+/* "Make a separate one" / "Use the one already there": its own line, a
+   finger's height to tap. */
+.trip-form-hint-action {
+  display: block;
+  min-height: 40px;
+  text-align: left;
+}
+
 /* The review list (design 2d): folded groups with their counts. */
 .trip-review-dates {
   display: block;

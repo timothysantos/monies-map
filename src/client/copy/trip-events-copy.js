@@ -125,6 +125,12 @@ export const tripEventsCopy = Object.freeze({
   // "Its own Splits group" (new trips only): the group is made with the trip.
   ownGroup: "Its own Splits group",
   ownGroupHint: "Shared costs on this trip are kept apart and settled on their own.",
+  // A group of the trip's name is already there: the trip uses it, unless
+  // the person makes a separate one (named with the trip's month and year).
+  groupExists: (name) => `There is already a Splits group called ${name}, so this trip will use it.`,
+  makeSeparateGroup: "Make a separate one",
+  separateGroup: (name) => `A separate Splits group called ${name} will be made for this trip.`,
+  useExistingGroup: "Use the one already there",
   // A row of Trips & events, under its dates, when the trip follows a group.
   followsGroup: (name) => `Splits: ${name}`,
   startFromGroup: "Start from a split group",

@@ -16,7 +16,7 @@ async function postJson(path, body, fallbackError) {
     } catch {
       data = null;
     }
-    return response.ok && data?.ok !== false ? { ...(data ?? {}), ok: true } : { ok: false, error: data?.error || fallbackError };
+    return response.ok && data?.ok !== false ? { ...(data ?? {}), ok: true } : { ok: false, error: data?.error || fallbackError, ...(data?.code ? { code: data.code } : {}), ...(data?.group ? { group: data.group } : {}) };
   } catch {
     return { ok: false, error: fallbackError };
   }

@@ -16,6 +16,7 @@
 // reaches here (cross-site-guard.ts).
 
 import {
+  TripEventGroupExistsError,
   TripEventRefusedError,
   countHouseholdPeople,
   deleteTripEvent,
@@ -163,7 +164,7 @@ export async function handleTripEventsRoute(request: Request, url: URL, env: { D
           return json({ ok: false, error: `Confirm all ${changes.length} entries first.` }, 400);
         }
         const newSplitGroup = newTripEvent
-          ? await readOwnSplitsGroup(env.DB, { ownSplitsGroup: body.ownSplitsGroup, name: newTripEvent.name, splitGroupId: newTripEvent.splitGroupId })
+          ? await readOwnSplitsGroup(env.DB, { ownSplitsGroup: body.ownSplitsGroup, name: newTripEvent.name, splitGroupId: newTripEvent.splitGroupId, startDate: newTripEvent.startDate })
           : null;
         return json({
           ok: true,
@@ -178,6 +179,9 @@ export async function handleTripEventsRoute(request: Request, url: URL, env: { D
         return json({ ok: true, ...(await undoTripEventChange(env.DB, { undoId: text(body.undoId) })) });
     }
   } catch (error) {
+    if (error instanceof TripEventGroupExistsError) {
+      return json({ ok: false, code: "group_exists", group: error.group, error: error.message }, 409);
+    }
     if (error instanceof TripEventRefusedError) {
       return json({ ok: false, error: error.message }, 400);
     }

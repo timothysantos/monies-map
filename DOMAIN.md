@@ -2514,9 +2514,18 @@ A trip made in the New sheet can be given "Its own Splits group" (on by
 default for a new trip in a household of two people): the trip and a group of
 its name, in the home currency, are made in one all-or-nothing batch through
 the same save command the assistant intake uses (`ownSplitsGroup`; refused
-when an existing group is also chosen or a group already has that name), and
-the Trips & events list names the group a trip follows ("Splits: Japan
-trip").
+when an existing group is also chosen), and the Trips & events list names the
+group a trip follows ("Splits: Japan trip"). When a group already has the
+typed name the sheet is never a dead end: the chooser switches to that group
+and says so ("There is already a Splits group called {name}, so this trip
+will use it."), with "Make a separate one", which makes a group named with
+the trip's month and year (`ownSplitsGroup: "separate"`; the save answers 409
+`group_exists` with the group when the list had not shown it).
+
+A second one of the same name (`distinctTripEventName`, src/domain/
+trip-events.ts): "Spring trip (Mar 2031)", then "Spring trip (Mar 2031) 2".
+Used for a second trip a sending app makes deliberately (`allowSecond`) and
+for a trip's own Splits group when a group of its name is already there.
 
 Canonical terms:
 - `trip or event`: a name, an icon and optional dates and currency. Dates and
@@ -3791,9 +3800,15 @@ A trip named by the sending app's own stable id (`senderTripId`), paired
 once with one Monies Map trip (`intake_trip_links`), so the app is where a
 trip is made, renamed, put away and deleted and Monies Map follows: a rename
 can never make a second trip. Operations through `POST /api/intake/trips`
-(start, rename, put away, bring back, delete as unlink or take back, list,
-status, bookings, add entries); listed and unlinkable in Settings, "Trips
-linked to another app".
+(start, rename, dates, put away, bring back, delete as unlink or take back,
+list, status, bookings, add entries); listed and unlinkable in Settings,
+"Trips linked to another app". Each reply names the trip's page in Monies
+Map (`/trips/<id>`) and its Splits group's (`/splits?split_group=<id>`).
+A pairing belongs to the sender that made it (the household's own app
+through the binding, or one person's keys): another sender cannot see its
+id, change it or take back what it sent. `start` with `allowSecond` makes a
+second trip of a name or days already there; a purchase naming no trip on a
+day two open trips cover goes on neither (flag `trip_unclear`).
 
 Canonical term:
 - `sender trip` (on screen, "linked to another app")
@@ -3812,8 +3827,8 @@ Canonical term:
 
 ### Assistant Key
 
-One person's key for the Assistant Intake, made in Settings ("Receipts from
-an assistant"), named, shown once, kept only as its SHA-256, with its last
+One person's key for the Assistant Intake, made in Settings ("Purchases from
+another app"), named, shown once, kept only as its SHA-256, with its last
 use; stopping it takes effect at once. A request with it is that person's,
 in that household, and also carries a one-time nonce and its time.
 

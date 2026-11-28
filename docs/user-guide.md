@@ -1009,7 +1009,10 @@ costs belong to it. **Shared costs** starts on **Its own Splits group**
 when two people share the household: a new group with the trip's name is made
 with the trip, so shared costs on this trip are kept apart and settled on
 their own. Choose **No link**, or a group you already have, instead if you
-prefer. If you picked entries first, their first and last day and the money
+prefer. If a Splits group already has the trip's name, the trip uses that
+group and the sheet says so; choose **Make a separate one** to give the trip
+a new group instead (it gets the trip's month and year in its name, for
+example "Bali trip (May 2026)"). If you picked entries first, their first and last day and the money
 they were paid in are filled in for you; **Start from a split group** fills
 in the group's name and money and links it. In the list of trips, a trip
 that follows a group says so under its dates, for example "Splits: Japan

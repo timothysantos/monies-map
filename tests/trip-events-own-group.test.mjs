@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createEntry, createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
-import { shouldMakeOwnGroup } from "../src/client/trip-event-own-group.js";
+import { ownGroupChoice, shouldMakeOwnGroup } from "../src/client/trip-event-own-group.js";
 
 let template;
 test.before(async () => {
@@ -56,9 +56,12 @@ test("refused, and nothing made: an existing group chosen as well, a group alrea
   assert.equal(both.status, 400);
   assert.match(both.payload.error, /one or the other/i);
 
+  // A group already called that: no dead end, the answer names the group
+  // so the sheet can switch to it (nothing made yet).
   const clash = await api("/api/trip-events/save", { name: existing.group_name.toUpperCase(), ownSplitsGroup: true });
-  assert.equal(clash.status, 400);
-  assert.match(clash.payload.error, /already a Splits group called/);
+  assert.equal(clash.status, 409);
+  assert.deepEqual([clash.payload.code, clash.payload.group], ["group_exists", { id: existing.id, name: existing.group_name }]);
+  assert.equal(clash.payload.error, `There is already a Splits group called ${existing.group_name}, so this trip will use it.`);
 
   const noName = await api("/api/trip-events/save", { name: "  ", ownSplitsGroup: true });
   assert.equal(noName.status, 400);
@@ -68,6 +71,33 @@ test("refused, and nothing made: an existing group chosen as well, a group alrea
 
   assert.equal((await rows(db, "SELECT COUNT(*) AS count FROM split_groups"))[0].count, groups);
   assert.equal((await rows(db, "SELECT COUNT(*) AS count FROM trip_events"))[0].count, trips);
+});
+
+test("a separate group when one of the name is there: the trip keeps its name, its group gets the month and year", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  const [existing] = await rows(db, "SELECT id, group_name FROM split_groups WHERE household_id = 'household-1' LIMIT 1");
+  const trips = (await rows(db, "SELECT COUNT(*) AS count FROM trip_events"))[0].count;
+  const saved = await api("/api/trip-events/save", { name: existing.group_name, startDate: "2026-05-10", endDate: "2026-05-12", ownSplitsGroup: "separate" });
+  assert.equal(saved.status, 200, JSON.stringify(saved.payload));
+  const [group] = await rows(db, "SELECT id, group_name FROM split_groups WHERE id = ?", saved.payload.tripEvent.splitGroupId);
+  assert.equal(group.group_name, `${existing.group_name} (May 2026)`);
+  assert.notEqual(group.id, existing.id);
+  assert.equal((await rows(db, "SELECT COUNT(*) AS count FROM trip_events"))[0].count, trips + 1);
+  // Picked rows made into a new trip take the same choice.
+  const entryId = await createEntry(api, { date: "2026-05-12", description: "Ramen lunch", categoryName: "Food & Drinks", amountMinor: 1_800 });
+  const set = await api("/api/trip-events/entries/set", { changes: [{ entryId, tripEventId: "new" }], newTripEvent: { name: "Kyoto trip", startDate: "2026-05-11" }, ownSplitsGroup: "separate" });
+  assert.equal(set.status, 200, JSON.stringify(set.payload));
+  assert.deepEqual((await groupsNamed(db, "Kyoto trip")).length, 1);
+});
+
+test("the sheet's choice: a group of the typed name is used and said; a separate one gets the month and year; off when changing a trip", () => {
+  const groups = [{ id: "g-1", name: "Bali trip" }, { id: "g-2", name: "Bali trip (May 2026)" }];
+  const form = { name: " bali  TRIP", startDate: "2026-05-10", ownGroup: true, separateGroup: false };
+  assert.deepEqual(ownGroupChoice({ editing: false, form, splitGroups: groups }), { clashGroup: groups[0], separateName: "" });
+  assert.deepEqual(ownGroupChoice({ editing: false, form: { ...form, separateGroup: true }, splitGroups: groups }), { clashGroup: null, separateName: "bali TRIP (May 2026) 2" });
+  assert.deepEqual(ownGroupChoice({ editing: false, form: { ...form, name: "Bali" }, splitGroups: groups }), { clashGroup: null, separateName: "" });
+  assert.deepEqual(ownGroupChoice({ editing: false, form: { ...form, ownGroup: false }, splitGroups: groups }), { clashGroup: null, separateName: "" });
+  assert.deepEqual(ownGroupChoice({ editing: true, form, splitGroups: groups }), { clashGroup: null, separateName: "" });
 });
 
 test("changing an existing trip never makes a group", async (t) => {
@@ -103,7 +133,7 @@ test("picked entries with a name clash make nothing at all", async (t) => {
   const entryId = await createEntry(api, { date: "2026-05-12", description: "Ramen lunch", categoryName: "Food & Drinks", amountMinor: 1_800 });
   const trips = (await rows(db, "SELECT COUNT(*) AS count FROM trip_events"))[0].count;
   const result = await api("/api/trip-events/entries/set", { changes: [{ entryId, tripEventId: "new" }], newTripEvent: { name: existing.group_name }, ownSplitsGroup: true });
-  assert.equal(result.status, 400);
+  assert.deepEqual([result.status, result.payload.code], [409, "group_exists"]);
   assert.equal((await rows(db, "SELECT COUNT(*) AS count FROM trip_events"))[0].count, trips);
   assert.equal((await rows(db, "SELECT COUNT(*) AS count FROM trip_event_entries WHERE transaction_id = ?", entryId))[0].count, 0);
 });
