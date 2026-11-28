@@ -79,6 +79,19 @@ const TABLES = [
   )`
 ];
 
+TABLES.push(`CREATE TABLE IF NOT EXISTS intake_trip_links (
+    household_id TEXT NOT NULL,
+    sender_trip_id TEXT NOT NULL CHECK (length(sender_trip_id) <= 80),
+    trip_event_id TEXT NOT NULL,
+    split_group_id TEXT,
+    group_made INTEGER NOT NULL DEFAULT 0,
+    written_name TEXT NOT NULL,
+    key_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (household_id, sender_trip_id)
+  )`, `CREATE UNIQUE INDEX IF NOT EXISTS idx_intake_trip_links_trip
+    ON intake_trip_links (household_id, trip_event_id)`);
+
 /** Creates the tables on first use (one batch). Only the intake and Settings key routes call it. */
 export async function ensureAssistantIntakeTables(db: D1Database) {
   await db.batch(TABLES.map((sql) => db.prepare(sql)));
@@ -1201,5 +1214,149 @@ export async function loadIntakeTripTotals(db: D1Database, tripEventIds: string[
     return result.results;
   } catch {
     return [];
+  }
+}
+
+// ---- Trips a sender links by its own id (DOMAIN.md "Sender Trip") ----------
+
+export interface IntakeTripLink {
+  senderTripId: string;
+  tripEventId: string;
+  splitGroupId: string | null;
+  groupMade: boolean;
+  writtenName: string;
+}
+
+type TripLinkRow = { sender_trip_id: string; trip_event_id: string; split_group_id: string | null; group_made: number; written_name: string };
+const toTripLink = (row: TripLinkRow): IntakeTripLink => ({
+  senderTripId: row.sender_trip_id,
+  tripEventId: row.trip_event_id,
+  splitGroupId: row.split_group_id,
+  groupMade: Number(row.group_made) === 1,
+  writtenName: row.written_name
+});
+
+/** Every pairing in the household (a few dozen at most); none when the table is missing. */
+export async function loadIntakeTripLinks(db: D1Database): Promise<IntakeTripLink[]> {
+  try {
+    const result = await db
+      .prepare("SELECT sender_trip_id, trip_event_id, split_group_id, group_made, written_name FROM intake_trip_links WHERE household_id = ? ORDER BY created_at, sender_trip_id LIMIT 500")
+      .bind(DEFAULT_HOUSEHOLD_ID)
+      .all<TripLinkRow>();
+    return result.results.map(toTripLink);
+  } catch {
+    return [];
+  }
+}
+
+export function buildIntakeTripLinkInsert(db: D1Database, input: { senderTripId: string; tripEventId: string; splitGroupId: string | null; groupMade: boolean; writtenName: string; keyId: string }) {
+  return [
+    db
+      .prepare("INSERT INTO intake_trip_links (household_id, sender_trip_id, trip_event_id, split_group_id, group_made, written_name, key_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(DEFAULT_HOUSEHOLD_ID, input.senderTripId, input.tripEventId, input.splitGroupId, input.groupMade ? 1 : 0, input.writtenName, input.keyId),
+    buildAuditEventStatement(db, {
+      entityType: AUDIT_ENTITY,
+      entityId: input.senderTripId,
+      action: "assistant_intake_trip_linked",
+      detail: JSON.stringify({ tripEventId: input.tripEventId, splitGroupId: input.splitGroupId, groupMade: input.groupMade })
+    })
+  ];
+}
+
+export function buildIntakeTripLinkRename(db: D1Database, senderTripId: string, name: string) {
+  return db
+    .prepare("UPDATE intake_trip_links SET written_name = ? WHERE household_id = ? AND sender_trip_id = ?")
+    .bind(name, DEFAULT_HOUSEHOLD_ID, senderTripId);
+}
+
+// The Splits group made for a trip follows its new name, only while it still
+// carries the name the sender gave it.
+export function buildIntakeGroupRename(db: D1Database, input: { splitGroupId: string; from: string; to: string }) {
+  return db
+    .prepare("UPDATE split_groups SET group_name = ? WHERE household_id = ? AND id = ? AND group_name = ?")
+    .bind(input.to, DEFAULT_HOUSEHOLD_ID, input.splitGroupId, input.from);
+}
+
+/** Unpairs a trip: the trip and everything on it stay as ordinary Monies Map data. */
+export async function unlinkIntakeTrip(db: D1Database, senderTripId: string) {
+  const results = await db.batch([
+    db.prepare("DELETE FROM intake_trip_links WHERE household_id = ? AND sender_trip_id = ?").bind(DEFAULT_HOUSEHOLD_ID, senderTripId),
+    buildAuditEventStatement(db, {
+      entityType: AUDIT_ENTITY,
+      entityId: senderTripId,
+      action: "assistant_intake_trip_unlinked",
+      detail: JSON.stringify({ senderTripId })
+    })
+  ]);
+  return { unlinked: Number(results[0]?.meta?.changes ?? 0) > 0 };
+}
+
+/** The purchases a sender's records put on this trip, not undone (for "take back"). */
+export async function loadIntakeRecordsForTrip(db: D1Database, tripEventId: string): Promise<Array<IntakeRecordRow & { person_id: string }>> {
+  const result = await db
+    .prepare(`SELECT ${RECORD_COLUMNS}, person_id FROM assistant_intake_purchases WHERE household_id = ? AND trip_event_id = ? AND undone_at IS NULL ORDER BY rowid LIMIT 500`)
+    .bind(DEFAULT_HOUSEHOLD_ID, tripEventId)
+    .all<IntakeRecordRow & { person_id: string }>();
+  return result.results;
+}
+
+/**
+ * A statement-certified entry a sender made is never removed: "take back"
+ * takes off only what the sender wrote (its note, while still as written,
+ * its link and its trip tag), in one batch, and marks the purchase undone.
+ */
+export async function stripIntakeFromCertifiedEntry(db: D1Database, record: IntakeRecordRow, tripEventId: string) {
+  const written = JSON.parse(record.written_json || "{}") as IntakeWritten;
+  const entryId = record.entry_id ?? "";
+  const statements: D1PreparedStatement[] = [];
+  if (written.note !== undefined) {
+    const back = written.noteMode === "matched" ? (written.noteBase || null) : null;
+    statements.push(db.prepare("UPDATE transactions SET note = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ? AND note IS ?").bind(back, DEFAULT_HOUSEHOLD_ID, entryId, written.note ?? null));
+  }
+  statements.push(
+    db.prepare("DELETE FROM source_links WHERE household_id = ? AND entity_kind = 'entry' AND entity_id = ? AND intake_purchase_id = ?").bind(DEFAULT_HOUSEHOLD_ID, entryId, record.id),
+    db.prepare("DELETE FROM trip_event_entries WHERE household_id = ? AND transaction_id = ? AND trip_event_id = ?").bind(DEFAULT_HOUSEHOLD_ID, entryId, tripEventId),
+    db.prepare("UPDATE assistant_intake_purchases SET undone_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ? AND undone_at IS NULL").bind(DEFAULT_HOUSEHOLD_ID, record.id),
+    buildAuditEventStatement(db, {
+      entityType: AUDIT_ENTITY,
+      entityId: record.id,
+      action: "assistant_intake_certified_kept",
+      detail: JSON.stringify({ clientId: record.client_id, entryId, tripEventId })
+    })
+  );
+  await db.batch(statements);
+}
+
+/** What a trip holds now: its entries, how many came from purchases a sender sent, its group's open records. */
+export async function loadTripHoldings(db: D1Database, tripEventId: string, splitGroupId: string | null) {
+  const [entries, group] = await Promise.all([
+    db.prepare("SELECT transaction_id FROM trip_event_entries WHERE household_id = ? AND trip_event_id = ? LIMIT 1000").bind(DEFAULT_HOUSEHOLD_ID, tripEventId).all<{ transaction_id: string }>(),
+    splitGroupId
+      ? db.prepare(`
+          SELECT
+            (SELECT COUNT(*) FROM split_expenses WHERE household_id = ? AND split_group_id = ? AND deleted_at IS NULL) AS expenses,
+            (SELECT COUNT(*) FROM split_settlements WHERE household_id = ? AND split_group_id = ? AND deleted_at IS NULL) AS settlements
+        `).bind(DEFAULT_HOUSEHOLD_ID, splitGroupId, DEFAULT_HOUSEHOLD_ID, splitGroupId).first<{ expenses: number; settlements: number }>()
+      : Promise.resolve(null)
+  ]);
+  return { entryIds: entries.results.map((row) => row.transaction_id), groupExpenses: Number(group?.expenses ?? 0), groupSettlements: Number(group?.settlements ?? 0) };
+}
+
+/** Counts of a trip's purchases from senders, for its status. */
+export async function loadIntakeTripCounts(db: D1Database, tripEventId: string) {
+  try {
+    const result = await db
+      .prepare("SELECT outcome, COUNT(*) AS n FROM assistant_intake_purchases WHERE household_id = ? AND trip_event_id = ? AND undone_at IS NULL GROUP BY outcome")
+      .bind(DEFAULT_HOUSEHOLD_ID, tripEventId)
+      .all<{ outcome: IntakeOutcome; n: number }>();
+    const counts = { saved: 0, needsALook: 0, nothingToRecord: 0 };
+    for (const row of result.results) {
+      if (row.outcome === "needs_look") counts.needsALook += Number(row.n);
+      else if (row.outcome === "nothing_to_record") counts.nothingToRecord += Number(row.n);
+      else counts.saved += Number(row.n);
+    }
+    return counts;
+  } catch {
+    return { saved: 0, needsALook: 0, nothingToRecord: 0 };
   }
 }

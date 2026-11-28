@@ -1119,3 +1119,23 @@ CREATE TABLE IF NOT EXISTS source_links (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (household_id, entity_kind, entity_id)
 );
+
+-- Trips a sender links by its own stable id (DOMAIN.md "Sender Trip"): the
+-- sending app names a trip by sender_trip_id, never by its name, so a rename
+-- can never make a second trip. written_name is the name Monies Map last set
+-- from the sender, so a rename in Monies Map is kept. group_made: the Splits
+-- group was made for this trip (it follows the trip's renames while it still
+-- carries the sender's name). Additive; every reader tolerates it missing.
+CREATE TABLE IF NOT EXISTS intake_trip_links (
+  household_id TEXT NOT NULL,
+  sender_trip_id TEXT NOT NULL CHECK (length(sender_trip_id) <= 80),
+  trip_event_id TEXT NOT NULL,
+  split_group_id TEXT,
+  group_made INTEGER NOT NULL DEFAULT 0,
+  written_name TEXT NOT NULL,
+  key_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (household_id, sender_trip_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_intake_trip_links_trip
+  ON intake_trip_links (household_id, trip_event_id);

@@ -3793,6 +3793,31 @@ Important distinctions:
 - `contract`: in every reply; an unknown field is refused, never ignored;
   amounts are decimal numbers as printed with their currency.
 
+### Sender Trip
+
+A trip named by the sending app's own stable id (`senderTripId`), paired
+once with one Monies Map trip (`intake_trip_links`), so the app is where a
+trip is made, renamed, put away and deleted and Monies Map follows: a rename
+can never make a second trip. Operations through `POST /api/intake/trips`
+(start, rename, put away, bring back, delete as unlink or take back, list,
+status, bookings, add entries); listed and unlinkable in Settings, "Trips
+linked to another app".
+
+Canonical term:
+- `sender trip` (on screen, "linked to another app")
+
+### Trusted Caller
+
+Another Worker on the same Cloudflare account that calls the intake through
+a service binding to the named entrypoint `IntakeEntrypoint`, with no key:
+it passes the person's Access-verified email, which Monies Map maps through
+`login_identities`. Same code path, limits and audit as the keyed route
+(`src/intake-entrypoint.ts`, `src/server/intake-binding.ts`,
+`assistant-intake/WORKER.md`).
+
+Canonical term:
+- `trusted caller`
+
 ### Assistant Key
 
 One person's key for the Assistant Intake, made in Settings ("Receipts from

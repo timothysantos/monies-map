@@ -260,6 +260,12 @@ export const settingsMessages = {
   assistantKeysCancel: "Cancel",
   assistantKeysStopped: (name) => `${name} is stopped. What it sent stays.`,
   assistantKeysFailed: "Could not save this. Try again.",
+  // Trips another app linked by its own id (DOMAIN.md "Sender Trip").
+  linkedTripsTitle: "Trips linked to another app",
+  linkedTripsRow: (id) => `Linked as ${id}`,
+  linkedTripsUnlink: "Unlink",
+  linkedTripsUnlinkConfirm: "Yes, unlink",
+  linkedTripsUnlinked: (name) => `${name} is unlinked. It stays in Monies Map with everything on it.`,
   assistantOriginsTitle: "Apps that may link back",
   assistantOriginsHelp: "Addresses an entry may link back to, like https://receipts.example. One per line, at most 5. With none, no link is kept.",
   assistantOriginsSave: "Save addresses",

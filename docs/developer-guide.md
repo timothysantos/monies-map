@@ -2154,6 +2154,15 @@ DOMAIN.md "Assistant Intake", "Assistant Key", "Source Link"; review:
   as printed (`decimalAmount` converts the app's hundredths at the edge).
 - `createTrip` (top level, once): `saveTripEvent` with `newSplitGroup`
   makes the trip and its own Splits group in one batch.
+- `POST /api/intake/trips` (`src/server/assistant-intake-trips.ts`): a
+  sender's trips by its own `senderTripId` (`intake_trip_links`).
+- Another Worker on the account calls `IntakeEntrypoint` through a service
+  binding (`src/intake-entrypoint.ts`; the deployed `main` is now
+  `src/worker.ts`, which re-exports `src/index.ts` and the entrypoint; tests
+  keep importing `src/index.ts`). Runtime proof with both Workers under
+  `wrangler dev`: `node tests/runtime/intake-binding.runtime.mjs` (needs
+  `npm run build` once; port `INTAKE_BINDING_PORT`, default 8827).
+  `assistant-intake/WORKER.md` is the caller's guide.
 - Settings' routes (behind Access): `GET /api/settings/assistant-keys`,
   `POST …/create` (`{ personId, name }`, returns the key once), `…/revoke`
   (`{ keyId }`), `…/origins` (`{ origins: [...] }`).

@@ -18,7 +18,10 @@ export const ASSISTANT_INTAKE_STATUS_PATH = "/api/intake/purchases/status";
 // Intake", "Preview"): the same body, the same answers, and the balances
 // before and after.
 export const ASSISTANT_INTAKE_PREVIEW_PATH = "/api/intake/purchases/preview";
-export const ASSISTANT_INTAKE_PATHS = [ASSISTANT_INTAKE_PATH, ASSISTANT_INTAKE_UNDO_PATH, ASSISTANT_INTAKE_STATUS_PATH, ASSISTANT_INTAKE_PREVIEW_PATH] as const;
+// A sender's trips by its own id (DOMAIN.md "Sender Trip"): start, rename,
+// put away, bring back, delete, list, status, bookings, add entries.
+export const ASSISTANT_INTAKE_TRIPS_PATH = "/api/intake/trips";
+export const ASSISTANT_INTAKE_PATHS = [ASSISTANT_INTAKE_PATH, ASSISTANT_INTAKE_UNDO_PATH, ASSISTANT_INTAKE_STATUS_PATH, ASSISTANT_INTAKE_PREVIEW_PATH, ASSISTANT_INTAKE_TRIPS_PATH] as const;
 
 // Purchases in one request. A day of travel receipts is rarely more.
 export const ASSISTANT_INTAKE_MAX_PER_REQUEST = 20;
@@ -82,22 +85,25 @@ export const ASSISTANT_KEY_PREFIX = "mm_ai_";
 // fields a purchase takes, and how amounts are written. Bump the version when
 // a field is added; a sender feature-detects with it.
 export const ASSISTANT_INTAKE_CONTRACT = {
-  version: 2,
+  version: 3,
   operations: {
     send: ASSISTANT_INTAKE_PATH,
     preview: ASSISTANT_INTAKE_PREVIEW_PATH,
     undo: ASSISTANT_INTAKE_UNDO_PATH,
-    status: ASSISTANT_INTAKE_STATUS_PATH
+    status: ASSISTANT_INTAKE_STATUS_PATH,
+    trips: ASSISTANT_INTAKE_TRIPS_PATH
   },
+  tripOperations: ["start", "rename", "putAway", "bringBack", "delete", "list", "status", "bookings", "addEntries"],
   fields: {
     send: ["purchases", "createTrip"],
     preview: ["purchases", "createTrip"],
     undo: ["clientIds", "batchId"],
-    status: ["clientIds"]
+    status: ["clientIds"],
+    trips: ["operation", "senderTripId", "name", "startDay", "endDay", "ownSplitsGroup", "linkTripId", "mode", "preview", "search", "entryIds"]
   },
   purchaseFields: [
     "clientId", "day", "time", "timeZone", "utcOffset", "shop", "total", "currency", "charged", "paidWith", "paidBy",
-    "items", "split", "category", "trip", "note", "unsure", "source", "tripSource"
+    "items", "split", "category", "trip", "senderTripId", "note", "unsure", "source", "tripSource"
   ],
   amounts: "Decimal numbers as printed on the receipt (JPY 1280, SGD 11.43), with the currency beside each; never minor units."
 } as const;

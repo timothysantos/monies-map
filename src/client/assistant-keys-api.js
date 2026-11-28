@@ -30,3 +30,4 @@ export async function requestAssistantKeys({ signal } = {}) {
 export const createAssistantKey = (personId, name) => postJson("/api/settings/assistant-keys/create", { personId, name });
 export const revokeAssistantKey = (keyId) => postJson("/api/settings/assistant-keys/revoke", { keyId });
 export const saveAssistantOrigins = (origins) => postJson("/api/settings/assistant-keys/origins", { origins });
+export const unlinkSenderTrip = (senderTripId) => postJson("/api/settings/assistant-keys/unpair", { senderTripId });

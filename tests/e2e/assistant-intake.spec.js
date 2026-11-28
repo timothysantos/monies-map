@@ -118,3 +118,29 @@ test("a purchase an assistant sent is marked in Entries, links back to its recei
   await expect(editor.getByRole("link", { name: `Open receipt in ${LONG_LABEL}` })).toBeVisible({ timeout: 60_000 });
   await expect(editor.getByText(`From ${LONG_LABEL} · not checked`)).toHaveCount(0);
 });
+
+test("Settings lists the trips another app linked, and unlinks one in two taps, keeping the trip", async ({ page }) => {
+  test.setTimeout(180_000);
+  await seedStressHousehold(page);
+  const key = await makeKey(page);
+  const started = await page.request.post("/api/intake/trips", {
+    headers: { authorization: `Bearer ${key}`, "x-monies-nonce": randomUUID().replace(/-/g, ""), "x-monies-timestamp": String(Date.now()) },
+    data: { operation: "start", senderTripId: "app-trip-2031-spring", name: "Spring in the hills and the old harbour town", startDay: "2031-03-04", endDay: "2031-03-12" }
+  });
+  expect(started.ok(), await started.text()).toBeTruthy();
+  for (const size of [...PHONES, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await openAssistantSection(page);
+    const row = page.locator('[data-linked-trip="app-trip-2031-spring"]');
+    await expect(row).toContainText("Spring in the hills and the old harbour town");
+    await expect(row).toContainText("Linked as app-trip-2031-spring");
+    if (size.width < 760) await expectFits(page);
+    if (size.width === 390 || size.width === 1440) await shot(page, `settings-linked-trip-${size.width}x${size.height}`);
+  }
+  const row = page.locator('[data-linked-trip="app-trip-2031-spring"]');
+  await row.getByRole("button", { name: "Unlink" }).click();
+  await row.getByRole("button", { name: "Yes, unlink" }).click();
+  await expect(page.locator("#settings-assistant-keys").getByRole("status")).toHaveText("Spring in the hills and the old harbour town is unlinked. It stays in Monies Map with everything on it.");
+  const tripsNow = await (await page.request.get("/api/trip-events")).json();
+  expect(tripsNow.tripEvents.some((trip) => trip.name === "Spring in the hills and the old harbour town")).toBe(true);
+});

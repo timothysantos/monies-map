@@ -165,6 +165,42 @@ with everyday sharing.
   a settle-up, and once purchases are sent, show the person Monies Map's own
   figures (the reply's `balances`, or `--status`), not a balance of your own.
 
+## Trips by your own id (recommended)
+
+If you keep trips yourself, name each one by **your own stable id**, not its
+name: `POST /api/intake/trips` (or `send.mjs`-style requests from your code;
+a Worker on the same account uses [WORKER.md](WORKER.md)) with
+`{ "operation": …, "senderTripId": "trip-7f3a", … }`. Monies Map pairs the id
+with one trip once, so a rename can never make a second trip.
+
+- `start` `{ name, startDay, endDay?, ownSplitsGroup? (default true) }`:
+  makes the trip with its own Splits group and links it; starting the same
+  `senderTripId` again changes nothing. If a trip of that name, or one
+  covering those days, is already there, the answer (409) offers it as
+  `candidate`: ask the person, then `start` with `linkTripId` to use it.
+- `list`: open trips (name, days, whether they follow a Splits group, any
+  `senderTripId` already linked), at most 100, to offer "already in Monies
+  Map, use it?".
+- `rename` `{ name }`: renames the trip, and its Splits group when the group
+  was made for it and still has the old name. A name the person changed in
+  Monies Map is kept and the reply says `kept: changed in Monies Map`.
+- `putAway`, `bringBack`: nothing is deleted.
+- `delete` `{ mode }`: `"unlink"` keeps everything in Monies Map (an ordinary
+  trip again); `"takeBack"` undoes every purchase sent under the trip, keeps
+  an entry its card statement confirmed (only what was sent with it and its
+  trip tag come off), deletes the trip only when nothing else is on it, and
+  leaves the Splits group (Monies Map does not delete groups). The reply
+  lists `removed` and `kept` with why. Send `"preview": true` first.
+- `status`: whether the trip is settled (its group owes nothing and nothing
+  needs a look), who owes whom to the cent, and counts of purchases saved and
+  needing a look.
+- `bookings` `{ search }` and `addEntries` `{ entryIds }`: entries from
+  before the trip that look like its bookings, and putting chosen ones on it
+  (the person's tap, in your app).
+
+Purchases then carry `senderTripId` instead of `trip`. An id never started
+saves the purchase on no trip with the note `No trip is linked as …`.
+
 ## Preview first
 
 `node send.mjs --preview purchases.json` (or `POST

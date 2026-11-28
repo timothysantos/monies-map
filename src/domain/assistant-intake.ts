@@ -68,6 +68,9 @@ export interface IntakePurchase {
   // household's list (DOMAIN.md "Source Link"). null when not sent.
   source: IntakeSourceLink | null;
   tripSource: IntakeSourceLink | null;
+  // The sender's own id for the trip, linked once (DOMAIN.md "Sender
+  // Trip"); wins over `trip` (a name). "" when not sent.
+  senderTripId: string;
 }
 
 export interface IntakeSourceLink {
@@ -492,8 +495,12 @@ export async function readIntakePurchase(raw: unknown, index: number): Promise<I
     note: note || "",
     unsure: [...new Set(unsure)],
     source,
-    tripSource
+    tripSource,
+    senderTripId: typeof value.senderTripId === "string" && CLIENT_ID.test(value.senderTripId.trim()) ? value.senderTripId.trim() : ""
   };
+  if (value.senderTripId !== undefined && value.senderTripId !== null && !purchase.senderTripId) {
+    return refuse(label, "bad_purchase", "senderTripId", "senderTripId must be your own id for the trip (letters, digits, . - : _, at most 80).");
+  }
   const { clientId: _clientId, ...content } = purchase;
   return { ok: true, purchase, contentHash: await sha256Hex(JSON.stringify(content)) };
 }
@@ -729,6 +736,7 @@ export const INTAKE_FLAG_MESSAGES = {
   timeWithoutZone: "A time without a time zone was left out.",
   tripNotFound: (trip: string) => `Trip not found: ${trip}. It is on no trip; no trip was made. Add createTrip to make it, or make it in Monies Map.`,
   tripUnclear: "Two trips cover this day, so it is on neither. Put it on one in Monies Map.",
+  tripNotLinked: (id: string) => `No trip is linked as ${id}. It is on no trip; start the trip first.`,
   alreadyOnSplits: "It was already on Splits, so its split was left as it was.",
   chargedOtherCurrency: (currency: string) => `The charged amount is in ${currency}, not the wallet's currency, so the day's rate was used instead.`,
   unsureWallet: "You marked the card as unsure.",

@@ -215,6 +215,66 @@ A **receipt** is the paper or its photo; it never reaches this route. A
 "From {the sender's link label} · not checked", else "From another app ·
 not checked". The retired names are in `src/domain/retired-names.ts`.
 
+## Trips a sender links by its own id
+
+`POST /api/intake/trips` (`src/server/assistant-intake-trips.ts`). The
+pairing (`intake_trip_links`: household, sender's id, trip, the group made
+for it, the name last written) is additive and every reader tolerates it
+missing. `start` makes the trip and its group through `saveTripEvent`
+(`newSplitGroup`) with the pairing and its audit line in the same batch, or
+pairs an existing trip the person picked; the same id again is a no-op; a
+trip of that name or one covering those days is offered, never doubled.
+`rename` goes through `saveTripEvent` with the pairing's new name and the
+group's rename (only while the group still has the old name; guarded in
+SQL) in its batch; a name changed in Monies Map is kept. `putAway` and
+`bringBack` are the trip command's own. `delete` `unlink` removes the
+pairing only; `takeBack` runs the intake's Undo for each purchase on the
+trip, keeps a statement-certified entry (taking off only the note while it is
+still as written, the link and the trip tag), deletes the trip with the trip
+command's own Undo only when nothing else is on it, and leaves the Splits
+group (the app has no group delete); `preview: true` runs it on the
+dry-run database. `status`, `list`, `bookings` and `addEntries` read or use
+the existing trip and Splits commands. Proved in
+`tests/assistant-intake-trips.test.mjs` (including `failingStatement` on
+the pairing insert, the group insert and the group rename).
+
+## A trusted caller without a key
+
+Another Worker on the **same Cloudflare account** calls the named entrypoint
+`IntakeEntrypoint` (`src/intake-entrypoint.ts`, exported from the deployed
+module `src/worker.ts`) through a service binding. Trust model, plainly:
+
+- A named entrypoint has no public address; it is reachable only through a
+  binding in a Worker on this account. Whoever can add that binding can
+  deploy Workers on the account, and could equally read the database, so
+  the binding adds no new trust: protect the Cloudflare account (its members,
+  API tokens and 2FA) as the real boundary.
+- The caller passes the person's email, which it must itself have verified
+  from a Cloudflare Access token. Monies Map maps it to a household person
+  through `login_identities` (provider `cloudflare_access`, set when the
+  person signs in to Monies Map) and refuses an unknown email (403). Monies
+  Map cannot check that the caller verified it; that is the caller's duty
+  and part of the account trust above.
+- After the identity, the call goes through the HTTP route's own code
+  (`handleAuthenticatedIntake`): the same validation, per-minute limit
+  (counted under `binding:<person>`), daily cap, idempotency, audit and
+  replies. Records carry `key_id` `binding:<person>`.
+- Proof in the real runtime: `node tests/runtime/intake-binding.runtime.mjs`
+  runs the fixture caller (`tests/fixtures/intake-caller`) and the test
+  Worker together under `wrangler dev`, the caller reaching Monies Map only
+  through its binding (send, replay, unknown email, unknown field, the
+  contract, and no address for the entrypoint). The same logic is unit tested
+  in Node (`callIntake`, `src/server/intake-binding.ts`).
+- Error 1042: Cloudflare's Workers error table says 1042 is a Worker
+  fetching another Worker on the same zone, allowed only with the
+  `global_fetch_strictly_public` compatibility flag (also returned for a
+  `workers.dev` address no Worker serves). Two Workers on one account's
+  `workers.dev` subdomain share that zone, so a plain fetch between them
+  fails with 1042 without the flag. This was read from the documentation,
+  not reproduced live (it would need a second Worker deployed on the owner's
+  account); the binding avoids it entirely.
+- The keyed HTTP route stays for an assistant on a computer.
+
 ## How to undo
 
 - `node assistant-intake/send.mjs --undo <clientId> …` or

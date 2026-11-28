@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { shortMonthText } from "../lib/short-month";
-import { createAssistantKey, requestAssistantKeys, revokeAssistantKey, saveAssistantOrigins } from "./assistant-keys-api";
+import { createAssistantKey, requestAssistantKeys, revokeAssistantKey, saveAssistantOrigins, unlinkSenderTrip } from "./assistant-keys-api";
 import { settingsMessages as copy } from "./copy/en-SG-settings";
 import { SettingsSection } from "./settings-section";
 
@@ -91,6 +91,19 @@ export function SettingsAssistantKeysSection({ isOpen, onToggle }) {
     await refresh();
   }
 
+  async function handleUnlink(trip) {
+    setIsSaving(true);
+    const result = await unlinkSenderTrip(trip.senderTripId);
+    setIsSaving(false);
+    setConfirmStop("");
+    if (!result.ok) {
+      setError(result.error || copy.assistantKeysFailed);
+      return;
+    }
+    setStatus(copy.linkedTripsUnlinked(trip.name));
+    await refresh();
+  }
+
   async function handleOrigins(event) {
     event.preventDefault();
     setIsSaving(true);
@@ -167,6 +180,27 @@ export function SettingsAssistantKeysSection({ isOpen, onToggle }) {
               ))}
             </ul>
           ) : <p className="settings-hint">{copy.assistantKeysNone}</p>}
+          {state.pairedTrips?.length ? (
+            <ul className="settings-assistant-key-list" aria-label={copy.linkedTripsTitle} data-linked-trips="">
+              <li className="settings-assistant-key-text"><strong>{copy.linkedTripsTitle}</strong></li>
+              {state.pairedTrips.map((trip) => (
+                <li key={trip.senderTripId} className="settings-assistant-key-row" data-linked-trip={trip.senderTripId}>
+                  <span className="settings-assistant-key-text">
+                    <strong>{trip.name}</strong>
+                    <span className="settings-hint">{copy.linkedTripsRow(trip.senderTripId)}</span>
+                  </span>
+                  {confirmStop === `trip:${trip.senderTripId}` ? (
+                    <span className="settings-actions">
+                      <button type="button" className="subtle-action is-danger" disabled={isSaving} onClick={() => void handleUnlink(trip)}>{copy.linkedTripsUnlinkConfirm}</button>
+                      <button type="button" className="subtle-action" onClick={() => setConfirmStop("")}>{copy.assistantKeysCancel}</button>
+                    </span>
+                  ) : (
+                    <button type="button" className="subtle-action" onClick={() => setConfirmStop(`trip:${trip.senderTripId}`)}>{copy.linkedTripsUnlink}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <form className="table-edit-field settings-form-wide" onSubmit={(event) => void handleOrigins(event)}>
             <label htmlFor={`${formId}-origins`}>{copy.assistantOriginsTitle}</label>
             <textarea id={`${formId}-origins`} className="table-edit-input" rows={2} value={originsText} onChange={(event) => setOriginsText(event.target.value)} spellCheck="false" autoComplete="off" />

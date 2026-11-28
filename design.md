@@ -4872,3 +4872,7 @@ DOMAIN.md "Assistant Intake", "Assistant Key", "Source Link".
   `needsLookLine` (trip-page-model.js): one plain line per reason, one
   action where it is fixed, "Open receipt in {label}" under it, and a
   generic "This needs a look." for a reason it has no words for.
+- Trips another app linked (DOMAIN.md "Sender Trip") are listed in the
+  same section under "Trips linked to another app": each trip's name, "Linked
+  as {id}" and Unlink, which asks "Yes, unlink" in place, as Stop this key
+  does. Unlinking keeps the trip and everything on it.

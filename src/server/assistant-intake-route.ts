@@ -47,6 +47,8 @@ import {
   loadIntakeStatus,
   loadIntakeTripCreated,
   loadIntakeTripTotals,
+  loadIntakeTripLinks,
+  unlinkIntakeTrip,
   removeEmptyIntakeTrip
 } from "../domain/app-repository-assistant-intake";
 import { loadOpenSplitOwed } from "../domain/app-repository-splits";
@@ -69,7 +71,8 @@ import {
   ASSISTANT_INTAKE_MAX_STATUS_IDS,
   ASSISTANT_INTAKE_PREVIEW_PATH,
   ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE,
-  ASSISTANT_INTAKE_CONTRACT
+  ASSISTANT_INTAKE_CONTRACT,
+  ASSISTANT_INTAKE_TRIPS_PATH
 } from "../domain/assistant-intake-config";
 import {
   INTAKE_FLAG_MESSAGES,
@@ -120,7 +123,8 @@ export const ASSISTANT_KEY_PATHS = {
   list: "/api/settings/assistant-keys",
   create: "/api/settings/assistant-keys/create",
   revoke: "/api/settings/assistant-keys/revoke",
-  origins: "/api/settings/assistant-keys/origins"
+  origins: "/api/settings/assistant-keys/origins",
+  unpair: "/api/settings/assistant-keys/unpair"
 } as const;
 
 export function isAssistantIntakePath(pathname: string) {
@@ -146,17 +150,8 @@ export const INTAKE_AUTH_MESSAGES = {
   failed: "Monies Map could not save these just now. Nothing was half-saved; send them again."
 };
 
-// Every reply names the contract, so a sender can tell what this server
-// knows before relying on a field (assistant-intake-config.ts).
-function answer(status: number, body: Record<string, unknown>) {
-  return json({ ...body, contract: ASSISTANT_INTAKE_CONTRACT }, status, { "cache-control": "no-store" });
-}
-
-// A field this server does not know is refused, never ignored: a sender
-// built for a newer contract must not write by accident against this one.
-function unknownField(body: Record<string, unknown>, known: readonly string[]) {
-  return Object.keys(body).find((field) => !known.includes(field)) ?? null;
-}
+import { answer, unknownField } from "./assistant-intake-answer";
+import { handleIntakeTrips } from "./assistant-intake-trips";
 
 function readKey(request: Request) {
   return request.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1]?.trim()
@@ -179,6 +174,16 @@ async function authenticate(request: Request, env: AssistantIntakeEnv, now: numb
   if (Math.abs(now - stamp) > ASSISTANT_INTAKE_REQUEST_MAX_AGE_MS) {
     return { ok: false, response: answer(401, { ok: false, error: INTAKE_AUTH_MESSAGES.expired }) };
   }
+  const limited = await consumeRequestLimit(env, key, nonce, preview);
+  return limited ? { ok: false, response: limited } : { ok: true, key };
+}
+
+/**
+ * The per-minute limit and the one-use nonce, for a keyed request and for a
+ * call through a service binding alike (src/intake-entrypoint.ts, which
+ * passes a fresh nonce of its own). A refusal, or null to go on.
+ */
+export async function consumeRequestLimit(env: AssistantIntakeEnv, key: AssistantKeyRecord, nonce: string, preview: boolean): Promise<Response | null> {
   // A preview counts against its own small limit, never a send's.
   const scope = `${preview ? "intake-preview" : "intake"}:${key.id}`;
   const perMinute = preview ? ASSISTANT_INTAKE_PREVIEWS_PER_MINUTE : ASSISTANT_INTAKE_REQUESTS_PER_MINUTE;
@@ -187,7 +192,7 @@ async function authenticate(request: Request, env: AssistantIntakeEnv, now: numb
     .bind(scope)
     .first<{ n: number }>();
   if (Number(recent?.n ?? 0) >= perMinute) {
-    return { ok: false, response: answer(429, { ok: false, error: preview ? INTAKE_AUTH_MESSAGES.tooFastPreview : INTAKE_AUTH_MESSAGES.tooFast }) };
+    return answer(429, { ok: false, error: preview ? INTAKE_AUTH_MESSAGES.tooFastPreview : INTAKE_AUTH_MESSAGES.tooFast });
   }
   try {
     await env.DB.batch([
@@ -195,9 +200,9 @@ async function authenticate(request: Request, env: AssistantIntakeEnv, now: numb
       env.DB.prepare("INSERT INTO shortcut_request_nonces (nonce, scope) VALUES (?, ?)").bind(`intake:${nonce}`, scope)
     ]);
   } catch {
-    return { ok: false, response: answer(409, { ok: false, error: INTAKE_AUTH_MESSAGES.replayed }) };
+    return answer(409, { ok: false, error: INTAKE_AUTH_MESSAGES.replayed });
   }
-  return { ok: true, key };
+  return null;
 }
 
 async function readBody(request: Request): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
@@ -232,13 +237,14 @@ interface IntakeFacts {
   trips: Awaited<ReturnType<typeof loadTripEvents>>["tripEvents"];
   splitGroupCurrency: Map<string, string>;
   splitGroupNames: Map<string, string>;
+  tripLinks: Map<string, string>;
   cashAccountByPerson: Map<string, string>;
   origins: string[];
   today: string;
 }
 
 async function loadIntakeFacts(db: D1Database, now: Date): Promise<IntakeFacts> {
-  const [peopleRows, categoryRows, accounts, last4Rows, connections, trips, groups, paymentWays, origins] = await Promise.all([
+  const [peopleRows, categoryRows, accounts, last4Rows, connections, trips, groups, paymentWays, origins, tripLinks] = await Promise.all([
     db.prepare("SELECT id, display_name FROM people WHERE household_id = ? AND is_active = 1 ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'partner' THEN 1 ELSE 2 END, created_at, id")
       .bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; display_name: string }>(),
     db.prepare("SELECT id, name FROM categories WHERE household_id = ?").bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; name: string }>(),
@@ -248,7 +254,8 @@ async function loadIntakeFacts(db: D1Database, now: Date): Promise<IntakeFacts> 
     loadTripEvents(db),
     db.prepare("SELECT id, currency, group_name FROM split_groups WHERE household_id = ?").bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; currency: string | null; group_name: string }>(),
     db.prepare("SELECT value_json FROM app_settings WHERE key = ?").bind(PAYMENT_WAYS_SETTINGS_KEY).first<{ value_json: string }>().catch(() => null),
-    loadSourceOrigins(db)
+    loadSourceOrigins(db),
+    loadIntakeTripLinks(db)
   ]);
   const allPeople = peopleRows.results.map((row) => ({ id: row.id, name: row.display_name }));
   const stored = parseStoredPaymentWays(paymentWays?.value_json);
@@ -267,6 +274,7 @@ async function loadIntakeFacts(db: D1Database, now: Date): Promise<IntakeFacts> 
     trips: trips.tripEvents,
     splitGroupCurrency: new Map(groups.results.map((row) => [row.id, String(row.currency ?? HOME_CURRENCY).toUpperCase()])),
     splitGroupNames: new Map(groups.results.map((row) => [row.id, row.group_name])),
+    tripLinks: new Map(tripLinks.map((link) => [link.senderTripId, link.tripEventId])),
     cashAccountByPerson,
     origins,
     today: isoDateInAppTimeZone(now)
@@ -424,6 +432,14 @@ async function amountInCurrency(ctx: Context, purchase: IntakePurchase, currency
 
 // The trip: the one named, else the one open trip whose dates hold the day.
 function resolveTrip(facts: IntakeFacts, purchase: IntakePurchase, date: string, flags: Flag[]): { id: string; addedBy: "person" | "suggestion"; splitGroupId: string | null } | null {
+  // The sender's own id for the trip wins: a rename can never miss it.
+  if (purchase.senderTripId) {
+    const tripId = facts.tripLinks.get(purchase.senderTripId);
+    const linked = tripId ? facts.trips.find((trip) => trip.id === tripId) : undefined;
+    if (linked) return { id: linked.id, addedBy: "person", splitGroupId: linked.splitGroupId ?? null };
+    flags.push({ code: "trip_not_linked", message: INTAKE_FLAG_MESSAGES.tripNotLinked(purchase.senderTripId) });
+    return null;
+  }
   if (purchase.trip) {
     const key = tripEventNameKey(purchase.trip);
     const named = facts.trips.filter((trip) => tripEventNameKey(trip.name) === key);
@@ -1012,10 +1028,24 @@ export async function handleAssistantIntake(request: Request, env: AssistantInta
   await ensureAssistantIntakeTables(env.DB);
   const auth = await authenticate(request, env, now.getTime(), preview);
   if (!auth.ok) return auth.response;
-  const key = auth.key;
+  return handleAuthenticatedIntake(request, env, auth.key);
+}
+
+/**
+ * Everything after the caller is known: the keyed HTTP route and a call
+ * through a service binding (src/intake-entrypoint.ts) both come here, so
+ * validation, limits, idempotency and audit are one code path.
+ */
+export async function handleAuthenticatedIntake(request: Request, env: AssistantIntakeEnv, key: AssistantKeyRecord): Promise<Response> {
+  const now = new Date();
+  const url = new URL(request.url);
+  const preview = url.pathname === ASSISTANT_INTAKE_PREVIEW_PATH;
   const body = await readBody(request);
   if (!body.ok) return body.response;
 
+  if (url.pathname === ASSISTANT_INTAKE_TRIPS_PATH) {
+    return handleIntakeTrips(env, key, body.body);
+  }
   const fieldsSent = body.body && typeof body.body === "object" && !Array.isArray(body.body) ? body.body as Record<string, unknown> : {};
   const known = url.pathname === ASSISTANT_INTAKE_UNDO_PATH ? ASSISTANT_INTAKE_CONTRACT.fields.undo
     : url.pathname === ASSISTANT_INTAKE_STATUS_PATH ? ASSISTANT_INTAKE_CONTRACT.fields.status
@@ -1303,11 +1333,13 @@ export async function handleAssistantKeySettings(request: Request, env: Assistan
   await ensureAssistantIntakeTables(env.DB);
   const endpoint = new URL(ASSISTANT_INTAKE_PATH, env.SHORTCUT_PUBLIC_ENDPOINT?.trim() || request.url).toString();
   if (url.pathname === ASSISTANT_KEY_PATHS.list && request.method === "GET") {
-    const [list, origins] = await Promise.all([listAssistantKeys(env.DB), loadSourceOrigins(env.DB)]);
-    return answer(200, { ok: true, endpoint, ...list, origins });
+    const [list, origins, links, trips] = await Promise.all([listAssistantKeys(env.DB), loadSourceOrigins(env.DB), loadIntakeTripLinks(env.DB), loadTripEvents(env.DB)]);
+    // Trips another app linked by its own id, with the trip's name now.
+    const pairedTrips = links.map((link) => ({ senderTripId: link.senderTripId, tripId: link.tripEventId, name: trips.tripEvents.find((trip) => trip.id === link.tripEventId)?.name ?? link.writtenName }));
+    return answer(200, { ok: true, endpoint, ...list, origins, pairedTrips });
   }
   if (request.method !== "POST") return answer(405, { ok: false, error: "This route only answers POST." });
-  let body: Partial<{ personId: unknown; name: unknown; keyId: unknown; origins: unknown }>;
+  let body: Partial<{ personId: unknown; name: unknown; keyId: unknown; origins: unknown; senderTripId: unknown }>;
   try {
     body = await readJsonObject(request, SMALL_JSON_MAX_BYTES);
   } catch {
@@ -1317,6 +1349,11 @@ export async function handleAssistantKeySettings(request: Request, env: Assistan
     if (url.pathname === ASSISTANT_KEY_PATHS.create) {
       const made = await createAssistantKey(env.DB, { personId: String(body.personId ?? ""), name: String(body.name ?? "") });
       return answer(200, { ok: true, endpoint, ...made });
+    }
+    if (url.pathname === ASSISTANT_KEY_PATHS.unpair) {
+      const senderTripId = typeof (body as { senderTripId?: unknown }).senderTripId === "string" ? (body as { senderTripId: string }).senderTripId : "";
+      if (!senderTripId) return answer(400, { ok: false, error: "Choose a linked trip." });
+      return answer(200, { ok: true, ...(await unlinkIntakeTrip(env.DB, senderTripId)) });
     }
     if (url.pathname === ASSISTANT_KEY_PATHS.revoke) {
       return answer(200, { ok: true, ...(await revokeAssistantKey(env.DB, { keyId: String(body.keyId ?? "") })) });

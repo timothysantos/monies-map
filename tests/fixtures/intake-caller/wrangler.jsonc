@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  // A fixture caller Worker for tests/runtime/intake-binding.runtime.mjs: it
+  // binds to the test Monies Map Worker's IntakeEntrypoint (assistant-
+  // intake/WORKER.md shows the same shape for a real caller).
+  "name": "intake-caller-fixture",
+  "main": "worker.js",
+  "compatibility_date": "2026-04-03",
+  "services": [
+    { "binding": "INTAKE", "service": "monies-map-test", "entrypoint": "IntakeEntrypoint" },
+    { "binding": "APP", "service": "monies-map-test" }
+  ]
+}
