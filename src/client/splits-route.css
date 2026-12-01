@@ -1031,3 +1031,26 @@ button.split-activity-card:hover {
   text-decoration-color: rgb(var(--accent-strong-rgb) / 0.4);
   text-underline-offset: 2px;
 }
+
+/* "Things to check": the review cards folded into one line above the
+   entries. Open, the cards follow as before. */
+.split-checks {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 10px 14px;
+}
+
+.split-checks > summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.split-checks[open] > summary {
+  margin-bottom: 4px;
+}

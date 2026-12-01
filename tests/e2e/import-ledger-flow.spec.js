@@ -1306,7 +1306,7 @@ test.describe("import flow", () => {
     await expect(cleanupCard).toHaveCount(0);
 
     await page.goto("/splits?view=person-tim&month=2025-10");
-    await expect(page.locator(".split-header-toolbar .split-matches-link")).toContainText(/Review matches \([1-9]/);
+    await expect(page.locator(".split-match-inbox-callout")).toContainText(/[1-9]\d* possible split link/);
   });
 
   test("a Later click on the split clean-up card survives the post-commit refresh, and a new import brings it back", async ({ page }) => {

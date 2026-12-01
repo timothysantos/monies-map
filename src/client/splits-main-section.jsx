@@ -114,9 +114,13 @@ export function SplitsMainSection({
         />
       ) : (
         <>
-          {usuallyShared}
           {pendingMatchCount ? (
-            <section className="split-match-inbox-callout">
+            // Things to look at fold into one line so the entries stay near
+            // the top; opening it shows each card as before.
+            <details className="split-checks">
+              <summary>{splitsMessages.thingsToCheck}</summary>
+              {usuallyShared}
+              <section className="split-match-inbox-callout">
               <div>
                 <strong>{splitsMessages.matchInboxTitle(pendingMatchCount)}</strong>
                 <p>{splitsMessages.matchInboxDetail}</p>
@@ -124,8 +128,9 @@ export function SplitsMainSection({
               <button type="button" className="dialog-primary" onClick={onOpenMatches}>
                 {splitsMessages.reviewMatches}
               </button>
-            </section>
-          ) : null}
+              </section>
+            </details>
+          ) : usuallyShared}
           <SplitsActivitySection
             groupedCurrentActivity={groupedCurrentActivity}
             settledSections={settledSections}
@@ -161,17 +166,17 @@ export function SplitsMainSection({
             undoingCorrectionId={undoingCorrectionId}
             viewId={viewId}
             readOnly={readOnly}
-            archiveControl={
+            // An empty archive is not shown: there is nothing to open yet.
+            archiveControl={archivedBatches.length || settledSections.length ? (
               <button
                 type="button"
-                className={`split-archive-trigger ${archivedBatches.length || settledSections.length ? "" : "is-empty"}`}
-                onClick={archivedBatches.length || settledSections.length ? onOpenArchive : undefined}
-                disabled={!archivedBatches.length && !settledSections.length}
+                className="split-archive-trigger"
+                onClick={onOpenArchive}
               >
                 <span>Archived batches</span>
                 <small>{archiveTriggerSummary(archivedBatches.length, settledSections.length)}</small>
               </button>
-            }
+            ) : null}
           />
         </>
       )}

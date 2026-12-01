@@ -159,7 +159,7 @@ test("Undo settle-up in the archived batch opens its activity again", async ({ p
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Settle-up undone. Its activity is open again." })).toBeVisible();
-  await expect(page.locator(".split-archive-trigger")).toBeDisabled();
+  await expect(page.locator(".split-archive-trigger")).toHaveCount(0);
   await expect(page.locator(".split-activity-card").filter({ hasText: settled.expenseDescription }).first()).toBeVisible();
   // Tim lent 30.00 and 20.00; Joyce's 50.00 settle-up still counts against it.
   const data = await loadSplitsPage(page, { view: "person-tim", month });

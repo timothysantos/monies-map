@@ -1288,14 +1288,13 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
   function renderSplitActions(className) {
     return (
       <div className={className}>
-        <button
-          type="button"
-          className={`split-matches-link ${selectedMode === "matches" ? "is-active" : ""}`}
-          onClick={selectedMode === "matches" ? openActiveGroupView : openMatchesView}
-        >
-          {selectedMode === "matches" ? splitsMessages.backToGroup : splitsMessages.reviewMatches}
-          {selectedMode !== "matches" && pendingMatchCount ? ` (${pendingMatchCount})` : ""}
-        </button>
+        {/* Review matches opens from the "Things to check" card in the list;
+            the head only offers the way back. */}
+        {selectedMode === "matches" ? (
+          <button type="button" className="split-matches-link is-active" onClick={openActiveGroupView}>
+            {splitsMessages.backToGroup}
+          </button>
+        ) : null}
         {!isHouseholdView && selectedMode !== "matches" && !activeCheckpoint ? (
           <button type="button" className="subtle-action split-simplify-action" onClick={() => void simplifySettlement()} disabled={isCheckpointing}>
             {isCheckpointing ? "Simplifying..." : "Simplify settlement"}

@@ -27,6 +27,13 @@ test("review matches links a split expense into entries and hides already-linked
   expect(beforeSplits.splitsPage.matches.some((match) => match.splitRecordId === "split-settlement-nongroup-transfer-match")).toBe(true);
 
   await page.goto("/splits?view=person-tim&month=2025-10");
+  // The review cards fold into one "Things to check" line; the duplicate
+  // head link is gone, and the cards show once it is opened.
+  await expect(page.locator(".split-header-toolbar .split-matches-link")).toHaveCount(0);
+  const checks = page.locator(".split-checks");
+  await expect(checks.locator("summary")).toHaveText("Things to check");
+  await expect(checks.locator(".split-match-inbox-callout")).toBeHidden();
+  await checks.locator("summary").click();
   const matchCallout = page.locator(".split-match-inbox-callout");
   await expect(matchCallout).toContainText("possible split links");
   await matchCallout.getByRole("button", { name: "Review matches" }).click();
@@ -137,7 +144,7 @@ test("mobile split match review has readable actions and a clear back path", asy
 
   await backButton.click();
   await expect(page).not.toHaveURL(/split_mode=matches/);
-  await expect(page.locator(".split-match-inbox-callout")).toBeVisible();
+  await expect(page.locator(".split-checks summary")).toBeVisible();
 });
 
 test("review matches links a settlement and the linked entry can be opened from splits history", async ({ page }) => {

@@ -195,6 +195,10 @@ test.describe("desktop only", () => {
     for (const description of settled.olderDescriptions) {
       await expect(page.locator(".split-activity-card").filter({ hasText: description })).toBeVisible();
     }
-    await expect(page.locator(".split-archive-trigger")).not.toContainText("earlier settle-up");
+    await expect(page.locator(".split-activity-card").first()).toBeVisible();
+    const trigger = page.locator(".split-archive-trigger");
+    if (await trigger.count()) {
+      await expect(trigger).not.toContainText("earlier settle-up");
+    }
   });
 });

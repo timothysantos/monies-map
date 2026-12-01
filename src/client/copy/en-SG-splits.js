@@ -10,6 +10,7 @@ export const splitsMessages = {
   matches: "Matches",
   reviewMatches: "Review matches",
   backToGroup: "Back to split group",
+  thingsToCheck: "Things to check",
   entryCount: (count) => countOf(count, "entry", "entries"),
   allClear: "All clear",
   toReview: (count) => `${count} to review`,
