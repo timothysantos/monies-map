@@ -57,7 +57,7 @@ test("CI's unit shards run the script npm run test:unit runs", async () => {
 // `full-e2e` name; both stay and `verify` waits for every other job.
 test("CI keeps the verify and full-e2e checks and verify needs every job", async () => {
   const workflow = await readFile(new URL("../.github/workflows/verify.yml", import.meta.url), "utf8");
-  assert.match(workflow, /^ {2}verify:\n {4}needs: \[static, unit, full-e2e\]/m);
+  assert.match(workflow, /^ {2}verify:\n {4}needs: \[static, unit, ask-bank, full-e2e\]/m);
   assert.match(workflow, /^ {2}full-e2e:\n {4}needs: full-e2e-shard/m);
   // Owner decision 2026-10-28: no run on every master push (the free minutes ran out).
   assert.match(workflow, /^ {2}push:\n {4}branches:\n {6}- "ci\/\*\*"\n/m);

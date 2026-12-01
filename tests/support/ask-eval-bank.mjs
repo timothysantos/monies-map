@@ -145,7 +145,6 @@ export async function seedBankHousehold({ db, api, today }) {
   const quick = await api("/api/cash-entries/create", { requestId: crypto.randomUUID(), personId: "person-tim", way: "card", accountId: "acct-uob-one", amountMinor: 2_350, currency: "SGD" });
   if (quick.status !== 200) throw new Error(`quick pad seed: ${JSON.stringify(quick.payload)}`);
   const quickId = quick.payload.entry.entryId;
-  const entryId = await createEntry(api, { date: today, description: "STARBUCKS PAYNOW 91234567", accountName: "UOB Savings", categoryName: "Food & Drinks", amountMinor: 4_250 });
   // The rides stay in this month (on the 1st, all three are dated today), so
   // a "these" list of this month's Grab rides holds all three on any date.
   const monthStart = `${today.slice(0, 7)}-01`;
@@ -153,6 +152,9 @@ export async function seedBankHousehold({ db, api, today }) {
     const date = shiftDay(today, -index) < monthStart ? monthStart : shiftDay(today, -index);
     await createEntry(api, { date, description: "GRAB* RIDE", accountName: "UOB One", categoryName: "Food & Drinks", amountMinor });
   }
+  // Made after the rides so it stays the newest entry a lookup finds, even
+  // on the 1st when the rides share its date.
+  const entryId = await createEntry(api, { date: today, description: "STARBUCKS PAYNOW 91234567", accountName: "UOB Savings", categoryName: "Food & Drinks", amountMinor: 4_250 });
   // Trips and events: one trip, and two holidays a bare "the holiday" cannot tell apart.
   for (const name of ["Seoul trip", "Bali holiday", "Penang holiday"]) {
     const saved = await api("/api/trip-events/save", { name });
