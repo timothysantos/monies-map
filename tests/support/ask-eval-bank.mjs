@@ -146,8 +146,12 @@ export async function seedBankHousehold({ db, api, today }) {
   if (quick.status !== 200) throw new Error(`quick pad seed: ${JSON.stringify(quick.payload)}`);
   const quickId = quick.payload.entry.entryId;
   const entryId = await createEntry(api, { date: today, description: "STARBUCKS PAYNOW 91234567", accountName: "UOB Savings", categoryName: "Food & Drinks", amountMinor: 4_250 });
+  // The rides stay in this month (on the 1st, all three are dated today), so
+  // a "these" list of this month's Grab rides holds all three on any date.
+  const monthStart = `${today.slice(0, 7)}-01`;
   for (const [index, amountMinor] of [1_850, 2_240, 1_620].entries()) {
-    await createEntry(api, { date: shiftDay(today, -index), description: "GRAB* RIDE", accountName: "UOB One", categoryName: "Food & Drinks", amountMinor });
+    const date = shiftDay(today, -index) < monthStart ? monthStart : shiftDay(today, -index);
+    await createEntry(api, { date, description: "GRAB* RIDE", accountName: "UOB One", categoryName: "Food & Drinks", amountMinor });
   }
   // Trips and events: one trip, and two holidays a bare "the holiday" cannot tell apart.
   for (const name of ["Seoul trip", "Bali holiday", "Penang holiday"]) {

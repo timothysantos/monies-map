@@ -38,9 +38,16 @@ test.after(async () => {
 });
 
 const TODAY = todayInAppTimeZone();
-const THIS_MONTH = TODAY.slice(0, 7);
+const shift = (from, delta) => new Date(Date.parse(`${from}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+// The trip's entries (6 to 2 days before the anchor) and the month Ask is
+// asked about must be one month on any date: early in a month (before the
+// 7th) the anchor is the last day of the month before, so the run does not
+// depend on the date (it failed on 1 December when the entries fell in
+// November and the list was December's).
+const ANCHOR = Number(TODAY.slice(8, 10)) >= 7 ? TODAY : shift(`${TODAY.slice(0, 7)}-01`, -1);
+const THIS_MONTH = ANCHOR.slice(0, 7);
 const TIM = "person-tim";
-const day = (delta) => new Date(Date.parse(`${TODAY}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+const day = (delta) => shift(ANCHOR, delta);
 
 function stubAi(reply) {
   const calls = [];

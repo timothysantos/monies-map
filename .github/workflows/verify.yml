@@ -59,6 +59,17 @@ jobs:
       - uses: ./.github/actions/setup-deps
       - run: node --import tsx scripts/run-unit-tests.mjs --test-concurrency=2 --test-shard=${{ matrix.shard }}/3
 
+  # `npm run test:ask-bank`: the Ask eval bank replayed through the Worker
+  # (tests/slow/), several minutes, so kept out of the unit suite.
+  ask-bank:
+    name: ask eval bank
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-deps
+      - run: npm run test:ask-bank
+
   # The full browser suite runs as four shards on separate runners. Each shard
   # starts its own Vite + Wrangler + local D1 stack and runs its spec files
   # (planned from tests/e2e/shard-weights.json) with one worker, then uploads
@@ -114,14 +125,15 @@ jobs:
 
   # The one check to require: green only when every job above passed.
   verify:
-    needs: [static, unit, full-e2e]
+    needs: [static, unit, ask-bank, full-e2e]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every job to succeed
         run: |
-          echo "static: ${{ needs.static.result }}, unit: ${{ needs.unit.result }}, full-e2e: ${{ needs.full-e2e.result }}"
+          echo "static: ${{ needs.static.result }}, unit: ${{ needs.unit.result }}, ask-bank: ${{ needs.ask-bank.result }}, full-e2e: ${{ needs.full-e2e.result }}"
           test "${{ needs.static.result }}" = success
           test "${{ needs.unit.result }}" = success
+          test "${{ needs.ask-bank.result }}" = success
           test "${{ needs.full-e2e.result }}" = success

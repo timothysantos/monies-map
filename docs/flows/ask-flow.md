@@ -537,11 +537,13 @@ owner's own phrasings), each with the action and reply it should end with and
 the answer a good model records for it. Two runs share it
 (`tests/support/ask-eval-bank.mjs`):
 
-- `tests/ask-eval-bank.test.mjs` (in `npm run test:unit`) replays every
-  recorded answer through the real Worker route on a seeded household with no
-  model, so the server's completion, validation and repair logic is proved on
-  every run; it also fails if the bank shrinks below 100, misses an action, or
-  a recorded answer stops fitting the schema the model is given.
+- `npm run test:ask-bank` (`tests/slow/ask-eval-bank-replay.test.mjs`, in CI
+  and before merging Ask work; several minutes, so not in `test:unit`) replays
+  every recorded answer through the real Worker route on a seeded household
+  with no model, so the server's completion, validation and repair logic is
+  proved. `tests/ask-eval-bank.test.mjs` (in `npm run test:unit`) fails if the
+  bank shrinks below 100, misses an action, or a recorded answer stops fitting
+  the schema the model is given.
 - `npm run eval:ask` sends the same messages to the real model: manual, not
   in CI, cap-aware (a spread sample of 30 by default; `--all --yes` for the
   whole bank; `--ids`, `--group`, `--limit`, `--dry`), printing PASS or FAIL

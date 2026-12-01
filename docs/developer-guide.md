@@ -91,7 +91,8 @@ npm run dev                  # local UI + Worker API
 npm run build                # production frontend bundle
 npm run verify               # audit, types, lint, unit, build, bundle budget, smoke
 npm run test:contracts       # fast loading, CSS, colour and guide contracts
-npm run test:unit            # unit and parser contracts
+npm run test:unit            # unit and parser contracts (about 3 minutes)
+npm run test:ask-bank        # Ask eval bank replayed through the Worker (several minutes)
 npm run test:e2e:smoke       # smoke bundle on isolated stacks (part of verify)
 npm run test:e2e:sharded     # full browser suite on parallel isolated stacks
 npm run check:bundle         # first-screen bundle budget
@@ -245,6 +246,10 @@ GitHub Actions (`.github/workflows/verify.yml`) runs the same checks as
 - **unit 1/3 to 3/3**: the unit and contract tests split by file (the
   `npm run test:unit` runner script with `--test-shard`), two files at a
   time per runner.
+- **ask eval bank**: `npm run test:ask-bank`, the Ask eval bank replayed
+  through the Worker (`tests/slow/`), kept out of the unit suite because it
+  takes several minutes. Run it locally for changes under `src/domain/ask-*`
+  or `src/server/ask-*`.
 - **full-e2e shard 1/4 to 4/4**, then **full-e2e**: the browser suite on four
   isolated stacks, merged into one report (the HTML report is an artifact of
   the run). The smoke bundle does not run separately; all of its spec files
@@ -3650,9 +3655,10 @@ card. With AI off (local and the e2e stack) the route answers
   PASS or FAIL per message, the pass rate and the repair rate; without them it
   prints only the prompt size. A spread sample of 30 by default (about
   US$0.05); `--all --yes` runs the whole bank; `--ids`, `--group`, `--limit`
-  and `--dry` narrow it. Manual, not in CI. The same bank runs in CI without a
-  model as `tests/ask-eval-bank.test.mjs`, replaying each recorded model answer
-  through the Worker. A new Ask action adds its messages to the bank.
+  and `--dry` narrow it. Manual, not in CI. The same bank runs without a
+  model as `npm run test:ask-bank` (`tests/slow/ask-eval-bank-replay.test.mjs`,
+  in CI and before merging Ask work), replaying each recorded model answer
+  through the Worker; its shape checks stay in `tests/ask-eval-bank.test.mjs`. A new Ask action adds its messages to the bank.
 - A refused model answer gets one repair turn (a second allowance unit) with
   the checks' errors and valid options before the person is asked; each repair
   is logged as `{"event":"ask_turn_repair","action","validatorError","field",

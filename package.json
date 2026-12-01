@@ -39,6 +39,7 @@
     "eval:ask": "tsx scripts/ask-turn-eval.mjs",
     "test:contracts": "node --import tsx --test tests/client-route-chunks.test.mjs tests/page-flags.test.mjs tests/money-colour-guard.test.mjs tests/guide-content.test.mjs",
     "test:unit": "node --import tsx scripts/run-unit-tests.mjs",
+    "test:ask-bank": "node --import tsx scripts/run-unit-tests.mjs tests/slow/ask-eval-bank-replay.test.mjs",
     "audit": "node scripts/check-npm-audit.mjs",
     "audit:prod": "npm audit --omit=dev",
     "test:e2e": "playwright test",

@@ -1252,6 +1252,11 @@ Testing depth rule:
   TypeScript, the client type check, lint, unit tests, production build, the
   initial bundle budget, and the desktop/mobile smoke bundle; fast loading, CSS,
   colour and guide contracts run before database-heavy unit tests
+- `npm run test:unit` stays within about 3 minutes. Share one seeded template
+  per run and one database per test that writes; a test needing minutes (the
+  Ask eval bank's Worker replay, about 242 turns on local D1 at 1 to 2 s each)
+  lives in `tests/slow/` (the runner does not pick it up) with its own command,
+  `npm run test:ask-bank`, and its own CI job
 - `npm run lint` (`eslint.config.js`, ESLint flat config) checks correctness
   only: `eslint:recommended`, unused locals and imports (parameters and props
   are ignored, `_` names are exempt), `eqeqeq` smart, self-compare, template

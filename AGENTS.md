@@ -123,6 +123,9 @@ team conventions evolve.
   run the final gates once the coherent change is ready.
 - Use `npm run verify` as the local merge gate. It must pass strict TypeScript,
   unit and parser contracts, the production build, and the smoke bundle.
+  Keep `npm run test:unit` within about 3 minutes: a test that needs minutes
+  (a long replay through the Worker) goes in `tests/slow/` with its own named
+  command and CI job (today `npm run test:ask-bank`), never silently dropped.
 - CI (`.github/workflows/verify.yml`) runs on pull requests, on pushes to
   `ci/**` branches and by hand, not on every push to master (owner decision,
   2026-10-28: the free 2,000 minutes ran out and jobs stopped starting).
@@ -290,8 +293,12 @@ Details and the reasons are in `docs/code-spec.md` and
 - Every new Ask action adds messages to the eval bank
   (`tests/fixtures/ask-eval-utterances.json`: its happy path, a typo or
   shorthand, a partial message, one that must be asked back), proved by
-  `tests/ask-eval-bank.test.mjs`. `npm run eval:ask` runs the bank against the
-  real model (manual, cap-aware, not in CI).
+  `tests/ask-eval-bank.test.mjs` (shape, in the unit suite) and
+  `npm run test:ask-bank` (every recorded answer replayed through the
+  Worker, several minutes, so not in `test:unit`/`verify`): run it for any
+  change under `src/domain/ask-*` or `src/server/ask-*` and before merging
+  Ask work; CI runs it on pull requests. `npm run eval:ask` runs the bank
+  against the real model (manual, cap-aware, not in CI).
 - Hands-off for safe things (owner decision, 2026-10-14, "Fully hands-off
   for safe things"; `docs/flows/ask-flow.md` "Hands-off"). The model still
   never writes. Ask itself may apply only the safe set without a Save tap:
