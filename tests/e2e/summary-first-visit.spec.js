@@ -53,4 +53,29 @@ test.describe("First visit: the import banner arrives late", () => {
     await page.waitForTimeout(1500);
     await expect(page.locator(".import-banner-slot")).toHaveCount(0);
   });
+
+  test("1000: a remembered banner height is given back when the Imports answer never comes", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.addInitScript(() => window.localStorage.setItem("monies-map:import-banner-height", "95"));
+    await page.route("**/api/imports-page**", (route) => route.abort());
+    await page.goto("/?view=household");
+    const panel = page.locator(".app-route-grid > .route-page-body > .panel").first();
+    await expect(panel).toBeVisible({ timeout: 30_000 });
+    // No empty slot stays between the month chips and the page.
+    await expect(page.locator(".import-banner-slot")).toHaveCount(0, { timeout: 8_000 });
+    const gap = await page.evaluate(() => {
+      const chips = document.querySelector(".summary-month-selector").getBoundingClientRect();
+      const body = document.querySelector(".app-route-grid > .route-page-body > .panel").getBoundingClientRect();
+      return Math.round(body.top - chips.bottom);
+    });
+    expect(gap).toBe(16);
+  });
+
+  test("390: a phone keeps no room even with a remembered banner height", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => window.localStorage.setItem("monies-map:import-banner-height", "131"));
+    await page.goto("/?view=household");
+    await expect(page.locator(".summary-lead")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".import-banner-slot")).toHaveCount(0);
+  });
 });

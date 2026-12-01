@@ -5,13 +5,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { GUESSED_RESERVE_MS, IMPORT_BANNER_HEIGHT_KEY, initialBannerReserve, readRememberedBannerHeight } from "../src/client/import-banner-reserve.js";
+import { BANNER_RESERVE_MS, IMPORT_BANNER_HEIGHT_KEY, initialBannerReserve, readRememberedBannerHeight } from "../src/client/import-banner-reserve.js";
 
 const storageWith = (value) => ({ getItem: (key) => (key === IMPORT_BANNER_HEIGHT_KEY ? value : null) });
 
-test("a device that has seen the banner keeps exactly its height, on any width", () => {
+test("a wide device that has seen the banner keeps exactly its height", () => {
   assert.deepEqual(initialBannerReserve({ storage: storageWith("74"), phone: false, width: 1440 }), { height: 74, guessed: false });
-  assert.deepEqual(initialBannerReserve({ storage: storageWith("131"), phone: true, width: 390 }), { height: 131, guessed: false });
+  assert.deepEqual(initialBannerReserve({ storage: storageWith("95"), phone: false, width: 1000 }), { height: 95, guessed: false });
   // A stored 0 means "no banner last time": nothing is kept, and nothing is guessed.
   assert.deepEqual(initialBannerReserve({ storage: storageWith("0"), phone: false, width: 1440 }), { height: 0, guessed: false });
 });
@@ -22,8 +22,9 @@ test("a first visit on a wide screen keeps the usual room as a guess: one line f
   assert.deepEqual(initialBannerReserve({ storage: storageWith(null), phone: false, width: 900 }), { height: 95, guessed: true });
 });
 
-test("a first visit on a phone keeps nothing: no warmup fetches the answer there", () => {
+test("a phone keeps nothing, even with a remembered height: no warmup fetches the answer there", () => {
   assert.deepEqual(initialBannerReserve({ storage: storageWith(null), phone: true, width: 390 }), { height: 0, guessed: false });
+  assert.deepEqual(initialBannerReserve({ storage: storageWith("131"), phone: true, width: 390 }), { height: 0, guessed: false });
 });
 
 test("blocked, empty or nonsense storage is a first visit and never throws", () => {
@@ -37,6 +38,6 @@ test("blocked, empty or nonsense storage is a first visit and never throws", () 
   assert.deepEqual(initialBannerReserve({ storage: blocked, phone: false, width: 1440 }), { height: 74, guessed: true });
 });
 
-test("a guessed room is given back after a short wait if no answer comes", () => {
-  assert.ok(GUESSED_RESERVE_MS >= 5_000 && GUESSED_RESERVE_MS <= 15_000);
+test("any kept room is given back after a short wait if no answer comes", () => {
+  assert.ok(BANNER_RESERVE_MS >= 2_000 && BANNER_RESERVE_MS <= 5_000);
 });

@@ -118,7 +118,7 @@ import { MobileContextStatus, useContextAnnouncement } from "./mobile-context-st
 import { SummaryMonthIslandControl, SummaryMonthSelector } from "./summary-month-picker";
 import { getCurrentMonthKey } from "../lib/month";
 import { isMobileLayout } from "./use-viewport";
-import { GUESSED_RESERVE_MS, IMPORT_BANNER_HEIGHT_KEY, initialBannerReserve } from "./import-banner-reserve";
+import { BANNER_RESERVE_MS, IMPORT_BANNER_HEIGHT_KEY, initialBannerReserve } from "./import-banner-reserve";
 import { useInsightAskLauncher } from "./use-insight-ask-launcher";
 import { useLiveSearchParams } from "./use-live-search-params";
 import { leadViewStore, useLeadView } from "./lead-view";
@@ -328,10 +328,11 @@ export function App() {
   // the answer comes, so the banner arriving moves nothing under it.
   const [importBannerKnown, setImportBannerKnown] = useState(false);
   // A device that has never seen the banner keeps the room a banner usually
-  // takes (import-banner-reserve.js) and gives it back if no answer comes.
+  // takes (import-banner-reserve.js). Remembered or guessed, the room is given
+  // back if no answer comes, so an empty gap never stays under the month chips.
   const [initialBanner] = useState(() => initialBannerReserve({ storage: readStorage(), phone: isMobileLayout(), width: window.innerWidth }));
-  const [guessedRoomReleased, setGuessedRoomReleased] = useState(false);
-  const importBannerReserve = guessedRoomReleased ? 0 : initialBanner.height;
+  const [bannerRoomReleased, setBannerRoomReleased] = useState(false);
+  const importBannerReserve = bannerRoomReleased ? 0 : initialBanner.height;
   const [routePageError, setRoutePageError] = useState("");
   const [isRetryingRoutePage, setIsRetryingRoutePage] = useState(false);
   // Summary data is not replaced until the next response arrives, so keep the
@@ -2525,10 +2526,10 @@ export function App() {
   );
 
   useEffect(() => {
-    if (!initialBanner.guessed || importBannerKnown) return undefined;
-    const timer = window.setTimeout(() => setGuessedRoomReleased(true), GUESSED_RESERVE_MS);
+    if (initialBanner.height <= 0 || importBannerKnown) return undefined;
+    const timer = window.setTimeout(() => setBannerRoomReleased(true), BANNER_RESERVE_MS);
     return () => window.clearTimeout(timer);
-  }, [importBannerKnown, initialBanner.guessed]);
+  }, [importBannerKnown, initialBanner.height]);
 
   // Once the answer is in and there is nothing behind, the next visit reserves nothing.
   useEffect(() => {

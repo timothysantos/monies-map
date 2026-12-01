@@ -14,8 +14,10 @@ This doc describes the Summary page flow in three parts:
 - Change notes on the lead (`spendChange`), Subscriptions (`focusBeforeMinor`
   on `/api/repeating-charges`), Miles (`earnedBefore` on each card of
   `/api/card-rewards`) and Bank fees (`bankFeesYear.months`).
-- First visit on a wide screen keeps room for the import banner
-  (`import-banner-reserve.js`); a phone keeps none.
+- A wide screen keeps room for the import banner (its remembered height,
+  or the usual height on a first visit; `import-banner-reserve.js`) and
+  gives it back after 4 s if the Imports answer has not come, so no empty
+  gap stays under the month chips. A phone keeps none.
 
 ## Route Flow
 

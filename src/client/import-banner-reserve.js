@@ -15,8 +15,10 @@ const USUAL_WIDE_HEIGHT = 74;
 const USUAL_NARROW_HEIGHT = 95;
 const WIDE_FROM = 1100;
 
-// How long a guessed room waits for the Imports answer before it is given back.
-export const GUESSED_RESERVE_MS = 10_000;
+// How long any kept room (remembered or guessed) waits for the Imports answer
+// before it is given back. Warmup may never fetch it (a slow or saving
+// connection, a short visit), and an empty slot must not stay under the chips.
+export const BANNER_RESERVE_MS = 4_000;
 
 /** The remembered height: a number (0 for "no banner last time"), or null when never stored. */
 export function readRememberedBannerHeight(storage) {
@@ -36,9 +38,10 @@ export function readRememberedBannerHeight(storage) {
  * @returns {{ height: number, guessed: boolean }}
  */
 export function initialBannerReserve({ storage, phone, width }) {
+  // A phone never fetches the answer for the banner, so any room kept there would stay empty.
+  if (phone) return { height: 0, guessed: false };
   const remembered = readRememberedBannerHeight(storage);
   if (remembered !== null) return { height: remembered, guessed: false };
   // Never seen on this device (or storage is blocked): a guess, only where warmup will fetch the answer.
-  if (phone) return { height: 0, guessed: false };
   return { height: width >= WIDE_FROM ? USUAL_WIDE_HEIGHT : USUAL_NARROW_HEIGHT, guessed: true };
 }
