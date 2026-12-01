@@ -34,3 +34,21 @@ export function buildSplitShareRows(draft, people) {
 export function formatShareRatio(rows) {
   return rows.length ? rows.map((row) => formatPercent(row.basisPoints)).join(" / ") : "";
 }
+
+/**
+ * The shares chip in words, share person first: "Joyce pays all",
+ * "Split evenly", or "Tim 25% · Joyce 75%".
+ */
+export function formatShareSummary(rows) {
+  if (!rows.length) {
+    return "";
+  }
+  const payingAll = rows.find((row) => row.basisPoints === 10000);
+  if (payingAll) {
+    return `${payingAll.personName} pays all`;
+  }
+  if (rows.every((row) => row.basisPoints === rows[0].basisPoints)) {
+    return "Split evenly";
+  }
+  return rows.map((row) => `${row.personName} ${formatPercent(row.basisPoints)}%`).join(" · ");
+}

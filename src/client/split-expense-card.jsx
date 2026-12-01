@@ -9,7 +9,7 @@ import { focusFieldUnlessEditing } from "./deferred-focus";
 import { selectAllOnFocus } from "./focus-utils";
 import { moniesClient } from "./monies-client-service";
 import { updateSplitExpenseDraft } from "./split-editing";
-import { buildSplitShareRows, formatShareRatio } from "./split-share-rows";
+import { buildSplitShareRows, formatShareSummary } from "./split-share-rows";
 import { todayInAppTimeZone } from "./app-dates";
 import { formatCurrencyMinor } from "../domain/split-currency";
 import { CategoryGlyph } from "./ui-components";
@@ -264,7 +264,6 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
               onChange={(description) => update({ description })}
             />
           )}
-          subtitle={selectedGroup?.name ?? ""}
           tone="neutral"
           editable={!readOnly}
           amount={readOnly ? withAmountAction(formatCurrencyMinor(Number(dialog?.amountMinor ?? 0), currency)) : withAmountAction(
@@ -300,6 +299,17 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
             </label>
           )}
           chips={[
+            selectedGroup ? (
+              <MetaChip
+                key="group"
+                data-chip="group"
+                icon={Users}
+                actionLabel={messages.common.changeChip(cardCopy.group, selectedGroup.name)}
+                onClick={readOnly ? undefined : () => openFieldFromChip("group")}
+              >
+                {cardCopy.groupChip(selectedGroup.name)}
+              </MetaChip>
+            ) : null,
             <MetaChip
               key="date"
               data-chip="date"
@@ -338,13 +348,13 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
                 key="shares"
                 data-chip="shares"
                 icon={Users}
-                actionLabel={messages.common.changeChip(cardCopy.sharesChip, formatShareRatio(shareRows))}
+                actionLabel={messages.common.changeChip(cardCopy.sharesChip, formatShareSummary(shareRows))}
                 aria-haspopup={undefined}
                 aria-expanded={readOnly ? undefined : shareEditorOpen}
                 aria-controls={shareEditorOpen ? shareEditorId : undefined}
                 onClick={readOnly ? undefined : openShareEditorFromChip}
               >
-                {formatShareRatio(shareRows)}
+                {formatShareSummary(shareRows)}
               </MetaChip>
             ) : null,
             <MetaChip
@@ -370,6 +380,7 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
         />
       </div>
       <DetailRows label={cardCopy.detailsLabel} className="split-expense-rows">
+        {groupRow}
         {shareRows.length ? (
           <div className="split-share-rows" role="group" aria-label={cardCopy.sharesLabel}>
             {shareRows.map((row) => (
@@ -402,7 +413,6 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
         ) : null}
         {readOnly ? null : <OddCentChooser dialog={dialog} people={people} onChange={onChange} />}
         {categoryRow}
-        {groupRow}
         {linkedEntryRow}
         {isSheet ? (
           <MoreDetails

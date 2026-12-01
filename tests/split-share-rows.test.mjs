@@ -9,7 +9,7 @@ import test from "node:test";
 
 import { updateSplitExpenseDraft } from "../src/client/split-editing.js";
 import { buildSplitShareState } from "../src/client/split-share-state.js";
-import { buildSplitShareRows, formatShareRatio } from "../src/client/split-share-rows.js";
+import { buildSplitShareRows, formatShareRatio, formatShareSummary } from "../src/client/split-share-rows.js";
 
 const people = [{ id: "person-tim", name: "Tim" }, { id: "person-joyce", name: "Joyce" }];
 
@@ -107,4 +107,16 @@ test("one person, or no draft, has no share rows", () => {
   assert.deepEqual(buildSplitShareRows(typeTotal(newDraft(), "12"), [people[0]]), []);
   assert.deepEqual(buildSplitShareRows(null, people), []);
   assert.equal(formatShareRatio([]), "");
+});
+
+test("the shares chip says in words who pays: all, evenly, or each person's percent", () => {
+  const rows = (tim, joyce) => [
+    { personName: "Tim", basisPoints: tim, percentLabel: "", amountMinor: 0, isPrimary: true },
+    { personName: "Joyce", basisPoints: joyce, percentLabel: "", amountMinor: 0, isPrimary: false }
+  ];
+  assert.equal(formatShareSummary(rows(0, 10000)), "Joyce pays all");
+  assert.equal(formatShareSummary(rows(10000, 0)), "Tim pays all");
+  assert.equal(formatShareSummary(rows(5000, 5000)), "Split evenly");
+  assert.equal(formatShareSummary(rows(2500, 7500)), "Tim 25% · Joyce 75%");
+  assert.equal(formatShareSummary([]), "");
 });

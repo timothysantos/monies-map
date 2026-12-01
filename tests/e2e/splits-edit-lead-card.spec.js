@@ -178,7 +178,7 @@ test.describe("Edit split on a phone", { tag: "@webkit" }, () => {
     // Lead: what it was and the total in the group currency, typed in place.
     await expect(lead.getByRole("textbox", { name: "Description" })).toHaveValue(description);
     await expect(lead.getByRole("textbox", { name: "Expense total" })).toHaveValue("86.40");
-    await expect(lead.locator(".lsd-chip")).toHaveText(["Sun 10 May", "Paid by Tim", "50 / 50", "Cash"]);
+    await expect(lead.locator(".lsd-chip")).toHaveText(["Group: Non-group expenses", "Sun 10 May", "Paid by Tim", "Split evenly", "Cash"]);
     const shares = dialog.getByRole("group", { name: "Split share amounts" });
     await expect(shares.locator(".lsd-row")).toHaveText(["Tim’s share50% · $43.20", "Joyce’s share50% · $43.20"]);
     await expect(dialog.locator(".lsd-row-more")).toContainText("Date, paid by, paid using, currency, evidence, note");
@@ -204,7 +204,7 @@ test.describe("Edit split on a phone", { tag: "@webkit" }, () => {
     // A saved share keeps its amount when the total changes, as in the form:
     // Tim's $43.20 is now 43.2% of $100.
     await expect(shares.locator(".lsd-row")).toHaveText(["Tim’s share43.2% · $43.20", "Joyce’s share56.8% · $56.80"]);
-    await expect(lead.locator(".lsd-chip").nth(2)).toHaveText("43.2 / 56.8");
+    await expect(lead.locator("[data-chip=\"shares\"]")).toHaveText("Tim 43.2% · Joyce 56.8%");
 
     await dialog.locator("[data-row='category']").click();
     const categoryPicker = page.getByRole("dialog", { name: "Category" });
@@ -250,22 +250,22 @@ test.describe("Edit split on a phone", { tag: "@webkit" }, () => {
 
     // The shares chip opens the share editor; percent and amount stay linked.
     await expect(dialog.getByLabel("Tim share %")).toHaveCount(0);
-    await lead.getByRole("button", { name: "Change shares, 25 / 75" }).click();
+    await lead.getByRole("button", { name: "Change shares, Tim 25% · Joyce 75%" }).click();
     await dialog.getByLabel("Tim share %").fill("40");
     await dialog.getByLabel("Tim share %").blur();
     await expect(dialog.getByLabel("Tim share amount")).toHaveValue("48.00");
     await expect(shares.locator(".lsd-row")).toHaveText(["Tim’s share40% · $48.00", "Joyce’s share60% · $72.00"]);
-    await expect(lead.locator(".lsd-chip").nth(2)).toHaveText("40 / 60");
+    await expect(lead.locator("[data-chip=\"shares\"]")).toHaveText("Tim 40% · Joyce 60%");
 
     // The paid by chip opens the Paid by picker.
     await lead.getByRole("button", { name: "Change paid by, Tim" }).click();
     const payerPicker = page.getByRole("dialog", { name: "Paid by" });
     await payerPicker.getByRole("button", { name: "Joyce", exact: true }).click();
     await expect(payerPicker).toHaveCount(0);
-    await expect(lead.locator(".lsd-chip").nth(1)).toHaveText("Paid by Joyce");
+    await expect(lead.locator("[data-chip=\"payer\"]")).toHaveText("Paid by Joyce");
 
     await lead.getByLabel("Change date, Sun 10 May").fill(`${MONTH}-11`);
-    await expect(lead.locator(".lsd-chip").first()).toHaveText("Mon 11 May");
+    await expect(lead.locator("[data-chip=\"date\"]")).toHaveText("Mon 11 May");
     await dialog.locator("[data-row='evidence']").click();
     await page.getByRole("dialog", { name: "Evidence" }).getByRole("button", { name: "Awaiting statement", exact: true }).click();
 
@@ -371,7 +371,7 @@ test.describe("Edit split on a phone", { tag: "@webkit" }, () => {
       targets.filter((target) => !target.clipped).forEach((target) => measured.add(target.name));
     }
     expect([...measured]).toEqual(expect.arrayContaining([
-      "Change date, Sun 10 May", "Change paid by, Tim", "Change shares, 50 / 50", "Change paid using, Cash",
+      "Change date, Sun 10 May", "Change paid by, Tim", "Change shares, Split evenly", "Change paid using, Cash",
       "Delete", "Cancel", "Save expense"
     ]));
     await expect(dialog.locator(".lsd-card").getByRole("textbox", { name: "Expense total" })).toHaveAttribute("inputmode", "decimal");
@@ -403,7 +403,7 @@ test.describe("Edit split on a wide screen", () => {
     // Nothing folds on a wide screen; the share editor opens from the shares chip.
     await expect(dialog.locator(".lsd-row-more")).toHaveCount(0);
     await expect(dialog.getByLabel("Tim share amount")).toHaveCount(0);
-    await dialog.locator(".lsd-card").getByRole("button", { name: "Change shares, 25 / 75" }).click();
+    await dialog.locator(".lsd-card").getByRole("button", { name: "Change shares, Tim 25% · Joyce 75%" }).click();
 
     await dialog.getByLabel("Tim share amount").fill("60");
     await dialog.getByLabel("Tim share amount").blur();
@@ -458,7 +458,7 @@ test.describe("Selecting a split row on a wide screen", () => {
     const lead = dialog.locator(".lsd-card");
     await expect(lead.getByRole("textbox", { name: "Description" })).toHaveValue(description);
     await expect(lead.getByRole("textbox", { name: "Expense total" })).toHaveValue("86.40");
-    await expect(lead.locator(".lsd-chip")).toHaveText(["Sun 10 May", "Paid by Tim", "50 / 50", "Cash"]);
+    await expect(lead.locator(".lsd-chip")).toHaveText(["Group: Non-group expenses", "Sun 10 May", "Paid by Tim", "Split evenly", "Cash"]);
     await expect(dialog.getByRole("button", { name: "Save expense" })).toBeDisabled();
 
     await lead.getByRole("textbox", { name: "Expense total" }).fill("100");
@@ -648,7 +648,7 @@ test.describe("The inline split card layout at 1280 px", () => {
     await lead.getByLabel("Change date, Sun 10 May").fill(`${MONTH}-12`);
     await lead.getByLabel("Change paid by, Tim").selectOption("Joyce");
     await lead.getByLabel("Change paid using, Cash").selectOption("bank");
-    await expect(lead.locator(".lsd-chip")).toHaveText(["Tue 12 May", "Paid by Joyce", "50 / 50", "Bank"]);
+    await expect(lead.locator(".lsd-chip")).toHaveText(["Group: Non-group expenses", "Tue 12 May", "Paid by Joyce", "Split evenly", "Bank"]);
 
     const update = page.waitForRequest((request) => request.url().includes("/api/splits/expenses/update"));
     await editor.getByRole("button", { name: "Save expense" }).click();

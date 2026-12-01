@@ -70,6 +70,7 @@ export const splitsMessages = {
     paidUsing: "Paid using",
     paidUsingLedger: "Paid using (ledger)",
     sharesChip: "Shares",
+    groupChip: (groupName) => `Group: ${groupName}`,
     paymentLockedByLedger: "set by the linked entry",
     evidence: "Evidence",
     moreDetails: "More details",

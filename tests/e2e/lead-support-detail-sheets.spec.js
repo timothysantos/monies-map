@@ -413,8 +413,8 @@ test.describe("Lead · Support · Detail sheets on a phone", { tag: "@webkit" },
     const dialog = await openCreateExpense(page);
     const lead = dialog.locator(".lsd-card");
 
-    await expect(lead.locator(".lsd-chip")).toHaveText(["Today", "Paid by Tim", "50 / 50", "Cash"]);
-    await expect(dialog.locator(".lsd-rows .lsd-row-label").first()).toHaveText("Tim’s share");
+    await expect(lead.locator(".lsd-chip")).toHaveText(["Group: Non-group expenses", "Today", "Paid by Tim", "Split evenly", "Cash"]);
+    await expect(dialog.locator(".lsd-rows .lsd-row-label").first()).toHaveText("Group");
     await lead.getByRole("textbox", { name: "Expense total" }).fill("86.40");
     await lead.getByRole("textbox", { name: "Description" }).fill(description);
     await lead.getByRole("textbox", { name: "Description" }).blur();
@@ -463,7 +463,7 @@ test.describe("Lead · Support · Detail sheets on a phone", { tag: "@webkit" },
     await expect(dialog.getByLabel("Tim share amount")).toHaveValue("21.60");
     const shares = dialog.getByRole("group", { name: "Split share amounts" });
     await expect(shares.locator(".lsd-row")).toHaveText(["Tim’s share25% · $21.60", "Joyce’s share75% · $64.80"]);
-    await expect(lead.locator(".lsd-chip").nth(2)).toHaveText("25 / 75");
+    await expect(lead.locator("[data-chip=\"shares\"]")).toHaveText("Tim 25% · Joyce 75%");
 
     // Typing the amount moves the percent, as the old exact amount field did.
     await dialog.getByLabel("Tim share amount").fill("30");

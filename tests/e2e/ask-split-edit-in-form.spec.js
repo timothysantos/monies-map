@@ -93,7 +93,7 @@ for (const screen of SCREENS) {
       await expect(dialog.getByRole("textbox", { name: "Expense total" })).toHaveValue(/^86\.40$/);
       await expect(dialog.getByRole("button", { name: "Change paid by, Joyce" })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Change paid using, Card" })).toBeVisible();
-      await expect(dialog.getByRole("button", { name: /Change shares, 30 \/ 70/ })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: /Change shares, Tim 30% · Joyce 70%/ })).toBeVisible();
       await expect(dialog.getByRole("group", { name: "Split share amounts" }).locator(".lsd-row")).toHaveText(["Tim’s share30% · $25.92", "Joyce’s share70% · $60.48"]);
       await expect(dialog.locator("[data-row='category']")).toContainText("Food & Drinks");
       await openMoreDetails(dialog, screen.phone);
