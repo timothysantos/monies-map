@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { todayInAppTimeZone } from "../src/lib/app-calendar.ts";
 import { addDays, addMonths } from "../src/domain/money-signals/format.ts";
 import {
   assertSameDatabase,
@@ -27,7 +26,9 @@ test.after(async () => {
 
 const TIM = "person-tim";
 const JOYCE = "person-joyce";
-const today = todayInAppTimeZone();
+// A fixed mid-month day, pinned in each test that reads it (pinClock): the
+// month-close and statement-missing rules give different cards early in a month.
+const today = "2026-10-20";
 const thisMonth = today.slice(0, 7);
 const lastMonth = addMonths(thisMonth, -1);
 
@@ -72,6 +73,7 @@ async function setUpHousehold({ db, api }) {
 }
 
 test("the route answers only GET and says nothing for a household with nothing coming up", async (t) => {
+  pinClock(t, today);
   const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
   await setUpHousehold({ db, api });
   const post = await fetch("/api/reminders", { method: "POST", body: "{}" });
@@ -82,6 +84,7 @@ test("the route answers only GET and says nothing for a household with nothing c
 });
 
 test("each view gets the reminders its rules raise, in order, and reading changes nothing", async (t) => {
+  pinClock(t, today);
   const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
   const ids = await setUpHousehold({ db, api });
 
@@ -168,6 +171,7 @@ test("each view gets the reminders its rules raise, in order, and reading change
 });
 
 test("a payment into the card since the statement clears its bill, and an imported statement clears the missing one", async (t) => {
+  pinClock(t, today);
   const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
   const ids = await setUpHousehold({ db, api });
   await addStatement(db, ids["Serene Visa"], lastMonth, { endDate: addDays(today, -12), balanceMinor: -52773, dueDate: addDays(today, 3) });
