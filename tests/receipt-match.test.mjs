@@ -207,3 +207,21 @@ test("through the Worker: no match is none, and a bad body is refused before any
   const bad = await api("/api/ask/receipt-match", { receipt: { merchant: "x", date: "soon", totalMinor: 1, currency: "SGD" } });
   assert.equal(bad.status, 400);
 });
+
+test("a statement row in S$ only is the purchase when its amount is the charged amount the sender saw, even with no saved rate", () => {
+  // Amaze statement rows keep no yen; with no saved rate the yen total alone
+  // cannot reach them, but the charged S$ is the same figure.
+  const receipt = { merchant: "Doutor", date: "2026-11-19", totalMinor: 1_120, currency: "JPY", charged: { amountMinor: 927, currency: "SGD" } };
+  const bank = entry({ id: "txn-amaze", date: "2026-11-19", description: "AMAZE* DOUTOR COFFE", amountMinor: 927, certified: false });
+  const result = chooseReceiptMatch(receipt, facts([bank]));
+  assert.equal(result.kind, "one");
+  assert.equal(result.option.id, "txn-amaze");
+
+  // A charged figure 3 cents off is not the same figure, and with no rate
+  // there is nothing else to go on: not this purchase.
+  const off = chooseReceiptMatch({ ...receipt, charged: { amountMinor: 930, currency: "SGD" } }, facts([bank]));
+  assert.equal(off.kind, "none");
+  // A charged amount in another currency than the row's is not compared.
+  const otherCurrency = chooseReceiptMatch({ ...receipt, charged: { amountMinor: 927, currency: "USD" } }, facts([bank]));
+  assert.equal(otherCurrency.kind, "none");
+});

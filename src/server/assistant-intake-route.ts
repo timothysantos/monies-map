@@ -461,6 +461,24 @@ async function amountInCurrency(ctx: Context, purchase: IntakePurchase, currency
   };
 }
 
+// The household's money when no wallet is known (accounts are SGD here).
+const DEFAULT_MATCH_CURRENCY = "SGD";
+
+// A foreign receipt is compared with the ledger at the saved day rate
+// (receipt-match.ts). Make sure that rate is saved before matching: with no
+// rate a statement row in the home currency can never be found, and the
+// purchase would be saved a second time. Best effort: offline or with every
+// source down the match goes on without it.
+async function warmMatchRate(ctx: Context, purchase: IntakePurchase, walletCurrency: string | null) {
+  const home = (walletCurrency ?? DEFAULT_MATCH_CURRENCY).toUpperCase();
+  if (purchase.currency === home) return;
+  try {
+    await convertForeignAmount(ctx.env.DB, { amountMinor: purchase.totalMinor, fromCurrency: purchase.currency, toCurrency: home, offline: ctx.env.FX_RATES_OFFLINE === "true" });
+  } catch (error) {
+    if (!(error instanceof FxRateUnavailableError)) throw error;
+  }
+}
+
 // The trip: the one named, else the one open trip whose dates hold the day.
 function resolveTrip(facts: IntakeFacts, purchase: IntakePurchase, date: string, flags: Flag[]): { id: string; addedBy: "person" | "suggestion"; splitGroupId: string | null } | null {
   // The sender's own id for the trip wins: a rename can never miss it.
@@ -533,7 +551,7 @@ function decideMatch(
   appTime: string | null,
   peopleNames: Map<string, string>
 ): MatchDecision {
-  const receipt = { merchant: purchase.shop, date: purchase.day, totalMinor: purchase.totalMinor, currency: purchase.currency, noteLines };
+  const receipt = { merchant: purchase.shop, date: purchase.day, totalMinor: purchase.totalMinor, currency: purchase.currency, noteLines, charged: purchase.charged };
   const result = chooseReceiptMatch(receipt, facts);
   if (result.kind === "none") return { kind: "none" };
   const entries = new Map(facts.entries.map((entry) => [entry.id, entry]));
@@ -718,6 +736,7 @@ async function processPurchase(ctx: Context, read: IntakeReadPurchase, previous:
   // Already in the ledger?
   const shareByItems = !purchase.split.length && purchase.items.some((item) => item.whose) && items.status === "ok";
   const itemLines = intakeItemNoteLines(purchase, items, facts.allPeople, key.personId, shareByItems);
+  await warmMatchRate(ctx, purchase, walletAccount?.currency ?? null);
   const matchFacts = await loadReceiptMatchFacts(ctx.env.DB, { merchant: purchase.shop, date: purchase.day, totalMinor: purchase.totalMinor, currency: purchase.currency }, { today: facts.today, now: ctx.now.getTime() });
   const decision = decideMatch(purchase, matchFacts, [...itemLines, purchase.note].filter(Boolean), payerId, Boolean(named), walletAccount?.id ?? null, appTime, peopleNames);
   const category = resolveCategory(facts, purchase, matchFacts.habitCategory ?? null, flags);

@@ -549,3 +549,29 @@ test("a waiting Apple Pay payment that may be it, and cash with no cash wallet, 
   assert.ok(byName["Blue Door Bakery"].tapId);
   assert.equal(byName["Night Market Satay"].why, "no_wallet");
 });
+
+test("a yen receipt whose charged S$ equals a statement row with no yen on it updates that row instead of saving a second entry", async (t) => {
+  const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
+  // No saved yen rate: the statement row (Amaze, S$ only) can be reached
+  // only through the charged amount the sender saw.
+  const bank = await api("/api/entries/create", { accountName: "UOB One", categoryName: "Food & Drinks", date: dayBack(2), description: "AMAZE* HOSHI MART GYOEN", amountMinor: 1143, entryType: "expense", ownershipType: "direct" });
+  assert.equal(bank.status, 200, JSON.stringify(bank.payload));
+  const bankId = bank.payload.entryId ?? bank.payload.entry?.id;
+  const key = await makeKey(fetchWorker);
+  const count = await entryCount(db);
+
+  const reply = await send(fetchWorker, key, [konbini({ charged: { amount: "11.43", currency: "SGD" } })]);
+  const [result] = reply.payload.results;
+  assert.equal(result.outcome, "updated", JSON.stringify(result));
+  assert.equal(result.entryId, bankId);
+  assert.equal(await entryCount(db), count);
+  const after = await entry(db, bankId);
+  assert.equal(after.amount_minor, 1143);
+  assert.equal(after.description, "AMAZE* HOSHI MART GYOEN");
+  assert.match(after.note, /Receipt items:/);
+
+  // A charged amount that is not the row's figure is a different purchase:
+  // with no rate to compare yen, it is saved as its own entry.
+  const other = await send(fetchWorker, key, [konbini({ clientId: "konbini-2", charged: { amount: "11.48", currency: "SGD" } })]);
+  assert.notEqual(other.payload.results[0].entryId, bankId, JSON.stringify(other.payload.results[0]));
+});

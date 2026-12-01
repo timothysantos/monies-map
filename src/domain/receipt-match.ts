@@ -43,6 +43,10 @@ export interface ReceiptMatchReceipt {
   // Lines for the matched entry's note (the receipt's items, from the read
   // or the person's taps); "" when there are none.
   noteLines?: string[];
+  // What the card was charged, when the sender saw it (the intake's
+  // `charged`): a statement row in that currency with that exact figure is
+  // the same purchase even when the row keeps no foreign amount.
+  charged?: { amountMinor: number; currency: string } | null;
 }
 
 export interface ReceiptMatchEntryFact {
@@ -139,6 +143,9 @@ export function shopsAgree(receiptMerchant: string, entryText: string) {
 function amountFit(receipt: ReceiptMatchReceipt, entry: ReceiptMatchEntryFact, rates: ReceiptRates): { rank: number; gap: number } | null {
   const receiptCurrency = receipt.currency.toUpperCase();
   const amount = Math.abs(entry.amountMinor);
+  if (receipt.charged && receipt.charged.currency.toUpperCase() === entry.currency.toUpperCase() && receipt.charged.amountMinor === amount) {
+    return { rank: 0, gap: 0 };
+  }
   if (entry.currency.toUpperCase() === receiptCurrency) {
     return amount === receipt.totalMinor ? { rank: 0, gap: 0 } : null;
   }

@@ -3691,7 +3691,12 @@ Important distinctions:
   after the receipt's date, bounded in SQL.
 - The same purchase: the shop names agree, and the amount is the total in
   the same currency, the kept Wallet amount of a Foreign Currency Estimate,
-  or within that estimate's tolerance at the saved day rate.
+  or within that estimate's tolerance at the saved day rate. When the
+  sender saw what the card was charged (the intake's `charged`), a row in
+  that currency with exactly that figure is the same purchase too, so a
+  statement row that keeps no foreign amount (Amaze, many card exports) is
+  found even with no saved rate. The intake saves the day rate before it
+  matches, so a foreign receipt is never compared without one.
 - Two or more fits are asked about with chips, never guessed.
 - Saving a match changes only the entry's note (the receipt's lines) and a
   catch-all category (to the shop's sure habit), through the existing
