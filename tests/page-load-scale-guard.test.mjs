@@ -164,6 +164,11 @@ const PAGE_CHAINS = [
 ];
 
 test("every page read on the 10k household waits on a short chain of D1 round trips", async (t) => {
+  // Reminders' reads depend on the day (a second month-close month early in a
+  // month, the tax-relief read in December), so the clock is pinned to the
+  // mid-month day the bounds were measured on. The Worker runs in this
+  // process, so the mocked Date reaches it.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-10-20T04:00:00Z") });
   const { db } = await openSeededDatabase(t, template);
   await buildLargeHousehold(db);
   const counting = countingDatabase(db, { latencyMs: ROUND_TRIP_WAIT_MS });

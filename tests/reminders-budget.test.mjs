@@ -15,7 +15,6 @@ import {
   buildSubscriptionChargesSql
 } from "../src/domain/pages/reminders.ts";
 import { addDays, addMonths } from "../src/domain/money-signals/format.ts";
-import { todayInAppTimeZone } from "../src/lib/app-calendar.ts";
 import { countingDatabase } from "./support/d1-counting.mjs";
 import { createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
 import { buildLargeHousehold } from "./support/large-household.mjs";
@@ -42,7 +41,10 @@ const BUDGET = {
   maxResponseBytes: 8_000
 };
 
-const today = todayInAppTimeZone();
+// A fixed mid-month, non-December day: early in a month the month-close rule
+// reads a second month and in December the tax-relief read runs, so a
+// real-clock run would measure a different day's reads each time.
+const today = "2026-10-20";
 const thisMonth = today.slice(0, 7);
 const lastMonth = addMonths(thisMonth, -1);
 
@@ -71,14 +73,14 @@ test("on the 10k household the reminders are a few round trips, bounded reads, a
   await seedSettledSplitHistory(db);
   await seedStatements(db);
   const counting = countingDatabase(db);
-  await buildRemindersDto(counting.db, "household"); // warm
+  await buildRemindersDto(counting.db, "household", today); // warm
 
   const cpuSamples = [];
   let measured;
   for (let run = 0; run < 5; run += 1) {
     counting.reset();
     const before = process.cpuUsage();
-    const dto = await buildRemindersDto(counting.db, "household");
+    const dto = await buildRemindersDto(counting.db, "household", today);
     const used = process.cpuUsage(before);
     cpuSamples.push((used.user + used.system) / 1000);
     measured = { dto, summary: counting.summary(), calls: [...counting.calls], bytes: JSON.stringify(dto).length };
@@ -107,7 +109,7 @@ test("on the 10k household the reminders are a few round trips, bounded reads, a
 test("an empty household's reminders are a handful of statements and read almost nothing", async (t) => {
   const { db } = await openSeededDatabase(t, template);
   const counting = countingDatabase(db);
-  const dto = await buildRemindersDto(counting.db, "household");
+  const dto = await buildRemindersDto(counting.db, "household", today);
   const summary = counting.summary();
   assert.ok(summary.statements <= 16, `${summary.statements} round trips`);
   assert.ok(summary.sqlStatements <= 16, `${summary.sqlStatements} statements`);
