@@ -1,5 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Ellipsis, Sparkles } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 import { messages } from "./copy/en-SG";
@@ -74,8 +75,12 @@ export function ShellRouteTabs({
     );
   };
 
+  const navRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useTightTabs(navRef, includeOverflow, selectedTabId);
+
   return (
     <nav
+      ref={navRef}
       className={`tab-strip ${className}`.trim()}
       aria-label={ariaLabel}
       style={/** @type {import("react").CSSProperties} */ ({ "--primary-tab-count": primaryTabs.length })}
@@ -99,4 +104,42 @@ export function ShellRouteTabs({
       </Popover.Root> : null}
     </nav>
   );
+}
+
+// When the tabs do not fit their strip, the strip is marked tight and the
+// secondary pages move behind "More pages", as on a narrower page. The width
+// rules leave a few pixels at 1,100 px at best, and a wider system font
+// (Windows, Linux) needs about 30 px more, so the fit is measured, not
+// assumed. Toggled on the element itself (no render), re-checked whenever the
+// header's width or its period box changes, on each page and once the fonts
+// have loaded.
+function useTightTabs(navRef, enabled, selectedTabId) {
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const bar = nav?.parentElement;
+    if (!enabled || !nav || !bar || typeof ResizeObserver === "undefined") return undefined;
+    let lastWidth = -1;
+    const check = (force = false) => {
+      const width = bar.clientWidth;
+      if (!force && width === lastWidth) return;
+      lastWidth = width;
+      nav.classList.remove("is-tight");
+      if (nav.scrollWidth > nav.clientWidth + 1) nav.classList.add("is-tight");
+    };
+    check(true);
+    const observer = new ResizeObserver(() => check());
+    observer.observe(bar);
+    // The period box is sized to its words, which can change after data loads
+    // with the header's width unchanged; it never resizes with the tabs.
+    const period = bar.querySelector(".period-display");
+    const periodObserver = period ? new ResizeObserver(() => check(true)) : null;
+    if (period) periodObserver.observe(period);
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) check(true); });
+    return () => {
+      live = false;
+      observer.disconnect();
+      periodObserver?.disconnect();
+    };
+  }, [enabled, navRef, selectedTabId]);
 }

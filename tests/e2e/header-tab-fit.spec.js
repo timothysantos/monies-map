@@ -2,12 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import { reseedDemo } from "./helpers";
 
-// Pixel-exact text fits are checked with the Mac's fonts (the app's iPhone
-// and Mac users; `npm run verify` runs on a Mac). Linux CI sets the same text
-// in a different face, a few pixels wider or narrower, so these checks only
-// run on a Mac.
-const MAC_FONTS = process.platform === "darwin";
-
 // From 1,100 px the header is one row: view pills, page tabs and period
 // controls side by side, as on a wide desktop. Seven page tabs (Check my books
 // is the longest) need the tighter spacing at every desktop width: at the old
@@ -77,6 +71,7 @@ function readHeader(page) {
       // The vertical centre of the pills, the tab strip and each period control.
       rowMiddles: [document.querySelector(".context-block .pill-row"), document.querySelector("nav.tab-strip"), ...controlElements].map(middle),
       headerHeight: document.querySelector(".control-bar").getBoundingClientRect().height,
+      tight: document.querySelector("nav.tab-strip").classList.contains("is-tight"),
       pageScrollsSideways: document.documentElement.scrollWidth > document.documentElement.clientWidth
     };
   });
@@ -121,8 +116,13 @@ test.describe("header on a narrow desktop window", () => {
         await openPage(page, path);
         const where = `${path} at ${width} px`;
         const header = await readHeader(page);
-        expect(header.tabHits.map((tab) => tab.name), where).toEqual(["Summary", "Entries", "Splits", "Imports", "Settings", "FAQ", "Check my books"]);
-        if (MAC_FONTS) expect(header.tabHits.filter((tab) => !tab.left || !tab.centre || !tab.right), where).toEqual([]);
+        // Seven tabs where they fit; where they do not (a wider system font,
+        // or the narrowest widths) Imports, Settings and FAQ go behind More
+        // pages instead of under the period controls.
+        expect(header.tabHits.map((tab) => tab.name), where).toEqual(header.tight
+          ? ["Summary", "Entries", "Splits"]
+          : ["Summary", "Entries", "Splits", "Imports", "Settings", "FAQ", "Check my books"]);
+        expect(header.tabHits.filter((tab) => !tab.left || !tab.centre || !tab.right), where).toEqual([]);
         expect(header.controls, where).toEqual([true, true, true, true]);
         // One row: the pills, the tabs and every period control share one
         // vertical centre, and the header is as tall as on a wide desktop.
@@ -141,6 +141,9 @@ test.describe("header on a narrow desktop window", () => {
   // 1,200 px the Month tables tighten so they fit whole: nothing scrolls
   // sideways and every note's edit icon stays fully on screen.
   test("with wider text no page scrolls sideways from 1,100 to 1,279 px", async ({ page }) => {
+    // 33 page loads (4 widths x 8 pages, then one resize check): about 35 s
+    // on CI, so the 120 s default leaves too little room on a busy machine.
+    test.setTimeout(240_000);
     await page.addInitScript(() => {
       window.localStorage.setItem("monies-map:money-totals-visible", "true");
       document.addEventListener("DOMContentLoaded", () => {
@@ -154,7 +157,12 @@ test.describe("header on a narrow desktop window", () => {
       for (const path of PAGES) {
         await openPage(page, path);
         const where = `${path} at ${width} px`;
-        expect((await readHeader(page)).pageScrollsSideways, where).toBe(false);
+        const header = await readHeader(page);
+        expect(header.pageScrollsSideways, where).toBe(false);
+        // Tabs that do not fit put the secondary pages behind More pages
+        // (useTightTabs): no tab is covered by the period controls.
+        expect(header.tabHits.filter((tab) => !tab.left || !tab.centre || !tab.right), where).toEqual([]);
+        if (header.tight) await expect(page.getByRole("button", { name: "More pages" }), where).toBeVisible();
         if (path.startsWith("/month")) {
           const noteIcons = await page.evaluate(() => [...document.querySelectorAll(".month-table-wrap .note-trigger svg")].map((icon) => {
             const rect = icon.getBoundingClientRect();
@@ -166,6 +174,15 @@ test.describe("header on a narrow desktop window", () => {
         }
       }
     }
+
+    // The fit follows the window as it is resized, with no reload: tight at
+    // 1,100 px with this wider text, all seven tabs again at 1,279 px.
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await openPage(page, PAGES[0]);
+    await expect.poll(async () => (await readHeader(page)).tight).toBe(true);
+    await page.setViewportSize({ width: 1279, height: 800 });
+    await expect.poll(async () => (await readHeader(page)).tabHits.length).toBe(7);
+    expect((await readHeader(page)).tight).toBe(false);
   });
 
   // The header reads the page's width, not the window's: a docked Ask panel

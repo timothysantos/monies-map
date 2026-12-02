@@ -455,6 +455,18 @@ html[data-money-privacy="hidden"] input[inputmode="decimal"] {
   padding-inline: 10px;
 }
 
+/* Tabs that do not fit (a wide system font) put the secondary pages behind
+   "More pages" (app-shell-navigation.jsx, useTightTabs). */
+@media (min-width: 761px) {
+  .tab-strip.is-tight .tab-secondary {
+    display: none;
+  }
+
+  .tab-strip.is-tight .tab-overflow-trigger {
+    display: inline-flex;
+  }
+}
+
 .tab-overflow-popover {
   z-index: 95;
   width: min(180px, calc(100vw - 32px));
