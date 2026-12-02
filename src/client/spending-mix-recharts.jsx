@@ -41,6 +41,8 @@ export default function SpendingMixRecharts({
       className={`spending-mix-chart ${compact ? "is-compact" : ""} ${renderSlice ? "has-slice-menus" : ""}`}
       data-donut-motion={motion}
       onKeyDown={sliceLabels ? moveBetweenSlices : undefined}
+      onTouchStart={renderSlice ? rememberTouch : undefined}
+      onTouchEnd={renderSlice ? tapTheSliceUnderTheFinger : undefined}
     >
       <ResponsiveContainer width="100%" height={resolvedHeight}>
         <PieChart accessibilityLayer={!renderSlice}>
@@ -286,6 +288,34 @@ function useOpenableSlices(enabled, { shareTotal, hidden, sliceFacts }) {
       );
     };
   }, [enabled, hidden, shareTotal, sliceFacts]);
+}
+
+// A tap opens the slice under the finger. Chromium's touch adjustment picks
+// a tap's target by the candidates' bounding boxes, and a small slice's box
+// is mostly its neighbours', so a tap well inside a thin wedge could open
+// the slice beside it (a sub-pixel shift of the page was enough to flip
+// it). When the adjusted target is not the slice at the touch point itself,
+// the browser's click is cancelled and the right slice gets it instead.
+const TAP_SLOP = 10;
+let touchStartPoint = null;
+
+function rememberTouch(event) {
+  const touch = event.touches.length === 1 ? event.touches[0] : null;
+  touchStartPoint = touch ? { x: touch.clientX, y: touch.clientY } : null;
+}
+
+function tapTheSliceUnderTheFinger(event) {
+  const start = touchStartPoint;
+  touchStartPoint = null;
+  const touch = event.changedTouches[0];
+  if (!start || !touch || event.touches.length > 0) return;
+  if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > TAP_SLOP) return;
+  const under = /** @type {HTMLElement | SVGElement | null | undefined} */ (document.elementFromPoint(touch.clientX, touch.clientY)?.closest?.(".donut-slice"));
+  const target = event.target instanceof Element ? event.target.closest(".donut-slice") : null;
+  if (!under || under === target || !event.currentTarget.contains(under)) return;
+  event.preventDefault();
+  under.focus({ preventScroll: true });
+  under.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: touch.clientX, clientY: touch.clientY }));
 }
 
 // The arrow keys move between the slices, in ring order.
