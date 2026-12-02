@@ -3470,7 +3470,7 @@ the same reads without the pace's income read; the listed series with a
 charge in that month, `entries: { entryId: seriesKey }` and `planCharges`
 for "of this repeats" on the Month plan's lines, `planRepeatingCharges`),
 through
-`use-repeating-month.js`; the sheet is `RepeatsSheet`, loaded from Spending
+`useRepeatingMonth` (`use-repeating-charges.js`); the sheet is `RepeatsSheet`, loaded from Spending
 mix's chunk so it adds no chunk to the first screen's list. The price
 change reminder reads the engine's listed series (`findHouseholdRepeating`
 and `seriesCharges` in `src/domain/pages/reminders.ts`), never a category's

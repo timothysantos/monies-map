@@ -130,9 +130,10 @@ test("phone fit: the Repeats sheet on a long shop name", async ({ page }) => {
   for (const phone of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(phone);
     await page.goto(`/entries?view=household&month=${STRESS.month}`);
-    const row = page.locator(".entry-row").filter({ hasText: STRESS.longShop.slice(0, 40) }).first();
-    await expect(row).toBeVisible({ timeout: 60_000 });
-    await row.click();
+    // The row's own Edit button (a tap elsewhere on it may land on a chip).
+    const edit = page.getByRole("button", { name: new RegExp(`^Edit .*${STRESS.longShop}`) }).first();
+    await expect(edit).toBeVisible({ timeout: 60_000 });
+    await edit.click();
     const repeats = page.locator('[data-row="repeats"]').first();
     await repeats.scrollIntoViewIfNeeded();
     await expect(repeats).toContainText("No");

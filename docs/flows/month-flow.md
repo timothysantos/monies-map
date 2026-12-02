@@ -31,7 +31,7 @@ with no entries or still under way makes no request.
 
 ## Of this repeats on the plan (2026-12-02)
 
-Once the page is usable (`cardsUsable`), `use-repeating-month.js` reads
+Once the page is usable (`cardsUsable`), `useRepeatingMonth` (`use-repeating-charges.js`) reads
 `GET /api/repeating-charges/month?month=&view=&scope=` for the page's month
 (any month) through `fetchRequiredQuery`. `plan-repeats-model.js` turns its
 `planCharges` into a figure per plan line (`repeatsByPlanLine`), handed to

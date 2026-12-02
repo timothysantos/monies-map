@@ -245,7 +245,7 @@ the trip view (`entry_trip`).
 
 ### Repeats
 
-Once the list is on screen, `use-repeating-month.js` reads `GET
+Once the list is on screen, `useRepeatingMonth` (`use-repeating-charges.js`) reads `GET
 /api/repeating-charges/month?month=&view=&scope=` (DOMAIN.md "Repeating
 Charge") through `fetchQueryWithLease` into the query cache: the listed
 series with a charge in the page's month and `entries: { entryId:
