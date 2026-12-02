@@ -1705,3 +1705,19 @@ body[data-entry-inline-editor] > .entries-ask-chip {
   text-decoration-color: rgb(var(--accent-strong-rgb) / 0.4);
   text-underline-offset: 2px;
 }
+
+/* Delete entry for an entry in Splits: on a phone, Keep it in Splits and
+   Remove from both share a row under Cancel, and a label too long for its
+   half (320 px) wraps rather than being cut. */
+.entry-delete-dialog.is-three-actions .lsd-bottom.is-sheet-bar .lsd-bottom-end {
+  flex: 1 1 100%;
+}
+
+.entry-delete-dialog.is-three-actions .lsd-bottom.is-sheet-bar .lsd-bottom-end > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  padding: 6px 8px;
+  line-height: 1.15;
+  white-space: normal;
+}
