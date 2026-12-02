@@ -942,6 +942,24 @@ CREATE TABLE IF NOT EXISTS repeating_charge_choices (
   PRIMARY KEY (household_id, series_key)
 );
 
+-- Said by hand on an entry (DOMAIN.md "Repeating Charge", "said by hand"):
+-- this payee's charges repeat every month, 3 months, 6 months or year,
+-- until ends_month when given. amount_minor 0 is every charge of the payee;
+-- a number is a payee charged several times a month, for its charges of
+-- about that amount. For the whole household. Additive; a reader treats a
+-- missing table as no marks.
+CREATE TABLE IF NOT EXISTS repeating_charge_marks (
+  household_id TEXT NOT NULL,
+  payee_key TEXT NOT NULL CHECK (length(payee_key) BETWEEN 1 AND 120),
+  amount_minor INTEGER NOT NULL DEFAULT 0 CHECK (amount_minor >= 0),
+  period TEXT NOT NULL CHECK (period IN ('monthly', 'quarterly', 'half_yearly', 'yearly')),
+  ends_month TEXT CHECK (ends_month IS NULL OR length(ends_month) = 7),
+  entry_id TEXT,
+  updated_by_person_id TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (household_id, payee_key, amount_minor)
+);
+
 -- Card reward rules (DOMAIN.md "Card reward rule"): what each credit card
 -- pays back, in miles or cashback, as one JSON object per card (the unit,
 -- the usual rate, bonus rules with their caps and resets, the categories

@@ -18,13 +18,13 @@ import type { ImportPreviewRowDto, StatementFixDto, StatementNoticeDto } from ".
 import { buildEntriesPageDto } from "./domain/pages/entries-page";
 import { buildImportsPageDto } from "./domain/pages/imports-page";
 import { buildRemindersDto } from "./domain/pages/reminders";
-import { buildRepeatingChargesDto } from "./domain/pages/repeating-charges";
+import { buildRepeatingChargesDto, buildRepeatingMonthDto } from "./domain/pages/repeating-charges";
 import { buildInvestmentsOverTimeDto } from "./domain/pages/investments-over-time";
 import { buildTaxReliefsDto } from "./domain/pages/tax-reliefs";
 import { buildTripPageDayDto, buildTripPageDto } from "./domain/trip-page-projection";
 import { buildSummaryChangedDto } from "./domain/pages/summary-changed";
 import { buildMonthWrapUpDto } from "./domain/month-wrap-up-projection";
-import { handleRepeatingChoiceRoute, REPEATING_CHOICE_PATH } from "./server/repeating-charges-route";
+import { handleRepeatingChoiceRoute, REPEATING_CHOICE_PATH, REPEATING_MARK_PATH } from "./server/repeating-charges-route";
 import { CARD_REWARD_PATHS, handleCardRewardsRoute } from "./server/card-rewards-route";
 import { buildLedgerCheckupDto, readLedgerCheckupView } from "./domain/pages/ledger-checkup";
 import { buildClearPairsPreviewDto } from "./domain/pages/ledger-checkup-clear-pairs";
@@ -581,8 +581,26 @@ export default {
     // Subscriptions and bills on Summary (DOMAIN.md "Repeating Charge"): the
     // charges that come back every month or year, for a view and scope.
     // Read-only, no AI; the card asks for it once the top summary is usable.
-    if (url.pathname === REPEATING_CHOICE_PATH) {
+    if (url.pathname === REPEATING_CHOICE_PATH || url.pathname === REPEATING_MARK_PATH) {
       return handleRepeatingChoiceRoute(request, env);
+    }
+    // Entries' repeat mark and an entry card's "Repeats" row: the listed
+    // series with a charge in one month. Read-only, no AI; asked once the
+    // Entries list is usable.
+    if (url.pathname === "/api/repeating-charges/month") {
+      if (request.method !== "GET") {
+        return json({ ok: false, error: "Subscriptions and bills only answer GET." }, 405, { Allow: "GET" });
+      }
+      const month = url.searchParams.get("month") ?? "";
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return json({ ok: false, error: "Give a month." }, 400);
+      }
+      return apiPageResponse("Repeating charges month", request, url, () => buildRepeatingMonthDto(
+        env.DB,
+        month,
+        url.searchParams.get("view") ?? "household",
+        (url.searchParams.get("scope") as "direct" | "shared" | "direct_plus_shared" | null) ?? "direct_plus_shared"
+      ), timing);
     }
     if (url.pathname === "/api/repeating-charges") {
       if (request.method !== "GET") {

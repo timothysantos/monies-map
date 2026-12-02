@@ -1,7 +1,7 @@
 import { todayInAppTimeZone } from "../../lib/app-calendar";
 import { DEFAULT_HOUSEHOLD_ID } from "../app-repository-constants";
 import { buildLinkedSplitShareMap, LINKED_SPLIT_SHARES_SQL, type LinkedSplitShareRow } from "../app-repository-entries";
-import { loadRepeatingChoices } from "../app-repository-repeating-charges";
+import { loadRepeatingChoices, loadRepeatingMarks } from "../app-repository-repeating-charges";
 import { addDays, addMonths } from "../money-signals/format";
 import { buildPaceDto, type PaceDto } from "./pace-facts";
 import { personEntryAmountMinor } from "../person-entry-amount";
@@ -10,6 +10,7 @@ import {
   findRepeatingCharges,
   repeatingWindowStart,
   type RepeatingChargeRow,
+  type RepeatingChargesResult,
   type RepeatingChoice,
   type RepeatingPeriod,
   type RepeatingSeries
@@ -31,10 +32,16 @@ export interface RepeatingSeriesDto {
   name: string;
   // The payee as the statement says it, when the household renamed it.
   payee?: string;
+  // A series of one amount inside a payee charged several times a month:
+  // that amount, shown beside the name.
+  amountTag?: number;
   period: RepeatingPeriod;
   kind: "fixed" | "varies";
   status: "active" | "late" | "stopped" | "might_repeat" | "taken_off";
   kept?: true;
+  // Said by hand on an entry, and its last month when one was given.
+  handMarked?: true;
+  endsMonth?: string;
   category: string;
   account: string;
   usualDay: number;
@@ -68,14 +75,15 @@ export interface RepeatingChargesDto {
 
 // The reads, exported so a test can check them against the indexes. Each
 // group is one description in one month; its charges come as
-// id~owner~amount, so a person view counts each at its own share.
+// id~owner~amount~date, so a person view counts each at its own share and a
+// payee charged several times a month can be read charge by charge.
 export const REPEATING_CHARGES_SQL = `
   SELECT
     transactions.description,
     substr(transactions.transaction_date, 1, 7) AS month,
     MIN(transactions.transaction_date) AS first_date,
     SUM(transactions.amount_minor) AS amount_minor,
-    GROUP_CONCAT(transactions.id || '~' || COALESCE(transactions.owner_person_id, '') || '~' || transactions.amount_minor) AS members,
+    GROUP_CONCAT(transactions.id || '~' || COALESCE(transactions.owner_person_id, '') || '~' || transactions.amount_minor || '~' || transactions.transaction_date) AS members,
     MAX(transactions.account_id) AS account_id,
     MAX(categories.name) AS category_name,
     MAX(CASE WHEN transactions.currency <> 'SGD' OR transactions.original_currency IS NOT NULL THEN 1 ELSE 0 END) AS is_foreign
@@ -171,23 +179,29 @@ function personAmount(charge: { id: string; ownerPersonId: string; amountMinor: 
 // means no choices.
 export type LoadRepeatingChoices = (db: D1Database) => Promise<Record<string, RepeatingChoice>>;
 
-export async function buildRepeatingChargesDto(
+// Every read starts at once (one step). The income read is the pace's, so
+// only Summary's card asks for it.
+async function readRepeating(
   db: D1Database,
-  selectedViewId = "household",
-  selectedScope: PersonScope = "direct_plus_shared",
-  today = todayInAppTimeZone(),
-  loadChoices: LoadRepeatingChoices = loadRepeatingChoices
-): Promise<RepeatingChargesDto> {
+  selectedViewId: string,
+  selectedScope: PersonScope,
+  today: string,
+  loadChoices: LoadRepeatingChoices,
+  withIncome: boolean
+) {
   const start = repeatingWindowStart(today);
   const endExclusive = addDays(today, 1);
-  const [people, grouped, accounts, choices, splitShares, income] = await Promise.all([
+  const [people, grouped, accounts, choices, marks, splitShares, income] = await Promise.all([
     loadPeople(db),
     db.prepare(REPEATING_CHARGES_SQL).bind(DEFAULT_HOUSEHOLD_ID, start, today).all<GroupedChargeRow>(),
     db.prepare(REPEATING_ACCOUNTS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<AccountRow>(),
     loadChoices(db),
+    loadRepeatingMarks(db),
     selectedViewId !== "household" ? loadSplitShares(db, start, endExclusive) : Promise.resolve(null),
-    db.prepare(PACE_INCOME_SQL).bind(DEFAULT_HOUSEHOLD_ID, `${addMonths(today.slice(0, 7), -3)}-01`, today, selectedViewId, selectedViewId)
-      .all<{ description: string; date: string; amount_minor: number; category_name: string | null }>()
+    withIncome
+      ? db.prepare(PACE_INCOME_SQL).bind(DEFAULT_HOUSEHOLD_ID, `${addMonths(today.slice(0, 7), -3)}-01`, today, selectedViewId, selectedViewId)
+        .all<{ description: string; date: string; amount_minor: number; category_name: string | null }>()
+      : Promise.resolve(null)
   ]);
   const viewId = resolvePageViewId(selectedViewId, people);
   const scope = effectiveScopeForView(viewId, selectedScope);
@@ -196,28 +210,29 @@ export async function buildRepeatingChargesDto(
   const rows: RepeatingChargeRow[] = [];
   for (const group of grouped.results) {
     const members = String(group.members ?? "").split(",").filter(Boolean).map((member) => {
-      const [id, ownerPersonId = "", amount = "0"] = member.split("~");
-      return { id, ownerPersonId, amountMinor: Number(amount) };
+      const [id, ownerPersonId = "", amount = "0", date = group.first_date] = member.split("~");
+      return { id, ownerPersonId, amountMinor: Number(amount), date };
     });
-    let ids = members.map((member) => member.id);
-    let amountMinor = group.amount_minor;
+    let parts = members.map((member) => ({ id: member.id, date: member.date, amountMinor: member.amountMinor }));
     if (shares) {
-      const own = members.map((member) => personAmount(member, shares, viewId, scope));
-      ids = members.filter((_, index) => own[index] !== null).map((member) => member.id);
-      amountMinor = own.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+      parts = members
+        .map((member) => ({ id: member.id, date: member.date, amountMinor: personAmount(member, shares, viewId, scope) }))
+        .filter((part): part is { id: string; date: string; amountMinor: number } => part.amountMinor !== null);
     }
-    if (!ids.length || amountMinor <= 0) {
+    const amountMinor = shares ? parts.reduce((sum, part) => sum + part.amountMinor, 0) : group.amount_minor;
+    if (!parts.length || amountMinor <= 0) {
       continue;
     }
     rows.push({
-      ids: ids.sort(),
+      ids: parts.map((part) => part.id).sort(),
       date: group.first_date,
       description: group.description,
       amountMinor,
       accountId: group.account_id,
       categoryName: group.category_name ?? "Other",
       entryType: "expense",
-      isForeign: Boolean(group.is_foreign)
+      isForeign: Boolean(group.is_foreign),
+      ...(parts.length > 1 ? { parts } : {})
     });
   }
 
@@ -238,16 +253,18 @@ export async function buildRepeatingChargesDto(
     accountLabel.set(account.id, owner ? `${account.account_name} • ${owner}` : account.account_name);
   }
 
-  const result = findRepeatingCharges({ today, rows, accountLatestDate, choices });
-  const monthBefore = addMonths(result.focusMonth, -1);
+  const result = findRepeatingCharges({ today, rows, accountLatestDate, choices, marks });
   const toDto = (series: RepeatingSeries): RepeatingSeriesDto => ({
     key: series.seriesKey,
     name: series.name,
     ...(series.renamed ? { payee: series.payeeName } : {}),
+    ...(series.amountTag !== undefined ? { amountTag: series.amountTag } : {}),
     period: series.period,
     kind: series.amountKind,
     status: series.status,
     ...(series.kept ? { kept: true as const } : {}),
+    ...(series.handMarked ? { handMarked: true as const } : {}),
+    ...(series.endsMonth ? { endsMonth: series.endsMonth } : {}),
     category: series.categoryName,
     account: accountLabel.get(series.accountId) ?? "",
     usualDay: series.usualDay,
@@ -261,6 +278,18 @@ export async function buildRepeatingChargesDto(
     ...(series.wentUp ? { wentUp: { fromMinor: series.wentUp.fromMinor, fromDate: series.wentUp.lastOldDate, fromIds: series.wentUp.fromIds, toMinor: series.wentUp.toMinor, date: series.wentUp.firstNewDate, toIds: series.wentUp.toIds } } : {}),
     ...(series.lastSeenMonth ? { lastSeenMonth: series.lastSeenMonth } : {})
   });
+  return { viewId, scope, rows, result, accountLatestDate, accountNames, income, toDto };
+}
+
+export async function buildRepeatingChargesDto(
+  db: D1Database,
+  selectedViewId = "household",
+  selectedScope: PersonScope = "direct_plus_shared",
+  today = todayInAppTimeZone(),
+  loadChoices: LoadRepeatingChoices = loadRepeatingChoices
+): Promise<RepeatingChargesDto> {
+  const { viewId, scope, rows, result, accountLatestDate, accountNames, income, toDto } = await readRepeating(db, selectedViewId, selectedScope, today, loadChoices, true);
+  const monthBefore = addMonths(result.focusMonth, -1);
   return {
     viewId,
     scope,
@@ -279,7 +308,61 @@ export async function buildRepeatingChargesDto(
       result,
       accountLatestDate,
       accountNames,
-      income: income.results.map((row) => ({ description: row.description, date: row.date, amountMinor: row.amount_minor, categoryName: row.category_name }))
+      income: (income?.results ?? []).map((row) => ({ description: row.description, date: row.date, amountMinor: row.amount_minor, categoryName: row.category_name }))
     })
   };
+}
+
+export interface RepeatingMonthDto {
+  viewId: string;
+  scope: PersonScope;
+  today: string;
+  month: string;
+  // The listed series (on the list, counted) with a charge in the month.
+  series: RepeatingSeriesDto[];
+  // Each of the month's entries in one of them: entry id -> series key.
+  entries: Record<string, string>;
+}
+
+// The listed series behind one month's entries (GET
+// /api/repeating-charges/month): Entries' quiet repeat mark on a row and the
+// "Repeats" row of an entry's card, both opening the same details sheet.
+// The same reads and rules as Summary's card, without the pace.
+export function repeatingMonthFromResult(result: RepeatingChargesResult, month: string) {
+  const entries: Record<string, string> = {};
+  const listed = result.series.filter((series) => {
+    let inMonth = false;
+    for (const charge of series.charges) {
+      if (charge.date.slice(0, 7) === month) {
+        inMonth = true;
+        charge.ids.forEach((id) => { entries[id] = series.seriesKey; });
+      }
+    }
+    return inMonth;
+  });
+  return { listed, entries };
+}
+
+export async function buildRepeatingMonthDto(
+  db: D1Database,
+  month: string,
+  selectedViewId = "household",
+  selectedScope: PersonScope = "direct_plus_shared",
+  today = todayInAppTimeZone()
+): Promise<RepeatingMonthDto> {
+  const { viewId, scope, result, toDto } = await readRepeating(db, selectedViewId, selectedScope, today, loadRepeatingChoices, false);
+  const { listed, entries } = repeatingMonthFromResult(result, month);
+  return { viewId, scope, today, month, series: listed.map(toDto), entries };
+}
+
+// The household's listed series for the price change reminder
+// (src/domain/pages/reminders.ts): the same reads and rules as Summary's
+// card, in the household view, with the choices the caller already reads.
+export async function findHouseholdRepeating(
+  db: D1Database,
+  today: string,
+  choicesRead: Promise<Record<string, RepeatingChoice>>
+): Promise<RepeatingChargesResult> {
+  const { result } = await readRepeating(db, "household", "direct_plus_shared", today, () => choicesRead, false);
+  return result;
 }

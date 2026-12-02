@@ -6,15 +6,22 @@
 //   `previous` choice and name a command answered). Answers
 //   { ok, seriesKey, previous, current }.
 //
+// - POST /api/repeating-charges/mark  { entryId, action, period?, endsMonth?, previous? }
+//   Said by hand on an expense: action set (period monthly | quarterly |
+//   half_yearly | yearly, endsMonth "YYYY-MM" or null), clear, or restore
+//   (Undo, with the `previous` a command answered). Answers
+//   { ok, entryId, payeeKey, amountMinor, previous, current }.
+//
 // No AI. A cross-site write never reaches here (cross-site-guard.ts).
 
 import { DEFAULT_HOUSEHOLD_ID } from "../domain/app-repository-constants";
-import { chooseRepeatingCharge, RepeatingChoiceRefused } from "../domain/app-repository-repeating-charges";
+import { chooseRepeatingCharge, markRepeatingCharge, RepeatingChoiceRefused } from "../domain/app-repository-repeating-charges";
 import { getAuthenticatedEmail } from "./access-identity";
 import { json } from "./json";
 import { readJsonObject, RequestBodyTooLargeError, SMALL_JSON_MAX_BYTES } from "./limited-body";
 
 export const REPEATING_CHOICE_PATH = "/api/repeating-charges/choice";
+export const REPEATING_MARK_PATH = "/api/repeating-charges/mark";
 
 // The person signed in, for "who chose": null without a login.
 async function loginPersonId(db: D1Database, request: Request) {
@@ -47,6 +54,17 @@ export async function handleRepeatingChoiceRoute(request: Request, env: { DB: D1
   }
   try {
     const personId = await loginPersonId(env.DB, request);
+    if (new URL(request.url).pathname === REPEATING_MARK_PATH) {
+      const marked = await markRepeatingCharge(env.DB, {
+        entryId: body.entryId,
+        action: body.action,
+        period: body.period,
+        endsMonth: body.endsMonth,
+        previous: body.previous,
+        personId
+      });
+      return json({ ok: true, ...marked });
+    }
     const result = await chooseRepeatingCharge(env.DB, {
       seriesKey: body.seriesKey,
       action: body.action,
