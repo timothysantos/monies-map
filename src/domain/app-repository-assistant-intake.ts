@@ -17,6 +17,7 @@
 
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { buildLinkedSplitCategoryFollowStatements } from "./linked-split-category";
 import { buildMonthlySnapshotRefreshMarkers, refreshMonthlySnapshotsAfterWrite } from "./app-repository-snapshots";
 import { buildLinkedSplitArchiveStatements, buildLinkedSplitUpsertStatements, buildSplitExpenseArchiveStatements } from "./app-repository-splits";
 import { ensureAppSettingsTable } from "./app-settings-table";
@@ -608,6 +609,11 @@ export async function applyIntakeEntryUpdate(db: D1Database, input: IntakeEntryU
   const noteChanged = input.note !== entry.note;
   const categoryChanged = Boolean(input.categoryId) && input.categoryId !== entry.categoryId;
   if (noteChanged || categoryChanged) {
+    // A split already linked to the entry and still in its catch-all takes
+    // the new category with it (before the entry's write it compares with).
+    if (categoryChanged && input.categoryId) {
+      statements.push(...buildLinkedSplitCategoryFollowStatements(db, [{ entryId: entry.id, categoryId: input.categoryId }]));
+    }
     statements.push(db
       .prepare("UPDATE transactions SET note = ?, category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
       .bind(input.note || null, categoryChanged ? input.categoryId : entry.categoryId, DEFAULT_HOUSEHOLD_ID, entry.id));
@@ -780,6 +786,10 @@ export async function undoIntakePurchase(
     }
     if (undo.categoryIdAfter !== undefined) {
       if (current.category_id === undo.categoryIdAfter) {
+        // The split that followed goes back by the same rule.
+        if (undo.categoryIdBefore) {
+          statements.push(...buildLinkedSplitCategoryFollowStatements(db, [{ entryId, categoryId: undo.categoryIdBefore }]));
+        }
         statements.push(db.prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?").bind(undo.categoryIdBefore ?? null, DEFAULT_HOUSEHOLD_ID, entryId));
       } else {
         kept.push("category");
@@ -944,6 +954,7 @@ export async function applyIntakeResend(
   // Category: only one the intake set, and still as it set it.
   if (written.categoryId !== undefined && input.want.categoryId && input.want.categoryId !== written.categoryId) {
     if (row.category_id === written.categoryId) {
+      statements.push(...buildLinkedSplitCategoryFollowStatements(db, [{ entryId: row.id, categoryId: input.want.categoryId }]));
       statements.push(db.prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?").bind(input.want.categoryId, DEFAULT_HOUSEHOLD_ID, row.id));
       nextWritten.categoryId = input.want.categoryId;
       undo.categoryIdAfter = input.want.categoryId;

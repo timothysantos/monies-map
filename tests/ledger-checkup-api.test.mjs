@@ -10,9 +10,11 @@ import { loadAccounts } from "../src/domain/app-repository-settings.ts";
 import { buildLedgerCheckupDto } from "../src/domain/pages/ledger-checkup.ts";
 import {
   assertSameDatabase,
+  createEntry,
   createSeededTemplate,
   dumpDatabase,
-  openSeededDatabase
+  openSeededDatabase,
+  rows
 } from "./support/d1-workspace.mjs";
 import {
   ONE_CARD_FILE,
@@ -157,6 +159,107 @@ test("duplicate split and settled-period error: the flight entered twice, inside
   assert.deepEqual(open.map((item) => item.id), [`duplicate_split:${[openManual, openLinked].sort().join("+")}`]);
   assert.equal(open[0].tier, "high");
   assert.equal(open[0].fix.path, `/splits?view=household&month=${daysAgo(5).slice(0, 7)}&split_group=${openGroup}`);
+});
+
+test("duplicate split: a receipt typed or sent by another app next to the bank-linked copy a few days or a few percent away is found; real separate purchases are not", async (t) => {
+  const { db, ...rest } = await openSeededDatabase(t, template);
+  const workspace = { db, ...rest };
+  const trip = await insertGroup(db, { name: "Tokyo trip" });
+  // The production shapes (invented shops and amounts in the same proportions):
+  // the typed copy is the receipt at a guessed rate, the bank-linked one is the charge.
+  const shapes = [
+    // A hotel: receipt dated check-out, the card charged at check-in 4 days before; exact amount, other words.
+    { typed: { date: daysAgo(20), amountMinor: 41_250, description: "Hotel Sakura Shinjuku" }, bank: { date: daysAgo(24), amountMinor: 41_250, description: "AGODA.COM SINGAPORE SG" } },
+    // A dinner: 65.43 at the guessed rate, 68.10 charged, the receipt's shop against the delivery app's wording.
+    { typed: { date: daysAgo(30), amountMinor: 6_543, description: "PIZZERIA Napoletana da Mario" }, bank: { date: daysAgo(29), amountMinor: 6_810, description: "UBER *EATS HELP.UBER.C Tokyo" } },
+    { typed: { date: daysAgo(31), amountMinor: 7_111, description: "Ramen Kazu" }, bank: { date: daysAgo(31), amountMinor: 7_396, description: "SQ *RAMEN KZ Tokyo JP" } },
+    // A small one: 3 cents apart is inside the 10-cent floor.
+    { typed: { date: daysAgo(32), amountMinor: 502, description: "Lawson" }, bank: { date: daysAgo(30), amountMinor: 505, description: "7-ELEVEN SHIBUYA Tokyo JP" } },
+    { typed: { date: daysAgo(33), amountMinor: 4_814, description: "Taxi to Haneda" }, bank: { date: daysAgo(33), amountMinor: 5_000, description: "GO TAXI Tokyo JP" } }
+  ];
+  const expected = [];
+  for (const shape of shapes) {
+    const row = await insertEntry(db, { account: TIM_CARD, ...shape.bank });
+    const typed = await insertSplitExpense(db, { groupId: trip, ...shape.typed });
+    const linked = await insertSplitExpense(db, { groupId: trip, ...shape.bank, linkedTransactionId: row });
+    expected.push(`duplicate_split:${[typed, linked].sort().join("+")}`);
+  }
+  // Same receipt words as the bank's: sure, even though the amounts differ.
+  const sameShopRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(40), amountMinor: 12_960, description: "UNIQLO GINZA Tokyo JP" });
+  const sameShopTyped = await insertSplitExpense(db, { groupId: trip, date: daysAgo(41), amountMinor: 12_480, description: "Uniqlo Ginza" });
+  const sameShopLinked = await insertSplitExpense(db, { groupId: trip, date: daysAgo(40), amountMinor: 12_960, description: "UNIQLO GINZA Tokyo JP", linkedTransactionId: sameShopRow });
+
+  // Not duplicates:
+  const other = await insertGroup(db, { name: "Home" });
+  // Two separate purchases of the same amount the same day, each with its own bank row.
+  for (const name of ["ONE", "TWO"]) {
+    const bankRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(50), amountMinor: 1_890, description: `KOPITIAM ${name}` });
+    await insertSplitExpense(db, { groupId: other, date: daysAgo(50), amountMinor: 1_890, description: "Kopitiam", linkedTransactionId: bankRow });
+  }
+  // Paid by different people.
+  const joyceRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(55), amountMinor: 3_300, description: "SUSHIRO" });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(55), amountMinor: 3_300, description: "SUSHIRO", linkedTransactionId: joyceRow });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(56), amountMinor: 3_300, description: "Sushiro", payer: "person-joyce" });
+  // Five days apart, or 6% more than the receipt: too far to be the same purchase.
+  const farRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(60), amountMinor: 8_000, description: "HOTEL" });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(60), amountMinor: 8_000, description: "HOTEL", linkedTransactionId: farRow });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(65), amountMinor: 8_000, description: "Hotel stay" });
+  const dearRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(70), amountMinor: 10_600, description: "GROCER" });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(70), amountMinor: 10_600, description: "GROCER", linkedTransactionId: dearRow });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(70), amountMinor: 10_000, description: "Groceries" });
+  // In another group.
+  const elsewhereRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(75), amountMinor: 2_200, description: "CINEMA" });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(75), amountMinor: 2_200, description: "CINEMA", linkedTransactionId: elsewhereRow });
+  await insertSplitExpense(db, { groupId: trip, date: daysAgo(76), amountMinor: 2_200, description: "Movie" });
+  // A typed receipt with two possible bank copies: never pick one.
+  for (const offset of [80, 81]) {
+    const bankRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(offset), amountMinor: 1_510, description: `GRAB ${offset}` });
+    await insertSplitExpense(db, { groupId: other, date: daysAgo(offset), amountMinor: 1_510, description: `GRAB ${offset}`, linkedTransactionId: bankRow });
+  }
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(82), amountMinor: 1_500, description: "Grab ride" });
+  // Shared between other people than the bank copy.
+  const soloRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(90), amountMinor: 4_000, description: "BOOKSHOP" });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(90), amountMinor: 4_000, description: "BOOKSHOP", linkedTransactionId: soloRow, shares: [["person-tim", 4_000]] });
+  await insertSplitExpense(db, { groupId: other, date: daysAgo(91), amountMinor: 3_950, description: "Books" });
+
+  const found = ofKind(await checkup(workspace), "duplicate_split");
+  const byId = Object.fromEntries(found.map((item) => [item.id, item]));
+  const sameShopId = `duplicate_split:${[sameShopTyped, sameShopLinked].sort().join("+")}`;
+  assert.deepEqual(found.map((item) => item.id).sort(), [...expected, sameShopId].sort());
+  // The shop names differ, so each is a "check", worded with both amounts and days.
+  for (const id of expected) assert.equal(byId[id].tier, "check", id);
+  const dinner = byId[expected[1]];
+  assert.equal(dinner.title, "May be entered twice in Splits");
+  assert.equal(dinner.amountMinor, 6_543, "at stake is the typed copy");
+  assert.match(dinner.summary, /^Two shared costs, \$65\.43 on .+ and \$68\.10 on .+ in Tokyo trip, were paid by the same person and look alike, so one of them may be a repeat\.$/);
+  assert.deepEqual(dinner.evidence.map((line) => [line.amountMinor, /typed in by hand/.test(line.note)]), [[6_810, false], [6_543, true]]);
+  // The receipt names the bank's shop: sure.
+  assert.equal(byId[sameShopId].tier, "high");
+  assert.match(byId[sameShopId].summary, /^Uniqlo Ginza \(\$124\.80, .+\) in Tokyo trip is in Splits twice, once typed in by hand and once from the bank record/);
+});
+
+test("duplicate split: deleting an entry from Entries keeps its split as a hand-entered cost (documented), and the check finds it next to the bank row's copy", async (t) => {
+  const { db, ...rest } = await openSeededDatabase(t, template);
+  const workspace = { db, ...rest };
+  const group = await insertGroup(db, { name: "Tokyo trip" });
+  // A purchase typed from the receipt at a guessed rate, added to Splits.
+  const typedEntry = await createEntry(workspace.api, { date: daysAgo(12), description: "Ramen Kazu", amountMinor: 7_111, accountName: "UOB One" });
+  const added = await workspace.api("/api/splits/expenses/from-entry", { entryId: typedEntry, splitGroupId: group });
+  assert.equal(added.status, 200, JSON.stringify(added.payload));
+  const [typedSplit] = await rows(db, "SELECT id FROM split_expenses WHERE linked_transaction_id = ?", typedEntry);
+  // The card's row arrives with what was charged and is added to Splits too; the
+  // typed entry is deleted on Entries as the duplicate it is.
+  const bankRow = await insertEntry(db, { account: TIM_CARD, date: daysAgo(11), amountMinor: 7_396, description: "SQ *RAMEN KZ Tokyo JP", owner: "person-tim" });
+  const bankAdded = await workspace.api("/api/splits/expenses/from-entry", { entryId: bankRow, splitGroupId: group });
+  assert.equal(bankAdded.status, 200, JSON.stringify(bankAdded.payload));
+  const deleted = await workspace.api("/api/entries/delete", { entryId: typedEntry });
+  assert.equal(deleted.status, 200, JSON.stringify(deleted.payload));
+
+  // Entries' own delete only unlinks the split (DOMAIN.md, docs/flows/ask-flow.md "Undo takes the split with the entry").
+  assert.deepEqual(await rows(db, "SELECT linked_transaction_id, deleted_at FROM split_expenses WHERE id = ?", typedSplit.id), [{ linked_transaction_id: null, deleted_at: null }]);
+  const [bankSplit] = await rows(db, "SELECT id FROM split_expenses WHERE linked_transaction_id = ?", bankRow);
+  const found = ofKind(await checkup(workspace), "duplicate_split");
+  assert.deepEqual(found.map((item) => [item.id, item.tier, item.amountMinor]), [[`duplicate_split:${[typedSplit.id, bankSplit.id].sort().join("+")}`, "check", 7_111]]);
 });
 
 test("settled period: the production shape, a duplicate copy deleted after the settle-up already counted it, is found with the person it overcharged", async (t) => {

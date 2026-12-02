@@ -1,7 +1,8 @@
 // Two reminder kinds read from an account's statements: a card bill coming
 // due, and a statement that should be out but is not imported yet.
 import { buildCardBillFacts } from "../card-bill-projection";
-import { addMonths, daysBetween, daysInMonth } from "../money-signals/format";
+import { daysBetween } from "../money-signals/format";
+import { readStatementSchedule } from "../statement-schedule";
 import type { CardBillReminderDto, StatementMissingReminderDto } from "../../types/dto";
 import { accountInView, type ReminderAccount, type ReminderInputs } from "./facts";
 import { REMINDER_THRESHOLDS } from "./thresholds";
@@ -68,40 +69,21 @@ export function cardBillReminders(input: Pick<ReminderInputs, "today" | "viewId"
   return reminders;
 }
 
-// The middle value of a few days of the month; the lower one for two.
-function medianDay(days: number[]) {
-  const sorted = [...days].sort((left, right) => left - right);
-  return sorted[Math.floor((sorted.length - 1) / 2)];
-}
-
-// The day a statement falls on in a month: its usual closing day, kept
-// inside the month (the 31st reads as the 30th in September).
-function closingDateIn(month: string, usualDay: number) {
-  return `${month}-${String(Math.min(usualDay, daysInMonth(month))).padStart(2, "0")}`;
-}
-
 // The statement the account should have by now, or null while it is not
-// late. The usual closing day is the median day of the account's last three
-// statement end dates; the next statement is expected on that day a month
-// after the latest one. Needs two statements: an account with none stays
-// quiet (that is Import inbox setup, not a reminder).
+// late. One rule with Imports (readStatementSchedule): a statement is late
+// from the day it is expected out, its usual closing day plus the publish
+// lag, so the reminder and the Import inbox never disagree. Needs two dated
+// statements: an account with fewer stays quiet (that is Import inbox setup,
+// not a reminder).
 export function expectedStatement(account: ReminderAccount, today: string) {
-  const { minStatements, closingDaySample, graceDays } = REMINDER_THRESHOLDS.statementMissing;
-  const dated = account.checkpoints
-    .filter((checkpoint) => checkpoint.statementEndDate)
-    .sort((left, right) => left.month.localeCompare(right.month));
-  if (dated.length < minStatements) {
+  const { minStatements } = REMINDER_THRESHOLDS.statementMissing;
+  if (account.checkpoints.filter((checkpoint) => checkpoint.statementEndDate).length < minStatements) {
     return null;
   }
-  const usualDay = medianDay(dated.slice(-closingDaySample).map((checkpoint) => Number(checkpoint.statementEndDate!.slice(8, 10))));
-  const latest = dated[dated.length - 1];
-  // A checkpoint without an end date can still be the latest month.
-  const latestMonth = account.checkpoints.reduce((max, checkpoint) => (checkpoint.month > max ? checkpoint.month : max), latest.month);
-  const statementMonth = addMonths(latestMonth, 1);
-  const latestEndMonth = latestMonth === latest.month ? latest.statementEndDate!.slice(0, 7) : latestMonth;
-  const expectedOn = closingDateIn(addMonths(latestEndMonth, 1), usualDay);
-  const daysSinceExpected = daysBetween(expectedOn, today);
-  return daysSinceExpected >= graceDays ? { statementMonth, expectedOn, daysSinceExpected } : null;
+  const late = readStatementSchedule({ checkpoints: account.checkpoints, today })?.firstOverdue;
+  return late
+    ? { statementMonth: late.month, expectedOn: late.closedOn, daysSinceExpected: daysBetween(late.closedOn, today) }
+    : null;
 }
 
 // Statement not imported yet: an active bank or card account whose next

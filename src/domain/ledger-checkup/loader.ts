@@ -38,6 +38,12 @@ import type { DuplicateEntryPair } from "./duplicate-entries";
 import { addDays, daysBetween } from "./helpers";
 import type { CheckupFacts } from "./registry";
 import type { DeletedSettledFact, SplitPairFact, SplitPairFacts, SplitRecordFact } from "./split-duplicates";
+import {
+  SPLIT_TWIN_AMOUNT_MIN_MINOR,
+  SPLIT_TWIN_AMOUNT_OVER,
+  SPLIT_TWIN_AMOUNT_UNDER,
+  SPLIT_TWIN_MAX_DAY_DISTANCE
+} from "../split-duplicate-config";
 import { STATEMENT_CHAIN_LENGTH, accountsNeedingMismatchCause, type LaterEntriesFact } from "./statements";
 import type { EstimateFact } from "./stale-estimates";
 import type { SentPurchaseLookFact } from "./sent-purchases";
@@ -172,6 +178,65 @@ export const SPLIT_EXPENSE_PAIRS_SQL = `
         AND c.payer_person_id = a.payer_person_id AND COALESCE(c.split_group_id, '') = COALESCE(a.split_group_id, ''))
   ORDER BY a.expense_date DESC, a.id
   LIMIT ${LIST_LIMIT + 1}`;
+
+// A bank-linked record that could be the same purchase as a hand-typed one
+// (no bank link): same group, payer and currency, dated at most
+// SPLIT_TWIN_MAX_DAY_DISTANCE apart, and the bank's amount within the Foreign
+// Currency Estimate tolerance of the typed one (split-duplicate-config.ts).
+const NEAR_SPLIT_TWIN = (typed: string, linked: string) => `
+    ${linked}.household_id = ${typed}.household_id AND ${linked}.deleted_at IS NULL AND ${linked}.linked_transaction_id IS NOT NULL
+    AND ${linked}.payer_person_id = ${typed}.payer_person_id AND ${linked}.currency = ${typed}.currency
+    AND COALESCE(${linked}.split_group_id, '') = COALESCE(${typed}.split_group_id, '')
+    AND ${linked}.expense_date BETWEEN date(${typed}.expense_date, '-${SPLIT_TWIN_MAX_DAY_DISTANCE} days') AND date(${typed}.expense_date, '+${SPLIT_TWIN_MAX_DAY_DISTANCE} days')
+    AND ${linked}.total_amount_minor BETWEEN ${typed}.total_amount_minor - MAX(${SPLIT_TWIN_AMOUNT_MIN_MINOR}, CAST(${typed}.total_amount_minor * ${SPLIT_TWIN_AMOUNT_UNDER} AS INTEGER))
+      AND ${typed}.total_amount_minor + MAX(${SPLIT_TWIN_AMOUNT_MIN_MINOR}, CAST(${typed}.total_amount_minor * ${SPLIT_TWIN_AMOUNT_OVER} AS INTEGER))`;
+
+// The pairs the exact read above cannot see: a hand-typed record (a person's
+// own, or one another app sent) and a bank-linked one of the same purchase,
+// dated a few days apart or with a few percent between the amounts (a receipt
+// at a guessed rate against the card's charge). Only a pair that is the only
+// possible one counts: the typed record has exactly one such bank-linked
+// record, that one has exactly one such typed record, and the typed record has
+// no exact twin (the exact read speaks for that). The exact same day and
+// amount is the exact read's. A typed record a settle-up holds is skipped
+// (settled mistakes are the exact pairs' and the corrections'). Starts from
+// the household's date index, over LOOKBACK_DAYS.
+export const SPLIT_EXPENSE_NEAR_PAIRS_SQL = `
+  SELECT a.id AS a_id, b.id AS b_id, a.split_group_id AS group_id, g.group_name, a.currency, a.payer_person_id,
+    a.expense_date AS a_date, b.expense_date AS b_date, a.total_amount_minor AS a_amount, b.total_amount_minor AS b_amount,
+    a.description AS a_description, b.description AS b_description,
+    a.linked_transaction_id AS a_link, b.linked_transaction_id AS b_link, a.created_at AS a_created_at, b.created_at AS b_created_at,
+    ${SHARES_OF("a")} AS a_shares, ${SHARES_OF("b")} AS b_shares,
+    ${CHECKPOINT_COVER("a", "expense")} AS a_cover, ${CHECKPOINT_COVER("b", "expense")} AS b_cover,
+    ba.id AS a_batch, ba.closed_on AS a_closed_on, bb.id AS b_batch, bb.closed_on AS b_closed_on,
+    ${LINKED_ENTRY("lta", "a")}, ${LINKED_ENTRY("ltb", "b")}
+  FROM split_expenses AS a
+  INNER JOIN split_expenses AS b INDEXED BY idx_split_expenses_household_date ON ${NEAR_SPLIT_TWIN("a", "b")}
+    AND NOT (b.expense_date = a.expense_date AND b.total_amount_minor = a.total_amount_minor)
+  LEFT JOIN split_groups AS g ON g.id = a.split_group_id
+  LEFT JOIN split_batches AS ba ON ba.id = a.split_batch_id
+  LEFT JOIN split_batches AS bb ON bb.id = b.split_batch_id
+  LEFT JOIN transactions AS lta ON lta.id = a.linked_transaction_id
+  LEFT JOIN accounts AS lta_acct ON lta_acct.id = lta.account_id
+  LEFT JOIN transactions AS ltb ON ltb.id = b.linked_transaction_id
+  LEFT JOIN accounts AS ltb_acct ON ltb_acct.id = ltb.account_id
+  WHERE a.household_id = ? AND a.deleted_at IS NULL AND a.linked_transaction_id IS NULL AND a.expense_date >= ?
+    -- A settled typed record is the settled-period detector's (exact pairs only),
+    -- so it is skipped before any twin is looked for.
+    AND (ba.closed_on IS NULL) AND ${CHECKPOINT_COVER("a", "expense")} IS NULL
+    AND NOT EXISTS (SELECT 1 FROM split_expenses AS other INDEXED BY idx_split_expenses_household_date WHERE ${NEAR_SPLIT_TWIN("a", "other")} AND other.id <> b.id)
+    AND NOT EXISTS (
+      SELECT 1 FROM split_expenses AS rival INDEXED BY idx_split_expenses_household_date
+      WHERE rival.household_id = b.household_id AND rival.id <> a.id AND rival.deleted_at IS NULL AND rival.linked_transaction_id IS NULL
+        AND rival.expense_date BETWEEN date(b.expense_date, '-${SPLIT_TWIN_MAX_DAY_DISTANCE} days') AND date(b.expense_date, '+${SPLIT_TWIN_MAX_DAY_DISTANCE} days')
+        AND EXISTS (SELECT 1 FROM split_expenses AS bank WHERE bank.id = b.id AND ${NEAR_SPLIT_TWIN("rival", "bank")}))
+    AND NOT EXISTS (
+      SELECT 1 FROM split_expenses AS twin INDEXED BY idx_split_expenses_household_date
+      WHERE twin.household_id = a.household_id AND twin.deleted_at IS NULL AND twin.id <> a.id
+        AND twin.expense_date = a.expense_date AND twin.total_amount_minor = a.total_amount_minor AND twin.currency = a.currency
+        AND twin.payer_person_id = a.payer_person_id AND COALESCE(twin.split_group_id, '') = COALESCE(a.split_group_id, ''))
+  ORDER BY a.expense_date DESC, a.id
+  LIMIT ${SMALL_LIMIT + 1}`;
 
 // Records the person deleted that an active settle-up still holds (the app refuses
 // to delete a held record, so this only exists after a data fix). Starts from the
@@ -391,10 +456,38 @@ function parseShares(text: unknown) {
 // already corrects). Shared by the whole check-up and by the Split Correction
 // command, which must offer a correction only for a finding the detector reports.
 export function buildSplitPairFacts(
-  rows: { expenseRows: Row[]; settlementRows: Row[]; deletedRows: Row[]; correctedRows: Row[] },
+  rows: { expenseRows: Row[]; settlementRows: Row[]; deletedRows: Row[]; correctedRows: Row[]; nearRows?: Row[] },
   incomplete: Set<FindingKind>
 ): SplitPairFacts {
-  const { expenseRows: splitExpenseRows, settlementRows: splitSettlementRows, deletedRows: deletedSettledRows, correctedRows } = rows;
+  const { expenseRows: splitExpenseRows, settlementRows: splitSettlementRows, deletedRows: deletedSettledRows, correctedRows, nearRows = [] } = rows;
+  const nearPairs: SplitPairFact[] = nearRows.slice(0, SMALL_LIMIT).map((row): SplitPairFact => {
+    const side = (prefix: "a" | "b"): SplitRecordFact => ({
+      id: str(row[`${prefix}_id`]),
+      kind: "expense",
+      description: str(row[`${prefix}_description`]),
+      date: str(row[`${prefix}_date`]),
+      amountMinor: num(row[`${prefix}_amount`]),
+      currency: str(row.currency),
+      groupId: nullable(row.group_id),
+      groupName: nullable(row.group_name),
+      payerPersonId: str(row.payer_person_id),
+      toPersonId: null,
+      linkedTransactionId: nullable(row[`${prefix}_link`]),
+      linkedEntry: row[`${prefix}_link_date`] === null || row[`${prefix}_link_date`] === undefined ? null : {
+        date: str(row[`${prefix}_link_date`]),
+        amountMinor: num(row[`${prefix}_link_amount`]),
+        currency: str(row[`${prefix}_link_currency`]),
+        entryType: str(row[`${prefix}_link_type`]) as "expense" | "income" | "transfer",
+        description: str(row[`${prefix}_link_description`]),
+        ownerPersonId: nullable(row[`${prefix}_link_owner`])
+      },
+      shares: parseShares(row[`${prefix}_shares`]),
+      coveredBy: coveredBy(row[`${prefix}_cover`], row[`${prefix}_batch`], row[`${prefix}_closed_on`]),
+      createdAt: str(row[`${prefix}_created_at`])
+    });
+    return { a: side("a"), b: side("b") };
+  });
+  if (nearRows.length > SMALL_LIMIT) incomplete.add("duplicate_split");
   const splitPairs: SplitPairFact[] = [
     ...splitExpenseRows.slice(0, LIST_LIMIT).map((row): SplitPairFact => {
       const side = (prefix: "a" | "b"): SplitRecordFact => ({
@@ -494,7 +587,7 @@ export function buildSplitPairFacts(
     incomplete.add("duplicate_split");
     incomplete.add("settled_period_error");
   }
-  return { pairs: splitPairs, deletedInSettled, correctedSourceIds: correctedRows.map((row) => str(row.correction_source_id)) };
+  return { pairs: splitPairs, nearPairs, deletedInSettled, correctedSourceIds: correctedRows.map((row) => str(row.correction_source_id)) };
 }
 
 // The live split expenses a correction already corrects (their settled
@@ -628,7 +721,8 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   // ---- Round trip 1 -------------------------------------------------------
   const [
     accountRows, peopleRows, applePayRows, statementRows, segmentRows, activityRows, breakRows,
-    duplicateRows, splitExpenseRows, splitSettlementRows, transferRows, estimateRows, planRows, otherRows, oddRows, deletedSettledRows, correctedRows
+    duplicateRows, splitExpenseRows, splitSettlementRows, transferRows, estimateRows, planRows, otherRows, oddRows, deletedSettledRows, correctedRows,
+    splitNearRows
   ] = (await db.batch([
     db.prepare(ACCOUNTS_SQL).bind(household),
     db.prepare("SELECT id, display_name FROM people WHERE household_id = ?").bind(household),
@@ -646,7 +740,10 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
     db.prepare(OTHER_ENTRIES_SQL).bind(household, since, addDays(today, -60)),
     db.prepare(ODD_ENTRIES_SQL).bind(household, since, addDays(today, 14)),
     db.prepare(DELETED_SETTLED_EXPENSES_SQL).bind(household, addDays(today, -SPLIT_LOOKBACK_DAYS)),
-    db.prepare(CORRECTED_SOURCES_SQL).bind(household)
+    db.prepare(CORRECTED_SOURCES_SQL).bind(household),
+    // A near pair is reported only while no settle-up holds it, so it is looked
+    // for over the entry detectors' window, not the settled history's.
+    db.prepare(SPLIT_EXPENSE_NEAR_PAIRS_SQL).bind(household, since)
   ])).map(rowsOf);
 
   const accounts = accountFactsFrom(accountRows);
@@ -685,7 +782,7 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   });
   if (duplicateRows.length > LIST_LIMIT) incomplete.add("duplicate_entry");
 
-  const splitPairs = buildSplitPairFacts({ expenseRows: splitExpenseRows, settlementRows: splitSettlementRows, deletedRows: deletedSettledRows, correctedRows }, incomplete);
+  const splitPairs = buildSplitPairFacts({ expenseRows: splitExpenseRows, settlementRows: splitSettlementRows, deletedRows: deletedSettledRows, correctedRows, nearRows: splitNearRows }, incomplete);
 
   // One row per transfer and possible partner: the transfers newest first (the
   // sentinel one past the limit says there are more), the partners beside them.

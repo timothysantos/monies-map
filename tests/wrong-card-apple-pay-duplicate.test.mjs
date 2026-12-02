@@ -201,6 +201,19 @@ test("dates: two days apart is HIGH, three days apart a note, four days apart no
   assert.equal(posted.confidence, "high");
 });
 
+test("dates, the 2026-12 shape: a tap saved on its day and the other card's row bought or posted 0 to 2 days later is HIGH", () => {
+  // Reported as missed in production; the date rule already holds it, so a miss
+  // there came from another gate (see docs/audits/wrong-card-apple-pay-duplicate.md).
+  const tap = apple("e-food", LADY, "2026-10-11", "Food Hall Masters @ Mbs", 1_260);
+  for (const [date, postDate] of [["2026-10-11", "2026-10-11"], ["2026-10-11", "2026-10-13"], ["2026-10-12", "2026-10-13"], ["2026-10-13", "2026-10-13"]]) {
+    const [result] = assess({ entries: [tap], ledger: [bank("b-food", ONE, date, "FOOD HALL MASTERS @ MBS Singapore SG", 1_260, { postDate })] });
+    assert.equal(result.confidence, "high", `${date} / ${postDate}: ${result.blockers.join(",")}`);
+  }
+  // The same amount at another shop, or on another person's card, is not offered.
+  assert.equal(assess({ entries: [tap], ledger: [bank("b-other", ONE, "2026-10-12", "KOPITIAM @ MBS Singapore SG", 1_260)] })[0].confidence !== "high", true);
+  assert.equal(assess({ entries: [tap], ledger: [bank("b-joyce", JOYCE_CARD, "2026-10-12", "FOOD HALL MASTERS @ MBS Singapore SG", 1_260)] })[0].confidence, "medium");
+});
+
 test("another amount or another currency is not the same purchase", () => {
   const entry = REAL_ENTRIES[0];
   const dearer = assess({ entries: [entry], ledger: [bank("b", ONE, "2026-10-11", "COLD STORAGE-STAR VISTA SINGAPORE SG", 181)] })[0];

@@ -107,7 +107,11 @@ Detail"): a lead card with what it was and the amount, Support chips, and
 Detail rows. It patches the same draft through the same `updateEntry`,
 `updateEntryAmount` and owner handlers the grid editor used, so the saved
 payload is unchanged; the Splits row runs the same Add to splits / View
-split actions, Delete entry goes through the in-app confirmation, and a
+split actions, Delete entry goes through the in-app confirmation (for an
+entry on Splits it first reads the split, `POST /api/entries/linked-split`,
+and asks "Remove it from Splits too?" with Remove from both, Keep it in
+Splits and Cancel; a settled split offers only Keep it in Splits;
+`entry-delete-split-model.js`, `entries-delete-linked-split.spec.js`), and a
 statement-certified entry keeps its bank facts read-only (description,
 amount, date, wallet, posted date; type within its direction). Its line
 under the card is the short "Bank details are locked to the statement.

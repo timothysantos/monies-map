@@ -7,6 +7,7 @@
 
 import { splitPayerForEntry } from "./split-payer";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { linkedSplitFollowsCategorySql } from "./linked-split-category";
 import { loadAskHabits } from "./app-repository-ask-habits";
 import { loadMonthPlanRowsForDraft } from "./app-repository-months";
 import { loadTripEvents } from "./app-repository-trip-events";
@@ -184,7 +185,8 @@ export async function loadFocusEntry(db: D1Database, entryId: string): Promise<A
           WHERE split_expenses.household_id = transactions.household_id
             AND split_expenses.linked_transaction_id = transactions.id
             AND split_expenses.deleted_at IS NULL
-        ) AS linked_splits
+        ) AS linked_splits,
+        ${linkedSplitFollowsCategorySql("transactions")} AS split_follows_category
       FROM transactions
       INNER JOIN accounts ON accounts.id = transactions.account_id
       LEFT JOIN categories ON categories.id = transactions.category_id
@@ -212,6 +214,7 @@ export async function loadFocusEntry(db: D1Database, entryId: string): Promise<A
       account_name: string;
       category_name: string | null;
       linked_splits: number;
+      split_follows_category: number;
     }>();
   if (!row) {
     return null;
@@ -239,6 +242,7 @@ export async function loadFocusEntry(db: D1Database, entryId: string): Promise<A
     payerPersonId: payer.payerPersonId,
     ...(payer.fromWallet ? { payerFromWallet: true } : {}),
     linkedToSplits: Number(row.linked_splits) > 0,
+    ...(Number(row.split_follows_category) > 0 ? { splitFollowsCategory: true } : {}),
     accountId: row.account_id,
     ownerName: row.owner_name,
     note: row.note ?? "",

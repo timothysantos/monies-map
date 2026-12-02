@@ -893,6 +893,37 @@ Rules:
   `waiting file` the person sent to the app themselves (below)
 - multi-file intake may keep parsed rows, checkpoints, and generic CSV text in
   browser memory only until cleared, reloaded, or loaded into review
+- the statements it asks for come from each account's `statement schedule`
+  (below); an account with no statement saved is asked for last month's
+
+### Statement Schedule
+
+Which of an account's statements are missing and when the next is expected,
+read from its own saved `statement checkpoints` (no storage of its own;
+`src/domain/statement-schedule.ts`, config in
+`statement-schedule-config.ts`). Shown in the Imports page's account check
+as dates only, never money, so hiding money changes nothing.
+
+- A statement's month is its `checkpoint_month`, the month the app already
+  names it by. For most banks that is the month its period ends in; a card
+  named by the month before its closing day (an October statement that
+  closes on 4 November) keeps that naming, because expected months are
+  counted from the latest saved statement's own month-to-closing offset.
+- `usual closing day`: the middle of the end days of the latest 3 saved
+  statements; an end date on the last day of its month means month end
+  (the 31st, kept inside shorter months, so February closes on the 28th or
+  29th). With no end date saved, month end.
+- `expected day` (shown as "around"): the closing day plus a publish lag of
+  about 3 days (`publishLagDays`, an estimate).
+- `gap`: a month with no saved statement between the first and latest saved
+  ones.
+- `overdue`: a month after the latest saved statement whose expected day has
+  come (Singapore time, `src/lib/app-calendar.ts`). A statement whose period
+  has closed but whose expected day has not come is "not out yet" and is
+  not missing.
+- The month wrap-up's month in progress still asks, as on the 1st of the
+  next month, for every statement of that month (`statementDue:
+  "month_after"`); a past month uses the expected day, like the inbox.
 
 ### Waiting Tap
 
@@ -1761,6 +1792,19 @@ Important distinction:
   `linked_transaction_id` only so a restore can bring the link back; it does
   not count as the entry's split in any projection (Entries, Month, Summary,
   month totals), and the entry can be added to or matched with a new split
+- deleting the entry from Entries asks about its split (owner decision,
+  2026-12-02): "This entry is also in Splits (Okaeri, half each). Remove it
+  from Splits too?" with **Remove from both** (the entry delete archives the
+  split to Splits activity history in the same batch, `withLinkedSplit`),
+  **Keep it in Splits** (the split stays, no longer linked) and Cancel. The
+  dialog reads the split first (`POST /api/entries/linked-split`,
+  `src/domain/entry-linked-split.ts`). A split held by a settlement (an
+  active simplified settlement or a closed group settle-up, the same
+  settlement lock every Splits write checks) is never removed with its
+  entry: the dialog says it is settled and offers only Keep it in Splits,
+  and the delete refuses `withLinkedSplit` for it as a whole (409
+  `split_settlement_locked`). Deletes made by an import and Ask's paths keep
+  their own behaviour
 - a ledger entry has at most one active split expense (and a transfer at most
   one active settle-up). The database holds this with a partial unique index
   on `linked_transaction_id` where `deleted_at IS NULL`, so when two writes
@@ -1801,10 +1845,22 @@ Important distinction:
   copies a change to them in the same write while the split still holds the
   entry's previous value. A split value that already differs (edited in Splits,
   or recorded there before a bank match) is the split's own and is kept
-- the split's note, category, group, share basis and travel-currency
-  conversion are split-owned: an entry edit never changes them. Note and
-  category are copied at creation and afterwards only through the explicit
-  "update both" sync prompts
+- the split's category follows the entry by the same rule (owner decision,
+  2 Dec 2026): when the entry's category changes (Entries, Ask's change or
+  bulk recategorise and their Undo, a receipt match, a category rule applied
+  to past entries, a purchase from another app) and its active split still
+  has the entry's previous category, the split takes the new one in the
+  same write. A split whose category was set separately keeps it, an
+  archived split is left alone, and a statement-certified entry's split
+  follows like any other (category is not a bank fact). In Entries the
+  "Update connected split category?" question still asks: "Save only this"
+  keeps the split's category, "Update both" sets it. Ask's change cards
+  list the split's category (the Splits row) when it will move
+- the split's note, group, share basis and travel-currency conversion are
+  split-owned: an entry edit never changes them. The note is copied at
+  creation and afterwards only through the explicit "update both" sync
+  prompt. Changing the category in Splits changes only the split, unless
+  the person chooses "Update both" there
 
 Related but separate concepts:
 

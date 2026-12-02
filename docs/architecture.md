@@ -323,7 +323,13 @@ the next Summary or Month read repairs them. An import larger than one batch
 (over 500 statements, about 245 CSV rows) stages the draft import and its new
 rows in chunks, which ledger reads ignore while the import is a draft, then
 makes every visible change in one final batch and discards the staged rows if
-anything fails. Rolling back an already rolled-back import is rejected (409).
+anything fails. A draft that request could not discard (the request died, or
+a commit from before the staged design) is removed once it is a day old by
+the next successful import commit (`src/domain/import-draft-cleanup.ts`: at
+most 5 a time, each in one guarded batch with a `draft_import_discarded`
+audit event, never a draft younger than a day or a completed import; a
+failure is logged and never fails the commit). Rolling back an already
+rolled-back import is rejected (409).
 Evidence: `docs/audits/atomic-writes.md`.
 
 ### Skew candidates (current, 2026-10)

@@ -325,6 +325,9 @@ export interface AskTurnFocusEntry {
   // The payer is the wallet's owner, not the entry's (B28): the card says so.
   payerFromWallet?: boolean;
   linkedToSplits: boolean;
+  // Its split still has the entry's category, so a category change carries
+  // over to it (linked-split-category.ts) and the card lists it.
+  splitFollowsCategory?: boolean;
   // What an edit keeps unless the person changes it (Phase 2 edits).
   accountId?: string;
   ownerName?: string | null;

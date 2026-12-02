@@ -5,6 +5,7 @@
 // Read-only; three or four small queries, never a whole table.
 
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { linkedSplitFollowsCategorySql } from "./linked-split-category";
 import { loadAskHabits } from "./app-repository-ask-habits";
 import { ASK_CATCH_ALL_CATEGORIES, habitConfidence, habitMerchantKey, type AskCategoryHabitValue } from "./ask-habits";
 import { RECEIPT_MATCH_MAX_ROWS, RECEIPT_MATCH_RATE_MAX_AGE_DAYS } from "./receipt-batch-config";
@@ -34,6 +35,7 @@ interface EntryRow {
   original_amount_minor: number | null;
   original_currency: string | null;
   bank_certification_status: string | null;
+  split_follows_category: number | null;
 }
 
 // Only rows whose amount can fit: the same figure in the receipt's currency,
@@ -44,7 +46,8 @@ async function loadEntries(db: D1Database, householdId: string, window: { from: 
     .prepare(`
       SELECT t.id, t.transaction_date, t.description, t.amount_minor, t.currency, t.entry_type,
         c.name AS category_name, a.account_name, t.note, t.original_amount_minor, t.original_currency,
-        t.bank_certification_status
+        t.bank_certification_status,
+        ${linkedSplitFollowsCategorySql("t")} AS split_follows_category
       FROM transactions AS t
       LEFT JOIN accounts AS a ON a.id = t.account_id
       LEFT JOIN categories AS c ON c.id = t.category_id
@@ -72,7 +75,8 @@ async function loadEntries(db: D1Database, householdId: string, window: { from: 
     note: row.note ?? "",
     originalAmountMinor: row.original_amount_minor === null ? null : Number(row.original_amount_minor),
     originalCurrency: row.original_currency ? String(row.original_currency).toUpperCase() : null,
-    certified: row.bank_certification_status === "statement_certified"
+    certified: row.bank_certification_status === "statement_certified",
+    ...(Number(row.split_follows_category) > 0 ? { splitFollowsCategory: true } : {})
   }));
 }
 

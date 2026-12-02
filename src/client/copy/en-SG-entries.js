@@ -107,6 +107,19 @@ export const entriesMessages = {
     removeFromSplitsNote: "The entry stays in Entries. Only its split on Splits is removed.",
     removeFromSplitsConfirm: "Remove",
     deleteEntry: "Delete entry",
+    // Deleting an entry that is also in Splits asks about its split (owner,
+    // 2026-12-02). The split is named by its group and share: "half each"
+    // for an even share (the app never says 50/50), else the payer's share
+    // first ("70/30"). A settled split stays in Splits, so its settled
+    // balance never changes.
+    deleteLinkedSplit: {
+      halfEach: "half each",
+      shareLabel: (payerPercent) => `${payerPercent}/${100 - payerPercent}`,
+      question: (label) => `This entry is also in Splits${label ? ` (${label})` : ""}. Remove it from Splits too?`,
+      settled: (label) => `This entry is also in Splits${label ? ` (${label})` : ""}, and that split is already settled. Deleting the entry keeps the split in Splits, so the settled balance does not change.`,
+      removeBoth: "Remove from both",
+      keepInSplits: "Keep it in Splits"
+    },
     transferMatch: "Transfer match",
     manageTransfer: "Manage transfer"
   },

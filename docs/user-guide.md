@@ -836,7 +836,10 @@ bar on the left is the owner's colour.
   you to select and copy yourself.
 - **Delete entry**: asks you to confirm first. An entry a bank statement
   confirmed can't be deleted on its own; roll back that statement import
-  instead.
+  instead. If the entry is also in Splits, it asks whether to remove it from
+  Splits too: **Remove from both**, or **Keep it in Splits** to delete only
+  the entry. If that split is already settled, it stays in Splits, so the
+  settled balance doesn't change.
 - **Refresh** (circular arrows at the start of the filters): reload this
   month, for example after importing in another tab.
 - **By wallet** lists every active account, even ones with no entries this
@@ -2003,9 +2006,22 @@ leave Ask.
   **Off by** an amount), and the date of the newest entry. When a statement
   is off and one entry you added by hand is exactly the difference, the line
   names it ("... is not on the statement.") with **Remove this entry**,
-  which asks you to confirm first. A line also lists any statement months
-  you still have to bring in. The list is open while anything needs a look
-  and folds to "13 of 13 balanced" when everything matches.
+  which asks you to confirm first. Each line also says which statements are
+  missing, with dates only, never amounts: a month missing between two
+  statements you saved ("September is missing, between the August and
+  October statements."), or every month since the latest one ("No statement
+  since July: 4 missing, August to November."), with a small "4 missing"
+  tag (yellow for a gap, red for statements since the latest). It then says
+  when the next statement should be out ("Next statement around 7 Dec"),
+  when the latest missing one came out, or that a statement whose month has
+  ended is not out yet ("November's statement is not out yet. Expected
+  around 3 Dec"). The day comes from the day the account's statements
+  usually end, plus about three days for the bank to publish it, so it
+  always says "around"; a statement is not counted as missing before then.
+  An account with no statement saved yet lists the month to bring in. The
+  list heading counts them ("· 5 statements missing"). The list is open
+  while anything needs a look and folds to "13 of 13 balanced" when
+  everything matches.
 - **While a picture of a statement is read**: some banks send statements as
   pictures (HSBC). The status box says which page is being read and how
   much is done, with a bar. If some amounts were unclear it says the file is
@@ -2433,13 +2449,18 @@ them ([Record entries before the bank file arrives](#record-entries-before-the-b
    **Category** or **Note** (on a phone the posted date and type are under
    **More details**, with the date and wallet). Select **Save**, or **Cancel**
    to leave it as it was.
-4. To remove it, select **Delete entry**, then confirm.
+4. To remove it, select **Delete entry**, then confirm. If the entry is
+   also in Splits, choose **Remove from both** to take it off Splits too,
+   or **Keep it in Splits** to keep the split there. A split that is
+   already settled always stays in Splits.
 
 Good to know:
 
 - If the entry is shared, changing its amount, date, description or owner
   updates the split too, keeping each person's percentage. Changing the note
-  or category asks whether to update the split as well.
+  or category asks whether to update the split as well. When the category
+  changes somewhere else (in Ask, from a receipt or a rule), the split gets
+  the new category too, unless you had given the split its own category.
 - On an entry a bank statement has confirmed, the bank details (date,
   description, wallet, amount) are locked, and so is whether the money came
   in or went out. You can still change the category, note, owner and splits,

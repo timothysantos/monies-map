@@ -406,6 +406,7 @@ export function validateEditSavedEntry(action: AskTurnAction, context: AskTurnCo
   if (next.date !== entry.date) rows.push({ field: "date", before: entry.date, after: next.date });
   if (next.description !== entry.description) rows.push({ field: "description", before: entry.description, after: next.description });
   if (next.categoryName !== entry.categoryName) rows.push({ field: "category", before: entry.categoryName, after: next.categoryName });
+  if (next.categoryName !== entry.categoryName && entry.splitFollowsCategory) rows.push(splitCategoryRow(entry.categoryName, next.categoryName));
   if (next.accountId !== (entry.accountId ?? "")) rows.push({ field: "wallet", before: entry.accountName, after: next.accountName });
   if ((next.ownerName ?? "") !== (entry.ownerName ?? "")) rows.push({ field: "owner", before: entry.ownerName ?? "", after: next.ownerName ?? "" });
   if (next.note !== (entry.note ?? "")) rows.push({ field: "note", before: entry.note ?? "", after: next.note });
@@ -484,16 +485,20 @@ export function validateRecategorise(action: AskTurnAction, context: AskTurnCont
   if (entry.entryType === "transfer") return { kind: "note", text: ACTION_COPY.transferKeepsCategory };
   if (entry.categoryName === category) return { kind: "note", text: ACTION_COPY.alreadyInCategory(category) };
   const one = [{ entryId: entry.entryId, fromCategoryName: entry.categoryName, categoryName: category }];
+  const splitFollows = entry.splitFollowsCategory === true;
   return change({
     type: "recategorise",
     title: entry.description,
-    rows: [{ field: "category", before: entry.categoryName, after: category }],
+    rows: [
+      { field: "category", before: entry.categoryName, after: category },
+      ...(splitFollows ? [splitCategoryRow(entry.categoryName, category)] : [])
+    ],
     entries: [entryRow(entry)],
     count: 1,
     save: [{ path: "/api/entries/update-category", body: { changes: one, learn: true } }],
     undo: [{ path: "/api/entries/update-category", body: { changes: reverse(one) } }],
     month: entry.date.slice(0, 7),
-    refresh: ["entries", "month", "summary"]
+    refresh: ["entries", "month", "summary", ...(splitFollows ? ["splits" as const] : [])]
   });
 }
 
@@ -812,6 +817,14 @@ export interface AskEntryCandidate {
   categoryName: string;
   entryType: "expense" | "income" | "transfer";
   accountName?: string;
+  // Its split still has the entry's category, so it moves too.
+  splitFollowsCategory?: boolean;
+}
+
+// The split's category carries over with its entry's (linked-split-category.ts),
+// so a card that moves a category lists it in its own row.
+function splitCategoryRow(before: string, after: string): AskChangeRow {
+  return { field: "splits", before, after };
 }
 
 // The rule the words would be, so the preview lists exactly the entries a
@@ -877,13 +890,16 @@ export function buildBulkRecategorise(
   const sweepsOtherShop = candidates.some((entry) => isOtherMerchant(entry, request.words));
   const covered = context.entry.categoryMatchRules.some((rule) => rule.isActive && rule.categoryName === request.categoryName && moving.some((entry) => matchCategoryRule(entry.description, [rule]) === request.categoryName));
   const from = [...new Set(moving.map((entry) => entry.categoryName))];
+  const splitsFrom = [...new Set(moving.filter((entry) => entry.splitFollowsCategory).map((entry) => entry.categoryName))];
   return change({
     type: "recategorise_bulk",
     title: request.words,
     rows: [
       { field: "category", before: from.length === 1 ? from[0] : "", after: request.categoryName },
       // The names it matched, so a shop that does not belong shows (B10).
-      { field: "description", before: "", after: matchedNames(moving) }
+      { field: "description", before: "", after: matchedNames(moving) },
+      // Splits whose category moves with their entries'.
+      ...(splitsFrom.length ? [splitCategoryRow(splitsFrom.length === 1 ? splitsFrom[0] : "", request.categoryName)] : [])
     ],
     entries: moving.slice(0, PREVIEW_ROWS).map((entry) => ({ entryId: entry.entryId, date: entry.date, description: entry.description, amountMinor: entry.amountMinor, currency: entry.currency, categoryName: entry.categoryName })),
     count: moving.length,
@@ -895,7 +911,7 @@ export function buildBulkRecategorise(
     // time, so none is offered then.
     rule: categoryId && !covered && !sweepsOtherShop ? { pattern: request.words.toUpperCase(), categoryId, categoryName: request.categoryName } : null,
     month: moving[0].date.slice(0, 7),
-    refresh: ["entries", "month", "summary"]
+    refresh: ["entries", "month", "summary", ...(splitsFrom.length ? ["splits" as const] : [])]
   });
 }
 

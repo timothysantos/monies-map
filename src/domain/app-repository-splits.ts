@@ -2863,7 +2863,8 @@ function sharedSaveSplitAmount(
 // The statements a Shared owner save (entry create or update with
 // ownershipType "shared") uses to rewrite the entry's active split expense,
 // or to link a new one, for the entry command's own batch: the split takes
-// the entry's date, description, payer, category, amount and note (a travel
+// the entry's date, description, payer, category (by `categoryFollow` when
+// given), amount and note (a travel
 // split keeps its own currency and total, see sharedSaveSplitAmount), and its
 // shares are replaced by the given basis. Reads and checks run here, before
 // that batch, so a refused save (no clear payer, wrong group currency)
@@ -2888,6 +2889,11 @@ export async function buildLinkedSplitUpsertStatements(
     splitBasisPoints?: number;
     splitAmountMinor?: number;
     splitGroupId?: string | null;
+    // An entry update's category rule for an existing split (DOMAIN.md, the
+    // split-owned paragraph): it takes the entry's category only while it
+    // still has the entry's previous one, and never with `keep` (Entries'
+    // "Save only this"). Left out, the split takes the entry's category.
+    categoryFollow?: { previousCategoryId: string | null; keep: boolean };
   }
 ) {
   const { entry } = input;
@@ -2934,7 +2940,8 @@ export async function buildLinkedSplitUpsertStatements(
       .prepare(`
         UPDATE split_expenses
         SET split_group_id = ?, split_batch_id = ?, payer_person_id = ?, expense_date = ?, description = ?,
-            category_id = ?, total_amount_minor = ?, currency = ?, home_amount_minor = ?, fx_rate_basis_points = ?,
+            category_id = CASE WHEN ? = 1 OR (? = 1 AND category_id IS ?) THEN ? ELSE category_id END,
+            total_amount_minor = ?, currency = ?, home_amount_minor = ?, fx_rate_basis_points = ?,
             payment_method = ?, payment_status = ?, note = ?
         WHERE id = ? AND household_id = ?
       `)
@@ -2944,6 +2951,9 @@ export async function buildLinkedSplitUpsertStatements(
         entry.payerPersonId,
         entry.date,
         entry.description,
+        input.categoryFollow ? 0 : 1,
+        input.categoryFollow && !input.categoryFollow.keep ? 1 : 0,
+        input.categoryFollow?.previousCategoryId ?? null,
         entry.categoryId,
         amount.amountMinor,
         amount.currency,

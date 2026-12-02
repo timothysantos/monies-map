@@ -169,6 +169,28 @@ test("recategorise one: the entry in focus moves category through the category c
   assert.equal(turn("recategorise", { recategorise: { category: "Pets" } }, { focus: saved(), text: "pets" }).kind, "clarify");
 });
 
+// The category carries over to a linked split that still has the entry's
+// category (owner decision, 2 Dec 2026), so the card lists it among what
+// changes, in the card's existing row format, and Splits refreshes.
+test("recategorise one: an entry on Splits whose split has the same category lists the split's category too", () => {
+  const follows = turn("recategorise", { recategorise: { category: "Taxi" } }, { focus: saved({ linkedToSplits: true, splitFollowsCategory: true }), text: "make it taxi" });
+  assert.deepEqual(follows.change.rows, [
+    { field: "category", before: "Food & Drinks", after: "Taxi" },
+    { field: "splits", before: "Food & Drinks", after: "Taxi" }
+  ]);
+  assert.ok(follows.change.refresh.includes("splits"));
+  // A split with its own category keeps it: nothing more on the card.
+  const own = turn("recategorise", { recategorise: { category: "Taxi" } }, { focus: saved({ linkedToSplits: true, splitFollowsCategory: false }), text: "make it taxi" });
+  assert.deepEqual(own.change.rows, [{ field: "category", before: "Food & Drinks", after: "Taxi" }]);
+  assert.ok(!own.change.refresh.includes("splits"));
+});
+
+test("edit_saved_entry: a new category on an entry whose split has the same category lists the split's category too", () => {
+  const reply = turn("edit_saved_entry", { entry: { category: "Taxi" } }, { focus: saved({ linkedToSplits: true, splitFollowsCategory: true }), text: "category taxi" });
+  assert.equal(reply.kind, "change", JSON.stringify(reply));
+  assert.deepEqual(reply.change.rows.map((row) => [row.field, row.before, row.after]), [["category", "Food & Drinks", "Taxi"], ["splits", "Food & Drinks", "Taxi"]]);
+});
+
 test("recategorise many: the words the person wrote go to the route, which reads the entries again; made-up words are asked back", () => {
   assert.deepEqual(turn("recategorise", { recategorise: { category: "Transport", words: "grab", month: null } }, { text: "make all Grab rides Transport" }), {
     kind: "resolve",
@@ -217,6 +239,18 @@ test("bulk preview: exactly the entries a rule with the words matches, outside t
   // Without another shop in sight, the rule is offered.
   const plain = buildBulkRecategorise(request, rows.filter((row) => row.entryId !== "e"), makeContext({ text: "make all Grab rides Transport" }));
   assert.deepEqual(plain.change.rule, { pattern: "GRAB", categoryId: "cat-transport", categoryName: "Transport" });
+});
+
+test("bulk preview: entries whose split has the same category list the split's category too; none, no row", () => {
+  const request = { type: "recategorise_bulk", words: "grab", categoryName: "Transport", fromCategoryName: null, month: null };
+  const context = makeContext({ text: "make all Grab rides Transport" });
+  const follows = buildBulkRecategorise(request, [candidate("a", { splitFollowsCategory: true }), candidate("b")], context).change;
+  assert.deepEqual(follows.rows[0], { field: "category", before: "Food & Drinks", after: "Transport" });
+  assert.deepEqual(follows.rows.at(-1), { field: "splits", before: "Food & Drinks", after: "Transport" });
+  assert.ok(follows.refresh.includes("splits"));
+  const plain = buildBulkRecategorise(request, [candidate("a"), candidate("b", { splitFollowsCategory: false })], context).change;
+  assert.ok(!plain.rows.some((row) => row.field === "splits"));
+  assert.ok(!plain.refresh.includes("splits"));
 });
 
 test("B10: near-real Grab lines: rides move, GrabFood meals and GrabPay top-ups never do, and the card names what it moves", () => {

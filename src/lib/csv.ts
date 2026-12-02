@@ -28,10 +28,46 @@ export function inspectCsv(input: string) {
     return { headers, rows: [] as Record<string, string>[] };
   }
 
+  const contentHeaders = headerlessColumnNames(lines);
+  if (contentHeaders) {
+    return {
+      headers: contentHeaders,
+      rows: lines.map((line) => {
+        const values = alignCsvValues(contentHeaders, splitCsvLine(line));
+        return Object.fromEntries(contentHeaders.map((header, index) => [header, values[index] ?? ""]));
+      })
+    };
+  }
+
   return {
     headers,
     rows: parseCsv(input)
   };
+}
+
+// Some bank exports have no heading row (HSBC's card "TransactionHistory"
+// CSV starts straight with "30/11/2026,<merchant ...>,-6.14"). When the
+// first line is a date, one text cell and a plain amount, laid out like the
+// line below it, it is a transaction, not headings: the columns are named
+// by what they hold, using the Data mapping step's own field names so its
+// first guess maps them. Only that three-column shape is read this way; any
+// other first line stays the headings as before.
+const HEADERLESS_NAMES = { date: "Date", text: "Description", amount: "Amount" } as const;
+
+function headerlessColumnNames(lines: string[]): string[] | undefined {
+  const first = splitCsvLine(lines[0]).map(cellKind);
+  const second = splitCsvLine(lines[1]).map(cellKind);
+  const isTransactionShape = first.length === 3
+    && first.join() === second.join()
+    && (["date", "text", "amount"] as const).every((kind) => first.filter((cell) => cell === kind).length === 1);
+  return isTransactionShape ? first.map((kind) => HEADERLESS_NAMES[kind as keyof typeof HEADERLESS_NAMES]) : undefined;
+}
+
+function cellKind(value: string) {
+  const cell = value.trim().replace(/^'+/, "");
+  if (/^(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2})$/.test(cell)) return "date";
+  if (/^[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?$/.test(cell)) return "amount";
+  return cell ? "text" : "empty";
 }
 
 export function parseCsvMatrix(input: string): string[][] {

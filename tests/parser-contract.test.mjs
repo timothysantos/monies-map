@@ -452,6 +452,39 @@ test("parseHsbcActivityCsv preserves a mid-cycle HSBC activity export", () => {
   assert.match(parsed.rows.find((row) => row.date === "2026-10-13")?.note ?? "", /original: -21\.80 USD/);
 });
 
+// The export as it downloads ("TransactionHistory.csv"), with no HSBC card
+// selected: every line is a transaction, the first one included, and a
+// bank charge with no country before its date still reads cleanly.
+test("parseHsbcActivityCsv reads every line of a headerless export named TransactionHistory.csv", () => {
+  const parsed = parseHsbcActivityCsv(
+    readTextFixture("./fixtures/hsbc-activity/TransactionHistory-headerless-sanitized.csv"),
+    "TransactionHistory.csv",
+    undefined
+  );
+
+  assert.equal(parsed.parserKey, "hsbc_credit_card_activity_csv");
+  assert.equal(parsed.rows.length, 8);
+  const byDate = Object.fromEntries(parsed.rows.map((row) => [row.date, row]));
+  assert.deepEqual(byDate["2026-11-30"], {
+    date: "2026-11-30",
+    description: "EXAMPLEAIR.ABCDEF Singapore",
+    expense: "6.14",
+    income: "",
+    account: "HSBC card ending 4321",
+    category: byDate["2026-11-30"].category,
+    note: "txn date: 2026-11-29; card ending: 4321; original: -6.14 SGD",
+    type: "expense"
+  });
+  assert.equal(byDate["2026-11-28"].description, "LATE CHARGE ASSESSMENT");
+  assert.equal(byDate["2026-11-28"].expense, "100.00");
+  assert.equal(byDate["2026-11-28"].note, "card ending: 4321; original: -100.00 SGD");
+  assert.equal(byDate["2026-11-24"].expense, "1024.60");
+  assert.equal(byDate["2026-11-24"].note, "txn date: 2026-11-23; card ending: 4321; original: -1,024.60 SGD");
+  assert.equal(byDate["2026-11-26"].expense, "21.37");
+  assert.match(byDate["2026-11-26"].note, /original: -15\.99 USD/);
+  assert.equal(byDate["2026-11-21"].income, "500.00");
+});
+
 test("parseStatementText keeps OCBC 360 disclosure text out of transaction descriptions", () => {
   const parsed = parseStatementText(`
 __PDF_SPACED_LAYOUT_TEXT__

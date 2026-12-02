@@ -139,6 +139,7 @@ import { parseCsv } from "./lib/csv";
 import { getCurrentMonthKey } from "./lib/month";
 import { json, jsonFromText, serializeJson } from "./server/json";
 import { SplitSettlementLockedError } from "./domain/split-settlement-lock";
+import { EntryNotFoundError, readEntryLinkedSplit } from "./domain/entry-linked-split";
 import { getAuthenticatedEmail } from "./server/access-identity";
 import { checkAccess } from "./server/access-jwt";
 import { handleAiAssistRoute } from "./server/ai-assistance-routes";
@@ -1278,6 +1279,8 @@ export default {
         // Ask's change card set a new category the person asked for: a
         // habit confirmation (Ask audit B13).
         learnCategory?: unknown;
+        // Entries' "Save only this": the linked split keeps its category.
+        keepLinkedSplitCategory?: unknown;
       }>();
 
       if (!body.entryId || !body.date || !body.description || (!body.accountId && !body.accountName) || !body.categoryName || !body.ownershipType) {
@@ -1313,7 +1316,8 @@ export default {
             offsetsCategory: body.offsetsCategory,
             note: body.note,
             splitBasisPoints: body.splitBasisPoints,
-            time: body.time as string | null | undefined
+            time: body.time as string | null | undefined,
+            keepLinkedSplitCategory: body.keepLinkedSplitCategory === true
           }))
         }));
       } catch (error) {
@@ -1406,6 +1410,24 @@ export default {
       }
     }
 
+    // Read-only: the split an entry is in, for the Entries delete dialog
+    // (src/domain/entry-linked-split.ts). Nothing written.
+    if (url.pathname === "/api/entries/linked-split" && request.method === "POST") {
+      const body = await request.json<{ entryId?: unknown }>().catch(() => null);
+      if (typeof body?.entryId !== "string" || !body.entryId) {
+        return json({ ok: false, error: "Missing entry id" }, 400);
+      }
+      try {
+        return json({ ok: true, linkedSplit: await readEntryLinkedSplit(env.DB, body.entryId) });
+      } catch (error) {
+        if (error instanceof EntryNotFoundError) {
+          return json({ ok: false, error: error.message }, 404);
+        }
+        console.error("Linked split read failed", { path: url.pathname, error: describeError(error) });
+        return json({ ok: false, error: "Linked split read failed" }, 500);
+      }
+    }
+
     if (url.pathname === "/api/entries/delete" && request.method === "POST") {
       const body = await request.json<{ entryId?: string; withLinkedSplit?: unknown; habits?: { category?: unknown; split?: unknown } }>();
 
@@ -1425,7 +1447,9 @@ export default {
         await forgetEntryHabitConfirmations(env.DB, habitFacts, forget);
         return json({ ok: true, ...deleted });
       } catch (error) {
-        return json({ ok: false, error: error instanceof Error ? error.message : "Failed to delete entry" }, 400);
+        // A settled split refused with its entry is a 409 naming the
+        // settlement, like every other Splits write.
+        return splitWriteErrorResponse(error, "Failed to delete entry");
       }
     }
 

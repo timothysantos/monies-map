@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { cardBillReminders, expectedStatement, statementMissingReminders } from "../src/domain/reminders/account-reminders.ts";
+import { readStatementSchedule } from "../src/domain/statement-schedule.ts";
 import { buildReminders } from "../src/domain/reminders/build-reminders.ts";
 import { monthCloseReminder, monthCloseReminders, monthsWithAllStatements } from "../src/domain/reminders/month-close-reminder.ts";
 import { priceChangeReminders } from "../src/domain/reminders/price-change-reminders.ts";
@@ -117,7 +118,7 @@ const ocbc365 = (checkpoints, extra = {}) => account("ocbc-365", "OCBC 365 Card"
 // Statements close at month-end.
 const monthEnd = [statement("2026-06", "2026-06-30"), statement("2026-07", "2026-07-31"), statement("2026-08", "2026-08-31")];
 
-test("a statement is expected on the median closing day a month after the latest, and shows 5 days later", () => {
+test("a statement is expected on the median closing day a month after the latest, and shows from the day Imports calls it missing (3 days later)", () => {
   const [reminder] = statementMissingReminders(inputs({ accounts: [ocbc365(monthEnd)] }));
   assert.deepEqual(reminder, {
     key: "statement:ocbc-365:2026-09",
@@ -129,8 +130,14 @@ test("a statement is expected on the median closing day a month after the latest
     daysSinceExpected: 12
   });
   // Closing day 31 (June 30, July 31, Aug 31): median 31, kept inside September.
-  assert.equal(expectedStatement(ocbc365(monthEnd), "2026-10-05").daysSinceExpected, 5);
-  assert.equal(expectedStatement(ocbc365(monthEnd), "2026-10-04"), null);
+  // One rule with the Import inbox: late from the closing day plus the publish lag.
+  assert.equal(expectedStatement(ocbc365(monthEnd), "2026-10-03").daysSinceExpected, 3);
+  assert.equal(expectedStatement(ocbc365(monthEnd), "2026-10-02"), null);
+  for (const today of ["2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-11-04"]) {
+    const overdue = readStatementSchedule({ checkpoints: monthEnd, today }).overdueMonths;
+    assert.equal(Boolean(expectedStatement(ocbc365(monthEnd), today)), overdue.length > 0, today);
+    assert.equal(expectedStatement(ocbc365(monthEnd), today)?.statementMonth, overdue[0], today);
+  }
 });
 
 test("the closing day comes from the last three statements, and two are enough", () => {

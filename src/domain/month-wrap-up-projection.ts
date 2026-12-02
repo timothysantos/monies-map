@@ -91,9 +91,19 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
 
   // Statements: the Import inbox's expected statements for this month. For
   // the month in progress the inbox is asked as on the 1st of the next
-  // month, when this month's statements become the ones it expects.
-  const inboxNow = new Date(`${month < today.slice(0, 7) ? today : `${addMonths(month, 1)}-01`}T00:00:00Z`);
-  const inbox = buildImportInbox({ accounts: facts.statementAccounts, recentImports: facts.recentImports, pendingSplitMatchCount: 0, now: inboxNow });
+  // month, when this month's statements become the ones it expects (each
+  // counted from the 1st, whatever day it closes). A past month is asked as
+  // today, so it agrees with the Import inbox: a statement not out yet is
+  // not missing.
+  const inProgress = month >= today.slice(0, 7);
+  const inboxNow = new Date(`${inProgress ? `${addMonths(month, 1)}-01` : today}T00:00:00Z`);
+  const inbox = buildImportInbox({
+    accounts: facts.statementAccounts,
+    recentImports: facts.recentImports,
+    pendingSplitMatchCount: 0,
+    now: inboxNow,
+    statementDue: inProgress ? "month_after" : "expected_date"
+  });
   const missing = inbox.reviewQueue
     .filter((file) => file.sourceType === "pdf_statement" && file.periodMonth === month)
     .map((file) => ({ id: file.id, name: file.accountName }));
