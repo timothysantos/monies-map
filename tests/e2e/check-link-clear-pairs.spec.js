@@ -60,14 +60,24 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["390 px phone", PHONE]])
       seeded = await seedPairs(page);
     });
 
-    test("the group says what clear means and offers the button with the server's count", async ({ page }) => {
+    test("the clear pairs are one grouped line with the button and the server's count, not one card each", async ({ page }) => {
       const report = await readReport(page);
       expect(report.clearTransferPairCount).toBe(PAIRS);
       await loadCheck(page);
-      await expect(group(page).getByText("Only pairs with exactly one possible match on each side.")).toBeVisible();
+      const line = group(page).locator(".check-clear-pairs");
+      await expect(line.locator(".check-item-title")).toHaveText(`${PAIRS} payments between your own accounts are not linked`);
+      await expect(line.locator(".check-evidence li")).toHaveCount(4);
+      await expect(line.locator(".check-evidence li").first()).toContainText("UOB Savings → Joyce Bank");
+      await expect(line.locator(".check-evidence li").last()).toHaveText(/^and 4 more, [A-Z][a-z]{2} \d{4}( to [A-Z][a-z]{2} \d{4})?$/);
       await expect(group(page).getByRole("button", { name: `Link these ${PAIRS} clear pairs of transfers` })).toHaveText(`Link these ${PAIRS} clear pairs`);
-      // The ordinary rows are still there, each with its own link in place.
-      await expect(group(page).locator(".check-item[data-finding-id]").first().getByRole("button", { name: /^Link these two/ })).toBeVisible();
+      // The group count is unchanged, and none of the pairs is also a card of its own.
+      await expect(group(page).locator(".check-count").first()).toHaveText(String(report.kindCounts.unmatched_transfer.high));
+      for (const pair of seeded) {
+        await expect(group(page).locator(`.check-item[data-finding-id*="${pair.fromEntryId}"]`)).toHaveCount(0);
+      }
+      if (process.env.BUILT_P2_SHOTS) {
+        await page.locator(".check-panel").screenshot({ path: `${process.env.BUILT_P2_SHOTS}/check-${viewport.width > 500 ? "desktop" : "phone"}.png` });
+      }
     });
 
     test("the preview lists the pairs, Cancel changes nothing, and opening it shifts nothing", async ({ page }) => {
@@ -105,7 +115,7 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["390 px phone", PHONE]])
       await expect(dialog(page)).toHaveCount(0);
       expect(await readReport(page)).toEqual({ ...before, generatedAt: expect.any(String) });
       expect((await page.request.get("/api/ledger-checkup/clear-pairs")).ok()).toBe(true);
-      await expect(group(page).locator(".check-item[data-finding-id]").first()).toBeVisible();
+      await expect(group(page).locator(".check-clear-pairs")).toBeVisible();
       expect(await panelTop()).toBe(topBefore);
       expect(await groupBox()).toEqual(groupBefore);
       expect(await page.evaluate(() => window.__shift)).toBe(0);

@@ -12,6 +12,7 @@ import { EntryMobileSheet } from "./entry-mobile-sheet";
 import { selectAllOnFocus } from "./focus-utils";
 import { isInferredAmountRow, useInferredAmountKeys } from "./import-inferred-amounts";
 import { isFiledAsBefore } from "./import-filed-as-before";
+import { describeClearPairRowLink } from "./import-clear-pairs-model";
 import {
   buildAccountChange,
   canPromoteExistingRowMatch,
@@ -125,10 +126,12 @@ function getSignedMinor(row) {
 }
 
 function describeRowLine(row) {
+  // A row the commit links to its other side says where, in place of its type.
+  const link = describeClearPairRowLink(row);
   const parts = [
     formatService.formatDateOnly(row.date),
     row.categoryName || null,
-    row.entryType && row.entryType !== "expense" ? row.entryType.charAt(0).toUpperCase() + row.entryType.slice(1) : null,
+    link || (row.entryType && row.entryType !== "expense" ? row.entryType.charAt(0).toUpperCase() + row.entryType.slice(1) : null),
     isFiledAsBefore(row) ? payeeCopy.imports.rowLine : null
   ].filter(Boolean);
   return parts.join(" · ");

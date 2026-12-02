@@ -71,6 +71,27 @@ test("a third same-amount entry within a week on either account keeps the pair o
   assert.deepEqual(ids(findClearTransferPairs(facts(base, [extraEntry("txn-in000009", "acct-joint", "2026-10-10", 45_000, "transfer", "in")]), context)), ["txn-out00001>txn-in000001"]);
 });
 
+test("a purchase on the card being paid does not keep a card payment out; the same purchase on a third account does", () => {
+  // DBS Savings pays the UOB One Card $1,240.50; the card also has a $1,240.50 purchase that week.
+  const pay = out("txn-out00001", "2026-10-01", 124_050);
+  const received = into("txn-in000001", "2026-10-02", 124_050, "acct-one");
+  const purchaseOnCard = extraEntry("txn-exp00001", "acct-one", "2026-10-03", 124_050, "expense");
+  assert.deepEqual(ids(findClearTransferPairs(facts([pay, received], [purchaseOnCard]), context)), ["txn-out00001>txn-in000001"]);
+  // Money in of the same amount on the account that paid is not a rival for the card's side either.
+  const refundOnBank = extraEntry("txn-inc00001", "acct-tim-bank", "2026-10-02", 124_050, "income");
+  assert.deepEqual(ids(findClearTransferPairs(facts([pay, received], [purchaseOnCard, refundOnBank]), context)), ["txn-out00001>txn-in000001"]);
+  // The same purchase on another card could be what the money paid for: no pair.
+  const purchaseElsewhere = extraEntry("txn-exp00002", "acct-ladys", "2026-10-03", 124_050, "expense");
+  assert.deepEqual(findClearTransferPairs(facts([pay, received], [purchaseElsewhere]), context), []);
+  // Money in on the card itself (a refund of the same amount) is still a rival for the bank's side.
+  const refundOnCard = extraEntry("txn-inc00002", "acct-one", "2026-10-03", 124_050, "income");
+  assert.deepEqual(findClearTransferPairs(facts([pay, received], [refundOnCard]), context), []);
+  // The detector agrees: the pair is still one HIGH finding with the purchase beside it.
+  // (It finds the pair from each side; the runner keeps one.)
+  const high = new Set(detectUnmatchedTransfers(facts([pay, received], [purchaseOnCard]), context).filter((item) => item.tier === "high").map((item) => item.id));
+  assert.deepEqual([...high], ["unmatched_transfer:txn-in000001+txn-out00001"]);
+});
+
 test("fourteen monthly $450 transfers: each month's pair is clear and none is ambiguous with its neighbours", () => {
   const months = Array.from({ length: 14 }, (_, index) => {
     const year = 2025 + Math.floor((6 + index) / 12);

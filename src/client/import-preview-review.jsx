@@ -25,6 +25,7 @@ import { getMissingStatementMonths, isLedgerMatchedPreviewRow } from "./import-p
 import { getPersonColourVars } from "./person-colour";
 import { StatementBankCharges } from "./statement-bank-charges";
 import { describePaymentDue, summarizeStatementCharges } from "./statement-charges-model";
+import { ClearPairsBox, ClearPairsStripItem, useClearPairsView } from "./import-clear-pairs";
 import "./import-review.css";
 import { payeeCopy } from "./copy/payee-copy";
 import { countFiledAsBefore } from "./import-filed-as-before";
@@ -97,8 +98,19 @@ export function ImportPreviewReview({
   keptWrongCardIds = [],
   onConfirmWrongCard,
   onKeepWrongCard,
-  onUndoWrongCard
+  onUndoWrongCard,
+  onClearPairTickChange
 }) {
+  // Card payments that match a payment already in the books: one strip line
+  // that opens the ticked list (import-clear-pairs.jsx).
+  const [isClearPairsOpen, setIsClearPairsOpen] = useState(false);
+  const clearPairsView = useClearPairsView(previewRows ?? [], accounts);
+  const clearPairsItem = clearPairsView ? (
+    <ClearPairsStripItem view={clearPairsView} isOpen={isClearPairsOpen} onToggle={() => setIsClearPairsOpen((current) => !current)} />
+  ) : null;
+  const clearPairsBox = clearPairsView && isClearPairsOpen ? (
+    <ClearPairsBox view={clearPairsView} isSubmitting={isSubmitting} onTickChange={onClearPairTickChange} />
+  ) : null;
   if (!preview) {
     return null;
   }
@@ -162,6 +174,12 @@ export function ImportPreviewReview({
           />
         )}
         hasDuplicateCheckpointAccounts={hasDuplicateCheckpointAccounts}
+        clearPairs={clearPairsItem ? (
+          <>
+            <div className="import-summary-strip">{clearPairsItem}</div>
+            {clearPairsBox}
+          </>
+        ) : null}
         moreChecks={(
           <>
             <PreviewGuardrailPills
@@ -239,7 +257,9 @@ export function ImportPreviewReview({
         visibleOverlapImports={visibleOverlapImports}
         reconciledExistingRowCount={reconciledExistingRowCount}
         statementImportSourceType={statementImportSourceType}
+        extraItem={clearPairsItem}
       />
+      {clearPairsBox}
 
       {/* The exception register is the short list of why this preview needs attention. */}
       {preview.exceptionSummary?.length ? (
@@ -633,12 +653,13 @@ function PreviewGuardrailPills({
   skippedPreviewRowCount,
   needsReviewPreviewRowCount,
   visibleOverlapImports,
-  showCoverage = true
+  showCoverage = true,
+  extraItem = null
 }) {
   const coverageShown = showCoverage && Boolean(preview.startDate && preview.endDate);
   const filedAsBeforeCount = countFiledAsBefore(previewRows);
   // Nothing to say (the file card already gives the dates): no empty strip.
-  if (!coverageShown && !previewReconciliationRowCount && !reconciledExistingRowCount && !skippedPreviewRowCount && !needsReviewPreviewRowCount && !visibleOverlapImports.length && !filedAsBeforeCount) {
+  if (!coverageShown && !previewReconciliationRowCount && !reconciledExistingRowCount && !skippedPreviewRowCount && !needsReviewPreviewRowCount && !visibleOverlapImports.length && !filedAsBeforeCount && !extraItem) {
     return null;
   }
   return (
@@ -669,6 +690,7 @@ function PreviewGuardrailPills({
       {filedAsBeforeCount ? (
         <span className="import-summary-item" data-filed-as-before>{payeeCopy.imports.filed(filedAsBeforeCount)}</span>
       ) : null}
+      {extraItem}
     </div>
   );
 }
@@ -1794,6 +1816,7 @@ function StatementReview({
   certifiedConflicts,
   statementDetails,
   hasDuplicateCheckpointAccounts,
+  clearPairs = null,
   moreChecks
 }) {
   // Once a card had to be mapped, the mapping stays open for this review so
@@ -1887,6 +1910,7 @@ function StatementReview({
           />
         ))}
       </div>
+      {clearPairs}
       <details className="statement-more-checks">
         <summary>{importMessages.statementMoreChecks}</summary>
         <div className="stack">{moreChecks}</div>

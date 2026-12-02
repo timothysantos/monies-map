@@ -2485,6 +2485,24 @@ and the bank's GIRO row that paid it, in the import's own batch, recorded in
 `import_transfer_links` so the import's rollback dissolves the group and puts
 the bank row back as it was (see "Investment Statement Value").
 
+Any import can also link a `clear transfer pair` (see "Ledger Check-up") with
+one side in its file and the other already in the ledger: a card statement's
+payment received and the bank's bill payment, or the other way round (owner
+approval, 2026-12-02; user-facing "card payments", "N pairs will link"). The
+preview runs Check my books' own rule (`findClearTransferPairs`) over the
+check-up's transfer read with the file's rows added (every row the commit
+saves is a possible match, and so is every unlinked ledger entry of the same
+amount within the week of a file row), and sets `transferMatch` with basis
+`clear_pair` on the row (`src/domain/import-clear-pairs.ts`). The pairs are
+offered ticked; an unticked one (`transferMatchDeclined`, raw row key
+`leaveUnlinked` on a refreshed preview) is left as it is. The person's Commit
+is the Save: the ticked pairs are linked in the import's own batch with the
+same `import_transfer_links` record, so the rollback unlinks them. The commit
+checks each one again (the other side still an unlinked transfer of the same
+amount on the opposite side and another account, within 7 days) and refuses
+the whole import before writing if one changed. Two rows of the same file are
+never linked here (both are new); they wait for Check my books.
+
 ### Transfer Purpose
 
 What a transfer from one person of the household to another pays for: a
@@ -4608,7 +4626,18 @@ Important distinctions:
   (stricter than the check-up's own "plausible partner", so a lookalike is
   never argued away). Fourteen monthly $450 transfers are therefore fourteen
   clear pairs (a month apart is no rival), and a same-amount entry a few days
-  away keeps both pairs out. Every clear pair is also a `high` finding.
+  away keeps both pairs out. The one exception (owner approval, 2026-12-02):
+  an ordinary entry on the other side's own account that moves money the same
+  way as this side (a purchase on the card being paid, or money in on the
+  account that paid) is never a rival, since that account's side is already
+  the other transfer. Every clear pair is also a `high` finding. The same rule
+  offers card payments at import (see "Transfer Group").
+- Check my books shows the clear pairs as one grouped line in "Transfers
+  waiting for their other side" (the newest three, "and N more" with their
+  months, and "Link these N clear pairs") instead of one card each: the
+  report still counts their findings (`kindCounts`, `tierCounts`) but leaves
+  them out of `findings` (`listedApartIds`), and sends `clearTransferPairs`
+  (the newest three and the month range).
 - "Link these N clear pairs" links the pairs the person was shown that are
   still clear when they confirm: the server recomputes the clear pairs, refuses
   any id that no longer qualifies (named in the result as changed since they

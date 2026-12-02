@@ -310,19 +310,6 @@
   margin-top: 4px;
 }
 
-/* "Link these N clear pairs": a plain line, then the one button. The group's
-   height does not change when it opens, so nothing moves under a finger. */
-.check-clear-pairs {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  margin-bottom: 8px;
-}
-
-.check-clear-pairs .check-note {
-  margin: 0;
-}
-
 /* The confirmation lists the first pairs: date, amount (hidden with money),
    and the two accounts, wrapping on a phone. */
 .check-pairs-summary {

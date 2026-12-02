@@ -1827,11 +1827,20 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
           reconciliationMatch: shouldClearReconciliationMatches ? undefined : row.reconciliationMatch,
           reconciliationMatchCount: shouldClearReconciliationMatches ? undefined : row.reconciliationMatchCount,
           reconciliationTargetTransactionId: shouldClearReconciliationMatches ? undefined : row.reconciliationTargetTransactionId,
+          // A card payment pair was found for the row as it was.
+          transferMatch: shouldClearReconciliationMatches && row.transferMatch?.basis === "clear_pair" ? undefined : row.transferMatch,
           commitStatus: shouldClearReconciliationMatches ? "included" : (patch.commitStatus ?? row.commitStatus),
           commitStatusReason: shouldClearReconciliationMatches ? undefined : row.commitStatusReason,
           commitStatusExplicit: shouldClearReconciliationMatches ? false : row.commitStatusExplicit
         }
         : row
+    )));
+  }
+
+  // Ticks or unticks one card payment pair; the commit links only ticked ones.
+  function setClearPairTicked(rowId, ticked) {
+    setPreviewRows((current) => current.map((row) => (
+      row.rowId === rowId ? { ...row, transferMatchDeclined: ticked ? undefined : true } : row
     )));
   }
 
@@ -2775,6 +2784,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
 
           <InferredAmountsContext.Provider value={inferredAmountKeys}>
           <ImportPreviewReview
+            onClearPairTickChange={setClearPairTicked}
             preview={preview}
             previewRows={previewRows}
             accounts={accounts}

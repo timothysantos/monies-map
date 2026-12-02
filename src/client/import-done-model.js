@@ -1,6 +1,7 @@
 import { importMessages } from "./copy/en-SG-imports";
 import { formatAccountSelectLabel } from "./account-display";
 import { formatDateOnly, formatMonthLabel } from "./formatters";
+import { describeClearPairsDone } from "./import-clear-pairs-model";
 
 // What a commit did, read from the preview it committed: one entry per
 // statement card (balance, rows added, entries confirmed or moved, entries
@@ -49,6 +50,7 @@ export function buildImportDoneSummary({ importId, title, sourceLabel, fileName 
         unbalancedCount: 0
       }),
       cards: [],
+      linked: describeClearPairsDone(committedRows),
       ...(investmentSaves.length ? { investmentSaves } : {}),
       counts: {
         ...count(committedRows),
@@ -68,7 +70,9 @@ export function buildImportDoneSummary({ importId, title, sourceLabel, fileName 
       name: reconciliation.accountName,
       balanced: reconciliation.status === "matched",
       reconciliation,
-      counts: { ...count(rows), moved, later, removed: countRemovedByStatement(reconciliation) }
+      counts: { ...count(rows), moved, later, removed: countRemovedByStatement(reconciliation) },
+      // "5 linked to payments from Everyday account": card payments the commit linked.
+      linked: describeClearPairsDone(rows)
     };
   });
   const unbalanced = cards.filter((card) => !card.balanced).length;

@@ -2991,6 +2991,20 @@ Rules:
 - the review styles load with the route (`import-review.css`,
   `statement-fix-suggestions.css`), not the first-screen stylesheet
 
+## Card Payments At Import
+
+- `src/domain/import-clear-pairs.ts` (server, preview only) marks the rows
+  that are one side of a clear transfer pair with the other side in the
+  ledger, reusing `findClearTransferPairs`; the commit links them through
+  `import-transfer-links.ts`, the same path as investment pairs.
+- `src/client/import-clear-pairs-model.js` is the one pure reader of those
+  rows: the strip line, the ticked list, "N pairs will link", "links to
+  <account>" and the Done card lines all come from it, so they never
+  disagree. `import-clear-pairs.jsx` only draws the strip button and the box;
+  `import-preview-review.jsx` places them, `imports-panel.jsx` owns the tick
+  (`transferMatchDeclined` on the preview row).
+- Lazy: all of it lives in the Imports route chunk and `import-review.css`.
+
 ## Import Inbox And Intake Boundary
 
 Import Inbox planning belongs to the Imports slice. It is route-level product
@@ -4853,8 +4867,12 @@ again.
   limit. The first group of the highest section starts open; the open groups are
   remembered per device.
 - "Link these N clear pairs": in the open group "Transfers waiting for their
-  other side" of "Needs fixing", above the rows, a muted line ("Only pairs with
-  exactly one possible match on each side.") and one `check-fix` button. It
+  other side" of "Needs fixing", the first item is one grouped line (a
+  `check-item check-clear-pairs`: title, sentence, the newest three pairs as
+  evidence, "and N more, <month> to <month>") in place of one card per pair,
+  with one `check-fix` button; "N more each need a look one at a time." sits
+  under the other cards. The view-model (`clearPairsLine` in `check-model.js`)
+  reads `clearTransferPairCount` and `clearTransferPairs`. It
   opens the shared `SheetDialog` (a sheet on a phone, a dialog on a wide
   screen), hosted by the panel so it outlives the group: the count and month
   range, the first ten pairs (date, amount, from account to account; no amount

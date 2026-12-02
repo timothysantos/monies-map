@@ -319,11 +319,14 @@ test("unmatched transfers: a clear pair, the same money filed as spending, fourt
   const transfers = ofKind(payload, "unmatched_transfer");
   const byId = Object.fromEntries(transfers.map((item) => [item.id, item]));
   const pairKey = `unmatched_transfer:${[out, incoming].sort().join("+")}`;
-  assert.equal(byId[pairKey].tier, "high");
-  assert.deepEqual(byId[pairKey].evidence.map((line) => line.note), ["money out", "money in"]);
-  assert.equal(byId[pairKey].evidence[1].shortId, incoming.replace(/^[a-z]+-/, "").replace(/-/g, "").slice(0, 8));
-  assert.equal(transfers.filter((item) => item.evidence.some((line) => line.amountMinor === 123_400)).length, 1, "the pair is one finding, not one for each side");
-  assert.equal(byId[pairKey].amountMinor, null, "no money is wrong, so none is at stake");
+  // The clear pair is counted as one high finding but shown in the grouped
+  // line, not as a card of its own (its wording is the detector's, proved in
+  // tests/clear-transfer-pairs.test.mjs and the detector tests).
+  assert.equal(byId[pairKey], undefined);
+  assert.equal(transfers.filter((item) => item.evidence.some((line) => line.amountMinor === 123_400)).length, 0);
+  assert.equal(payload.clearTransferPairCount, 1, "the pair is one, not one for each side");
+  assert.deepEqual(payload.clearTransferPairs.rows, [{ date, amountMinor: 123_400, currency: "SGD", fromAccountName: "UOB Savings", toAccountName: "UOB Lady's" }]);
+  assert.ok(payload.kindCounts.unmatched_transfer.high >= 1);
   assert.equal(byId[`unmatched_transfer:${[outTwo, incomeSide].sort().join("+")}`].tier, "check");
   assert.equal(byId[`unmatched_transfer:${coincidence}`], undefined, "a lone transfer is a series note, never tied to a purchase");
   assert.equal(transfers.find((item) => item.amountMinor === 66_600).tier, "note");

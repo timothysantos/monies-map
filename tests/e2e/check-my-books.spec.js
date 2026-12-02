@@ -26,6 +26,10 @@ async function seedProblems(page) {
     const date = isoDay(-(20 + index));
     await entry({ date, description: `FAST to Joyce ${index}`, accountName: "UOB Savings", categoryName: "Transfer", entryType: "transfer", transferDirection: "out", amountMinor });
     await entry({ date, description: `FAST from Tim ${index}`, accountName: "Joyce Bank", categoryName: "Transfer", entryType: "transfer", transferDirection: "in", amountMinor, ownerName: "Joyce" });
+    // A same-amount transfer out of Joyce Bank that day: the sending side has a
+    // second possible match, so the pair is not a clear pair (those are one
+    // grouped line) and stays a card with "Link these two".
+    await entry({ date, description: `FAST to Mei ${index}`, accountName: "Joyce Bank", categoryName: "Transfer", entryType: "transfer", transferDirection: "out", amountMinor, ownerName: "Joyce" });
   }
   for (let copy = 0; copy < 2; copy += 1) {
     await entry({ date: isoDay(-12), description: "Duplicate lunch", accountName: "UOB One", amountMinor: 1850 });

@@ -65,7 +65,9 @@ export function buildRawImportRowFromPreviewRow(row) {
     ...(row.commitStatusExplicit && row.commitStatus ? { commitStatus: row.commitStatus } : {}),
     // "Who you pay": the server keeps the "as before" cue while the row is
     // still filed that way (import-payee-rules.ts).
-    ...(row.filedAsBefore ? { filedAsBefore: "1" } : {})
+    ...(row.filedAsBefore ? { filedAsBefore: "1" } : {}),
+    // An unticked card payment pair stays unticked when the preview refreshes.
+    ...(row.transferMatchDeclined ? { leaveUnlinked: "1" } : {})
   };
 }
 

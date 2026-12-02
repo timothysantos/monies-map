@@ -103,12 +103,14 @@ function rowFor(finding, context) {
   };
 }
 
-function groupFor({ key, headingId, tier, count, rows, expanded, openState, defaultOpen, incompleteHeadings, clearPairCount = 0 }) {
+function groupFor({ key, headingId, tier, count, rows, expanded, openState, defaultOpen, incompleteHeadings, clearPairs = null }) {
   const isExpanded = expanded.has(key);
   const shownRows = isExpanded ? rows : rows.slice(0, INITIAL_ROWS);
   const moreCount = rows.length - shownRows.length;
   const allShown = moreCount === 0;
   const loaded = rows.filter((row) => !row.justHidden).length;
+  // The clear pairs are one grouped line, not cards: the cards are the rest.
+  const cardCount = Math.max(0, count - (clearPairs?.count ?? 0));
   return {
     key,
     headingId,
@@ -119,16 +121,42 @@ function groupFor({ key, headingId, tier, count, rows, expanded, openState, defa
     shownRows,
     moreCount,
     canShowFewer: isExpanded && rows.length > INITIAL_ROWS,
-    showing: allShown && loaded > 0 && loaded < count ? checkCopy.group.showing(loaded, count) : null,
-    notListed: loaded === 0 && count > 0 ? checkCopy.group.notListed(count) : null,
+    showing: allShown && loaded > 0 && loaded < cardCount ? checkCopy.group.showing(loaded, cardCount) : null,
+    notListed: loaded === 0 && cardCount > 0 ? checkCopy.group.notListed(cardCount) : null,
     incomplete: incompleteHeadings.has(headingId),
-    // "Link these N clear pairs", on the group of transfers waiting for their
-    // other side only, and only while the server counts some.
-    clearPairs: clearPairCount > 0
-      ? { count: clearPairCount, explain: checkCopy.clear.explain, label: checkCopy.clear.button(clearPairCount), ariaLabel: checkCopy.clear.buttonFor(clearPairCount) }
-      : null,
+    // "N payments between your own accounts are not linked" with "Link these
+    // N clear pairs", on the group of transfers waiting for their other side
+    // only, and only while the server counts some.
+    clearPairs,
+    // "5 more each need a look one at a time." under the cards, beside the grouped line.
+    restNote: clearPairs && cardCount > 0 ? checkCopy.clear.rest(cardCount) : null,
     // The row just hidden keeps its group open, so the Undo is in view.
     isOpen: rows.some((row) => row.justHidden) || (openState[key] ?? defaultOpen)
+  };
+}
+
+// The grouped line of clear pairs (docs/flows/check-flow.md, "Link clear
+// pairs"): the count, the newest three pairs, "and N more" with their months,
+// and the button. With money hidden a pair shows no amount.
+function clearPairsLine(report, { areTotalsVisible, formatMoney, thisYear }) {
+  const count = report.clearTransferPairCount ?? 0;
+  if (count <= 0) {
+    return null;
+  }
+  const summary = report.clearTransferPairs;
+  const evidence = (summary?.rows ?? []).map((row) => ({
+    label: checkCopy.clear.rowFrom(row.fromAccountName, row.toAccountName),
+    detail: [formatShortDay(row.date, thisYear), areTotalsVisible ? formatMoney(row.amountMinor, row.currency ?? "SGD") : ""].filter(Boolean).join(" · "),
+    note: ""
+  }));
+  return {
+    count,
+    title: checkCopy.clear.groupTitle(count),
+    summary: checkCopy.clear.groupSummary,
+    evidence,
+    more: count > evidence.length ? checkCopy.clear.groupMore(count - evidence.length, monthLabel(summary?.firstMonth), monthLabel(summary?.lastMonth)) : "",
+    label: checkCopy.clear.button(count),
+    ariaLabel: checkCopy.clear.buttonFor(count)
   };
 }
 
@@ -196,7 +224,7 @@ export function buildCheckView({ report, openState = {}, expanded = new Set(), s
         openState,
         defaultOpen: false,
         incompleteHeadings,
-        clearPairCount: tier === "high" && headingId === "transfers" ? report.clearTransferPairCount ?? 0 : 0
+        clearPairs: tier === "high" && headingId === "transfers" ? clearPairsLine(report, context) : null
       }))
       // Money first: the report already orders rows by section, money at
       // stake and recency, so a group sorts by its first row; groups with no
