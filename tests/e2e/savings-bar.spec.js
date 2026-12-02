@@ -325,7 +325,8 @@ test.describe("phone", () => {
     expect((await box(lead.locator("[data-money-jobs-summary]"))).height, "money jobs line tap target").toBeGreaterThanOrEqual(40);
     await expectLeadRhythm(page, lead);
     const card = await box(lead);
-    expect(card.height, "Month lead card height").toBeLessThanOrEqual(MONTH_CARD_CAP);
+    // The cap holds the sentence to one line, so it is a Mac-font check too.
+    if (MAC_FONTS) expect(card.height, "Month lead card height").toBeLessThanOrEqual(MONTH_CARD_CAP);
     expect((await box(page.locator(".financial-insight").first())).y, "Money insights above the fold").toBeLessThan(664);
     for (const column of ["income", "saved", "remaining"]) {
       const columnBox = await box(page.locator(`.month-lead-group [data-metric="${column}"]`));

@@ -346,9 +346,11 @@ for (const tablet of PORTRAIT_TABLETS) {
     test("the add planned item sheet opens on screen and saves from its own Save button", async ({ page }) => {
       const sheet = page.locator('.entry-mobile-sheet[aria-label="+ Add bill or dated payment"]');
       const opener = page.getByRole("button", { name: "+ Add bill or dated payment" });
-      // The import banner can land after the page loads and push it down; wait
-      // until its kept room is filled or given back and the page's height holds
+      // The Month cards and the import banner can land after the page loads
+      // and push it down. Wait for the page's reads to finish, the banner's
+      // kept room to be filled or given back, and the page's height to hold,
       // before reading where it is scrolled.
+      await page.waitForLoadState("networkidle");
       await expect.poll(() => page.evaluate(() => {
         const slot = document.querySelector(".import-banner-slot");
         return !slot || !slot.style.minHeight || slot.childElementCount > 0;
