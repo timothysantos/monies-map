@@ -183,7 +183,9 @@ test("each account gets a check line: balanced or not, how far its entries go, a
     deltaMinor: -750,
     difference,
     latestEntryDate: "2026-08-16",
-    missingStatementMonths: []
+    // The August statement closed on the 12th and is out by the 15th.
+    missingStatementMonths: ["2026-08"],
+    expectedStatement: { month: "2026-08", on: "2026-08-15", state: "came_out" }
   });
   assert.deepEqual(inbox.accountChecks.find((check) => check.accountId === "citi"), {
     accountId: "citi",
@@ -194,10 +196,85 @@ test("each account gets a check line: balanced or not, how far its entries go, a
     latestStatementMonth: "2026-05",
     latestStatementEndDate: "2026-05-11",
     latestEntryDate: "2026-05-30",
-    missingStatementMonths: ["2026-06", "2026-07"]
+    missingStatementMonths: ["2026-06", "2026-07", "2026-08"],
+    expectedStatement: { month: "2026-08", on: "2026-08-14", state: "came_out" }
   });
   const fresh = inbox.accountChecks.find((check) => check.accountId === "new-bank");
   assert.equal(fresh.balance, "no_statement");
   assert.equal(fresh.deltaMinor, undefined);
+  // No statement saved: last month is asked for, and no day is guessed.
   assert.deepEqual(fresh.missingStatementMonths, ["2026-07"]);
+  assert.equal(fresh.expectedStatement, undefined);
+});
+
+
+// Which statements are missing (DOMAIN.md "Statement Schedule"): today is
+// 2 December 2026 in Singapore.
+const DEC_2 = new Date("2026-12-02T02:00:00.000Z");
+
+function statementAccounts() {
+  const history = (endDates) => endDates.map(([month, statementEndDate]) => ({
+    month, statementEndDate, statementBalanceMinor: 0, computedBalanceMinor: 0, deltaMinor: 0
+  })).reverse();
+  const withHistory = (overrides, endDates) => {
+    const [latestMonth, latestEnd] = endDates.at(-1);
+    return account({
+      ...overrides,
+      latestCheckpointMonth: latestMonth,
+      latestCheckpointEndDate: latestEnd,
+      latestCheckpointDeltaMinor: 0,
+      latestImportAt: "2026-11-30T00:00:00.000Z",
+      checkpointHistory: history(endDates)
+    });
+  };
+  return [
+    withHistory({ id: "rewards", institution: "Harbour Bank", name: "Rewards Card" }, [["2026-08", "2026-08-12"], ["2026-10", "2026-10-12"], ["2026-11", "2026-11-12"]]),
+    withHistory({ id: "cashback", institution: "Lion Bank", name: "Cashback Card" }, [["2026-06", "2026-06-12"], ["2026-07", "2026-07-12"]]),
+    withHistory({ id: "bills", institution: "Lion Bank", name: "Bills Account", kind: "bank" }, [["2026-09", "2026-09-30"], ["2026-10", "2026-10-31"]]),
+    withHistory({ id: "everyday", institution: "Lion Bank", name: "Everyday Account", kind: "bank" }, [["2026-10", "2026-10-31"], ["2026-11", "2026-11-30"]]),
+    account({ id: "fresh", institution: "Lion Bank", name: "New Savings", kind: "bank", latestImportAt: "2026-11-30T00:00:00.000Z" })
+  ];
+}
+
+test("the account check names gap months, overdue months and when each account's next statement is expected", () => {
+  const inbox = buildImportInbox({ now: DEC_2, pendingSplitMatchCount: 0, recentImports: [], accounts: statementAccounts() });
+  const check = (id) => inbox.accountChecks.find((item) => item.accountId === id);
+
+  assert.deepEqual(
+    inbox.accountChecks.map((item) => [item.accountId, item.missingStatementMonths, item.expectedStatement ?? null]),
+    [
+      ["rewards", ["2026-09"], { month: "2026-12", on: "2026-12-15", state: "next" }],
+      ["bills", [], { month: "2026-11", on: "2026-12-03", state: "not_out_yet" }],
+      ["cashback", ["2026-08", "2026-09", "2026-10", "2026-11"], { month: "2026-11", on: "2026-11-15", state: "came_out" }],
+      ["everyday", [], { month: "2026-12", on: "2027-01-03", state: "next" }],
+      ["fresh", ["2026-11"], null]
+    ]
+  );
+  // Dates only: the new fields carry no amount.
+  assert.deepEqual(Object.keys(check("bills").expectedStatement), ["month", "on", "state"]);
+
+  // The gap month is a file to bring in, as is each overdue month.
+  const required = inbox.reviewQueue.filter((file) => file.priority === "required").map((file) => `${file.accountId}:${file.periodMonth}`);
+  assert.deepEqual(required.sort(), [
+    "cashback:2026-08", "cashback:2026-09", "cashback:2026-10", "cashback:2026-11",
+    "fresh:2026-11",
+    "rewards:2026-09"
+  ]);
+  // Accounts with nothing to bring in are current; the one not out yet too.
+  const status = Object.fromEntries(inbox.sessions.flatMap((session) => session.accounts).map((item) => [item.accountId, item.status]));
+  assert.deepEqual(status, { rewards: "statement_due", cashback: "statement_due", bills: "current", everyday: "current", fresh: "needs_setup" });
+  assert.equal(inbox.summary.currentAccountCount, 2);
+});
+
+test("a statement not out yet is not asked for before its expected day, and is from that day in Singapore", () => {
+  const before = buildImportInbox({ now: DEC_2, pendingSplitMatchCount: 0, recentImports: [], accounts: statementAccounts() });
+  assert.equal(before.reviewQueue.some((file) => file.accountId === "bills" && file.sourceType === "pdf_statement"), false);
+
+  // 5 pm UTC on 2 December is 1 am on 3 December in Singapore.
+  const after = buildImportInbox({ now: new Date("2026-12-02T17:00:00.000Z"), pendingSplitMatchCount: 0, recentImports: [], accounts: statementAccounts() });
+  const bills = after.accountChecks.find((item) => item.accountId === "bills");
+  assert.deepEqual(bills.missingStatementMonths, ["2026-11"]);
+  assert.deepEqual(bills.expectedStatement, { month: "2026-11", on: "2026-12-03", state: "came_out" });
+  assert.equal(after.currentMonth, "2026-12");
+  assert.ok(after.reviewQueue.some((file) => file.id === "bills:2026-11:statement"));
 });

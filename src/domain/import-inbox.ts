@@ -1,4 +1,6 @@
+import { isoDateInAppTimeZone } from "../lib/app-calendar";
 import { nextMonthKey } from "./app-repository-helpers";
+import { readStatementSchedule, type StatementDue, type StatementSchedule } from "./statement-schedule";
 import type {
   AccountDto,
   ImportBatchDto,
@@ -14,6 +16,10 @@ type BuildImportInboxInput = {
   recentImports: ImportBatchDto[];
   pendingSplitMatchCount: number;
   now?: Date;
+  // When a statement after the latest saved one counts as missing
+  // (statement-schedule.ts): from its expected day, or for the month
+  // wrap-up's month in progress, from the 1st of the month after it.
+  statementDue?: StatementDue;
 };
 
 type SupportedImportProfile = {
@@ -89,23 +95,31 @@ export function buildImportInbox({
   accounts,
   recentImports,
   pendingSplitMatchCount,
-  now = new Date()
+  now = new Date(),
+  statementDue = "expected_date"
 }: BuildImportInboxInput): ImportInboxDto {
-  const currentMonth = toMonthKey(now);
+  // "Today" is the household's day in Singapore, not the Worker's UTC day.
+  const today = isoDateInAppTimeZone(now);
+  const currentMonth = today.slice(0, 7);
   const statementTargetMonth = previousMonthKey(currentMonth);
   const importCountByAccountName = buildImportCountByAccountName(recentImports);
   const activeStatementAccounts = accounts
     .filter((account) => account.isActive && STATEMENT_ACCOUNT_KINDS.has(account.kind))
     .sort(compareAccounts);
+  const scheduleByAccountId = new Map(activeStatementAccounts.map((account) => [
+    account.id,
+    readStatementSchedule({ checkpoints: scheduleCheckpoints(account), today, due: statementDue })
+  ]));
 
   const accountModels = activeStatementAccounts.map((account) => buildInboxAccount({
     account,
     importCountByAccountName,
-    statementTargetMonth
+    schedule: scheduleByAccountId.get(account.id) ?? null
   }));
   const expectedFiles = accountModels.flatMap((accountModel) => buildExpectedFilesForAccount({
     account: accountModel,
     sourceAccount: activeStatementAccounts.find((account) => account.id === accountModel.accountId)!,
+    schedule: scheduleByAccountId.get(accountModel.accountId) ?? null,
     currentMonth,
     statementTargetMonth,
     now
@@ -130,7 +144,7 @@ export function buildImportInbox({
       pendingSplitMatchCount
     },
     sessions,
-    accountChecks: activeStatementAccounts.map((account) => buildAccountCheck(account, expectedFiles)),
+    accountChecks: activeStatementAccounts.map((account) => buildAccountCheck(account, expectedFiles, scheduleByAccountId.get(account.id) ?? null)),
     reviewQueue,
     cleanup: {
       pendingSplitMatchCount,
@@ -145,17 +159,18 @@ export function buildImportInbox({
 function buildInboxAccount({
   account,
   importCountByAccountName,
-  statementTargetMonth
+  schedule
 }: {
   account: AccountDto;
   importCountByAccountName: Map<string, number>;
-  statementTargetMonth: string;
+  schedule: StatementSchedule | null;
 }): ImportInboxAccountDto {
   const hasImportHistory = (importCountByAccountName.get(account.name) ?? 0) > 0;
   const latestCertifiedMonth = account.latestCheckpointMonth;
-  const status = latestCertifiedMonth && latestCertifiedMonth >= statementTargetMonth
-    ? "current"
-    : latestCertifiedMonth || hasImportHistory ? "statement_due" : "needs_setup";
+  // Current: no statement missing between saved ones or overdue after them.
+  const status = schedule
+    ? (schedule.gapMonths.length || schedule.overdueMonths.length ? "statement_due" : "current")
+    : hasImportHistory ? "statement_due" : "needs_setup";
 
   return {
     accountId: account.id,
@@ -172,11 +187,33 @@ function buildInboxAccount({
   };
 }
 
+// The account's saved statements for its schedule: the history, plus the
+// latest one's end date when the history row was saved without it.
+function scheduleCheckpoints(account: AccountDto) {
+  const checkpoints = (account.checkpointHistory ?? []).map((checkpoint) => ({
+    month: checkpoint.month,
+    ...(checkpoint.statementEndDate ? { statementEndDate: checkpoint.statementEndDate } : {})
+  }));
+  const latestMonth = account.latestCheckpointMonth;
+  if (latestMonth) {
+    const latest = checkpoints.find((checkpoint) => checkpoint.month === latestMonth);
+    if (!latest) {
+      checkpoints.push({ month: latestMonth, ...(account.latestCheckpointEndDate ? { statementEndDate: account.latestCheckpointEndDate } : {}) });
+    } else if (!latest.statementEndDate && account.latestCheckpointEndDate) {
+      latest.statementEndDate = account.latestCheckpointEndDate;
+    }
+  }
+  return checkpoints;
+}
+
 // Missing months come from the account's own expected files (before shared
 // statements are merged), so a card on a shared statement still lists them.
+// An account with a saved statement also says when its next one is expected
+// (dates only, never money).
 function buildAccountCheck(
   account: AccountDto,
-  expectedFiles: ImportInboxExpectedFileDto[]
+  expectedFiles: ImportInboxExpectedFileDto[],
+  schedule: StatementSchedule | null
 ): ImportInboxAccountCheckDto {
   const latestStatement = account.checkpointHistory?.find((statement) => statement.month === account.latestCheckpointMonth);
   const isOff = Boolean(account.latestCheckpointMonth) && Number(account.latestCheckpointDeltaMinor ?? 0) !== 0;
@@ -195,28 +232,35 @@ function buildAccountCheck(
     missingStatementMonths: expectedFiles
       .filter((file) => file.accountId === account.id && file.sourceType === "pdf_statement" && file.periodMonth)
       .map((file) => file.periodMonth as string)
-      .sort()
+      .sort(),
+    ...(schedule?.expected ? { expectedStatement: schedule.expected } : {})
   };
 }
 
 function buildExpectedFilesForAccount({
   account,
   sourceAccount,
+  schedule,
   currentMonth,
   statementTargetMonth,
   now
 }: {
   account: ImportInboxAccountDto;
   sourceAccount: AccountDto;
+  schedule: StatementSchedule | null;
   currentMonth: string;
   statementTargetMonth: string;
   now: Date;
 }): ImportInboxExpectedFileDto[] {
   const files: ImportInboxExpectedFileDto[] = [];
   const profile = getSupportedImportProfile(account.institution);
-  const firstMissingStatementMonth = account.nextExpectedStatementMonth ?? statementTargetMonth;
+  // With a statement saved: the months missing between saved ones and those
+  // out since the latest. With none, last month's (no day can be guessed).
+  const missingMonths = schedule
+    ? [...schedule.gapMonths, ...schedule.overdueMonths]
+    : [statementTargetMonth];
 
-  for (const month of enumerateMonths(firstMissingStatementMonth, statementTargetMonth)) {
+  for (const month of missingMonths) {
     files.push({
       id: `${account.accountId}:${month}:statement`,
       institution: account.institution,
@@ -390,32 +434,10 @@ function isActivityImportStale(latestImportAt: string | undefined, now: Date) {
   return now.getTime() - importedAt.getTime() > IMPORT_ACTIVITY_FRESH_DAYS * 24 * 60 * 60 * 1000;
 }
 
-function enumerateMonths(startMonth: string, endMonth: string) {
-  if (!isMonthKey(startMonth) || !isMonthKey(endMonth) || startMonth > endMonth) {
-    return [];
-  }
-
-  const months = [];
-  let cursor = startMonth;
-  while (cursor <= endMonth) {
-    months.push(cursor);
-    cursor = nextMonthKey(cursor);
-  }
-  return months;
-}
-
 function previousMonthKey(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
   const date = new Date(Date.UTC(year, monthNumber - 2, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function toMonthKey(date: Date) {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function isMonthKey(value: string | undefined) {
-  return Boolean(value?.match(/^\d{4}-\d{2}$/));
 }
 
 function getMonthOrder(month: string) {

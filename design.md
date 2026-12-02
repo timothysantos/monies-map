@@ -2809,6 +2809,12 @@ Rules:
   puts each owner's accounts under their name and `groupInboxFilesByAccount`
   makes one box per account (or shared statement) listing its missing
   months
+- the account check ("Check every account") words each account's statement
+  schedule in `import-account-check-model.js` (`describeStatementSchedule`:
+  gap runs before the latest saved month, the overdue run after it, and the
+  expected line; `countMissingStatements` for the heading). The chip is the
+  shared `MetaChip` (butter for a gap, rose for overdue). It reads no
+  amount, so hidden money changes nothing
 - pasted rows and the import defaults sit behind "Paste rows or set
   defaults" (the defaults are Detail rows), opened when a plain CSV needs
   mapping; upload status and the AI consent stay beside the drop zone, and

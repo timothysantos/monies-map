@@ -179,7 +179,20 @@ Imports owns:
   persist original PDFs, CSVs, XLS files, OCR images, or raw bank files. The
   one exception is a waiting file (below): the person sent it to the app
   from the share sheet, the server keeps its bytes until its import commits,
-  it is removed or 30 days pass, and the intake itself stays browser-only
+  it is removed or 30 days pass, and the intake itself stays browser-only.
+  The missing months come from each account's statement schedule (DOMAIN.md
+  "Statement Schedule", `src/domain/statement-schedule.ts`): months missing
+  between saved statements and months since the latest whose expected day
+  (usual closing day plus about 3 days, Singapore time) has come; a
+  statement not out yet is not asked for. The account check
+  (`import-account-check.jsx`, lines from `import-account-check-model.js`)
+  shows, per account with a statement saved, a "N missing" chip (butter for
+  a gap, rose for overdue), the gap and overdue lines and the
+  `expectedStatement` line (came out / not out yet / next), and the heading
+  adds "· N statements missing". Dates only: `ImportInboxAccountCheckDto`
+  gains one small `expectedStatement` object; no new query (the schedule
+  reads the checkpoint history `loadAccounts` already returns). Driven in
+  `import-inbox-navigation.spec.js` (desktop and 390 px)
 - investment statements (an iFAST "Wrap" PDF, `parserKey` `ifast_wrap_pdf`, or
   a StashAway "Statement of Account" PDF, `parserKey` `stashaway_pdf`):
   read by the same browser pipeline as a bank PDF, but its checkpoint carries
