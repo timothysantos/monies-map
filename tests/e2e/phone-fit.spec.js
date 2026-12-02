@@ -101,6 +101,7 @@ test.describe("phone fit", () => {
   });
 
   test("Ask with the keyboard up keeps the message box, Send and the latest reply above the keyboard", async ({ page }) => {
+    test.skip(!MAC_FONTS, "pixel-exact fit with the Mac's fonts");
     await stubModel(page, [{
       action: "ask_clarification",
       clarify: { question: "Which of these did you mean when you said the family dinner at the long named place?", options: ["The family dinner at the roastery and bakery on Saturday night", "The lunch with the grandparents and the cousins on Sunday", "Something else earlier this month", "None of these, I will type it again"] }
