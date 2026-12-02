@@ -259,6 +259,8 @@ export function buildShowcaseTripEventSql(dataset: ShowcaseDataset) {
 // household's DELETE on its foreign key and with it every later reset.
 export const SHOWCASE_ADDITIVE_CLEAR_TABLES = [
   "ask_habits",
+  // Who you pay: names the household's accounts and categories.
+  "payee_rules",
   "waiting_taps",
   "waiting_file_chunks",
   "waiting_files",

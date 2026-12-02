@@ -77,7 +77,14 @@ export const checkCopy = {
   // entries that are the same money moving between two of the person's own
   // accounts; "clear" is explained once, in the group.
   clear: {
-    explain: "Only pairs with exactly one possible match on each side.",
+    // The grouped line the clear pairs make in place of one card each.
+    groupTitle: (count) => (count === 1
+      ? "1 payment between your own accounts is not linked"
+      : `${count} payments between your own accounts are not linked`),
+    groupSummary: "Each one left one of your accounts and arrived in another for the same amount, a day or two apart, and nothing else could be its other side. Until they are linked, each is counted on its own.",
+    groupMore: (count, first, last) => `and ${count} more${first ? (first === last ? `, ${first}` : `, ${first} to ${last}`) : ""}`,
+    // Under the cards that are not clear pairs.
+    rest: (count) => (count === 1 ? "1 more needs a look on its own." : `${count} more each need a look one at a time.`),
     button: (count) => (count === 1 ? "Link this clear pair" : `Link these ${count} clear pairs`),
     buttonFor: (count) => (count === 1 ? "Link this clear pair of transfers" : `Link these ${count} clear pairs of transfers`),
     title: (count) => (count === 1 ? "Link 1 clear pair" : `Link ${count} clear pairs`),
@@ -106,7 +113,9 @@ export const checkCopy = {
     label: {
       link_pair: "Link these two",
       transfer: "Open transfer details",
-      correct_settled: "Correct this"
+      correct_settled: "Correct this",
+      // A transfer out with no other side (payee-sheet.jsx).
+      say_what: "Say what this is"
     },
     openInEntries: "Open in Entries",
     openInSplits: "Open in Splits",

@@ -38,6 +38,9 @@ export interface CheckupOptions {
   // Dismissed findings come back flagged instead of hidden.
   includeDismissed?: boolean;
   detectors?: readonly CheckupDetector[];
+  // Findings the page shows as one grouped line instead of one card each
+  // (the clear transfer pairs): still counted, never listed.
+  listedApartIds?: ReadonlySet<string>;
 }
 
 export function compareFindings(left: CheckupFinding, right: CheckupFinding) {
@@ -89,7 +92,9 @@ export function runLedgerCheckup(facts: CheckupFacts, dismissals: ReadonlyMap<st
     }
   }
 
-  const included = all.filter((item) => options.includeDismissed || !item.dismissed).sort(compareFindings);
+  const included = all
+    .filter((item) => (options.includeDismissed || !item.dismissed) && !options.listedApartIds?.has(item.id))
+    .sort(compareFindings);
   const perKind = new Map<FindingKind, number>();
   const findings: CheckupFinding[] = [];
   const moreByKind: Partial<Record<FindingKind, number>> = {};

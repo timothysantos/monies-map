@@ -78,7 +78,7 @@ test("fixing on the page and coming back use these words, and the lint walks the
   for (const expected of ["checkCopy.inPlace.label.link_pair", "checkCopy.inPlace.pair.title", "checkCopy.inPlace.transfer.loading", "checkCopy.change.fixed()", "checkCopy.change.unchanged", "messages.returnToCheck.label"]) {
     assert.ok(paths.includes(expected), expected);
   }
-  assert.deepEqual(checkCopy.inPlace.label, { link_pair: "Link these two", transfer: "Open transfer details", correct_settled: "Correct this" });
+  assert.deepEqual(checkCopy.inPlace.label, { link_pair: "Link these two", transfer: "Open transfer details", correct_settled: "Correct this", say_what: "Say what this is" });
   assert.equal(checkCopy.inPlace.openInEntries, "Open in Entries");
   assert.equal(checkCopy.inPlace.openInSplits, "Open in Splits");
   assert.equal(messages.returnToCheck.label, "‹ Check my books");

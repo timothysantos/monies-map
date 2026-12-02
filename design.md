@@ -3084,6 +3084,20 @@ Rules:
 - the review styles load with the route (`import-review.css`,
   `statement-fix-suggestions.css`), not the first-screen stylesheet
 
+## Card Payments At Import
+
+- `src/domain/import-clear-pairs.ts` (server, preview only) marks the rows
+  that are one side of a clear transfer pair with the other side in the
+  ledger, reusing `findClearTransferPairs`; the commit links them through
+  `import-transfer-links.ts`, the same path as investment pairs.
+- `src/client/import-clear-pairs-model.js` is the one pure reader of those
+  rows: the strip line, the ticked list, "N pairs will link", "links to
+  <account>" and the Done card lines all come from it, so they never
+  disagree. `import-clear-pairs.jsx` only draws the strip button and the box;
+  `import-preview-review.jsx` places them, `imports-panel.jsx` owns the tick
+  (`transferMatchDeclined` on the preview row).
+- Lazy: all of it lives in the Imports route chunk and `import-review.css`.
+
 ## Import Inbox And Intake Boundary
 
 Import Inbox planning belongs to the Imports slice. It is route-level product
@@ -4960,8 +4974,12 @@ again.
   limit. The first group of the highest section starts open; the open groups are
   remembered per device.
 - "Link these N clear pairs": in the open group "Transfers waiting for their
-  other side" of "Needs fixing", above the rows, a muted line ("Only pairs with
-  exactly one possible match on each side.") and one `check-fix` button. It
+  other side" of "Needs fixing", the first item is one grouped line (a
+  `check-item check-clear-pairs`: title, sentence, the newest three pairs as
+  evidence, "and N more, <month> to <month>") in place of one card per pair,
+  with one `check-fix` button; "N more each need a look one at a time." sits
+  under the other cards. The view-model (`clearPairsLine` in `check-model.js`)
+  reads `clearTransferPairCount` and `clearTransferPairs`. It
   opens the shared `SheetDialog` (a sheet on a phone, a dialog on a wide
   screen), hosted by the panel so it outlives the group: the count and month
   range, the first ten pairs (date, amount, from account to account; no amount
@@ -4989,6 +5007,39 @@ again.
   per read, and re-reads a read that a write overtook. It must not import
   TanStack Query, `query-leases.js` or `refresh-notice.js` (an import from a route
   chunk splits the entry chunk; `tests/client-route-chunks.test.mjs`).
+- "Say what this is" (DOMAIN.md "Payee Rule"; `docs/flows/check-flow.md`):
+  the primary button of a "Transfer(s) with no matching entry" card of
+  payments out (`inPlaceFor` type `say_what`), with the quiet "Open in
+  Entries". It opens `payee-sheet.jsx`, a lazy chunk shared with Settings
+  (its CSS, `payee-sheet.css`, comes with it, so the switch row repeats the
+  Settings switch's rules instead of relying on `settings-route.css`). The
+  shared `SheetDialog`: a LeadCard (the name, the lead line, the owner's
+  person chip and "Transfer"), "The bank's words:" with the bank text in a
+  monospace span, three radio rows in one card (Spending opens a Category
+  row from the one category list, `PickerRow` with `categoryPick`), the
+  switch row and the note; Cancel and Save. The save runs through
+  `owner.resolveInPlace` like the other fixes here. Requests:
+  `payee-api.js`; copy: `copy/payee-copy.js` (linted by
+  `tests/payee-copy.test.mjs`).
+
+## Who You Pay
+
+Settings, Category matching: `settings-who-you-pay.jsx`, above "How matching
+works". It reads its own route (`GET /api/payee-rules`) when the section
+opens, so the Settings payload carries none of it, and renders nothing until
+something is remembered. The heading and rows reuse What Ask remembers'
+pieces (`settings-habit-heading`, `settings-habit-row`, `DeleteRowButton`
+with "Forget this" and its in-app prompt). A row opens the same
+`payee-sheet.jsx` without the switch and the note: changing what is
+remembered never changes entries.
+
+In the import review, `import-filed-as-before.js` decides the cue: a row the
+preview filed as before (`filedAsBefore`) keeps it only while its type and
+category are still the remembered ones. The summary strip adds a plain
+`import-summary-item` ("N rows filed as you said before"), the phone row line
+ends "· as before", and the Edit row sheet adds a sky "As you said before"
+chip and the explaining line in the existing `import-row-review` box. The
+wide-screen table has no per-row cue; the strip says the count there too.
 
 ## Purchases From Another App
 

@@ -14,7 +14,9 @@
 //   the other side. "Possible match" is stricter than the check-up's: any
 //   unlinked entry of the same amount and currency within a week on another
 //   account counts, whatever its type, so a lookalike never has to be argued
-//   away. Two consecutive months of one monthly transfer are therefore not
+//   away. The one exception: an ordinary entry on the other side's own
+//   account moving money the same way as this side (a purchase on the card
+//   being paid) is never a rival. Two consecutive months of one monthly transfer are therefore not
 //   rivals (a month apart), but a same-amount entry a few days away keeps
 //   both pairs out;
 // - the finding for the pair is not marked "This is fine".
@@ -85,8 +87,21 @@ export function findClearTransferPairs(
       pool,
       pool.length || 1
     );
-    const [only] = matches;
-    return matches.length === 1 && only.entryType === "transfer" && only.direction && only.direction !== transfer.direction ? only.id : null;
+    const partners = matches.filter((match) => match.entryType === "transfer" && match.direction && match.direction !== transfer.direction);
+    if (partners.length !== 1) {
+      return null;
+    }
+    const [partner] = partners;
+    // Every other match is a rival, except an ordinary entry on the partner's
+    // own account that moves money the same way as this side: a purchase on
+    // the card being paid, or money in on the account that paid. One account
+    // cannot be both sides, and the partner already is that account's side.
+    const rivals = matches.filter((match) => match.id !== partner.id && !(
+      match.entryType !== "transfer"
+      && match.accountId === partner.accountId
+      && (match.entryType === "expense" ? "out" : "in") === transfer.direction
+    ));
+    return rivals.length === 0 ? partner.id : null;
   };
 
   const pairs: ClearTransferPair[] = [];

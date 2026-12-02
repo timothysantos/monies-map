@@ -22,6 +22,7 @@ import { DeleteRowButton } from "./delete-row-button";
 import { CategoryGlyph, DetailRow, DetailRows, LeadCard, MetaChip, MoreDetails } from "./ui-components";
 import { useRouteWorkBusy } from "./use-route-work-status";
 import { paletteColour } from "./palette-colour";
+import { SettingsWhoYouPay } from "./settings-who-you-pay";
 
 const { accounts: accountService, format: formatService } = moniesClient;
 const APPLE_PAY_SHORTCUT_URL = "/shortcuts/monies-map-apple-pay-api.shortcut";
@@ -704,6 +705,7 @@ export function SettingsCategoryMatchRulesSection({
           </div>
         </section>
       ) : null}
+      <SettingsWhoYouPay categories={categories} />
       <DetailRows>
         <MoreDetails label={settingsMessages.categoryRulesHowTitle} openLabel={settingsMessages.categoryRulesHowTitle}>
           <div className="settings-detail-block">

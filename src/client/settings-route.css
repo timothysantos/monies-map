@@ -1238,6 +1238,17 @@
   text-transform: uppercase;
 }
 
+/* Category matching, Who you pay (settings-who-you-pay.jsx). */
+.settings-who-you-pay {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.settings-who-you-pay .settings-habit-heading {
+  margin: 0;
+}
+
 .settings-habit-row .settings-row-text small {
   white-space: normal;
 }

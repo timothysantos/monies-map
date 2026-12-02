@@ -21,6 +21,7 @@
 //   partners (up to three are named);
 // - `note`: no plausible partner, one line per series (same account, direction
 //   and amount) so fourteen monthly transfers are one line.
+import { matchPayeeRule } from "../payee-rules";
 import { selectTransferCandidates } from "../transfer-candidates";
 import { accountLabel, accountPeople, clip, daysBetween, entryLink, finding, money, shortDate, shortId } from "./helpers";
 import type { CheckupContext, CheckupEvidence, DetectedFinding } from "./types";
@@ -50,6 +51,9 @@ export interface UnmatchedTransferFacts {
   // Transfers whose partner list the read may have cut short (it hit its row
   // limit); the findings ignore this, a clear pair never relies on one.
   unreliableIds?: string[];
+  // Payments the person said are moves to another card or account of theirs
+  // ("Who you pay", payee-rules.ts): one with no other side is not a problem.
+  rememberedOwnMoves?: ReadonlyArray<{ accountId: string; matchKey: string }>;
 }
 
 function transferEvidence(entry: TransferFact | TransferCandidateFact, context: CheckupContext, note?: string): CheckupEvidence {
@@ -95,6 +99,9 @@ export function detectUnmatchedTransfers(facts: UnmatchedTransferFacts, context:
     const amount = money(transfer.amountMinor, transfer.currency);
     const directionWord = transfer.direction === "in" ? "in to" : "out of";
     if (!candidates.length) {
+      if (transfer.direction === "out" && matchPayeeRule(facts.rememberedOwnMoves ?? [], transfer.accountId, transfer.description)) {
+        continue;
+      }
       const key = `${transfer.accountId}:${transfer.direction ?? "none"}:${transfer.amountMinor}:${transfer.currency}`;
       series.set(key, [...(series.get(key) ?? []), transfer]);
       continue;

@@ -48,8 +48,10 @@ test("a pair with exactly one match is fixed by linking the two; other transfers
   assert.deepEqual(inPlaceFor(finding()), { type: "link_pair", entryIds: ["txn-a", "txn-b"] });
   // Several possible matches: the id names only the transfer.
   assert.deepEqual(inPlaceFor(finding({ id: "unmatched_transfer:txn-c", tier: "check", fix: entryFix("txn-c") })), { type: "transfer", entryId: "txn-c" });
-  // No match at all, a series: the latest one opens its details.
-  assert.deepEqual(inPlaceFor(finding({ id: "unmatched_transfer:series:acc:out:45000:SGD", tier: "note", fix: entryFix("txn-z") })), { type: "transfer", entryId: "txn-z" });
+  // No match at all, payments out: the person says what they are (Who you pay).
+  assert.deepEqual(inPlaceFor(finding({ id: "unmatched_transfer:series:acc:out:45000:SGD", tier: "note", fix: entryFix("txn-z") })), { type: "say_what", entryId: "txn-z" });
+  // Money in with no other side is not a payment: the latest one opens its details.
+  assert.deepEqual(inPlaceFor(finding({ id: "unmatched_transfer:series:acc:in:45000:SGD", tier: "note", fix: entryFix("txn-y") })), { type: "transfer", entryId: "txn-y" });
 });
 
 test("a settled-period mistake is corrected in place, from the record in its own link", () => {

@@ -9,6 +9,7 @@ import { CheckLinkPairsDialog } from "./check-link-pairs-dialog";
 import { CheckLinkTwoDialog } from "./check-link-two-dialog";
 import { createCheckOwner } from "./check-data-owner";
 import { postTransferLink, postTransferSettle } from "./check-api";
+import { savePayeeAnswer } from "./payee-api";
 import { checkCopy } from "./copy/check-copy";
 import { formatDate, moneyWithCurrency } from "./formatters";
 import { todayInAppTimeZone } from "./app-dates";
@@ -36,6 +37,7 @@ import { useRouteWorkReport } from "./use-route-work-status";
 // Loaded only when the person opens them.
 const CheckTransferDialog = lazy(() => import("./check-transfer-dialog").then((module) => ({ default: module.CheckTransferDialog })));
 const SplitCorrectionDialog = lazy(() => import("./split-correction-dialog").then((module) => ({ default: module.SplitCorrectionDialog })));
+const PayeeSheet = lazy(() => import("./payee-sheet").then((module) => ({ default: module.PayeeSheet })));
 
 // How long "Fixed. 3 things left." replaces the "Checking ..." line.
 const CHANGE_LINE_MS = 6000;
@@ -502,6 +504,16 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
           />
         </Suspense>
       ) : null}
+      {fixing?.row.inPlace?.type === "say_what" ? (
+        <Suspense fallback={null}>
+          <PayeeSheet
+            entryId={fixing.row.inPlace.entryId}
+            categories={categories}
+            onClose={closeFixHere}
+            onSave={(body) => fixHere(fixing.row, async () => (await savePayeeAnswer(body, checkCopy.inPlace.fixFailed)).ok)}
+          />
+        </Suspense>
+      ) : null}
       {fixing?.row.inPlace?.type === "correct_settled" ? (
         <Suspense fallback={null}>
           <SplitCorrectionDialog
@@ -556,13 +568,10 @@ function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs 
           <>
             {group.incomplete ? <p className="check-note">{checkCopy.group.incomplete}</p> : null}
             {group.notListed ? <p className="check-note">{group.notListed}</p> : null}
-            {group.clearPairs && onLinkPairs ? (
-              <div className="check-clear-pairs">
-                <p className="check-note">{group.clearPairs.explain}</p>
-                <button type="button" className="check-fix check-link-pairs-button" aria-label={group.clearPairs.ariaLabel} onClick={() => onLinkPairs(group.clearPairs.count)}>{group.clearPairs.label}</button>
-              </div>
-            ) : null}
-            <ul className="check-items">{group.shownRows.map(renderRow)}</ul>
+            <ul className="check-items">
+              {group.clearPairs && onLinkPairs ? <ClearPairsItem line={group.clearPairs} onLinkPairs={onLinkPairs} /> : null}
+              {group.shownRows.map(renderRow)}
+            </ul>
             {group.moreCount > 0 ? (
               <button type="button" className="lsd-quiet check-more" onClick={() => onToggleExpanded(group.key)}>{checkCopy.group.showMore(group.moreCount)}</button>
             ) : null}
@@ -570,10 +579,34 @@ function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs 
               <button type="button" className="lsd-quiet check-more" onClick={() => onToggleExpanded(group.key)}>{checkCopy.group.showFewer}</button>
             ) : null}
             {group.showing ? <p className="check-note">{group.showing}</p> : null}
+            {group.restNote ? <p className="check-note">{group.restNote}</p> : null}
           </>
         ) : null}
       </div>
     </div>
+  );
+}
+
+// The clear pairs as one line, in place of one card each, with the button
+// that links them all.
+function ClearPairsItem({ line, onLinkPairs }) {
+  return (
+    <li className="check-item check-clear-pairs" data-clear-pairs={line.count}>
+      <h5 className="check-item-title">{line.title}</h5>
+      <p className="check-item-summary">{line.summary}</p>
+      <ul className="check-evidence">
+        {line.evidence.map((item, index) => (
+          <li key={index}>
+            <span className="check-evidence-label">{item.label}</span>
+            {item.detail ? <span className="check-evidence-detail">{item.detail}</span> : null}
+          </li>
+        ))}
+        {line.more ? <li><span className="check-evidence-label">{line.more}</span></li> : null}
+      </ul>
+      <div className="check-item-actions">
+        <button type="button" className="check-fix check-link-pairs-button" aria-label={line.ariaLabel} onClick={() => onLinkPairs(line.count)}>{line.label}</button>
+      </div>
+    </li>
   );
 }
 
