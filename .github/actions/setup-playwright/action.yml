@@ -20,3 +20,21 @@ runs:
     - if: steps.cache.outputs.cache-hit == 'true'
       shell: bash
       run: npx playwright install-deps chromium
+    # The app's font stack ends in "Helvetica Neue", Helvetica, Arial. A Mac
+    # draws Helvetica Neue; plain Linux falls back to a wider face, so text
+    # wraps and the layout-fit checks fail on CI only. Nimbus Sans has
+    # Helvetica's widths: map both names to it so CI lays out like a Mac.
+    - shell: bash
+      run: |
+        sudo apt-get install -y --no-install-recommends fonts-urw-base35 >/dev/null
+        mkdir -p ~/.config/fontconfig
+        cat > ~/.config/fontconfig/fonts.conf <<'XML'
+        <?xml version="1.0"?>
+        <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+        <fontconfig>
+          <alias binding="same"><family>Helvetica Neue</family><prefer><family>Nimbus Sans</family></prefer></alias>
+          <alias binding="same"><family>Helvetica</family><prefer><family>Nimbus Sans</family></prefer></alias>
+        </fontconfig>
+        XML
+        fc-cache -f >/dev/null
+        fc-match "Helvetica Neue"

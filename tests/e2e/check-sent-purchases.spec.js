@@ -15,8 +15,10 @@ const SHOT_DIR = process.env.CHECK_SENT_SHOT_DIR ?? "";
 const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }, { width: 1440, height: 900 }];
 const LABEL = "Family receipt box and travel notebook";
 
-function today() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+function dayBefore(isoDay) {
+  const date = new Date(`${isoDay}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
 }
 
 async function send(page, key, purchases) {
@@ -34,7 +36,9 @@ test("a purchase another app sent that needs a look and is on no trip shows in C
   await seedStressHousehold(page);
   expect((await page.request.post("/api/settings/assistant-keys/origins", { data: { origins: ["https://receipts.example"] } })).ok()).toBe(true);
   const made = await (await page.request.post("/api/settings/assistant-keys/create", { data: { personId: "person-tim", name: "Laptop assistant" } })).json();
-  const day = today();
+  // The day before the stress household's trip starts (it runs from the 1st
+  // of this month to today), so the purchases are on no trip.
+  const day = dayBefore(`${STRESS.month}-01`);
   const results = await send(page, made.key, [
     { clientId: "sent-unsure", day, shop: STRESS.longShop, total: "12.00", currency: "SGD", unsure: ["total"], source: { label: LABEL, url: "https://receipts.example/p/1" } },
     { clientId: "sent-cash", day, shop: "Night Market Satay Stall", total: "8.00", currency: "SGD", paidWith: "cash", paidBy: "unknown" }
