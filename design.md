@@ -2211,8 +2211,11 @@ top summary is usable (`use-card-rewards.js`, `queryKeys.cardRewards`).
 
 A Summary card under Money insights (owner decision D1, 2026-11-10;
 DOMAIN.md "Repeating Charge"): one list of every charge that comes back
-each month or year, in any category except transfers, Investments and
-Savings (D2), found by the fixed rules in `src/domain/repeating-charges.ts`.
+every month, every 3 or 6 months, or every year, in any category except
+transfers, Investments and Savings (D2), found by the fixed rules in
+`src/domain/repeating-charges.ts` or said by hand on an entry (owner
+decision, 2026-12-02: "Category says what the money is for. Repeating says
+how it behaves").
 
 - Loading: `subscriptions-section.jsx` is its own lazy chunk; Summary
   renders it only once the top summary is usable (`cardsUsable`, App.jsx's
@@ -2268,6 +2271,29 @@ Savings (D2), found by the fixed rules in `src/domain/repeating-charges.ts`.
 - Model: `subscriptions-model.js` (pure): totals are the sums of the listed
   and stopped series the server named, never of might-repeat or taken-off
   ones.
+- Rhythms (2026-12-02): a row's amount says "a month", "every 3 months",
+  "every 6 months" or "a year"; its line "Bills · every 3 months, around 2
+  Jan" (phone: "Every 3 months · around 2 Jan"); the wide card's bar adds
+  "Every 3 or 6 months" (a token mix of the sky and plum pastels) beside
+  Monthly, Changes each month and Yearly. A series of one amount inside a
+  busy payee shows that amount after its name ("Apple Itunes $4.48"),
+  hidden with the rest of the money.
+- Said by hand: the sheet of a series said by hand adds a Repeats row
+  ("Every 3 months, until Jun 2027"), its note reads "You said this repeats
+  every 3 months.", and its way off the list is "It doesn't repeat" (the
+  mark goes; Undo puts it back) instead of "Not a subscription or bill".
+- Opened from an entry (Entries' "Repeats" row on an expense's card, or
+  the quiet repeat mark on a row in a listed series): the same sheet
+  (`RepeatsSheet`, exported from Spending mix's chunk so Entries adds no
+  chunk to the first screen's list) shows the details when the charge is
+  on the list, then How often (Every month, Every 3 months, Every 6 months,
+  Every year: a picker sheet on a phone, the row's own select on a wider
+  screen) and Ends (No end date, or a month up to three years on), Save,
+  and "It doesn't repeat" once it was said by hand. Not on the list yet,
+  its title is the entry's description and its note "It will show in
+  Subscriptions and bills." The Entries row's mark is a 12px repeat icon in
+  the muted ink, no words, with a finger-sized target and the name "Netflix
+  repeats: details".
 
 ## Arrange Summary
 

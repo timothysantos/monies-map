@@ -412,10 +412,16 @@ over plan.
   hidden stays hidden even when it has something new to show. Your order is
   your own: someone else signed in keeps theirs.
 - **Subscriptions and bills**: under Money insights, one list of every
-  charge that comes back each month or each year: streaming, phone,
-  broadband, the town council, insurance, utilities. The app finds them in
-  your entries: the same shop, about a month (or a year) apart, at a similar
-  amount. Two figures lead it: what they came to last month and over the
+  charge that comes back every month, every 3 or 6 months, or every year:
+  streaming, phone, broadband, the town council, insurance, utilities. It
+  does not matter which category a charge is in. The app finds them in your
+  entries: the same shop, about a month (or 3, 6 or 12 months) apart, at a
+  similar amount. A yearly one must come on about the same day each year,
+  with nothing else from that shop in between, so a shop you happen to visit
+  a year apart is not listed. A shop that charges you several times a month,
+  like the App Store, is looked at amount by amount: one amount on about the
+  same day each month is its own row, with the amount after its name ("Apple
+  $4.48"). Two figures lead it: what they came to last month and over the
   last 12 months. Each row shows what it usually costs ("a month", "a year",
   or "last one" for a bill that changes each month, like electricity), what
   it cost over 12 months, roughly which day it comes, and the account it is
@@ -423,15 +429,28 @@ over plan.
   after a price rise. **Not seen since Aug** means it usually comes by now
   and the account's later entries are in, but it did not come; after two
   missed months it moves to **stopped** at the end of the list. **Might
-  repeat** lists charges found only twice in a row so far; they are not
-  counted. Click any amount (on a phone, tap it) for **View entries** with
+  repeat** lists charges found only twice in a row so far, a charge a year
+  apart that did not come on the same day, and one that comes every month
+  at a different amount outside Bills and Insurance (like a cloud bill
+  charged in dollars); they are not counted until you keep them. Click any amount (on a phone, tap it) for **View entries** with
   exactly those charges. Click a row's name (on a phone, tap the row) to see
   its details and choose: **Keep it on the list** keeps it even if a month
   is missed, **Rename** changes only the name shown here, and **Not a
   subscription or bill** moves it to **taken off the list** (an allowance
   or a loan, say), where **Show again** brings it back. A charge taken off
   also stops the price change reminder in Ask. Choices are for the whole
-  household, so both of you see them, and each has **Undo**. **Coming up** lists what
+  household, so both of you see them, and each has **Undo**.
+- **Say a charge repeats.** When you know a charge comes back, say so on
+  the entry: open it in **Entries** and tap **Repeats**. The same details
+  open, with **How often** (every month, every 3 months, every 6 months or
+  every year) and, if you know when it stops, **Ends**. **Save** puts it on
+  Subscriptions and bills straight away, even after one charge, and it
+  stays even if one is late. With an end month it is never called late or
+  stopped, and after that month it leaves the list by itself. **It doesn't
+  repeat** takes it back. In Entries, a charge on the list has a small
+  repeat mark on its row; tap it for the same details. Each change has
+  **Undo**.
+- **Coming up** on Subscriptions and bills lists what
   should come in the next 30 days, week by week, each on its usual day with
   what it cost last time (a bill that changes shows the lowest and highest
   of its last three), and over it what they come to in all: "About $500 to
@@ -1806,10 +1825,12 @@ When you open Ask to chat, a few short cards can sit at the very top, above
 - **A settle-up that has been waiting.** A settle-up on Splits that nobody has
   paid for more than two weeks, or shared costs of $20 or more that have sat
   open for four weeks, in whole weeks.
-- **A subscription that costs more now.** A bill that was the same amount for
-  three months (two years, for a yearly one) and then went up or down by $1 and
-  5% or more. It stays for 45 days. Spending in another currency is never
-  compared, because rates move every month.
+- **A subscription that costs more now.** A charge on Subscriptions and bills
+  that was the same amount for three months (two charges, for one that comes
+  every 3, 6 or 12 months) and then went up or down by $1 and 5% or more, in
+  any category. It stays for 45 days. Spending in another currency is never
+  compared, because rates move every month, and a charge taken off the list
+  is never compared.
 - **A month ready to close.** Once every statement for the month is in, you get
   a short checklist: statements imported, nothing left in Other (no category),
   Splits to settle, and a month note. Each open line opens the page where you

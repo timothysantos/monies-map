@@ -243,6 +243,23 @@ or `/api/waiting-taps/remove`; on success Entries invalidates the tap's month
 `runBackgroundRefresh`. `?waiting_tap=<id>` focuses that card. Not shown on
 the trip view (`entry_trip`).
 
+### Repeats
+
+Once the list is on screen, `use-repeating-month.js` reads `GET
+/api/repeating-charges/month?month=&view=&scope=` (DOMAIN.md "Repeating
+Charge") through `fetchQueryWithLease` into the query cache: the listed
+series with a charge in the page's month and `entries: { entryId:
+seriesKey }`. A row in one gets the quiet repeat mark (`.entry-chip-repeat`,
+no words, named "Netflix repeats: details"); an expense's card gets the
+"Repeats" row (`repeatsRow`, "No" or "Every 3 months, until Jun 2027").
+Both open the Subscriptions and bills details sheet (`RepeatsSheet`, from
+Spending mix's chunk) for that entry, with How often and Ends; Save posts
+`/api/repeating-charges/mark`, invalidates `repeating-charges`,
+`repeating-charges-month` and `reminders`, and leaves the trip note's line
+("Repeats every 3 months") with Undo (`restore` with the state before). A
+failed read shows no mark and "No"; nothing errors. The read is not part of
+`/api/entries-page`, so the page payload is unchanged.
+
 ## Trip page
 
 A trip or event's own page (DOMAIN.md "Trip page", design.md "Trip page")

@@ -3439,26 +3439,49 @@ the year has a fee. The Money insights line is `feesThisYearSignal`
 
 `GET /api/repeating-charges[?view=&scope=]` (DOMAIN.md "Repeating Charge")
 answers Summary's "Subscriptions and bills" card: the charges that come back
-every month or year in the view, each with its usual day and amount, the
+every month, every 3 or 6 months, or every year in the view (any category:
+owner decision 2026-12-02, "Category says what the money is for. Repeating
+says how it behaves"), each with its usual day and amount, the
 last month's and last 12 months' totals and the entry ids behind every
 figure. The rules are the pure `findRepeatingCharges` in
 `src/domain/repeating-charges.ts` (every number in `REPEATING_RULES`); the
 subscription price change reminder uses its `detectPriceChange`. The loader
 `src/domain/pages/repeating-charges.ts` reads in one step: 26 months of
 expenses grouped in SQL by description and month (each group carries its
-charges as `id~owner~amount`), the accounts with their latest entry date,
-the people and, for a person view, the split shares of the window. It uses
+charges as `id~owner~amount~date`, so a payee charged several times a month
+is read charge by charge for series of one amount), the accounts with their
+latest entry date, the people, the household's choices and hand marks and,
+for a person view, the split shares of the window. It uses
 no AI and writes nothing. The card is the lazy `subscriptions-section.jsx`
 (`subscriptions-model.js` is the pure view-model, `use-repeating-charges.js`
 the read). The household's choices (keep, take off, show again, rename) are
 `POST /api/repeating-charges/choice` (`src/server/repeating-charges-route.ts`)
 into the additive `repeating_charge_choices` table through
 `src/domain/app-repository-repeating-charges.ts`, one batch with its audit
-event; the reminders read them too (a payee taken off gets no price change
-reminder). Migration: export production D1 first, then
-`npm run db:migrate:remote` and `npm run db:migrate:demo` before deploying.
-Tests: `tests/repeating-charges-rules.test.mjs` (the rules and
-their negatives), `tests/repeating-charges-api.test.mjs` (the real Worker),
+event. "Repeats" on an expense (said by hand) is `POST
+/api/repeating-charges/mark` (`{ entryId, action: set | clear | restore,
+period, endsMonth, previous }`) into the additive `repeating_charge_marks`
+table (one row per payee key, or payee key and amount for a busy payee;
+`markRepeatingCharge`), one batch with its `repeating_charge_marked` audit
+event; a mark beats the rules (`findRepeatingCharges`' `marks`). Entries'
+repeat mark and the card's "Repeats" row read `GET
+/api/repeating-charges/month?month=&view=&scope=` (`buildRepeatingMonthDto`:
+the same reads without the pace's income read; the listed series with a
+charge in that month and `entries: { entryId: seriesKey }`), through
+`use-repeating-month.js`; the sheet is `RepeatsSheet`, loaded from Spending
+mix's chunk so it adds no chunk to the first screen's list. The price
+change reminder reads the engine's listed series (`findHouseholdRepeating`
+and `seriesCharges` in `src/domain/pages/reminders.ts`), never a category's
+name. Migration: export production D1 first, then
+`npm run db:migrate:remote` and `npm run db:migrate:demo` before deploying
+(both tables are `CREATE TABLE IF NOT EXISTS`; a reader tolerates either
+missing, but a mark cannot be saved until `repeating_charge_marks` exists).
+Tests: `tests/repeating-charges-rules.test.mjs` and
+`tests/repeating-charges-periods.test.mjs` (the rules and their negatives,
+with near-real lines for the yearly false hits and true yearly charges),
+`tests/atomic-writes-repeating-charges.test.mjs` (choices and marks are
+all-or-nothing), `tests/repeats-copy.test.mjs`,
+`tests/e2e/repeats-entry.spec.js` (Repeats, the mark, Undo, phone fit), `tests/repeating-charges-api.test.mjs` (the real Worker),
 `tests/openable-figures.test.mjs` (every figure equals its entries) and
 `tests/e2e/subscriptions-card.spec.js`.
 

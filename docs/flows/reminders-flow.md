@@ -74,8 +74,10 @@ pushed, nothing stored on the server.
   Timing` as every page API, at most 20 reminders, no AI, no writes, not part of
   any page payload.
 - Loader: people, accounts and statement checkpoints (two small reads), card
-  payments (transfers into cards since the card bill window), subscription
-  charges (three categories, about 13 months, 26 for yearly), Splits (the
+  payments (transfers into cards since the card bill window), the repeating
+  charge engine's listed series (Subscriptions and bills' own reads, 26
+  months grouped in SQL, any category; owner decision 2026-12-02: never a
+  category's name), Splits (the
   Splits page's own loaders and `buildSplitsPage`), and per month a month
   checklist can show for (every statement account has its statement), that
   month's entries and note. About 13 to 16 statements on the 10k household

@@ -652,51 +652,94 @@ Canonical terms:
 
 ### Repeating Charge
 
-A charge that comes back every month or every year (streaming, phone,
-broadband, S&CC, insurance, utilities), found in recorded entries by fixed
-rules (`src/domain/repeating-charges.ts`), never by AI. One engine serves
-Summary's "Subscriptions and bills" card, its Coming up list and the
-`subscription price change` reminder, so they never disagree.
+A charge that comes back every month, every 3 or 6 months, or every year
+(streaming, phone, broadband, S&CC, insurance, utilities), found in
+recorded entries by fixed rules (`src/domain/repeating-charges.ts`), never
+by AI, or said by hand on an entry. One engine serves Summary's
+"Subscriptions and bills" card, its Coming up list, Entries' repeat mark
+and the `subscription price change` reminder, so they never disagree.
+
+Owner decision, 2026-12-02: "Category says what the money is for.
+Repeating says how it behaves. Only categories get a budget." Repeating is
+never read from a category's name: the engine works in any category.
 
 Canonical terms:
 - `repeating charge` (a `series`): the charges of one payee (`payeeKey`,
   the Account routine rule that drops codes and reference numbers), kept
-  across a change of card. Its `series key` is the payee key plus
-  `|monthly` or `|yearly`.
+  across a change of card. Its `series key` is the payee key plus its
+  period (`|monthly`, `|quarterly`, `|half_yearly` or `|yearly`), and, for
+  a series of one amount inside a busy payee, `|` and that amount in cents
+  ("APPLE COM BILL ITUNES COM SG|monthly|448").
 - `monthly series`: one charge in each of 3 or more months in a row, 25 to
-  35 days apart. `yearly series`: 2 or more charges 11 to 13 months apart.
-  A payee charged twice in one month is not a series (groceries, Grab),
-  unless the household kept it.
+  35 days apart. A payee charged twice in one month is not a whole-payee
+  series (groceries, Grab), unless the household kept it.
+- `every 3 months` / `every 6 months` (`quarterly`, `half_yearly` in code):
+  3 or more charges that many months apart, each within 7 days of the same
+  day, with nothing else from the payee between them or in the period
+  before the first.
+- `yearly series`: 2 or more charges 11 to 13 months apart, on the same day
+  of the year within 5 days, with nothing else from the payee between them
+  or in the 11 months before the first. Two that are 11 to 13 months apart
+  without the same day "might repeat" at most; a payee charged in between
+  (a shop, a trip's convenience store, a cash machine) is never yearly. A
+  kept one is listed on the 11-to-13-months rule alone.
+- `one amount inside a busy payee`: a payee charged several times a month
+  (APPLE.COM/BILL, Google Play, Grab) is looked at amount by amount: the
+  same amount (within $1 or 5%) on about the same day (within 4 days), once
+  a month, 3 or more months in a row is its own series, named with the
+  payee and the amount ("Apple Itunes $4.48") so two can be told apart.
+  Two of one amount in one month never line up; rides and groceries change
+  amount and day, so they never list.
 - `fixed` or `changes each month`: a fixed charge stays within $1 or 5% of
   its amount (10% when charged in another currency), with at most one step
   to a new amount at a time; one that changes each month stays within half
-  to double its middle amount, and only in Bills or Insurance or once kept.
-- `might repeat`: two months in a row that pass every other test. Listed
-  apart and never counted until kept.
-- `usual day`: the middle day of the month of the last 3 charges (yearly:
-  the last date a year on).
-- `went up`: the price change rule (3 charges at one amount, 2 yearly, then
-  a new amount at least $1 and 5% different), shown on the row for 90 days;
-  the reminder keeps its own 45.
+  to double its middle amount. It is counted only in Bills or Insurance or
+  once kept; anywhere else (a usage bill such as Cloudflare, charged in
+  another currency) it "might repeat".
+- `might repeat`: two months in a row that pass every other test, a yearly
+  pair without the same day, or an amount that changes outside Bills and
+  Insurance. Listed apart and never counted until kept.
+- `said by hand` (a `mark`, `repeating_charge_marks`, the whole
+  household's): on an expense's card, "Repeats" says how often it comes
+  (every month, 3 months, 6 months or year) and, if known, the last month
+  ("Ends"). It beats the rules: the payee (or, for a busy payee, its
+  charges of about that amount) is listed with that period even from one
+  charge, counted, and kept (a missed charge leaves it "not seen since",
+  never "stopped"). With an end month it is never "not seen since" or
+  "stopped", Coming up stops after that month, and after it the series
+  leaves the list quietly (not listed, not counted, not "might repeat").
+  "It doesn't repeat" takes the mark back (the rules decide again). Each
+  change writes a `repeating_charge_marked` audit event and has Undo.
+- `usual day`: the middle day of the month of the last 3 charges (every 3,
+  6 or 12 months: the last date that many months on).
+- `went up`: the price change rule (3 charges at one amount for a monthly
+  one, 2 for any longer period, then a new amount at least $1 and 5%
+  different), shown on the row for 90 days; the reminder keeps its own 45.
+  Read only on a series of one fixed amount whose charges are each in this
+  currency and on their own.
 - `not seen since`: a series whose usual day plus 10 days has passed with no
   charge, while the account it came from has later entries. Two missed
-  months make it `stopped` (in the fold). It never says "cancelled".
+  charges (every month or every 3 months) make it `stopped` (in the fold).
+  It never says "cancelled".
 - Expenses only: never a transfer, and never Investments or Savings.
 - `coming up`: the next 30 days of the listed series on their usual days
   (`upcomingCharges`): a monthly one once a month after the month of its
-  last charge, a yearly one on its next date, at its last amount (one that
-  changes each month: the lowest and highest of its last 3). Never a series
-  not seen lately, stopped, taken off or only found twice. Dates and
-  recorded amounts only, with no total (the total waits for "Pace").
+  last charge, a longer one on its next date, at its last amount (one that
+  changes each month: the lowest and highest of its last 3), never after
+  the month it was said to end. Never a series not seen lately, stopped,
+  taken off or only found twice. Dates and recorded amounts only.
+- `totals`: a month's total counts a charge only in the month it falls; the
+  12 months' total counts what was charged in them.
 - `choice` (`repeating_charge_choices`, one per series key, the whole
   household's, owner decision D3): `kept` ("Keep it on the list": stays
   even when a month is missed, and counts from two in a row; a kept bill may
   change each month in any category), `not_repeating` ("Not a subscription
   or bill": listed under "taken off the list", never counted, and the price
-  change reminder for that payee goes quiet), and a `display name`
+  change reminder for that series goes quiet), and a `display name`
   (Rename, at most 40 characters; changes only the name shown). "Show
   again" clears the choice. Every choice writes a `repeating_charge_chosen`
-  audit event and has Undo (restore the state before).
+  audit event and has Undo (restore the state before). A series said by
+  hand is listed even when taken off before.
 
 Important distinctions:
 - A statement not imported yet is not a stopped subscription: "not seen
