@@ -1278,6 +1278,8 @@ export default {
         // Ask's change card set a new category the person asked for: a
         // habit confirmation (Ask audit B13).
         learnCategory?: unknown;
+        // Entries' "Save only this": the linked split keeps its category.
+        keepLinkedSplitCategory?: unknown;
       }>();
 
       if (!body.entryId || !body.date || !body.description || (!body.accountId && !body.accountName) || !body.categoryName || !body.ownershipType) {
@@ -1313,7 +1315,8 @@ export default {
             offsetsCategory: body.offsetsCategory,
             note: body.note,
             splitBasisPoints: body.splitBasisPoints,
-            time: body.time as string | null | undefined
+            time: body.time as string | null | undefined,
+            keepLinkedSplitCategory: body.keepLinkedSplitCategory === true
           }))
         }));
       } catch (error) {

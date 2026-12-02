@@ -2439,7 +2439,9 @@ Good to know:
 
 - If the entry is shared, changing its amount, date, description or owner
   updates the split too, keeping each person's percentage. Changing the note
-  or category asks whether to update the split as well.
+  or category asks whether to update the split as well. When the category
+  changes somewhere else (in Ask, from a receipt or a rule), the split gets
+  the new category too, unless you had given the split its own category.
 - On an entry a bank statement has confirmed, the bank details (date,
   description, wallet, amount) are locked, and so is whether the money came
   in or went out. You can still change the category, note, owner and splits,

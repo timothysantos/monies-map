@@ -20,6 +20,7 @@ import { assertLinkedSplitSettlementUnchanged, buildLinkedSplitAmountStatements,
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { defaultEntryTime, parseEntryTime } from "../lib/entry-time";
 import { BULK_RECATEGORISE_CONFIRM_ABOVE, BULK_RECATEGORISE_MAX } from "./entry-category-bulk";
+import { buildLinkedSplitCategoryFollowStatements } from "./linked-split-category";
 
 async function assertUnlockedBankFactsForEntryUpdate(
   db: D1Database,
@@ -138,6 +139,9 @@ export async function updateEntryRecord(
     postDate?: string | null;
     // The time of day: left out keeps the stored time, null clears it.
     time?: string | null;
+    // Entries' explicit "Save only this" for the connected split's category:
+    // the linked split keeps its category even when it would follow.
+    keepLinkedSplitCategory?: boolean;
   }
 ) {
   // An update may leave the amount out to keep the stored one, but an amount
@@ -202,6 +206,7 @@ export async function updateEntryRecord(
         transactions.bank_certification_status,
         transactions.owner_person_id,
         accounts.owner_person_id AS account_owner_person_id,
+        transactions.category_id,
         categories.name AS category_name
       FROM transactions
       LEFT JOIN accounts ON accounts.id = transactions.account_id
@@ -222,6 +227,7 @@ export async function updateEntryRecord(
       bank_certification_status: "provisional" | "statement_certified";
       owner_person_id: string | null;
       account_owner_person_id: string | null;
+      category_id: string | null;
       category_name: string | null;
     }>();
 
@@ -314,9 +320,17 @@ export async function updateEntryRecord(
           note: input.note ?? null,
           accountKind: account.account_kind
         },
-        splitBasisPoints: input.splitBasisPoints
+        splitBasisPoints: input.splitBasisPoints,
+        // An existing split's category follows by the same rule as below.
+        categoryFollow: { previousCategoryId: transaction.category_id, keep: input.keepLinkedSplitCategory === true }
       })
     : null;
+  // The linked split takes the new category while it still has the entry's
+  // previous one, unless the person chose "Save only this". A transfer is
+  // never on Splits, so its category never carries over.
+  const linkedSplitCategoryFollow = !input.keepLinkedSplitCategory && resolvedEntryType !== "transfer" && category.id !== transaction.category_id
+    ? buildLinkedSplitCategoryFollowStatements(db, [{ entryId: input.entryId, categoryId: category.id }])
+    : [];
 
   const previousMonth = transaction.transaction_date.slice(0, 7);
   const nextMonth = input.date.slice(0, 7);
@@ -330,6 +344,8 @@ export async function updateEntryRecord(
   ]);
 
   const statements = [
+    // Before the entry's write, which the follow compares against.
+    ...linkedSplitCategoryFollow,
     db
     .prepare(`
       UPDATE transactions
@@ -497,6 +513,9 @@ export async function updateEntryCategoryRecord(
 
   const months = [transaction.transaction_date.slice(0, 7)];
   await db.batch([
+    // Before the entry's own write: the split follows while it still has
+    // the entry's previous category.
+    ...buildLinkedSplitCategoryFollowStatements(db, [{ entryId: input.entryId, categoryId: category.id }]),
     db
       .prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
       .bind(category.id, DEFAULT_HOUSEHOLD_ID, input.entryId),
@@ -598,6 +617,10 @@ export async function updateEntryCategoriesRecord(
   const targets = [...new Set(changes.map((change) => change.categoryName))];
   const statements = [
     ...buildCategoryGuards(db, changes, categoryIdByName),
+    // After the guards and before the moves: each split follows while it
+    // still has its entry's previous category, so the Undo (the same
+    // changes reversed) puts it back by the same rule.
+    ...buildLinkedSplitCategoryFollowStatements(db, moving.map((change) => ({ entryId: change.entryId, categoryId: categoryIdByName.get(change.categoryName) ?? "" }))),
     ...moving.map((change) => db
       .prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
       .bind(categoryIdByName.get(change.categoryName), DEFAULT_HOUSEHOLD_ID, change.entryId)),
@@ -802,6 +825,9 @@ export async function updateEntryClassificationRecord(
   });
 
   const statements = [
+    // The linked split follows the new category while it still has the
+    // previous one (before the entry's write); never for a transfer.
+    ...(input.entryType === "transfer" ? [] : buildLinkedSplitCategoryFollowStatements(db, [{ entryId: input.entryId, categoryId: category.id }])),
     db
       .prepare(`
         UPDATE transactions

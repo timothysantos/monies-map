@@ -1801,10 +1801,22 @@ Important distinction:
   copies a change to them in the same write while the split still holds the
   entry's previous value. A split value that already differs (edited in Splits,
   or recorded there before a bank match) is the split's own and is kept
-- the split's note, category, group, share basis and travel-currency
-  conversion are split-owned: an entry edit never changes them. Note and
-  category are copied at creation and afterwards only through the explicit
-  "update both" sync prompts
+- the split's category follows the entry by the same rule (owner decision,
+  2 Dec 2026): when the entry's category changes (Entries, Ask's change or
+  bulk recategorise and their Undo, a receipt match, a category rule applied
+  to past entries, a purchase from another app) and its active split still
+  has the entry's previous category, the split takes the new one in the
+  same write. A split whose category was set separately keeps it, an
+  archived split is left alone, and a statement-certified entry's split
+  follows like any other (category is not a bank fact). In Entries the
+  "Update connected split category?" question still asks: "Save only this"
+  keeps the split's category, "Update both" sets it. Ask's change cards
+  list the split's category (the Splits row) when it will move
+- the split's note, group, share basis and travel-currency conversion are
+  split-owned: an entry edit never changes them. The note is copied at
+  creation and afterwards only through the explicit "update both" sync
+  prompt. Changing the category in Splits changes only the split, unless
+  the person chooses "Update both" there
 
 Related but separate concepts:
 

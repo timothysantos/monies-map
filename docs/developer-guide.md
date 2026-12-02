@@ -3142,10 +3142,16 @@ agreed, adjust it in the split editor.
 Changing the entry's date, description or owner (who paid) changes the split
 the same way, in the same save. A split field you changed in Splits, such as
 a description like "Dinner with Joyce" on a bank row that says "RESTAURANT
-XYZ SINGAPORE", keeps your wording. The split's note, category, group, share
-percentages and travel-currency amounts belong to the split and are never
-changed by an entry edit; note and category have their own "update both"
-prompt.
+XYZ SINGAPORE", keeps your wording. The category follows the same rule: a
+new category on the entry (from Entries, Ask, a receipt, a category rule
+applied to past entries or a purchase from another app) carries over to its
+split while the split still has the entry's old category, in the same save
+(`src/domain/linked-split-category.ts`, placed before the entry's own write
+in each command's batch). In Entries the "Update connected split category?"
+prompt still asks, and "Save only this" sends `keepLinkedSplitCategory` so
+the split keeps its own. The split's note, group, share percentages and
+travel-currency amounts belong to the split and are never changed by an
+entry edit; the note has its own "update both" prompt.
 
 When a linked entry and split already exist, changing the note on either side
 opens a confirmation dialog before save. The dialog shows the note you are

@@ -9,6 +9,7 @@
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { loadCategoryMatchRules, matchCategoryRule } from "./app-repository-category-match-rules";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { buildLinkedSplitCategoryFollowStatements } from "./linked-split-category";
 import { buildMonthlySnapshotRefreshMarkers, refreshMonthlySnapshotsAfterWrite } from "./app-repository-snapshots";
 import type { CategoryMatchRuleBackfillDto, CategoryMatchRuleDto } from "../types/dto";
 
@@ -132,6 +133,9 @@ export async function applyCategoryRuleToPastEntries(db: D1Database, ruleId: str
 
   const months = [...new Set(entries.flatMap((entry) => [entry.transaction_date, entry.post_date ?? entry.transaction_date].map((date) => date.slice(0, 7))))].sort();
   const statements = [
+    // Before the moves: a linked split still in Other takes the rule's
+    // category with its entry (DOMAIN.md, the split-owned paragraph).
+    ...buildLinkedSplitCategoryFollowStatements(db, entries.map((entry) => ({ entryId: entry.id, categoryId: rule.categoryId }))),
     ...entries.map((entry) => db
       .prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
       .bind(rule.categoryId, DEFAULT_HOUSEHOLD_ID, entry.id)),
