@@ -4882,6 +4882,39 @@ again.
   per read, and re-reads a read that a write overtook. It must not import
   TanStack Query, `query-leases.js` or `refresh-notice.js` (an import from a route
   chunk splits the entry chunk; `tests/client-route-chunks.test.mjs`).
+- "Say what this is" (DOMAIN.md "Payee Rule"; `docs/flows/check-flow.md`):
+  the primary button of a "Transfer(s) with no matching entry" card of
+  payments out (`inPlaceFor` type `say_what`), with the quiet "Open in
+  Entries". It opens `payee-sheet.jsx`, a lazy chunk shared with Settings
+  (its CSS, `payee-sheet.css`, comes with it, so the switch row repeats the
+  Settings switch's rules instead of relying on `settings-route.css`). The
+  shared `SheetDialog`: a LeadCard (the name, the lead line, the owner's
+  person chip and "Transfer"), "The bank's words:" with the bank text in a
+  monospace span, three radio rows in one card (Spending opens a Category
+  row from the one category list, `PickerRow` with `categoryPick`), the
+  switch row and the note; Cancel and Save. The save runs through
+  `owner.resolveInPlace` like the other fixes here. Requests:
+  `payee-api.js`; copy: `copy/payee-copy.js` (linted by
+  `tests/payee-copy.test.mjs`).
+
+## Who You Pay
+
+Settings, Category matching: `settings-who-you-pay.jsx`, above "How matching
+works". It reads its own route (`GET /api/payee-rules`) when the section
+opens, so the Settings payload carries none of it, and renders nothing until
+something is remembered. The heading and rows reuse What Ask remembers'
+pieces (`settings-habit-heading`, `settings-habit-row`, `DeleteRowButton`
+with "Forget this" and its in-app prompt). A row opens the same
+`payee-sheet.jsx` without the switch and the note: changing what is
+remembered never changes entries.
+
+In the import review, `import-filed-as-before.js` decides the cue: a row the
+preview filed as before (`filedAsBefore`) keeps it only while its type and
+category are still the remembered ones. The summary strip adds a plain
+`import-summary-item` ("N rows filed as you said before"), the phone row line
+ends "· as before", and the Edit row sheet adds a sky "As you said before"
+chip and the explaining line in the existing `import-row-review` box. The
+wide-screen table has no per-row cue; the strip says the count there too.
 
 ## Purchases From Another App
 

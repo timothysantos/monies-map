@@ -849,6 +849,52 @@ Relationships:
 - belongs to one `household`
 - belongs to one `category`
 
+### Payee Rule
+
+What the person said a payment with no other side is, kept so later payments
+from the same account with the same bank words are filed the same way. On
+screen it is never "payee" (bank jargon): the sheet is **Say what this is**
+(Check my books) and the remembered list is **Who you pay** (Settings,
+Category matching). Owner decision 2026-12-02 (PROPOSAL 1).
+
+The bank files every PayNow and bill payment as a transfer, so a PayNow to a
+shop, a monthly PayNow to a parent or a bill payment to a card the household
+does not track waits on Check my books for an other side that never comes.
+The person answers once:
+
+- `spending`: the payments become expenses in a category from the one
+  category list;
+- `investing`: expenses in Investments (counted as invested, not spent,
+  `money-jobs.ts`);
+- `own_account` ("Another card or account of yours"): they stay transfers
+  out in Transfer, leave the unresolved-transfer review
+  (`transfer_review_dismissed_at`), and later ones that match are skipped by
+  the unmatched-transfer check.
+
+A rule is tied to the sending account and a match key: the bank words the
+way an Ask habit keys a shop (`habitMerchantKey`: a PayNow company code when
+the bank gives one, else the words with numbers removed). Its name is every
+name word with the bank's rail words dropped (`payeeDisplayName`). A name the
+bank hides part of (asterisks) or leaves under 3 letters is never remembered;
+one first name only is remembered only when the person turns the switch on.
+
+Rules apply in the import preview only (`import-payee-rules.ts`): a transfer
+out of the same account with the same key arrives filed that way and says
+"as before"; nothing is saved until the person commits, a row with an other
+side already in the books (`transferMatch`) is left alone, and a row the
+person changes is theirs. Changing or forgetting a rule never changes an
+entry. Deterministic: no AI, no allowance. Not Ask's hands-off set and not an
+Ask Habit.
+
+Storage:
+- `payee_rules` (additive; every reader tolerates it missing, and the feature
+  is then off)
+
+Relationships:
+- belongs to one `household`
+- belongs to one sending `account`
+- may name one `category` (Spending only)
+
 ### Category Match Rule Suggestion
 
 A proposed category rule inferred from repeated corrections. Suggestions are

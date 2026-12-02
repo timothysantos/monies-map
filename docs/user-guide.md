@@ -2329,9 +2329,14 @@ You can fix most things without leaving Check my books:
   and which is money in. Select **Link these two** to go ahead, or **Cancel**
   to leave things as they were. With money totals hidden, no amount shows.
   Nothing is deleted, and you can unlink them later from their details.
-- **Open transfer details** (a transfer with several possible matches, or none)
-  opens the same Transfer details window you see on Entries, over this page.
-  Pick the right match there, or change what the entry is.
+- **Open transfer details** (a transfer with several possible matches, or
+  money in with none) opens the same Transfer details window you see on
+  Entries, over this page. Pick the right match there, or change what the
+  entry is.
+- **Say what this is** (payments out with no other side, such as a PayNow to
+  a coffee shop or a bill payment to a card) opens a window to say what they
+  are
+  ([Say what a payment is for](#say-what-a-payment-is-for)).
 - **Correct this** (a mistake in a period you already settled up) opens the
   **Correct a settled mistake** window over this page.
 
@@ -3885,6 +3890,48 @@ tidy them. Rules file new imports. When a rule matches past entries that are
 still in Other or Other - Income, they are listed under **Past entries your
 rules now match**; choose **Move** to file them. Entries already in another
 category are never changed.
+
+**Who you pay**, at the top of Category matching, lists the payments you
+said what they are on Check my books
+([Say what a payment is for](#say-what-a-payment-is-for)).
+
+## Say what a payment is for
+
+Your bank files every PayNow and bill payment as a transfer, so a PayNow to
+a coffee shop, a monthly PayNow to a parent, or a bill payment to a card
+waits on **Check my books** for an "other side" that will
+never come. Say once what it is, and later payments to the same place are
+filed the same way.
+
+1. On **Check my books**, open **Transfers waiting for their other side** and
+   select **Say what this is** on the card.
+2. The window says who the payments went to, how many there are and from
+   which account, and shows **The bank's words** exactly as the bank wrote
+   them. Choose one:
+   - **Spending**: counts as spent, in the category you choose from the
+     category list.
+   - **Investing**: counts as invested, not spent.
+   - **Another card or account of yours**: stays a move of your own money,
+     is not counted as spent, and you won't be asked about it again.
+3. **File later payments to … the same way** is on: when you import a later
+   file, payments from the same account with the same bank words arrive
+   already filed. If the bank hides part of the name (for example
+   `TAN ** LI**`), it is off and cannot be turned on: only the payments on
+   the card change. If the bank gives only a first name, it starts off with a
+   warning; turn it on only if everyone with that name you pay from that
+   account is the same person.
+4. Select **Save**. Every payment on the card changes; the bank's dates,
+   amounts and words stay as they are. The card leaves the list and the line
+   under the title says **Fixed. N things left.**
+
+In a later import, those rows show **as before** after their category, and
+the review says how many, for example **4 rows filed as you said before**.
+Nothing is saved until you commit, and changing one of those rows changes
+only that row.
+
+What was remembered is listed in **Settings → Category matching** under
+**Who you pay**. Select a row to choose again, or **×** to forget it (Monies
+Map will ask about it again; your entries are not changed).
 
 ## Review unresolved transfers
 

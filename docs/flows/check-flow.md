@@ -250,7 +250,8 @@ report's own id and fix path; no new report field):
 | Problem | Primary button | Opens, over the page | Quiet secondary |
 | --- | --- | --- | --- |
 | two unlinked sides with exactly one match (`unmatched_transfer`, id names both entries) | **Link these two** | the small confirmation (`check-link-two-dialog.jsx`) | **Open in Entries** |
-| a transfer with several matches, or none (same kind, other ids, series) | **Open transfer details** | the Transfer details dialog (`EntryTransferTools`, `check-transfer-dialog.jsx`, lazy) | **Open in Entries** |
+| a transfer with several matches, or money in with none (same kind, other ids, an `in` series) | **Open transfer details** | the Transfer details dialog (`EntryTransferTools`, `check-transfer-dialog.jsx`, lazy) | **Open in Entries** |
+| payments out with no other side (an `out` series, "Transfer(s) with no matching entry") | **Say what this is** | the Say what this is sheet (`payee-sheet.jsx`, lazy; see below) | **Open in Entries** |
 | a mistake in a settled period (`settled_period_error`) | **Correct this** | the Correct a settled mistake dialog (`SplitCorrectionDialog`, lazy) | **Open in Splits** |
 
 Every other kind keeps the report's own button as a page to open (the entry,
@@ -338,6 +339,61 @@ open rows and view kept and one re-read, a fix made on Entries gone on return,
 the link absent for everyone else and after leaving, Imports and Month
 marker, hidden money, the keyboard path, no layout shift) and the updated
 `check-my-books.spec.js`.
+
+## Say what this is
+
+Owner decision (2026-12-02, PROPOSAL 1, "Remember what a payment is for"):
+the bank files every PayNow and bill payment as a transfer, so payments to a
+shop, a parent or a card the household does not track wait for an other side
+that never comes. The person says once what they are (DOMAIN.md "Payee Rule";
+on screen "Who you pay").
+
+```text
+Say what this is ─▶ GET /api/payee-rules/series?entryId=<latest>
+                    (the card worked out again: loadTransferPairFacts +
+                     detectUnmatchedTransfers, the note series holding it)
+                    Save ──▶ owner.resolveInPlace(finding, POST /api/payee-rules/save
+                             { entryId, entryIds, answer, categoryName?, remember })
+```
+
+- The sheet: title "What are these payments?" ("What is this payment?"), the
+  lead (name from the bank words, "N payments from <account>, the latest on
+  <date>", the owner's chip and "Transfer"), "The bank's words: <bank text>",
+  three answers (Spending with the one category list, Investing, Another card
+  or account of yours), the switch "File later payments to <name> the same
+  way" and the note "This changes the N payments above. The bank's dates,
+  amounts and words stay as they are."; Cancel and Save.
+- The switch is on by default; off and disabled when the bank hides part of
+  the name or leaves under 3 letters (`payeeNameQuality` "masked"); off with
+  the warning hint when the bank gives one first name only.
+- The save command (`savePayeeAnswer`, `app-repository-payee-rules.ts`)
+  re-reads the card and refuses (409, nothing written) unless it still holds
+  exactly the payments shown; then one `db.batch()`: the type and category of
+  every payment (Spending: expense in the chosen category; Investing: expense
+  in Investments; Another card or account: stays a transfer out and gets
+  `transfer_review_dismissed_at`), the payee rule when remembered, one audit
+  event in plain words, the month markers. A statement-certified entry keeps
+  its date, amount and words.
+- Check skips later transfers out that an "Another card or account" rule
+  matches (`OWN_MOVE_RULES_SQL`, read beside round trip 2 and tolerant of the
+  table missing). The import preview files later payments
+  (`import-payee-rules.ts`, run after the investment pairing so a row with
+  an other side is left alone); the review's strip says "N rows filed as you
+  said before", the phone row "· as before", the Edit row sheet the chip "As
+  you said before" and the line under it. Nothing is saved until Commit.
+- Settings, Category matching lists the rules under "Who you pay"
+  (`settings-who-you-pay.jsx`, `GET /api/payee-rules`): a row opens the same
+  sheet without the switch and the note (`POST /api/payee-rules/update`), ×
+  asks "Monies Map will ask about <name> again. Your entries are not
+  changed." and forgets it (`POST /api/payee-rules/forget`).
+- The Undo beside "Fixed. N things left." from the proposal (marked optional)
+  is not built: the entries can be opened, and Who you pay changes or forgets
+  what was remembered.
+
+Proved by `tests/payee-rules.test.mjs`, `tests/payee-rules-route.test.mjs`,
+`tests/atomic-writes-payee-rules.test.mjs`, `tests/payee-copy.test.mjs`,
+`tests/check-guidance.test.mjs` and `tests/e2e/who-you-pay.spec.js` (desktop
+and 390px).
 
 ## Persisted And Query Contract
 
