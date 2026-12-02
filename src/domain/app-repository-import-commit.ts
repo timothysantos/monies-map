@@ -27,6 +27,7 @@ import {
   normalizeStatementDate
 } from "./app-repository-helpers";
 import { buildAuditEventStatement } from "./app-repository-audit";
+import { buildDraftImportDiscardStatements, discardAbandonedDraftImports } from "./import-draft-cleanup";
 import { buildWaitingFileImportedStatements } from "./waiting-file-statements";
 import { buildImportWaitingTapClearStatements, buildWaitingTapRollbackStatements, fallbackStatementStart } from "./waiting-tap-statements";
 import { getPreviewRowDateContext } from "./statement-row-matching";
@@ -1150,6 +1151,11 @@ export async function commitImportBatch(
 
   await commitImportStatements(db, importId, commitStatements);
   await refreshMonthlySnapshotsAfterWrite(db, monthsToRecalculate);
+  // Housekeeping after the person's import is saved: drafts left by earlier
+  // commits that never finished. It never fails or changes this commit.
+  await discardAbandonedDraftImports(db).catch((error) => {
+    console.error("Removing unfinished draft imports failed", error);
+  });
 
   return { importId, created: true, importedRows: input.rows.length };
 }
@@ -1162,8 +1168,9 @@ export async function commitImportBatch(
 // status, audit and refresh markers) in one final batch. If a later step fails
 // after this request wrote its draft, the staged rows and the draft are
 // discarded, but only while the import is still a draft; if even that cannot
-// run, the leftover draft stays hidden and the next commit of the same file
-// replaces it.
+// run, the leftover draft stays hidden until the next commit of the same file
+// replaces it or, once it is a day old, any later commit removes it
+// (discardAbandonedDraftImports, import-draft-cleanup.ts).
 async function commitImportStatements(db: D1Database, importId: string, commitStatements: ImportCommitStatement[]) {
   if (commitStatements.length <= IMPORT_COMMIT_SINGLE_BATCH_STATEMENT_LIMIT) {
     await db.batch(commitStatements.map((item) => item.statement));
@@ -1199,18 +1206,7 @@ async function commitImportStatements(db: D1Database, importId: string, commitSt
 // batch that did commit (the call failed only after it landed) is never
 // undone here.
 async function discardStagedImport(db: D1Database, importId: string) {
-  const stillDraft = "EXISTS (SELECT 1 FROM imports WHERE household_id = ? AND id = ? AND status = 'draft')";
-  await db.batch([
-    db
-      .prepare(`DELETE FROM transactions WHERE household_id = ? AND import_id = ? AND ${stillDraft}`)
-      .bind(DEFAULT_HOUSEHOLD_ID, importId, DEFAULT_HOUSEHOLD_ID, importId),
-    db
-      .prepare(`DELETE FROM import_rows WHERE import_id = ? AND ${stillDraft}`)
-      .bind(importId, DEFAULT_HOUSEHOLD_ID, importId),
-    db
-      .prepare("DELETE FROM imports WHERE household_id = ? AND id = ? AND status = 'draft'")
-      .bind(DEFAULT_HOUSEHOLD_ID, importId)
-  ]);
+  await db.batch(buildDraftImportDiscardStatements(db, importId));
 }
 
 async function buildImportCommitId(input: {
