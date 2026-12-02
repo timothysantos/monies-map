@@ -740,6 +740,13 @@ Canonical terms:
   recorded charges each matched. Information only: never a budget, never a
   change to the planned amount. A person view counts their share. Worded
   "All of this repeats" when it equals the line's planned amount to the cent.
+- Money insights' "Subscriptions and bills" (owner decision, 2026-12-02,
+  one answer): a month's figure is what the listed series were charged
+  that month (`repeatingMonthTotal`), the same figure the card shows for its
+  focus month, in the same view and scope; never "might repeat" or taken
+  off; never a category's name, so it is the same before and after the
+  move below. Its words say "subscriptions and bills" because the list holds
+  bills too.
 - Moving the old subscription categories (stage 3, owner decision,
   2026-12-02): the monthly and yearly subscription categories named a
   rhythm, which Repeats now says, so they are retired. New installs have
@@ -756,6 +763,10 @@ Canonical terms:
   not change, only which category money is in. A statement-certified or
   imported entry keeps its bank facts (its category is not one). It cannot
   be undone in one tap; each entry's category can still be changed by hand.
+  A payee whose home is not one of the household's categories goes to Apps
+  and software, never a nearby guess. A card's reward rules name a category
+  as a whole, so a reward rule naming an old category names Apps and
+  software instead, and the proposal says so card by card.
 - `choice` (`repeating_charge_choices`, one per series key, the whole
   household's, owner decision D3): `kept` ("Keep it on the list": stays
   even when a month is missed, and counts from two in a row; a kept bill may

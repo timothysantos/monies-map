@@ -3904,7 +3904,10 @@ and software) and how many entries each has. Tap a shop to choose another
 category. **Your plan in N months** shows each month's planned amounts now
 and after: a plan line matched to a charge moves with it, and other lines
 split the way that month's charges move, so each month's total stays the
-same. Nothing changes until you choose **Move N entries** and confirm. The
+same. If a card's reward settings use one of the old categories, the list
+says so: after the move they use Apps and software instead, which you can
+change in **Cards and rewards**. Nothing changes until you choose **Move N
+entries** and confirm. The
 entries, their plan lines and matching rules then move together and the two
 old categories are removed. This can't be undone in one tap, but you can
 still change any entry's category by hand.

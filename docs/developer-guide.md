@@ -3493,7 +3493,10 @@ destinations }`; 409 when the proposal is stale) through
 batch, a guard first, then entries, Splits records, transfer purposes and
 saved categories, plan lines (split by `planRetiredMove`), rules, Ask
 habits, hints, old budgets, rule suggestions, the two categories, an audit
-event (`retired_categories_moved`) and month refresh markers.
+event (`retired_categories_moved`), card reward rules (`moveRewardRuleNames`,
+only if unchanged since read) and month refresh markers. Money insights'
+"Subscriptions and bills" reads the card's answer (`months` on `GET
+/api/repeating-charges`, kept by `keepRepeatingMonths`), not a category.
 `tests/atomic-writes-retired-categories.test.mjs` fails each kind of write
 in turn and checks month totals before and after to the cent; the old names
 are in `retired-names.ts`, allowed only in

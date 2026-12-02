@@ -2217,6 +2217,16 @@ transfers, Investments and Savings (D2), found by the fixed rules in
 decision, 2026-12-02: "Category says what the money is for. Repeating says
 how it behaves").
 
+- One answer (owner decision, 2026-12-02): Money insights' "Subscriptions
+  and bills came to $X in May" is this card's own figure for that month:
+  `GET /api/repeating-charges` carries `months` (each month from the one
+  before the card's year to its focus month with a listed charge: amount and
+  entry ids, `repeatingMonthTotal`, the same rule as the focus total), and
+  `use-repeating-charges.js` hands each answer to the lazy insights module
+  (`keepRepeatingMonths`), whose `onCard` makes the first screen's
+  `useSummaryInsights` build the insights again. No read of its own, no
+  category name; silent until the answer arrives and for a month it does not
+  cover; it opens exactly those entries.
 - Loading: `subscriptions-section.jsx` is its own lazy chunk; Summary
   renders it only once the top summary is usable (`cardsUsable`, App.jsx's
   `summaryCardsUsable`), and `use-repeating-charges.js` reads
@@ -2344,7 +2354,13 @@ the top of Settings > Categories, and nothing moves until it confirms:
   suggestions, removes both categories, and writes an audit event and month
   refresh markers. There is no Undo: the confirm sheet says it cannot be
   undone in one tap and that any entry's category can still be changed by
-  hand. Card reward rules that name a category by name are not changed.
+  hand. A card's reward rules that name an old category (a bonus's
+  categories, the ones it leaves out, the ones that earn nothing) name Apps
+  and software instead (`moveRewardRuleNames`; a rule covers a category as a
+  whole and cannot follow each charge), only if unchanged since read, and
+  the panel says so per card. On a phone each shop's row wraps: the shop and
+  its count on one line, where it goes on the next
+  (`.settings-retired-move-payees`), so no category name is cut short.
 
 ## Arrange Summary
 
