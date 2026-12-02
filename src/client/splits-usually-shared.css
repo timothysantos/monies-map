@@ -124,3 +124,54 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+/* Refunds of shared purchases not on Splits yet (DOMAIN.md "Split Refund"):
+   the same callout, with one row per refund under its count line. */
+.panel-splits .split-usually-shared .split-refunds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+.split-refund-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.split-refund-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.split-refund-row .split-refund-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.split-refund-row .split-refund-head strong {
+  overflow-wrap: anywhere;
+}
+
+.split-refund-row .split-refund-head .split-usually-entry-amount {
+  margin-left: auto;
+}
+
+.split-refund-row .split-usually-detail {
+  margin: 0;
+}
+
+.split-refund-row > button {
+  justify-self: start;
+}

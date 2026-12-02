@@ -3,10 +3,13 @@ import { todayInAppTimeZone } from "./app-dates";
 
 // These builders mirror dialog state, not storage rows, so edit forms can stay dumb.
 export function buildExpenseDraft(item, categoryOptions, people) {
+  // A refund (DOMAIN.md "Split Refund") is stored negative and edited by its
+  // size; the server keeps it a credit.
+  const totalAmountMinor = item.refundOf ? Math.abs(item.totalAmountMinor) : item.totalAmountMinor;
   const shareState = buildSplitShareState({
-    totalAmountMinor: item.totalAmountMinor,
+    totalAmountMinor,
     splitBasisPoints: item.editableSplitBasisPoints ?? 5000,
-    splitAmountMinor: item.editableSplitAmountMinor ?? Math.floor(item.totalAmountMinor / 2),
+    splitAmountMinor: item.editableSplitAmountMinor ?? Math.floor(totalAmountMinor / 2),
     splitValueMode: item.editableSplitAmountMinor == null ? "percent" : "amount"
   });
 
@@ -23,7 +26,8 @@ export function buildExpenseDraft(item, categoryOptions, people) {
     description: item.description,
     categoryName: item.categoryName ?? (categoryOptions[0] ?? "Other"),
     payerPersonName: item.paidByPersonName ?? people[0]?.name ?? "",
-    amountMinor: item.totalAmountMinor,
+    amountMinor: totalAmountMinor,
+    refundOf: item.refundOf ?? null,
     note: item.note ?? "",
     paymentMethod: item.paymentMethod ?? "cash",
     paymentStatus: item.paymentStatus ?? "recorded",

@@ -47,6 +47,12 @@ function scrollInlineEditorIntoView(element) {
 }
 
 function formatExpensePaidLine(item, viewId) {
+  // A refund names the purchase it refunds (DOMAIN.md "Split Refund").
+  if (item.refundOf) {
+    const refund = formatSplitMoney(Math.abs(item.totalAmountMinor), item.currency);
+    const payerIsViewer = viewId && viewId !== "household" && item.shares?.find((share) => share.personName === item.paidByPersonName)?.personId === viewId;
+    return splitsMessages.refundPaidLine({ payerName: payerIsViewer ? "" : item.paidByPersonName, amount: refund, purchase: item.refundOf.description });
+  }
   const amount = formatSplitMoney(item.totalAmountMinor, item.currency);
   if (viewId && viewId !== "household" && item.shares?.some((share) => share.personId === viewId) && item.paidByPersonName) {
     const payerShare = item.shares.find((share) => share.personName === item.paidByPersonName);
