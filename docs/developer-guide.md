@@ -3467,7 +3467,9 @@ event; a mark beats the rules (`findRepeatingCharges`' `marks`). Entries'
 repeat mark and the card's "Repeats" row read `GET
 /api/repeating-charges/month?month=&view=&scope=` (`buildRepeatingMonthDto`:
 the same reads without the pace's income read; the listed series with a
-charge in that month and `entries: { entryId: seriesKey }`), through
+charge in that month, `entries: { entryId: seriesKey }` and `planCharges`
+for "of this repeats" on the Month plan's lines, `planRepeatingCharges`),
+through
 `use-repeating-month.js`; the sheet is `RepeatsSheet`, loaded from Spending
 mix's chunk so it adds no chunk to the first screen's list. The price
 change reminder reads the engine's listed series (`findHouseholdRepeating`

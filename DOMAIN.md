@@ -730,6 +730,15 @@ Canonical terms:
   taken off or only found twice. Dates and recorded amounts only.
 - `totals`: a month's total counts a charge only in the month it falls; the
   12 months' total counts what was charged in them.
+- `of this repeats` (stage 2): on a plan line, how much of a month's plan
+  is listed repeating charges in the line's category
+  (`planRepeatingCharges`, `plan-repeats-model.js`): each charge recorded in
+  the month under its own category, and, for a series coming as usual with
+  none recorded there yet, the one Coming up places in the month (never
+  further than its 30 days), at its latest recorded charge. A category's
+  only line shows all of it; lines sharing a category show only the
+  recorded charges each matched. Information only: never a budget, never a
+  change to the planned amount. A person view counts their share.
 - `choice` (`repeating_charge_choices`, one per series key, the whole
   household's, owner decision D3): `kept` ("Keep it on the list": stays
   even when a month is missed, and counts from two in a row; a kept bill may

@@ -2587,6 +2587,16 @@ or **Shared** stays visible.
 In the Household view Plan Studio is read-only, like the tables.
 Switch to your own name to change the plan.
 
+**Of this repeats.** Under a plan line (in Plan Studio and in the tables), a
+quiet line such as "$48 of this repeats" says how much of that line is
+charges that come back, from Subscriptions and bills: what was charged that
+month and, for this month, what usually comes on its usual day in the next
+30 days at its last amount. When one category has several lines (one per
+subscription, say), each line shows only the charges matched to it. It is
+only information: it never changes what you planned and is not a second
+budget. Click or tap it to see those entries. In your own view a shared bill
+counts at your share. Hide money totals and it goes.
+
 ## Link bills and dated payments to entries
 
 A monthly budget's actual comes from every entry in its category. A bill or

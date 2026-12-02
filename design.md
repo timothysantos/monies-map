@@ -4708,6 +4708,17 @@ details, matching entries and removing a line; "Add a line" adds one). Since v2
 the tables show only in the List view (Sliders | List), and the sliders stay mounted
 (hidden) while they do. Simple view never loads it.
 
+- Of this repeats (owner decision, 2026-12-02, stage 2): a line's foot can
+  carry "$48 of this repeats" (`.ps-row-repeats`, muted ink, a quiet 44px
+  button); the plan tables put the same words under the planned amount
+  (`.month-plan-repeats`). Both are openable figures (`data-fig="spent"`
+  with the entry ids, `planRepeatsFigureMinor`), read from `GET
+  /api/repeating-charges/month`'s `planCharges` by `plan-repeats-model.js`:
+  a category's only line gets all of the month's listed repeating charges in
+  it (recorded, plus ones Coming up places in the month at their latest
+  recorded charge); lines that share a category get only the recorded ones
+  each matched. Never toned, never a second budget, never changes the
+  planned amount; hidden money hides it; no new control.
 - Popup dismissal: pinned information, row menus, exact-amount popovers and
   figure menus consume a dismissal press instead of forwarding it to a slider
   or another plan control. Summary/Month header period and More pages menus

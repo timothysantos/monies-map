@@ -29,6 +29,16 @@ the note opens the month note dialog. "See all" mounts the What changed card
 for that month (`/api/summary-changed?month=`) and scrolls to it. A month
 with no entries or still under way makes no request.
 
+## Of this repeats on the plan (2026-12-02)
+
+Once the page is usable (`cardsUsable`), `use-repeating-month.js` reads
+`GET /api/repeating-charges/month?month=&view=&scope=` for the page's month
+(any month) through `fetchRequiredQuery`. `plan-repeats-model.js` turns its
+`planCharges` into a figure per plan line (`repeatsByPlanLine`), handed to
+Plan Studio's rows and the plan tables as `repeatsFor(rowId)`. A failed or
+missing read shows nothing. The figure opens as `spent` narrowed to its
+entry ids (`planRepeatsFigureMinor`); it never changes a planned amount.
+
 ## Route Flow
 
 Route entry:
