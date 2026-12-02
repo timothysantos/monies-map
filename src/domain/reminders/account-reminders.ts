@@ -1,7 +1,8 @@
 // Two reminder kinds read from an account's statements: a card bill coming
 // due, and a statement that should be out but is not imported yet.
 import { buildCardBillFacts } from "../card-bill-projection";
-import { addMonths, daysBetween, daysInMonth } from "../money-signals/format";
+import { addMonths, daysBetween } from "../money-signals/format";
+import { closingDateIn, medianDay } from "../statement-schedule";
 import type { CardBillReminderDto, StatementMissingReminderDto } from "../../types/dto";
 import { accountInView, type ReminderAccount, type ReminderInputs } from "./facts";
 import { REMINDER_THRESHOLDS } from "./thresholds";
@@ -66,18 +67,6 @@ export function cardBillReminders(input: Pick<ReminderInputs, "today" | "viewId"
     });
   }
   return reminders;
-}
-
-// The middle value of a few days of the month; the lower one for two.
-function medianDay(days: number[]) {
-  const sorted = [...days].sort((left, right) => left - right);
-  return sorted[Math.floor((sorted.length - 1) / 2)];
-}
-
-// The day a statement falls on in a month: its usual closing day, kept
-// inside the month (the 31st reads as the 30th in September).
-function closingDateIn(month: string, usualDay: number) {
-  return `${month}-${String(Math.min(usualDay, daysInMonth(month))).padStart(2, "0")}`;
 }
 
 // The statement the account should have by now, or null while it is not
