@@ -2595,7 +2595,8 @@ month and, for this month, what usually comes on its usual day in the next
 subscription, say), each line shows only the charges matched to it. It is
 only information: it never changes what you planned and is not a second
 budget. Click or tap it to see those entries. In your own view a shared bill
-counts at your share. Hide money totals and it goes.
+counts at your share. When the whole line is charges that come back, it
+says "All of this repeats". Hide money totals and it goes.
 
 ## Link bills and dated payments to entries
 

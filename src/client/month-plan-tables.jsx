@@ -22,6 +22,7 @@ import { SortableHeader } from "./ui-components";
 import { leadProgress } from "./ui/lead-support-detail";
 import { useIsMobileLayout, useIsMonthSheetLayout } from "./use-viewport";
 import { moneyToneClass } from "./money-tone-class";
+import { repeatsWords } from "./plan-repeats-model";
 import { rowMotionProps } from "./row-motion";
 import { flowTone, headroomTone, incomeVarianceTone, spendTone } from "../domain/money-tone";
 
@@ -783,7 +784,7 @@ function PlanRepeatsLine({ repeats, row }) {
       data-fig-ask={row.categoryName ? "category" : undefined}
       onClick={(event) => event.stopPropagation()}
     >
-      {monthMessages.table.repeats(formatService.money(repeats.amountMinor))}
+      {repeatsWords(repeats, row.plannedMinor, monthMessages.table, formatService.money)}
     </button>
   );
 }

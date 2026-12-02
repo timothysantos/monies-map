@@ -38,6 +38,8 @@ Once the page is usable (`cardsUsable`), `useRepeatingMonth` (`use-repeating-cha
 Plan Studio's rows and the plan tables as `repeatsFor(rowId)`. A failed or
 missing read shows nothing. The figure opens as `spent` narrowed to its
 entry ids (`planRepeatsFigureMinor`); it never changes a planned amount.
+`repeatsWords` words it "All of this repeats" when it equals the row's
+planned amount (as shown) to the cent, else "$48 of this repeats".
 
 ## Route Flow
 

@@ -11,6 +11,7 @@ import { StudioSlider } from "./plan-studio-slider-control";
 import { sliderValueText } from "./plan-studio-slider";
 import { dueTagParts } from "./plan-studio-v2-model";
 import { moneyToneClass } from "./money-tone-class";
+import { repeatsWords } from "./plan-repeats-model";
 
 const copy = planStudioCopy;
 
@@ -156,7 +157,7 @@ export function StudioRow({
             data-fig-ask={row.categoryName ? "category" : undefined}
             data-fig-arg={row.categoryName}
           >
-            {copy.row.repeats(fmt.money(repeats.amountMinor))}
+            {repeatsWords(repeats, plannedMinor, copy.row, fmt.money)}
           </button>
         </p>
       ) : null}

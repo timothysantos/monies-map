@@ -49,3 +49,19 @@ export function repeatsByPlanLine(rows, planCharges, month) {
   }
   return byLine;
 }
+
+/**
+ * The words under a plan line: "All of this repeats" when the repeating
+ * charges equal the line's whole planned amount to the cent ("$300 of this
+ * repeats" under a $300 line says nothing new), else "$48 of this repeats".
+ * The figure and what it opens are the same either way.
+ * @param {{ amountMinor: number }} repeats
+ * @param {number} plannedMinor the line's planned amount as shown
+ * @param {{ repeats: (amount: string) => string, repeatsAll: string }} words
+ * @param {(minor: number) => string} money
+ */
+export function repeatsWords(repeats, plannedMinor, words, money) {
+  return Number.isFinite(plannedMinor) && repeats.amountMinor === plannedMinor
+    ? words.repeatsAll
+    : words.repeats(money(repeats.amountMinor));
+}

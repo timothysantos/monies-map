@@ -4718,7 +4718,10 @@ the tables show only in the List view (Sliders | List), and the sliders stay mou
   it (recorded, plus ones Coming up places in the month at their latest
   recorded charge); lines that share a category get only the recorded ones
   each matched. Never toned, never a second budget, never changes the
-  planned amount; hidden money hides it; no new control.
+  planned amount; hidden money hides it; no new control. When the figure
+  equals the line's planned amount to the cent (as shown, so a slider's
+  draft counts) the words are "All of this repeats" instead
+  (`repeatsWords`); the figure and what it opens are the same.
 - Popup dismissal: pinned information, row menus, exact-amount popovers and
   figure menus consume a dismissal press instead of forwarding it to a slider
   or another plan control. Summary/Month header period and More pages menus

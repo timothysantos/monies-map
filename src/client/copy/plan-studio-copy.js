@@ -93,6 +93,8 @@ export const planStudioCopy = {
     // How much of the line is charges that come back (owner decision,
     // 2026-12-02): information only, never a second budget.
     repeats: (amount) => `${amount} of this repeats`,
+    // The same figure when it is the line's whole planned amount.
+    repeatsAll: "All of this repeats",
     viewEntries: (label) => `View the entries behind ${label}`,
     readOnly: "To change this one, choose List.",
     locked: (label) => `${label} is locked. Unlock it to change it.`

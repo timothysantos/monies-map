@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { findRepeatingCharges, planRepeatingCharges } from "../src/domain/repeating-charges.ts";
-import { repeatsByPlanLine } from "../src/client/plan-repeats-model.js";
+import { repeatsByPlanLine, repeatsWords } from "../src/client/plan-repeats-model.js";
+import { monthMessages } from "../src/client/copy/en-SG-month.js";
+import { planStudioCopy } from "../src/client/copy/plan-studio-copy.js";
 
 const TODAY = "2026-11-10";
 let counter = 0;
@@ -83,4 +85,16 @@ test("a category's only plan line shows all of it; lines that share a category s
   assert.equal(lines.has("groceries"), false);
   // No answer yet: nothing shown.
   assert.equal(repeatsByPlanLine([{ id: "bills", categoryName: "Bills" }], undefined, "2026-11").size, 0);
+});
+
+test("All of this repeats only when the charges are the whole planned amount to the cent", () => {
+  const money = (minor) => `$${(minor / 100).toFixed(2)}`;
+  for (const words of [monthMessages.table, planStudioCopy.row]) {
+    assert.equal(repeatsWords({ amountMinor: 30000 }, 30000, words, money), "All of this repeats");
+    // One cent apart either way keeps the amount.
+    assert.equal(repeatsWords({ amountMinor: 29999 }, 30000, words, money), "$299.99 of this repeats");
+    assert.equal(repeatsWords({ amountMinor: 30001 }, 30000, words, money), "$300.01 of this repeats");
+    // No planned amount known: the amount, never "All".
+    assert.equal(repeatsWords({ amountMinor: 4800 }, undefined, words, money), "$48.00 of this repeats");
+  }
 });

@@ -66,6 +66,8 @@ export const monthMessages = {
     // Under a plan line's planned amount: how much of it is charges that
     // come back (owner decision, 2026-12-02). Information only.
     repeats: (amount) => `${amount} of this repeats`,
+    // The same figure when it is the line's whole planned amount.
+    repeatsAll: "All of this repeats",
     category: "Category",
     day: "Date",
     item: "Item",

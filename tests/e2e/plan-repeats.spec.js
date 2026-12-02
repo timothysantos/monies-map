@@ -14,11 +14,11 @@ const money = (minor) => `$${(minor / 100).toLocaleString("en-SG", { minimumFrac
 // that category on the 1st of the demo's plan month and the four before it
 // (a past month: the figure is what was recorded).
 const PLAN_MONTHS = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04"];
-async function seed(page) {
+async function seed(page, plannedMinor = 5000) {
   await reseedDemo(page);
   const month = PLAN_MONTHS.at(-1);
   // The demo month has no plan: one line, the only one for its category.
-  const line = { label: "Streaming and apps", categoryName: "Entertainment", plannedMinor: 5000 };
+  const line = { label: "Streaming and apps", categoryName: "Entertainment", plannedMinor };
   await postJson(page, "/api/month-plan/save", {
     rowId: `repeats-line-${Date.now()}`, month, sectionKey: "planned_items", categoryName: line.categoryName, label: line.label,
     planDate: `${month}-20`, accountName: "UOB One", plannedMinor: line.plannedMinor, note: "", ownershipType: "direct", ownerName: "Tim"
@@ -56,6 +56,23 @@ test.describe("Of this repeats on a plan line", () => {
     await menu.getByRole("button", { name: "View entries" }).click();
     await expect(page.locator(".entries-totals-lead .lsd-amount")).toHaveText(money(1234), { timeout: 30_000 });
     await expect(page.locator(".entry-row").filter({ hasText: "REPEAT CHECK SERVICES" })).toHaveCount(1);
+  });
+
+  test("desktop tables: a line that is all repeating charges says All of this repeats and still opens them", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { line, month } = await seed(page, 1234);
+    await page.addInitScript(() => {
+      window.localStorage.setItem("monies-map:money-totals-visible", "true");
+      window.localStorage.setItem("monies-map:lead-view", "plan");
+      window.localStorage.setItem("monies-map:plan-mode", "tables");
+    });
+    await page.goto(`/month?view=person-tim&month=${month}`);
+    const lineRow = page.locator("tr").filter({ has: page.locator(".month-plan-repeats") }).filter({ hasText: line.label }).first();
+    await expect(lineRow.locator(".month-plan-repeats")).toHaveText("All of this repeats", { timeout: 45_000 });
+    await expect(lineRow.locator(".month-plan-repeats")).toHaveAttribute("data-fig", "spent");
+    await lineRow.locator(".month-plan-repeats").click();
+    await page.locator(".figure-menu").getByRole("button", { name: "View entries" }).click();
+    await expect(page.locator(".entries-totals-lead .lsd-amount")).toHaveText(money(1234), { timeout: 30_000 });
   });
 
   test("hidden money: no figure at all", async ({ page }) => {
