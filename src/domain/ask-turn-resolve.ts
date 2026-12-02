@@ -30,6 +30,7 @@ import { buildSplitSuggestionDto } from "./pages/split-suggestion";
 import { buildUsuallySharedDto } from "./pages/usually-shared";
 import { buildTripEventChange, type AskTripCandidate, type AskTripEventRequest } from "./ask-trip-events";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { linkedSplitFollowsCategorySql } from "./linked-split-category";
 import { loadTakenTransferEntryIds, loadTransferMatchCandidates } from "./app-repository-entries";
 import { loadMonthPlanRowsForDraft } from "./app-repository-months";
 import {
@@ -128,7 +129,8 @@ async function loadWordCandidates(db: D1Database, words: string, month: string |
     .prepare(`
       SELECT transactions.id, transactions.transaction_date, transactions.description, transactions.original_description,
         transactions.amount_minor, transactions.currency, transactions.entry_type,
-        categories.name AS category_name, accounts.account_name
+        categories.name AS category_name, accounts.account_name,
+        ${linkedSplitFollowsCategorySql("transactions")} AS split_follows_category
       FROM transactions
       LEFT JOIN categories ON categories.id = transactions.category_id
       LEFT JOIN accounts ON accounts.id = transactions.account_id
@@ -149,6 +151,7 @@ async function loadWordCandidates(db: D1Database, words: string, month: string |
       entry_type: "expense" | "income" | "transfer";
       category_name: string | null;
       account_name: string | null;
+      split_follows_category: number;
     }>();
   return result.results.map((row) => ({
     entryId: row.id,
@@ -159,7 +162,8 @@ async function loadWordCandidates(db: D1Database, words: string, month: string |
     currency: row.currency,
     categoryName: row.category_name ?? "Other",
     entryType: row.entry_type,
-    accountName: row.account_name ?? undefined
+    accountName: row.account_name ?? undefined,
+    ...(Number(row.split_follows_category) > 0 ? { splitFollowsCategory: true } : {})
   }));
 }
 

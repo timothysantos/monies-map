@@ -122,6 +122,17 @@ test("a catch-all entry takes the shop's sure habitual category with its own Und
   assert.deepEqual(change.undo.map((step) => step.path), ["/api/entries/update-note", "/api/entries/update-category"]);
 });
 
+// The category carries over to a linked split that still has the old one,
+// so the card lists the split among what changes (AGENTS.md "AI in Ask").
+test("a catch-all entry on Splits lists its split's category among what changes; one with its own split category does not", () => {
+  const receipt = { merchant: "Toast Box", date: "2026-11-12", totalMinor: 760, currency: "SGD", noteLines: [] };
+  const follows = chooseReceiptMatch(receipt, facts([entry({ description: "TOAST BOX", amountMinor: 760, splitFollowsCategory: true })], { habitCategory: "Food & Drinks" }));
+  assert.deepEqual(follows.option.change.rows.map((row) => [row.field, row.before, row.after]), [["category", "Other", "Food & Drinks"], ["splits", "Other", "Food & Drinks"]]);
+  assert.ok(follows.option.change.refresh.includes("splits"));
+  const own = chooseReceiptMatch(receipt, facts([entry({ description: "TOAST BOX", amountMinor: 760, splitFollowsCategory: false })], { habitCategory: "Food & Drinks" }));
+  assert.deepEqual(own.option.change.rows.map((row) => row.field), ["category"]);
+});
+
 test("the note keeps what it had, never repeats a line and stays bounded", () => {
   assert.equal(noteWithReceipt("Kaya toast 2.60", ["Kaya toast 2.60"]), "Kaya toast 2.60");
   const long = noteWithReceipt("", Array.from({ length: 80 }, (_, index) => `Item ${index} 1.00`));

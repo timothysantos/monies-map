@@ -62,6 +62,9 @@ export interface ReceiptMatchEntryFact {
   originalAmountMinor: number | null;
   originalCurrency: string | null;
   certified: boolean;
+  // Its linked split still has the entry's category, so a category change
+  // carries over to it (linked-split-category.ts).
+  splitFollowsCategory?: boolean;
 }
 
 export interface ReceiptMatchTapFact {
@@ -221,6 +224,8 @@ export function buildEntryReceiptChange(
     : null;
   if (category) {
     rows.push({ field: "category", before: entry.categoryName, after: category });
+    // The linked split moves with it (the same row Ask's other cards use).
+    if (entry.splitFollowsCategory) rows.push({ field: "splits", before: entry.categoryName, after: category });
     save.push({ path: "/api/entries/update-category", body: { changes: [{ entryId: entry.id, fromCategoryName: entry.categoryName, categoryName: category }] } });
     undo.push({ path: "/api/entries/update-category", body: { changes: [{ entryId: entry.id, fromCategoryName: category, categoryName: entry.categoryName }] } });
   }
@@ -242,7 +247,7 @@ export function buildEntryReceiptChange(
     undo: undo.reverse(),
     rule: null,
     month: entry.date.slice(0, 7),
-    refresh: category ? ["entries", "month", "summary"] : ["entries"]
+    refresh: category ? ["entries", "month", "summary", ...(entry.splitFollowsCategory ? ["splits" as const] : [])] : ["entries"]
   };
 }
 
