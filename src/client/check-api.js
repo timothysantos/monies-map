@@ -53,7 +53,7 @@ function readFinding(item) {
 
 /**
  * The report as the page reads it, or null when the answer is not one.
- * @returns {{ generatedAt: string, tierCounts: Record<string, number>, kindCounts: Record<string, Record<string, number>>, dismissedCount: number, findings: any[], moreByKind: Record<string, number>, incompleteKinds: string[], unavailableKinds: string[], clearTransferPairCount: number } | null}
+ * @returns {{ generatedAt: string, tierCounts: Record<string, number>, kindCounts: Record<string, Record<string, number>>, dismissedCount: number, findings: any[], moreByKind: Record<string, number>, incompleteKinds: string[], unavailableKinds: string[], clearTransferPairCount: number, clearTransferPairs: { firstMonth: string, lastMonth: string, rows: Array<{ date: string, amountMinor: number, currency: string, fromAccountName: string, toAccountName: string }> } | null } | null}
  */
 export function readCheckupReport(body) {
   if (!isObject(body) || body.ok !== true || !Array.isArray(body.findings) || !isObject(body.tierCounts)) {
@@ -74,7 +74,29 @@ export function readCheckupReport(body) {
     moreByKind: isObject(body.moreByKind) ? body.moreByKind : {},
     incompleteKinds: names(body.incompleteKinds),
     unavailableKinds: names(body.unavailableKinds),
-    clearTransferPairCount: Number.isFinite(body.clearTransferPairCount) ? Math.max(0, Math.trunc(body.clearTransferPairCount)) : 0
+    clearTransferPairCount: Number.isFinite(body.clearTransferPairCount) ? Math.max(0, Math.trunc(body.clearTransferPairCount)) : 0,
+    clearTransferPairs: readClearPairsSummary(body.clearTransferPairs)
+  };
+}
+
+// The grouped line of clear pairs: the newest few and their months, or null.
+function readClearPairsSummary(value) {
+  if (!isObject(value) || !Array.isArray(value.rows)) {
+    return null;
+  }
+  const month = (text) => (typeof text === "string" && /^\d{4}-\d{2}$/.test(text) ? text : "");
+  return {
+    firstMonth: month(value.firstMonth),
+    lastMonth: month(value.lastMonth),
+    rows: value.rows
+      .filter((row) => isObject(row) && typeof row.date === "string" && Number.isFinite(row.amountMinor))
+      .map((row) => ({
+        date: row.date,
+        amountMinor: row.amountMinor,
+        currency: typeof row.currency === "string" ? row.currency : "SGD",
+        fromAccountName: typeof row.fromAccountName === "string" ? row.fromAccountName : "",
+        toAccountName: typeof row.toAccountName === "string" ? row.toAccountName : ""
+      }))
   };
 }
 

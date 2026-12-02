@@ -91,6 +91,44 @@ test("the check-up report says how many clear pairs there are, and a person's vi
   assert.equal((await api("/api/ledger-checkup")).payload.clearTransferPairCount, 3);
 });
 
+test("the report counts clear pairs but lists them as one grouped line: the newest three and their months, not one card each", async (t) => {
+  const { db, api } = await openWorkspace(t);
+  const made = [
+    await addPair(db, "a", { date: daysAgo(90) }),
+    await addPair(db, "b", { date: daysAgo(60), amountMinor: 12_300 }),
+    await addPair(db, "c", { date: daysAgo(40), amountMinor: 9_900 }),
+    await addPair(db, "d", { date: daysAgo(20), amountMinor: 7_700 })
+  ];
+  // Not clear: a second same-amount transfer in keeps this one a card of its own.
+  await addPair(db, "e", { date: daysAgo(30), amountMinor: 33_300 });
+  await insertEntry(db, { id: "txn-bulk-e-rival", account: TIM_CARD, date: daysAgo(29), amountMinor: 33_300, description: "FAST from someone", type: "transfer", direction: "in", owner: "person-tim", categoryId: await categoryId(db, "Transfer") });
+
+  const report = (await api("/api/ledger-checkup")).payload;
+  assert.equal(report.clearTransferPairCount, 4);
+  // Counted as before...
+  assert.ok(report.kindCounts.unmatched_transfer.high >= 4);
+  // ...but none of the clear pairs is a card, while the one that is not clear still is.
+  const listed = report.findings.map((finding) => finding.id);
+  for (const pair of made) {
+    assert.equal(listed.some((id) => id.includes(pair.fromEntryId)), false, pair.fromEntryId);
+  }
+  assert.ok(listed.some((id) => id.includes("txn-bulk-e-out")));
+  assert.deepEqual(report.clearTransferPairs, {
+    firstMonth: daysAgo(90).slice(0, 7),
+    lastMonth: daysAgo(20).slice(0, 7),
+    rows: [
+      { date: daysAgo(20), amountMinor: 7_700, currency: "SGD", fromAccountName: "UOB Savings", toAccountName: "Joyce Bank" },
+      { date: daysAgo(40), amountMinor: 9_900, currency: "SGD", fromAccountName: "UOB Savings", toAccountName: "Joyce Bank" },
+      { date: daysAgo(60), amountMinor: 12_300, currency: "SGD", fromAccountName: "UOB Savings", toAccountName: "Joyce Bank" }
+    ]
+  });
+  // None left: no grouped line.
+  await link(api, (await preview(api)).pairs);
+  const after = (await api("/api/ledger-checkup")).payload;
+  assert.equal(after.clearTransferPairs, null);
+  assert.ok(after.findings.some((finding) => finding.id.includes("txn-bulk-e-out")));
+});
+
 test("linking the shown pairs does what the single link does for each: one group, types, Transfer category, one audit event, month totals", async (t) => {
   const { db, api } = await openWorkspace(t);
   const made = [await addPair(db, "a", { date: daysAgo(70) }), await addPair(db, "b", { date: daysAgo(40), amountMinor: 12_300 }), await addPair(db, "c", { date: daysAgo(15), amountMinor: 9_900, certified: true })];

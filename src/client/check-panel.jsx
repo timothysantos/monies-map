@@ -556,13 +556,10 @@ function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs 
           <>
             {group.incomplete ? <p className="check-note">{checkCopy.group.incomplete}</p> : null}
             {group.notListed ? <p className="check-note">{group.notListed}</p> : null}
-            {group.clearPairs && onLinkPairs ? (
-              <div className="check-clear-pairs">
-                <p className="check-note">{group.clearPairs.explain}</p>
-                <button type="button" className="check-fix check-link-pairs-button" aria-label={group.clearPairs.ariaLabel} onClick={() => onLinkPairs(group.clearPairs.count)}>{group.clearPairs.label}</button>
-              </div>
-            ) : null}
-            <ul className="check-items">{group.shownRows.map(renderRow)}</ul>
+            <ul className="check-items">
+              {group.clearPairs && onLinkPairs ? <ClearPairsItem line={group.clearPairs} onLinkPairs={onLinkPairs} /> : null}
+              {group.shownRows.map(renderRow)}
+            </ul>
             {group.moreCount > 0 ? (
               <button type="button" className="lsd-quiet check-more" onClick={() => onToggleExpanded(group.key)}>{checkCopy.group.showMore(group.moreCount)}</button>
             ) : null}
@@ -570,10 +567,34 @@ function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs 
               <button type="button" className="lsd-quiet check-more" onClick={() => onToggleExpanded(group.key)}>{checkCopy.group.showFewer}</button>
             ) : null}
             {group.showing ? <p className="check-note">{group.showing}</p> : null}
+            {group.restNote ? <p className="check-note">{group.restNote}</p> : null}
           </>
         ) : null}
       </div>
     </div>
+  );
+}
+
+// The clear pairs as one line, in place of one card each, with the button
+// that links them all.
+function ClearPairsItem({ line, onLinkPairs }) {
+  return (
+    <li className="check-item check-clear-pairs" data-clear-pairs={line.count}>
+      <h5 className="check-item-title">{line.title}</h5>
+      <p className="check-item-summary">{line.summary}</p>
+      <ul className="check-evidence">
+        {line.evidence.map((item, index) => (
+          <li key={index}>
+            <span className="check-evidence-label">{item.label}</span>
+            {item.detail ? <span className="check-evidence-detail">{item.detail}</span> : null}
+          </li>
+        ))}
+        {line.more ? <li><span className="check-evidence-label">{line.more}</span></li> : null}
+      </ul>
+      <div className="check-item-actions">
+        <button type="button" className="check-fix check-link-pairs-button" aria-label={line.ariaLabel} onClick={() => onLinkPairs(line.count)}>{line.label}</button>
+      </div>
+    </li>
   );
 }
 

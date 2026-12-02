@@ -29,20 +29,83 @@ const report = (overrides = {}) => ({
 });
 const groups = (view) => view.tiers.flatMap((section) => section.groups);
 
-test("only the high group of transfers waiting for their other side carries the button, and the count is the server's", () => {
-  const withButton = groups(buildCheckView({ report: report(), ...base })).filter((group) => group.clearPairs);
+const summaryOf = (rows, firstMonth = "2024-12", lastMonth = "2026-11") => ({ firstMonth, lastMonth, rows });
+const summaryRow = (date, amountMinor, fromAccountName = "Everyday account", toAccountName = "Rewards card") => ({ date, amountMinor, currency: "SGD", fromAccountName, toAccountName });
+
+test("only the high group of transfers waiting for their other side carries the grouped line, and the count is the server's", () => {
+  const withButton = groups(buildCheckView({ report: report({ clearTransferPairs: summaryOf([summaryRow("2026-09-03", 45_000), summaryRow("2026-08-03", 45_000)]) }), ...base })).filter((group) => group.clearPairs);
   assert.deepEqual(withButton.map((group) => group.key), ["high:transfers"]);
-  assert.deepEqual({ ...withButton[0].clearPairs }, {
+  assert.deepEqual({ ...withButton[0].clearPairs, evidence: withButton[0].clearPairs.evidence.map((line) => ({ ...line })) }, {
     count: 2,
-    explain: "Only pairs with exactly one possible match on each side.",
+    title: "2 payments between your own accounts are not linked",
+    summary: "Each one left one of your accounts and arrived in another for the same amount, a day or two apart, and nothing else could be its other side. Until they are linked, each is counted on its own.",
+    evidence: [
+      { label: "Everyday account → Rewards card", detail: "3 Sep · $450.00", note: "" },
+      { label: "Everyday account → Rewards card", detail: "3 Aug · $450.00", note: "" }
+    ],
+    more: "",
     label: "Link these 2 clear pairs",
     ariaLabel: "Link these 2 clear pairs of transfers"
   });
   assert.equal(groups(buildCheckView({ report: report({ clearTransferPairCount: 1 }), ...base })).find((group) => group.clearPairs).clearPairs.label, "Link this clear pair");
+  assert.equal(groups(buildCheckView({ report: report({ clearTransferPairCount: 1 }), ...base })).find((group) => group.clearPairs).clearPairs.title, "1 payment between your own accounts is not linked");
   // None counted, or a report from before the count existed: no button.
   for (const missing of [report({ clearTransferPairCount: 0 }), (({ clearTransferPairCount, ...rest }) => rest)(report())]) {
     assert.deepEqual(groups(buildCheckView({ report: missing, ...base })).filter((group) => group.clearPairs), []);
   }
+});
+
+test("the approved mockup's grouped line: 152 pairs, the newest three, the rest with their months, and a note for the cards that are not clear", () => {
+  // 157 waiting, 152 of them clear: the report lists only the 5 that are not.
+  const rest = Array.from({ length: 5 }, (_, index) => transferFinding(`unmatched_transfer:rest${index}`));
+  const view = buildCheckView({
+    report: report({
+      tierCounts: { high: 159, check: 3, note: 9 },
+      kindCounts: { unmatched_transfer: { high: 157, check: 0, note: 0 }, statement_gap: { high: 2, check: 0, note: 0 } },
+      findings: rest,
+      clearTransferPairCount: 152,
+      clearTransferPairs: summaryOf([
+        summaryRow("2026-11-03", 124_050),
+        summaryRow("2026-10-06", 98_000),
+        summaryRow("2026-10-01", 240_000, "Joint account", "Cashback card")
+      ])
+    }),
+    ...base
+  });
+  const group = groups(view).find((item) => item.key === "high:transfers");
+  assert.equal(group.count, 157, "the group count stays as it is");
+  assert.equal(view.headline.text.startsWith("159 things need fixing"), true);
+  assert.equal(group.clearPairs.title, "152 payments between your own accounts are not linked");
+  assert.deepEqual(group.clearPairs.evidence.map((line) => [line.label, line.detail]), [
+    ["Everyday account → Rewards card", "3 Nov · $1240.50"],
+    ["Everyday account → Rewards card", "6 Oct · $980.00"],
+    ["Joint account → Cashback card", "1 Oct · $2400.00"]
+  ]);
+  assert.equal(group.clearPairs.more, "and 149 more, Dec 2024 to Nov 2026");
+  assert.equal(group.clearPairs.label, "Link these 152 clear pairs");
+  assert.equal(group.shownRows.length, 5);
+  assert.equal(group.moreCount, 0);
+  assert.equal(group.showing, null, "all 5 cards are listed: no 'Showing 5 of 157'");
+  assert.equal(group.restNote, "5 more each need a look one at a time.");
+
+  // With money hidden the pairs show no amount; the counts stay.
+  const hidden = groups(buildCheckView({ report: report({ clearTransferPairs: summaryOf([summaryRow("2026-09-03", 45_000)]) }), ...base, areTotalsVisible: false })).find((item) => item.clearPairs);
+  assert.deepEqual(hidden.clearPairs.evidence.map((line) => line.detail), ["3 Sep"]);
+  // Only clear pairs: no note about the rest, no "not listed".
+  const onlyClear = groups(buildCheckView({ report: report({ kindCounts: { unmatched_transfer: { high: 2, check: 0, note: 0 } }, findings: [], clearTransferPairCount: 2 }), ...base })).find((item) => item.key === "high:transfers");
+  assert.equal(onlyClear.restNote, null);
+  assert.equal(onlyClear.notListed, null);
+  // No clear pairs: no grouped line and no note.
+  const none = groups(buildCheckView({ report: report({ clearTransferPairCount: 0 }), ...base })).find((item) => item.key === "high:transfers");
+  assert.equal(none.clearPairs, null);
+  assert.equal(none.restNote, null);
+});
+
+test("the report reader keeps the grouped line's rows and refuses a malformed one", () => {
+  const body = { ok: true, findings: [], tierCounts: {}, clearTransferPairCount: 1, clearTransferPairs: summaryOf([summaryRow("2026-09-03", 45_000), { date: 3 }]) };
+  assert.deepEqual(readCheckupReport(body).clearTransferPairs, summaryOf([summaryRow("2026-09-03", 45_000)]));
+  assert.equal(readCheckupReport({ ...body, clearTransferPairs: "nope" }).clearTransferPairs, null);
+  assert.equal(readCheckupReport({ ok: true, findings: [], tierCounts: {} }).clearTransferPairs, null);
 });
 
 const preview = (overrides = {}) => ({
