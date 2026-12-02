@@ -41,6 +41,11 @@ const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one :
 // owes whom; the sentence below says which way (Ask audit A17).
 const pairNames = (first, second) => [first, second].sort((left, right) => left.localeCompare(right)).join(" and ");
 
+// How often a price is charged, after the amount ("$12 a month").
+const PRICE_EVERY = { monthly: "a month", quarterly: "every 3 months", half_yearly: "every 6 months", yearly: "a year" };
+// One charge of each rhythm, for "its price for the 2 yearly charges before".
+const PRICE_CHARGE = { quarterly: "charge", half_yearly: "charge", yearly: "yearly charge" };
+
 export const remindersCopy = {
   heading: "Reminders",
   headingLabel: "Reminders",
@@ -148,12 +153,14 @@ export const remindersCopy = {
   },
 
   price: {
+    // Every 3 or 6 months reads "every 3 months" (owner decision, 2026-12-02:
+    // the rhythm is the repeating charge's, in any category).
     title: ({ payeeName, newText, period, hidden }) => (
-      hidden ? `${payeeName}'s price changed` : `${payeeName} now costs ${newText} a ${period === "yearly" ? "year" : "month"}`
+      hidden ? `${payeeName}'s price changed` : `${payeeName} now costs ${newText} ${PRICE_EVERY[period] ?? PRICE_EVERY.monthly}`
     ),
     sentence: ({ oldText, higher, priorCount, period, dateText, hidden }) => {
       if (hidden) return `Its first new charge was on ${dateText}.`;
-      const before = period === "yearly" ? plural(priorCount, "yearly charge") : plural(priorCount, "month");
+      const before = period === "monthly" || !PRICE_EVERY[period] ? plural(priorCount, "month") : plural(priorCount, PRICE_CHARGE[period]);
       return `${higher ? "Up" : "Down"} from ${oldText}, its price for the ${before} before. First new charge on ${dateText}.`;
     },
     open: "See charges"

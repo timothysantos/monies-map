@@ -2,6 +2,7 @@
 // (src/domain/pages/reminders.ts) fills them from D1; the tests build them
 // by hand. Every rule is a pure function of these and `today`.
 import type { CardBillTransactionRow } from "../card-bill-projection";
+import type { RepeatingPeriod } from "../repeating-charges";
 import type { TaxReliefsYear } from "../tax-reliefs";
 
 export interface ReminderCheckpoint {
@@ -30,7 +31,8 @@ export interface ReminderPerson {
   name: string;
 }
 
-// A charge in a subscription-like category, in the household's day order.
+// A charge of a repeating series (DOMAIN.md "Repeating Charge"), in the
+// household's day order.
 export interface ReminderChargeRow {
   accountId: string;
   date: string;
@@ -38,8 +40,13 @@ export interface ReminderChargeRow {
   // Positive, whatever the ledger's sign.
   amountMinor: number;
   currency: string;
-  // The category's repeat cycle (thresholds.ts SUBSCRIPTION_CATEGORY_PERIODS).
-  period: "monthly" | "yearly";
+  // The series' rhythm, as the repeating charge engine found it (or the
+  // household said it on an entry).
+  period: RepeatingPeriod;
+  // The series it belongs to ("NETFLIX COM|monthly"), and its name as the
+  // card shows it. Absent: the charges are grouped by payee and period.
+  seriesKey?: string;
+  payeeName?: string;
   // A charge made in another currency: never read (rates move every month).
   isForeign: boolean;
 }

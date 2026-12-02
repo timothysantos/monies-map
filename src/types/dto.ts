@@ -2313,7 +2313,7 @@ export interface SplitsWaitingReminderDto extends ReminderBaseDto {
 export interface PriceChangeReminderDto extends ReminderBaseDto {
   kind: "price_change";
   payeeName: string;
-  period: "monthly" | "yearly";
+  period: "monthly" | "quarterly" | "half_yearly" | "yearly";
   fromMinor: number;
   toMinor: number;
   firstNewChargeDate: string;

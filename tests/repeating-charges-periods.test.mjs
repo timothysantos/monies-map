@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { findRepeatingCharges, upcomingCharges } from "../src/domain/repeating-charges.ts";
+import { seriesCharges } from "../src/domain/pages/reminders.ts";
+import { priceChangeReminders } from "../src/domain/reminders/price-change-reminders.ts";
 
 const TODAY = "2026-11-10";
 let counter = 0;
@@ -120,6 +122,42 @@ test("the price change rule reads every 3 months: two at the old amount, then th
     fromIds: [charges[2].id],
     toIds: [charges[3].id]
   });
+});
+
+// The price change reminder reads the engine's series, in any category
+// (never a category's name), with the same guards.
+test("the reminder and the card agree: any category, every rhythm, never might repeat, taken off or another currency", () => {
+  const account = { id: "citi", name: "Citi", kind: "credit_card", currency: "SGD", isActive: true, isJoint: false, checkpoints: [] };
+  const remind = (result, today = TODAY) => priceChangeReminders({ today, viewId: "household", accounts: [account], charges: seriesCharges(result) });
+  const charges = [
+    // Quarterly in Bills, went up in October.
+    ...every(3, "STARHUB QUARTERLY", [6420, 6420, 6420, 6960], { firstMonth: "2026-01", day: 2, categoryName: "Bills" }),
+    // Monthly in a category no rule names (it used to need "Subscriptions MO").
+    ...every(1, "SPOTIFY", [1598, 1598, 1598, 1798], { firstMonth: "2026-07", day: 7, categoryName: "Entertainment" }),
+    // Two months only: might repeat, so no reminder.
+    ...every(1, "DISNEY PLUS", [1198, 1398], { firstMonth: "2026-09", day: 20, categoryName: "Entertainment" }),
+    // In another currency: never read.
+    ...every(1, "CHATGPT SUBSCRIPTION", [2600, 2600, 2600, 2900], { firstMonth: "2026-07", day: 3, isForeign: true })
+  ];
+  const result = find(charges);
+  const reminders = remind(result);
+  assert.deepEqual(reminders.map((item) => [item.key, item.period, item.payeeName, item.fromMinor, item.toMinor]), [
+    ["price:quarterly|STARHUB QUARTERLY:2026-10-02", "quarterly", "Starhub Quarterly", 6420, 6960],
+    ["price:monthly|SPOTIFY:2026-10-07", "monthly", "Spotify", 1598, 1798]
+  ]);
+  // Each one is the card's own "went up".
+  for (const reminder of reminders) {
+    const series = result.series.find((item) => item.name === reminder.payeeName);
+    assert.equal(series.wentUp.fromMinor, reminder.fromMinor);
+    assert.equal(series.wentUp.toMinor, reminder.toMinor);
+    assert.equal(series.wentUp.firstNewDate, reminder.firstNewChargeDate);
+  }
+  // Taken off the list: the card and the reminder both go quiet.
+  const takenOff = find(charges, { choices: { "SPOTIFY|monthly": { choice: "not_repeating", displayName: null } } });
+  assert.deepEqual(remind(takenOff).map((item) => item.key), ["price:quarterly|STARHUB QUARTERLY:2026-10-02"]);
+  // A rename shows in the reminder too.
+  const renamed = find(charges, { choices: { "SPOTIFY|monthly": { choice: null, displayName: "Spotify family" } } });
+  assert.equal(remind(renamed).find((item) => item.period === "monthly").payeeName, "Spotify family");
 });
 
 // ---- Yearly: the owner's false hits and true yearly charges ---------------

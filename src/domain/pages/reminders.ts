@@ -3,14 +3,15 @@ import { loadEntries } from "../app-repository-entries";
 import { DEFAULT_HOUSEHOLD_ID } from "../app-repository-constants";
 import { loadSplitExpenses, loadSplitGroups, loadSplitSettlementCheckpoints, loadSplitSettlements } from "../app-repository-splits";
 import { cardBillWindowStart, type CardBillTransactionRow } from "../card-bill-projection";
-import { addMonths } from "../money-signals/format";
 import { adjustEntriesForView } from "../month-projection";
 import { filterEntriesForView } from "../person-view-scope";
-import { loadRepeatingChoices, notRepeatingPayeeKeys } from "../app-repository-repeating-charges";
+import { loadRepeatingChoices } from "../app-repository-repeating-charges";
+import { findHouseholdRepeating } from "./repeating-charges";
+import type { RepeatingChargesResult } from "../repeating-charges";
 import { buildReminders } from "../reminders/build-reminders";
 import type { ReminderAccount, ReminderChargeRow, ReminderInputs, ReminderSplitGroup, ReminderSplitsFacts } from "../reminders/facts";
 import { monthsWithAllStatements } from "../reminders/month-close-reminder";
-import { REMINDERS_MAX, SUBSCRIPTION_CATEGORY_PERIODS, REMINDER_THRESHOLDS, UNCATEGORISED_CATEGORY_NAMES } from "../reminders/thresholds";
+import { REMINDERS_MAX, UNCATEGORISED_CATEGORY_NAMES } from "../reminders/thresholds";
 import { resolvePageViewId } from "../route-context";
 import { buildSplitsPage } from "../splits-projection";
 import { loadTaxReliefsYear } from "./tax-reliefs";
@@ -20,7 +21,7 @@ import { loadUndescribedQuickEntries } from "../app-repository-cash-entries";
 
 // The read-only reminders projection for one view (GET /api/reminders,
 // DOMAIN.md "Reminder"). It reads existing tables only (statement
-// checkpoints, card payments, a few subscription categories, Splits, the
+// checkpoints, card payments, the repeating charges, Splits, the
 // last complete month's entries and note) and leaves every decision to the
 // pure rules in src/domain/reminders/. It writes nothing, calls no model and
 // is not part of any page or first-screen payload.
@@ -35,11 +36,14 @@ export async function buildRemindersDto(
   // the month close only for the people and the accounts.
   const peopleRead = loadPeople(db);
   const accountsRead = loadReminderAccounts(db);
-  const [people, accounts, cardPayments, charges, splits, monthClose, choices, taxRelief, waitingTaps, quickWords] = await Promise.all([
+  // "Not a subscription or bill" on Subscriptions and bills keeps a series
+  // off the list, so the price change reminder never reads it.
+  const choicesRead = loadRepeatingChoices(db);
+  const [people, accounts, cardPayments, charges, splits, monthClose, taxRelief, waitingTaps, quickWords] = await Promise.all([
     peopleRead,
     accountsRead,
     loadCardPayments(db, today),
-    loadSubscriptionCharges(db, today),
+    findHouseholdRepeating(db, today, choicesRead).then(seriesCharges),
     peopleRead.then((list) => loadSplitsFacts(db, resolvePageViewId(selectedViewId, list), list)),
     // Statements first: a month's entries and note are read only for a
     // month whose statements are all in (the only one a card can show for).
@@ -47,9 +51,6 @@ export async function buildRemindersDto(
       const view = resolvePageViewId(selectedViewId, list);
       return loadMonthCloseFacts(db, view, monthsWithAllStatements({ today, accounts: accountList, viewId: view }));
     }),
-    // "Not a subscription or bill" on Subscriptions and bills silences the
-    // price change reminder for that payee.
-    loadRepeatingChoices(db),
     // Tax relief room is a December reminder: no read in any other month.
     today.slice(5, 7) === "12" ? loadTaxReliefsYear(db, today).then((loaded) => loaded.reliefs) : Promise.resolve(undefined),
     // Apple Pay taps waiting for their amount (none when the table is missing).
@@ -60,7 +61,6 @@ export async function buildRemindersDto(
   const viewId = resolvePageViewId(selectedViewId, people);
   const inputs: ReminderInputs = {
     today, viewId, people: people, accounts, cardPayments, charges, splits, monthClose,
-    notRepeatingPayeeKeys: [...notRepeatingPayeeKeys(choices)],
     taxRelief,
     waitingTaps,
     quickWords
@@ -96,19 +96,6 @@ export const CARD_PAYMENTS_SQL = `
     AND transactions.transfer_direction = 'in'
     AND transactions.transaction_date >= ?
 `;
-export function buildSubscriptionChargesSql(categoryCount: number) {
-  return `
-    SELECT transactions.account_id, transactions.transaction_date, transactions.description, transactions.amount_minor,
-      transactions.currency, transactions.original_currency, categories.name AS category_name
-    FROM transactions
-    INNER JOIN categories ON categories.id = transactions.category_id
-    WHERE transactions.household_id = ?
-      AND transactions.entry_type = 'expense'
-      AND categories.name IN (${Array.from({ length: categoryCount }, () => "?").join(", ")})
-      AND transactions.transaction_date >= ?
-  `;
-}
-
 // Active-or-not accounts with their statement checkpoints, without the
 // all-time balance work the wallet pills do: a reminder reads only what each
 // statement says.
@@ -154,32 +141,24 @@ async function loadCardPayments(db: D1Database, today: string): Promise<CardBill
   return result.results;
 }
 
-// Expense charges in the subscription-like categories: a monthly window for
-// Subscriptions MO and Bills, a longer one for yearly subscriptions.
-async function loadSubscriptionCharges(db: D1Database, today: string): Promise<ReminderChargeRow[]> {
-  const { monthlyLookbackMonths, yearlyLookbackMonths } = REMINDER_THRESHOLDS.priceChange;
-  const monthlyStart = `${addMonths(today.slice(0, 7), -monthlyLookbackMonths)}-01`;
-  const yearlyStart = `${addMonths(today.slice(0, 7), -yearlyLookbackMonths)}-01`;
-  const names = Object.keys(SUBSCRIPTION_CATEGORY_PERIODS);
-  const result = await db.prepare(buildSubscriptionChargesSql(names.length)).bind(DEFAULT_HOUSEHOLD_ID, ...names, yearlyStart).all<{
-    account_id: string; transaction_date: string; description: string; amount_minor: number;
-    currency: string; original_currency: string | null; category_name: string;
-  }>();
-  return result.results.flatMap((row) => {
-    const period = SUBSCRIPTION_CATEGORY_PERIODS[row.category_name];
-    if (!period || (period === "monthly" && row.transaction_date < monthlyStart)) {
-      return [];
-    }
-    return [{
-      accountId: row.account_id,
-      date: row.transaction_date,
-      description: row.description,
-      amountMinor: Math.abs(row.amount_minor),
-      currency: row.currency,
-      period,
-      isForeign: row.currency !== "SGD" || Boolean(row.original_currency)
-    }];
-  });
+// The charges of every listed repeating series (DOMAIN.md "Repeating
+// Charge", any category, expenses only), each with the series' period and
+// key: the price change reminder reads the rhythm the Subscriptions and bills
+// card found, never a category's name. Only a series the price rule may read
+// (one fixed amount, each charge in this currency and on its own); "might
+// repeat" and taken-off series are not listed, so never read.
+export function seriesCharges(result: RepeatingChargesResult): ReminderChargeRow[] {
+  return result.series.filter((series) => series.priceable).flatMap((series) => series.charges.map((charge) => ({
+    accountId: charge.accountId,
+    date: charge.date,
+    description: series.payeeName,
+    amountMinor: charge.amountMinor,
+    currency: "SGD",
+    period: series.period,
+    seriesKey: series.seriesKey,
+    payeeName: series.name,
+    isForeign: charge.isForeign
+  })));
 }
 
 // Splits as the Splits page computes them (open records only: nothing

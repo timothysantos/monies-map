@@ -37,23 +37,11 @@ export const REMINDER_THRESHOLDS = Object.freeze({
     // The new amount must differ by at least this much AND this share.
     minChangeMinor: 100,
     minChangeRatio: 0.05,
-    // Shown for this many days from the first new charge.
-    showDays: 45,
-    // How far back charges are read. Yearly subscriptions need two old
-    // yearly charges plus the new one, so their window is longer than the
-    // proposal's "about 13 months" (which fits monthly ones).
-    monthlyLookbackMonths: 13,
-    yearlyLookbackMonths: 26
+    // Shown for this many days from the first new charge. Which charges are
+    // read, and how far back, is the repeating charge engine's
+    // (repeating-charges.ts REPEATING_RULES).
+    showDays: 45
   })
-});
-
-// Categories whose charges are read for price changes, and how often each
-// repeats. Only these (never one-off spending), and never a foreign-currency
-// charge: exchange rates move every month.
-export const SUBSCRIPTION_CATEGORY_PERIODS: Readonly<Record<string, "monthly" | "yearly">> = Object.freeze({
-  "Subscriptions MO": "monthly",
-  "Subscriptions YR": "yearly",
-  "Bills": "monthly"
 });
 
 // Categories that mean "no category yet" (the month-close "nothing left in
