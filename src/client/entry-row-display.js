@@ -39,11 +39,11 @@ export function buildEntryRowDisplay(entry, viewId, isLinkedToSplits = false) {
     // A matched transfer is settled bookkeeping, so its chip is a quiet
     // line; an unmatched one keeps the pill that asks for a look.
     isTransferMatched: Boolean(entry.linkedTransfer) && (entry.entryType === "transfer" || Boolean(entry.transferPurpose?.role)),
-    transferDetail: entry.linkedTransfer
-      ? `${entry.transferDirection === "out" ? "To" : "From"} ${entry.linkedTransfer.accountName}`
-      : entry.accountName,
+    // A matched transfer names both wallets, the one the money left first,
+    // so both rows of the pair read the same on a phone's single line.
+    transferDetail: getTransferDetail(entry),
     accountDetail: [
-      entry.linkedTransfer ? entry.accountName : null,
+      entry.linkedTransfer && !namesBothWallets(entry) ? entry.accountName : null,
       entry.accountOwnerLabel
     ].filter(Boolean).join(" - "),
     // "2:32 pm" for an entry made on its own day (Apple Pay, typed in), else "".
@@ -52,6 +52,23 @@ export function buildEntryRowDisplay(entry, viewId, isLinkedToSplits = false) {
     amountTone: entryAmountTone(entry.entryType, signedAmountMinor),
     secondarySignedAmountMinor: hasWeightedTotal ? signedAmountMinor : null
   };
+}
+
+function namesBothWallets(entry) {
+  return Boolean(entry.linkedTransfer?.accountName && entry.accountName);
+}
+
+function getTransferDetail(entry) {
+  if (!entry.linkedTransfer) {
+    return entry.accountName;
+  }
+  const other = entry.linkedTransfer.accountName;
+  if (!namesBothWallets(entry)) {
+    return `${entry.transferDirection === "out" ? "To" : "From"} ${other}`;
+  }
+  return entry.transferDirection === "out"
+    ? `${entry.accountName} to ${other}`
+    : `${other} to ${entry.accountName}`;
 }
 
 // A transfer's chip. A transfer that says what it pays for stays visibly a
