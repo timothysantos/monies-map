@@ -18,8 +18,20 @@ export const RETIRED_NAMES: ReadonlyArray<{ pattern: RegExp; retired: string; us
   // photo, which never reaches Monies Map; what is sent is a purchase.
   { pattern: /\breceipts from an assistant\b/i, retired: "Receipts from an assistant", use: "Purchases from another app" },
   { pattern: /\bwhere receipts come from\b/i, retired: "Where receipts come from", use: "Apps that may link back" },
-  { pattern: /\bfrom a receipt · not checked\b/i, retired: "From a receipt · not checked", use: "From {app} · not checked" }
+  { pattern: /\bfrom a receipt · not checked\b/i, retired: "From a receipt · not checked", use: "From {app} · not checked" },
+  // The two subscription categories (2026-12-02): a category says what the
+  // money is for, Repeats says how often it comes. A household that still
+  // has them sees their names from its own data (never a literal in the
+  // source), and only retired-subscription-categories.ts names them, to
+  // find them for the move.
+  { pattern: /\bsubscriptions (?:mo|yr)\b/i, retired: "Subscriptions MO", use: "Apps and software" }
 ];
+
+// Source files allowed to name a retired name, and which: the one module
+// that finds the old subscription categories to move them.
+export const RETIRED_NAME_SOURCES: Readonly<Record<string, string>> = Object.freeze({
+  "retired-subscription-categories.ts": "Subscriptions MO"
+});
 
 // Returns the retired names a line uses, each with its replacement.
 export function findRetiredNames(text: string): string[] {
