@@ -43,8 +43,12 @@ async function seed(db, api) {
   const [household] = await rows(db, "SELECT id FROM households LIMIT 1");
   // A Splits record filed under the monthly one, not linked to an entry.
   await db.prepare(`
-    INSERT INTO split_expenses (id, household_id, payer_person_id, expense_date, description, category_id, total_amount_minor)
-    VALUES ('split-retired-disney', ?, 'person-tim', '2026-03-20', 'DISNEY PLUS', ?, 1198)
+    INSERT INTO split_batches (id, household_id, split_group_id, batch_name, opened_on, closed_on)
+    VALUES ('split-batch-retired', ?, NULL, 'Non-group expenses current batch', '2026-03-20', NULL)
+  `).bind(household.id).run();
+  await db.prepare(`
+    INSERT INTO split_expenses (id, household_id, split_batch_id, payer_person_id, expense_date, description, category_id, total_amount_minor)
+    VALUES ('split-retired-disney', ?, 'split-batch-retired', 'person-tim', '2026-03-20', 'DISNEY PLUS', ?, 1198)
   `).bind(household.id, ids.categoryIds[RETIRED_SEED.monthly]).run();
   // Ask's habit for Spotify, learned when it was filed under the monthly one
   // (only that one: the seed's own entries taught Ask others).
@@ -255,6 +259,9 @@ test("a failure in any write leaves the database unchanged", async (t) => {
   const { db, api } = await openSeededDatabase(t, template);
   await seed(db, api);
   const { payload: { move } } = await api(MOVE);
+  // A refused confirm first: the Worker's own upkeep on a write request (a
+  // Splits record with no batch gets one) happens before the dump.
+  assert.equal((await api(MOVE, { token: "stale", destinations: {} })).status, 409);
   const before = await dumpDatabase(db);
   for (const [pattern, kind] of WRITES) {
     const { db: failingDb, state } = failingStatement(db, pattern);
