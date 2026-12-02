@@ -83,6 +83,7 @@ re-derived.
 | A price that moves with rates | foreign-currency charges and any entry with an original currency are never read |
 | Two charges in one month from one payee (several items on a bill) | not one series, quiet |
 | A one-off or a changed plan | needs 3 monthly (2 yearly) charges at one amount in consecutive periods; a missed month breaks the run |
+| A restaurant visited once a year on the same date at a similar bill (an anniversary dinner) | a known weakness, left on purpose: it passes the yearly rule and lists as yearly (a tighter rule would also drop true yearly charges). "Not a subscription or bill" on its sheet takes it off for good: the choice is kept by its series, so next year's dinner stays off the list and raises no price change (`tests/repeating-charges-periods.test.mjs`, "anniversary dinner") |
 | A checklist for a month nobody tracks | needs every statement account to have that month's statement |
 | Reminders returning when nothing changed | the dot counts only unseen ones; seen is per device and per key |
 

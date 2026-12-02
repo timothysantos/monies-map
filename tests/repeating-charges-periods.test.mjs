@@ -236,6 +236,28 @@ test("a kept yearly charge stays listed on the old rule", () => {
   assert.deepEqual(kept.mightRepeat, []);
 });
 
+// A known weakness, kept on purpose (docs/audits/reminders.md, "Known
+// limits"): a restaurant visited once a year on the same date at a similar
+// bill (an anniversary dinner) passes the yearly rule. "Not a subscription
+// or bill" takes it off for good: the next year's dinner keeps the same
+// series and stays off, so the card never lists it again.
+test("a yearly anniversary dinner lists as yearly, and Not a subscription or bill takes it off for good", () => {
+  const dinners = [
+    charge("2024-11-08", "LES AMIS PTE LTD SINGAPORE SG", 38600, { categoryName: "Food & Drinks" }),
+    charge("2025-11-08", "LES AMIS PTE LTD SINGAPORE SG", 41200, { categoryName: "Food & Drinks" })
+  ];
+  const key = "LES AMIS PTE LTD SINGAPORE SG|yearly";
+  assert.deepEqual(keys(find(dinners).series), [key]);
+
+  const choices = { [key]: { choice: "not_repeating", displayName: null } };
+  const takenOff = find(dinners, { choices });
+  assert.deepEqual([keys(takenOff.series), keys(takenOff.mightRepeat), keys(takenOff.takenOff)], [[], [], [key]]);
+  // A year on, the third dinner: still off the list, never back on it.
+  const nextYear = [...dinners, charge("2026-11-08", "LES AMIS PTE LTD SINGAPORE SG", 40100, { categoryName: "Food & Drinks" })];
+  const later = findRepeatingCharges({ today: "2026-11-20", rows: rowsOf(nextYear), accountLatestDate: { citi: "2026-11-19" }, choices });
+  assert.deepEqual([keys(later.series), keys(later.mightRepeat), keys(later.takenOff)], [[], [], [key]]);
+});
+
 // ---- A payee charged several times a month --------------------------------
 
 // Apple's bill: iCloud $4.48 on the 3rd, Apple Music $10.98 on the 9th, and
