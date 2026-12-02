@@ -56,6 +56,10 @@ export const defaultCategoryMatchRules: DefaultCategoryMatchRule[] = [
   { id: "catrule-tada", pattern: "TADA", categoryName: "Taxi", priority: 35 },
   { id: "catrule-gopay-gojek", pattern: "GOPAY-GOJEK", categoryName: "Taxi", priority: 35 },
   { id: "catrule-getgo", pattern: "GETGO", categoryName: "Taxi", priority: 35, note: "GetGo car sharing." },
+  // A card row "Grab* 6-C8LERZ..." (a digit, then C8) has been a GrabFood or
+  // GrabMart order every time (36 of 36 in a receipt review); "#" is one
+  // digit. "Grab* A-..." codes (rides, and some food) stay with GRAB below.
+  { id: "catrule-grab-food-code", pattern: "GRAB* #-C8", categoryName: "Food & Drinks", priority: 34 },
   { id: "catrule-grab", pattern: "GRAB", categoryName: "Taxi", priority: 35 },
   { id: "catrule-tennis", pattern: "TENNIS", categoryName: "Sports & Hobbies", priority: 35 },
   { id: "catrule-myactive-sg", pattern: "MYACTIVESG", categoryName: "Sports & Hobbies", priority: 35 },

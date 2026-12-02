@@ -298,6 +298,13 @@ function categoryRulePartMatches(
     return false;
   }
 
+  // "#" stands for one digit, for bank codes whose digit changes from row to
+  // row ("GRAB* #-C8" catches "Grab* 6-C8LERZMCTXJYME").
+  if (pattern.includes("#")) {
+    const shape = pattern.toUpperCase().replace(/[^A-Z0-9#]+/g, "").replace(/#/g, "[0-9]");
+    return new RegExp(shape).test(normalizedDescription);
+  }
+
   // Short tokens such as "GV" are useful for bank abbreviations but too broad
   // for a raw substring check, so require a raw token boundary.
   if (normalizedPattern.length <= 3) {
