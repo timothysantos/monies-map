@@ -946,6 +946,23 @@
   text-align: left;
 }
 
+/* "$48 of this repeats" (plan-repeats-model.js): a quiet line under the
+   foot, plain muted ink, a 44px target that opens its entries. */
+.ps-row-repeats {
+  margin: -8px 0 0;
+  font-size: 0.75rem;
+}
+
+.ps-row-repeats .ps-row-figure {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+}
+
 .ps-row-extra {
   display: flex;
   flex-wrap: wrap;

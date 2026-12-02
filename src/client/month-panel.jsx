@@ -46,6 +46,8 @@ import { selectMonthSpendChange, selectMonthSpendingMix } from "./month-spending
 import { SpendingMixSection } from "./spending-mix-section";
 import { PaceLine } from "./pace-line";
 import { useRepeatingCharges } from "./use-repeating-charges";
+import { useRepeatingMonth } from "./use-repeating-month";
+import { repeatsByPlanLine } from "./plan-repeats-model";
 import { useMoneyPrivacy } from "./money-privacy";
 import { buildMonthSignals, monthCalmLines, MONTH_TRIVIA_ROTATION } from "../domain/money-signals/month-signals";
 import { withoutPlanSignals } from "../domain/money-signals/plan-signals";
@@ -329,6 +331,24 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
     enabled: Boolean(cardsUsable && fetchRequiredQuery && isPaceMonth),
     fetchRequiredQuery: fetchRequiredQuery ?? rejectRead
   });
+  // "$48 of this repeats" on the plan's lines (owner decision, 2026-12-02):
+  // the month's listed repeating charges by category, read once the page
+  // is usable, for any month (plan-repeats-model.js).
+  const { answer: repeatingMonth } = useRepeatingMonth({
+    queryClient,
+    month: view.monthPage.month,
+    viewId: view.id,
+    scope: view.monthPage.selectedScope,
+    enabled: Boolean(cardsUsable && fetchRequiredQuery),
+    fetchRequiredQuery: fetchRequiredQuery ?? rejectRead
+  });
+  const planRepeats = useMemo(
+    () => (repeatingMonth?.month === view.monthPage.month
+      ? repeatsByPlanLine(planSections.flatMap((section) => section.rows ?? []), repeatingMonth.planCharges, view.monthPage.month)
+      : new Map()),
+    [planSections, repeatingMonth, view.monthPage.month]
+  );
+  const repeatsFor = useCallback((rowId) => planRepeats.get(rowId) ?? null, [planRepeats]);
   // The card reads the view and scope the way Summary's does.
   const changedView = useMemo(() => ({ id: view.id, selectedScope: view.monthPage.selectedScope }), [view.id, view.monthPage.selectedScope]);
   // Cards appear once the page is usable. An open sheet makes it not usable
@@ -1863,6 +1883,7 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
           onSave={savePlanStudio}
           readOnly={isCombinedHouseholdView}
           readOnlyHint={monthMessages.readOnlyCombinedHint}
+          repeatsFor={repeatsFor}
         />
       </Suspense>
       ) : null}
@@ -1903,6 +1924,7 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
         onSortChange={handleSortChange}
         onCategoryAppearanceChange={onCategoryAppearanceChange}
         saveErrorMessage={monthRowError}
+        repeatsFor={repeatsFor}
       />
       ) : null}</>}
 

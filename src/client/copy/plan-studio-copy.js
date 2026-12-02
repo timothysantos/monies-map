@@ -90,6 +90,9 @@ export const planStudioCopy = {
     sharedEqual: (amount) => `Shared · ${amount} each`,
     sharedSplit: (parts) => `Shared · ${parts.map((part) => `${part.name} ${part.amount}`).join(" · ")}`,
     fromSaved: (signedAmount) => `${signedAmount} from saved`,
+    // How much of the line is charges that come back (owner decision,
+    // 2026-12-02): information only, never a second budget.
+    repeats: (amount) => `${amount} of this repeats`,
     viewEntries: (label) => `View the entries behind ${label}`,
     readOnly: "To change this one, choose List.",
     locked: (label) => `${label} is locked. Unlock it to change it.`

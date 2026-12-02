@@ -115,7 +115,10 @@ export function readRepeatingMonth(body) {
   const series = readList(body.series);
   const keys = new Set(series.map((item) => item.key));
   const entries = Object.fromEntries(Object.entries(body.entries).filter(([id, key]) => typeof id === "string" && keys.has(key)));
-  return { month: body.month, today: typeof body.today === "string" ? body.today : "", series, entries };
+  const planCharges = Array.isArray(body.planCharges)
+    ? body.planCharges.filter((part) => part && typeof part.category === "string" && Number.isFinite(part.amountMinor) && Array.isArray(part.ids))
+    : [];
+  return { month: body.month, today: typeof body.today === "string" ? body.today : "", series, entries, planCharges };
 }
 
 export async function requestRepeatingMonth(month, viewId, scope, { signal = undefined, fetchImpl = fetch } = {}) {

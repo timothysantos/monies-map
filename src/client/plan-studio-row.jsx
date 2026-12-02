@@ -38,12 +38,13 @@ function DueTag({ row }) {
  * step and one line about where it stands. The controls carry a popover of
  * what the line did before and how it is doing (plan-studio-info.jsx); a menu
  * holds what the plan tables do that a slider cannot (notes, details,
- * matching entries, removing). Every control is a native button or a slider,
+ * matching entries, removing), and "$48 of this repeats" when charges that
+ * come back fall in the month. Every control is a native button or a slider,
  * 44px tall; hidden money turns the amount to dots and drops the line and the
  * popover.
  */
 export function StudioRow({
-  row, plannedMinor, savedMinor, locked, fmt, status, paceMinor, scale, halves, dotColour, readOnlyReason, info, menuActions = {},
+  row, plannedMinor, savedMinor, locked, fmt, status, paceMinor, scale, halves, dotColour, readOnlyReason, info, menuActions = {}, repeats = null,
   onSet, onNudge, onGestureStart, onGestureEnd, onToggleLock
 }) {
   const changed = plannedMinor !== savedMinor;
@@ -141,6 +142,24 @@ export function StudioRow({
           <OwnerChip row={row} halves={halves} fmt={fmt} />
         </span>
       </div>
+      {repeats && !fmt.hidden ? (
+        // "$48 of this repeats" (plan-repeats-model.js): an openable figure
+        // in the plain ink, information only.
+        <p className="ps-row-repeats">
+          <button
+            type="button"
+            className="ps-row-figure"
+            data-fig="spent"
+            data-fig-ids={repeats.ids.join(" ")}
+            data-fig-period={repeats.period}
+            data-fig-name={row.label}
+            data-fig-ask={row.categoryName ? "category" : undefined}
+            data-fig-arg={row.categoryName}
+          >
+            {copy.row.repeats(fmt.money(repeats.amountMinor))}
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 }

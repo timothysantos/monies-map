@@ -38,6 +38,22 @@
   text-align: right;
 }
 
+/* "$48 of this repeats" under a planned amount: a quiet openable figure in
+   the muted ink (information only, never toned). */
+.month-plan-repeats {
+  display: block;
+  margin-left: auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .month-row-bar.lsd-bar {
   width: 100%;
   min-width: 88px;

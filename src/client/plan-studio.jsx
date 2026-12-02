@@ -114,13 +114,14 @@ function noticeText(notice, fmt) {
  *   today: string, onSave: (request: { changes: any[], updates: any[], created: Array<{ sectionKey: string, row: any }> }) => Promise<void>,
  *   menuActionsFor?: (row: any) => any, onAddLine?: (kind: "income" | "line") => void,
  *   onDirtyChange?: (dirty: boolean) => void, onSavingChange?: (saving: boolean) => void, visible?: boolean, modeSwitch?: any,
- *   makeLine?: (kind: "income" | "save", plannedMinor: number) => any, ownerName?: string
+ *   makeLine?: (kind: "income" | "save", plannedMinor: number) => any, ownerName?: string,
+ *   repeatsFor?: (rowKey: string) => null | { amountMinor: number, ids: string[], period: string }
  * }} props
  */
 export default function PlanStudio({
   month, monthLabel, categories, incomeRows, planSections, figures, today, onSave, readOnly = false, readOnlyHint = "",
   menuActionsFor = () => ({}), onAddLine = undefined, onDirtyChange = undefined, onSavingChange = undefined, visible = true,
-  modeSwitch = null, makeLine = undefined, ownerName = ""
+  modeSwitch = null, makeLine = undefined, ownerName = "", repeatsFor = undefined
 }) {
   const { areTotalsVisible } = useMoneyPrivacy();
   const fmt = useMemo(() => makeStudioFormat(!areTotalsVisible), [areTotalsVisible]);
@@ -427,6 +428,7 @@ export default function PlanStudio({
                   readOnlyReason={readOnly ? "" : copy.row.readOnly}
                   info={rowInfo({ row, plannedMinor: planned, totals, when })}
                   menuActions={readOnly ? {} : menuActionsFor(row)}
+                  repeats={repeatsFor?.(row.key) ?? null}
                   onSet={onSet}
                   onNudge={onNudge}
                   onGestureStart={onGestureStart}

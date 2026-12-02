@@ -102,7 +102,9 @@ export function MonthPlanStack({
   onOpenEntriesForActual,
   onSortChange,
   onCategoryAppearanceChange,
-  saveErrorMessage = ""
+  saveErrorMessage = "",
+  // "$48 of this repeats" under a line's planned amount (plan-repeats-model.js).
+  repeatsFor = undefined
 }) {
   const sortedIncomeRows = sortRows(incomeRows, tableSorts.income, monthKey);
   const sortedSections = [...planSections].sort((left, right) => SECTION_ORDER[left.key] - SECTION_ORDER[right.key]);
@@ -170,6 +172,7 @@ export function MonthPlanStack({
           onSortChange={onSortChange}
           onCategoryAppearanceChange={onCategoryAppearanceChange}
           saveErrorMessage={saveErrorMessage}
+          repeatsFor={repeatsFor}
         />
       ))}
     </div>
@@ -410,7 +413,8 @@ function PlanningSection({
   onOpenEntriesForActual,
   onSortChange,
   onCategoryAppearanceChange,
-  saveErrorMessage = ""
+  saveErrorMessage = "",
+  repeatsFor = undefined
 }) {
   return (
     <section
@@ -493,6 +497,7 @@ function PlanningSection({
                   onOpenEntriesForActual={onOpenEntriesForActual}
                   onCategoryAppearanceChange={onCategoryAppearanceChange}
                   saveErrorMessage={saveErrorMessage}
+                  repeats={repeatsFor?.(row.id) ?? null}
                 />
               ))}
             </tbody>
@@ -505,6 +510,7 @@ function PlanningSection({
 }
 
 function PlanningRow({
+  repeats = null,
   view,
   categories,
   categorySelectOptions,
@@ -638,7 +644,12 @@ function PlanningRow({
               ) : null}
               {sharedEditHint ? <p className="month-shared-edit-hint">{sharedEditHint}</p> : null}
             </div>
-          ) : <PrivateMoney>{formatService.money(row.plannedMinor)}</PrivateMoney>}
+          ) : (
+            <>
+              <PrivateMoney>{formatService.money(row.plannedMinor)}</PrivateMoney>
+              {repeats ? <PlanRepeatsLine repeats={repeats} row={row} /> : null}
+            </>
+          )}
         </td>
         <td className="month-cell-actual">
           <div className="month-actual-cell">
@@ -750,6 +761,29 @@ function MonthRowOpenButton({ row, onOpen }) {
       }}
     >
       {row.label}
+    </button>
+  );
+}
+
+// "$48 of this repeats" under a line's planned amount (owner decision,
+// 2026-12-02; plan-repeats-model.js): an openable figure in the muted ink,
+// information only, and not shown at all with money hidden.
+function PlanRepeatsLine({ repeats, row }) {
+  const { areTotalsVisible } = useMoneyPrivacy();
+  if (!areTotalsVisible) return null;
+  return (
+    <button
+      type="button"
+      className="month-plan-repeats"
+      data-fig="spent"
+      data-fig-ids={repeats.ids.join(" ")}
+      data-fig-period={repeats.period}
+      data-fig-name={row.label || row.categoryName}
+      data-fig-arg={row.categoryName}
+      data-fig-ask={row.categoryName ? "category" : undefined}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {monthMessages.table.repeats(formatService.money(repeats.amountMinor))}
     </button>
   );
 }
