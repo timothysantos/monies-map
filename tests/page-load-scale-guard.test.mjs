@@ -455,13 +455,18 @@ test("Usually shared reads a bounded window on the 10k household and stays withi
   }
   cpuSamples.sort((left, right) => left - right);
   console.log(`# usually-shared: ${measured.statements} round trips, ${measured.rowsRead} rows read, ${measured.rowBytes} row bytes, ${cpuSamples[2].toFixed(0)} ms node CPU, ${dto.entryCount} entries in ${dto.shopCount} groups`);
-  const entryReads = measured.calls.filter((call) => /FROM transactions/.test(call.sql));
+  // The refund read (DOMAIN.md "Split Refund") pairs money in with shared
+  // purchases on Splits; it is checked on its own below.
+  const refundReads = measured.calls.filter((call) => /FROM transactions AS refund/.test(call.sql));
+  assert.equal(refundReads.length, 1, "one refund read");
+  assert.ok(/LIMIT \?/.test(refundReads[0].sql) && /refund\.transaction_date BETWEEN/.test(refundReads[0].sql) && /purchase\.expense_date BETWEEN/.test(refundReads[0].sql), "the refund read is bounded by both date windows and a LIMIT");
+  const entryReads = measured.calls.filter((call) => /FROM transactions/.test(call.sql) && !refundReads.includes(call));
   assert.equal(entryReads.length, 2, "one candidate read and one history read");
   assert.ok(entryReads.every((call) => /LIMIT \?/.test(call.sql) && /transaction_date BETWEEN/.test(call.sql)), "both reads are bounded by a date window and a LIMIT");
   assert.ok(entryReads[0].rows <= 500, `candidates: ${entryReads[0].rows} rows (max 500)`);
   assert.ok(entryReads[1].rows <= 6_000, `history: ${entryReads[1].rows} rows (max 6,000)`);
   assert.ok(measured.statements <= 6, `usually-shared: ${measured.statements} round trips (max 6)`);
-  // Measured: 4 round trips, 77,323 rows read, 1.69 MB of rows, ~240 ms node CPU.
+  // Measured: 5 round trips (the refund read is the fifth), 79,263 rows read, 1.77 MB of rows, ~250 ms node CPU.
   assert.ok(measured.rowsRead <= 120_000, `usually-shared: ${measured.rowsRead} rows read (max 120,000)`);
   assert.ok(measured.rowBytes <= 2_100_000, `usually-shared: ${measured.rowBytes} row bytes (max 2,100,000)`);
   assert.ok(JSON.stringify(dto).length <= 400_000, "the answer stays small");

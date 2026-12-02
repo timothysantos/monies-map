@@ -14,8 +14,9 @@ import type { UsuallySharedGroupDto } from "../../types/dto";
 // the split groups, the expenses of the last `days` days that are on no
 // split, and the same two people's expense history of the 12 months before
 // them, then leaves every judgement to the pure sweep (usually-shared.ts),
-// which asks the single-entry rule (split-suggestion.ts). Both entry reads are
-// bounded by a date window and a LIMIT, never a whole table.
+// which asks the single-entry rule (split-suggestion.ts). It also reads the
+// refunds of shared purchases (REFUND_PAIRS_SQL). Every entry read is bounded
+// by a date window and a LIMIT, never a whole table.
 
 export interface UsuallySharedDto {
   groups: UsuallySharedGroupDto[];
