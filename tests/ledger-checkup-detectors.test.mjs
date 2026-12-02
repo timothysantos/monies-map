@@ -170,6 +170,54 @@ test("duplicate split: softer shapes are a check, and a covered pair belongs to 
   assert.deepEqual(detectDuplicateSplits(covered, context), []);
 });
 
+// The loader's near pairs: a typed record and a bank-linked one a few days or a
+// few percent apart, each the other's only possible twin.
+const nearPair = (a, b) => ({ pairs: [], nearPairs: [{ a, b }], deletedInSettled: [] });
+const typedReceipt = (extra = {}) => splitRecord("exp-typed", {
+  description: "PIZZERIA Napoletana da Mario", date: "2026-10-19", amountMinor: 6_543,
+  shares: [{ personId: "person-tim", amountMinor: 3_271 }, { personId: "person-joyce", amountMinor: 3_272 }], ...extra
+});
+const bankCopy = (extra = {}) => splitRecord("exp-bank", {
+  description: "UBER *EATS HELP.UBER.C Tokyo", date: "2026-10-18", amountMinor: 6_810, linkedTransactionId: "txn-uber",
+  linkedEntry: flightEntry({ date: "2026-10-18", amountMinor: 6_810, description: "UBER *EATS HELP.UBER.C Tokyo" }),
+  shares: [{ personId: "person-tim", amountMinor: 3_405 }, { personId: "person-joyce", amountMinor: 3_405 }], ...extra
+});
+
+test("duplicate split, near pair: a receipt at a guessed rate next to the bank's charge is a check when the shop names differ, and sure when they agree", () => {
+  const [found] = detectDuplicateSplits(nearPair(bankCopy(), typedReceipt()), context);
+  assert.equal(found.id, "duplicate_split:exp-bank+exp-typed");
+  assert.equal(found.tier, "check");
+  assert.equal(found.title, "May be entered twice in Splits");
+  assert.equal(found.amountMinor, 6_543);
+  assert.equal(found.summary, "Two shared costs, $65.43 on 19 Oct and $68.10 on 18 Oct in Okaeri trip, were paid by the same person and look alike, so one of them may be a repeat.");
+  assert.deepEqual(found.evidence.map((line) => [line.shortId, line.date, line.amountMinor]), [["bank", "2026-10-18", 6_810], ["typed", "2026-10-19", 6_543]]);
+  // The receipt names the bank's shop: sure.
+  const sameShop = detectDuplicateSplits(nearPair(typedReceipt({ description: "Uber Eats" }), bankCopy()), context);
+  assert.deepEqual(kinds(sameShop), ["duplicate_split:high"]);
+  assert.match(sameShop[0].summary, /^Uber Eats \(\$65\.43, 19 Oct\) in Okaeri trip is in Splits twice/);
+  // The exact amount a few days apart: sure only when the names agree or the Splits matcher would match it.
+  const hotel = { date: "2026-10-15", amountMinor: 41_250, shares: [{ personId: "person-tim", amountMinor: 20_625 }, { personId: "person-joyce", amountMinor: 20_625 }] };
+  const exact = (typedExtra) => detectDuplicateSplits(nearPair(
+    typedReceipt({ ...hotel, date: "2026-10-19", description: "Hotel Sakura", ...typedExtra }),
+    bankCopy({ ...hotel, description: "AGODA.COM SINGAPORE SG", linkedEntry: flightEntry({ date: "2026-10-15", amountMinor: 41_250, description: "AGODA.COM SINGAPORE SG" }) })
+  ), context);
+  assert.deepEqual(kinds(exact()), ["duplicate_split:check"]);
+  assert.deepEqual(kinds(exact({ description: "Agoda" })), ["duplicate_split:high"]);
+});
+
+test("duplicate split, near pair: other people or other parts, two typed or two bank records, or a settled pair are never this finding", () => {
+  // Split with someone else, or Joyce's part is now three quarters.
+  assert.deepEqual(detectDuplicateSplits(nearPair(typedReceipt({ shares: [{ personId: "person-tim", amountMinor: 6_543 }] }), bankCopy()), context), []);
+  assert.deepEqual(detectDuplicateSplits(nearPair(typedReceipt({ shares: [{ personId: "person-tim", amountMinor: 1_636 }, { personId: "person-joyce", amountMinor: 4_907 }] }), bankCopy()), context), []);
+  // Two bank-linked records are two purchases; two typed ones are not a near pair.
+  assert.deepEqual(detectDuplicateSplits(nearPair(typedReceipt({ linkedTransactionId: "txn-other" }), bankCopy()), context), []);
+  assert.deepEqual(detectDuplicateSplits(nearPair(typedReceipt(), bankCopy({ linkedTransactionId: null, linkedEntry: null })), context), []);
+  // Inside a settle-up: left alone (the settled-period detector reads exact pairs only).
+  const cover = { kind: "checkpoint", id: "cp-1", date: "2026-10-25" };
+  assert.deepEqual(detectDuplicateSplits(nearPair(typedReceipt({ coveredBy: cover }), bankCopy()), context), []);
+  assert.deepEqual(detectSettledPeriodErrors(nearPair(typedReceipt({ coveredBy: cover }), bankCopy({ coveredBy: cover })), context), []);
+});
+
 // ---- 8. Settled-period errors ------------------------------------------------
 
 const settled = { kind: "checkpoint", id: "cp-aug", date: "2026-08-27" };

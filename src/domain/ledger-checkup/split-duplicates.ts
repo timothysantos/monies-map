@@ -19,8 +19,18 @@
 //   (a Split Correction in the open period, docs/proposals/settled-correction.md);
 //   a finding a live correction already resolves is silent, and is reported
 //   again if the correction is undone.
+//
+// Beyond the exact key, the loader's near pairs (SPLIT_EXPENSE_NEAR_PAIRS_SQL,
+// split-duplicate-config.ts) are a record typed by hand or sent by another app
+// and a bank-linked one of the same group, payer and currency, dated up to 4
+// days apart or with the bank's amount within the Foreign Currency Estimate
+// tolerance, each the other's only possible twin: a receipt at a guessed rate
+// next to the card's charge. They are `duplicate_split` only (never a settled
+// period finding or a correction), a "check" unless the shop names agree.
 import { countSharedTokens, normalizeDescriptionForMatch } from "../app-repository-helpers";
+import { SPLIT_TWIN_SHARE_TOLERANCE_BASIS_POINTS } from "../split-duplicate-config";
 import { findBestSplitExpenseMatch } from "../split-matching";
+import { matchMerchants } from "../wrong-card-apple-pay-duplicate";
 import { clip, finding, money, personLabel, settledCorrectionLink, shortDate, shortId, splitsLink } from "./helpers";
 import type { CheckupContext, DetectedFinding } from "./types";
 
@@ -74,6 +84,12 @@ export interface DeletedSettledFact {
 
 export interface SplitPairFacts {
   pairs: SplitPairFact[];
+  // Pairs of a hand-typed record (a) and a bank-linked one (b) of the same
+  // group, payer and currency that are a few days or a few percent apart, each
+  // the other's only possible twin (SPLIT_EXPENSE_NEAR_PAIRS_SQL). Read only
+  // by the duplicate-split detector, never by the settled-period one or a
+  // Split Correction. Absent = none.
+  nearPairs?: SplitPairFact[];
   deletedInSettled: DeletedSettledFact[];
   // The split expenses a live correction already corrects (their settled
   // mistake is resolved). Absent = none.
@@ -202,6 +218,45 @@ function readPair(pair: SplitPairFact): PairReading | null {
   return { extra, kept, high: false, sharesEqual, agreement };
 }
 
+// The same people, each with the same part of the total (to 1%): what two
+// records of one purchase look like when their totals differ a little.
+function sharesAlike(left: SplitRecordFact, right: SplitRecordFact) {
+  if (left.shares.length !== right.shares.length || left.amountMinor <= 0 || right.amountMinor <= 0) {
+    return false;
+  }
+  const rightByPerson = new Map(right.shares.map((share) => [share.personId, share.amountMinor]));
+  return left.shares.every((share) => {
+    if (!rightByPerson.has(share.personId)) {
+      return false;
+    }
+    const leftPart = (share.amountMinor * 10_000) / left.amountMinor;
+    const rightPart = ((rightByPerson.get(share.personId) ?? 0) * 10_000) / right.amountMinor;
+    return Math.abs(leftPart - rightPart) <= SPLIT_TWIN_SHARE_TOLERANCE_BASIS_POINTS;
+  });
+}
+
+// A near pair (see SplitPairFacts.nearPairs): the typed record is the extra
+// copy. Sure only when the amount is exact, the shares agree and the Splits
+// matcher would match it to that bank row, or when the shop names agree (the
+// receipt's name and the bank's wording often do not, so a pair whose names
+// differ is only a "check"). Split between other people, never a finding.
+function readNearPair(pair: SplitPairFact): PairReading | null {
+  const extra = pair.a.linkedTransactionId ? pair.b : pair.a;
+  const kept = extra === pair.a ? pair.b : pair.a;
+  if (extra.linkedTransactionId || !kept.linkedTransactionId || extra.kind !== "expense" || kept.kind !== "expense") {
+    return null;
+  }
+  const exactAmount = extra.amountMinor === kept.amountMinor;
+  const sharesEqual = exactAmount ? sharesAgree(extra, kept) : sharesAlike(extra, kept);
+  if (!sharesEqual) {
+    return null;
+  }
+  const agreement = readAgreement(extra.description, kept.description);
+  const namesAgree = agreement === "same" || matchMerchants(extra.description, kept.description).strong;
+  const high = namesAgree || (exactAmount && matchesLinkedRow(extra, kept));
+  return { extra, kept, high, sharesEqual, agreement };
+}
+
 function recordEvidence(record: SplitRecordFact, role: string, context: CheckupContext) {
   const paid = record.kind === "expense"
     ? `paid by ${personLabel(context, record.payerPersonId)}`
@@ -283,12 +338,12 @@ export function planSettledCorrections(facts: SplitPairFacts, context: CheckupCo
 // Detector 2a: no settle-up covers either record.
 export function detectDuplicateSplits(facts: SplitPairFacts, context: CheckupContext): DetectedFinding[] {
   const findings: DetectedFinding[] = [];
-  for (const pair of facts.pairs) {
-    if (pair.a.coveredBy || pair.b.coveredBy) {
-      continue;
-    }
-    const reading = readPair(pair);
-    if (!reading) {
+  const readings = [
+    ...facts.pairs.map((pair) => ({ pair, reading: readPair(pair), near: false })),
+    ...(facts.nearPairs ?? []).map((pair) => ({ pair, reading: readNearPair(pair), near: true }))
+  ];
+  for (const { pair, reading, near } of readings) {
+    if (pair.a.coveredBy || pair.b.coveredBy || !reading) {
       continue;
     }
     const { extra, kept } = reading;
@@ -305,14 +360,18 @@ export function detectDuplicateSplits(facts: SplitPairFacts, context: CheckupCon
         ? `Two payments of ${amount} on ${shortDate(extra.date, context.today)}${group} are recorded between the same two people, so the balance may be ${amount} off.`
         : tier === "high"
           ? `${clip(extra.description, 40)} (${amount}, ${shortDate(extra.date, context.today)})${group} is in Splits twice, once typed in by hand and once from the bank record, so the group shows ${amount} too much spent.`
-          : `Two shared costs of ${amount} on ${shortDate(extra.date, context.today)}${group} were paid by the same person and look alike, so one of them may be a repeat.`,
+          : near
+            ? `Two shared costs, ${amount} on ${shortDate(extra.date, context.today)} and ${money(kept.amountMinor, kept.currency)} on ${shortDate(kept.date, context.today)}${group}, were paid by the same person and look alike, so one of them may be a repeat.`
+            : `Two shared costs of ${amount} on ${shortDate(extra.date, context.today)}${group} were paid by the same person and look alike, so one of them may be a repeat.`,
       evidence: [recordEvidence(kept, "kept", context), recordEvidence(extra, "looks like the extra copy", context)],
       amountMinor: extra.amountMinor,
       currency: extra.currency,
       occurredOn: extra.date,
       personIds: peopleOf(pair),
       fix: splitsLink(extra.groupId, extra.date, "Open Splits and delete the extra one"),
-      facts: [pair.a.id, pair.b.id, extra.amountMinor, extra.date, sharesKey(pair.a), sharesKey(pair.b), pair.a.linkedTransactionId, pair.b.linkedTransactionId]
+      facts: near
+        ? [pair.a.id, pair.b.id, pair.a.amountMinor, pair.b.amountMinor, pair.a.date, pair.b.date, sharesKey(pair.a), sharesKey(pair.b), pair.a.linkedTransactionId, pair.b.linkedTransactionId]
+        : [pair.a.id, pair.b.id, extra.amountMinor, extra.date, sharesKey(pair.a), sharesKey(pair.b), pair.a.linkedTransactionId, pair.b.linkedTransactionId]
     }));
   }
   return findings;

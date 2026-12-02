@@ -16,6 +16,7 @@ import {
   ODD_ENTRIES_SQL,
   OTHER_ENTRIES_SQL,
   PLAN_ROWS_SQL,
+  SPLIT_EXPENSE_NEAR_PAIRS_SQL,
   SPLIT_EXPENSE_PAIRS_SQL,
   SPLIT_SETTLEMENT_PAIRS_SQL,
   STALE_ESTIMATES_SQL,
@@ -156,6 +157,7 @@ test("every read is answered from an index, never a scan of the ledger", async (
     activity: [MONTH_ACTIVITY_SQL, h, "2025-09-01", h],
     duplicateEntries: [DUPLICATE_ENTRIES_SQL, h, "2025-09-01"],
     splitExpenses: [SPLIT_EXPENSE_PAIRS_SQL, h, "2023-10-01"],
+    splitNearPairs: [SPLIT_EXPENSE_NEAR_PAIRS_SQL, h, "2023-10-01"],
     splitSettlements: [SPLIT_SETTLEMENT_PAIRS_SQL, h, "2023-10-01"],
     transfers: [UNMATCHED_TRANSFERS_SQL, h, "2024-08-01", "2026-10-20", h],
     estimates: [STALE_ESTIMATES_SQL, h, "2025-09-01", "2026-10-10"],
@@ -184,6 +186,8 @@ test("every read is answered from an index, never a scan of the ledger", async (
   assert.match((await plan(...reads.duplicateEntries)).join(" | "), /SEARCH a USING INDEX idx_transactions_household_date/);
   assert.match((await plan(...reads.duplicateEntries)).join(" | "), /SEARCH b USING INDEX idx_transactions_(?:household|account)_date/);
   assert.match((await plan(...reads.splitExpenses)).join(" | "), /SEARCH a USING INDEX idx_split_expenses_household_date/);
+  assert.match((await plan(...reads.splitNearPairs)).join(" | "), /SEARCH a USING INDEX idx_split_expenses_household_date/);
+  assert.match((await plan(...reads.splitNearPairs)).join(" | "), /SEARCH b USING INDEX idx_split_expenses_household_date/);
   assert.match((await plan(...reads.segments)).join(" | "), /SEARCH t USING INDEX idx_transactions_account_date \(account_id=\?\)/);
   // The accounts read is the one small-table scan (a household has a handful of accounts) and finds each account's last entry through the index.
   const accountsPlan = (await plan(ACCOUNTS_SQL, h)).join(" | ");
