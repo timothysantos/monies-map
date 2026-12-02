@@ -149,7 +149,12 @@ function summaryInput(subscriptions, overrides = {}) {
     today: "2026-09-27",
     focusMonth: "",
     months: RANGE.map((month) => ({ month, plannedIncomeMinor: 1_000_000, actualIncomeMinor: 1_000_000, estimatedExpensesMinor: 700_000, realExpensesMinor: 600_000 })),
-    categoryShareByMonth: Object.entries(subscriptions).map(([month, valueMinor]) => ({ month, data: [{ label: "Subscriptions", valueMinor, entryCount: 3 }, { label: "Groceries", valueMinor: 60_000, entryCount: 12 }] })),
+    categoryShareByMonth: [],
+    // The Subscriptions and bills card's answer, from June (so July is known).
+    repeating: {
+      viewId: "household", scope: "direct_plus_shared", fromMonth: overrides.repeatingFrom ?? "2026-06", toMonth: "2026-08",
+      months: Object.entries(subscriptions).filter(([, valueMinor]) => valueMinor > 0).map(([month, amountMinor]) => ({ month, amountMinor, ids: [`e-${month}`] }))
+    },
     accountPills: [],
     accountKinds: {},
     availableMonths: RANGE,
@@ -168,12 +173,12 @@ test("subscriptions lead when they changed by 10% or $20 from the month before",
 });
 
 test("unchanged subscriptions, or a month with nothing to compare, take a turn once a quarter", () => {
-  for (const [label, byMonth] of [
+  for (const [label, byMonth, extra = {}] of [
     ["unchanged", { "2026-07": 7_609, "2026-08": 7_609 }],
     ["a small change", { "2026-07": 30_000, "2026-08": 31_500 }],
-    ["no July", { "2026-08": 7_609 }]
+    ["July before the card's answer", { "2026-08": 7_609 }, { repeatingFrom: "2026-08" }]
   ]) {
-    const signal = subscriptionsSignal(summaryInput(byMonth));
+    const signal = subscriptionsSignal(summaryInput(byMonth, extra));
     assert.equal(signal.steady, true, label);
     assert.equal(signal.turn, 2, label);
   }

@@ -11,6 +11,7 @@ import { effectiveScopeForView } from "../person-view-scope";
 import {
   findRepeatingCharges,
   planRepeatingCharges,
+  repeatingMonthTotal,
   repeatingWindowStart,
   type PlanRepeatingCharge,
   type RepeatingChargeRow,
@@ -70,6 +71,10 @@ export interface RepeatingChargesDto {
   // month: the base of the change note on Subscriptions and bills (one number,
   // no list).
   focusBeforeMinor: number;
+  // Each month from the one before the year to the focus month that had a
+  // listed charge: what the series were charged then, with the entries
+  // (repeatingMonthTotal). Money insights' "Subscriptions and bills" reads it.
+  months: Array<{ month: string; amountMinor: number; ids: string[] }>;
   series: RepeatingSeriesDto[];
   mightRepeat: RepeatingSeriesDto[];
   takenOff: RepeatingSeriesDto[];
@@ -363,9 +368,10 @@ export async function buildRepeatingChargesDto(
     today,
     focusMonth: result.focusMonth,
     yearStartMonth: result.yearStartMonth,
-    focusBeforeMinor: result.series.reduce((sum, series) => sum + series.charges
-      .filter((charge) => charge.date.slice(0, 7) === monthBefore)
-      .reduce((total, charge) => total + charge.amountMinor, 0), 0),
+    focusBeforeMinor: repeatingMonthTotal(result, monthBefore).amountMinor,
+    months: monthsBetween(addMonths(result.yearStartMonth, -1), result.focusMonth)
+      .map((month) => ({ month, ...repeatingMonthTotal(result, month) }))
+      .filter((item) => item.amountMinor > 0),
     series: result.series.map(toDto),
     mightRepeat: result.mightRepeat.map(toDto),
     takenOff: result.takenOff.map(toDto),
@@ -429,6 +435,13 @@ export async function buildRepeatingMonthDto(
 // household view, over the reminders' own read of the accounts (with each
 // one's latest entry date), so it adds only the charges and one read of the
 // choices and marks.
+// Every month from `from` to `to`, both included.
+function monthsBetween(from: string, to: string) {
+  const months: string[] = [];
+  for (let month = from; month <= to; month = addMonths(month, 1)) months.push(month);
+  return months;
+}
+
 type ReminderMonthRow = { d: string; t: number | null; a: number; c: string; x: number };
 
 // The first day a price change still showing today could have started.

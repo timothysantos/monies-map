@@ -121,20 +121,36 @@ test("category creep: risen several months in a row and well above its average",
   assert.equal(categoryCreepSignal(input({ categoryShareByMonth: shares(onlySavings) })), null);
 });
 
-test("subscriptions: the month's total at its yearly and daily cost", () => {
-  const byMonth = { "2026-08": { Subscriptions: 7_609, Groceries: 60_000 }, "2026-09": { Subscriptions: 7_609 } };
-  const signal = subscriptionsSignal(input({ categoryShareByMonth: shares(byMonth) }));
+// The Subscriptions and bills card's answer (GET /api/repeating-charges
+// `months`), as Money insights reads it.
+const card = (months, fromMonth = "2025-09", toMonth = "2026-09") => ({
+  viewId: "household", scope: "direct_plus_shared", fromMonth, toMonth,
+  months: Object.entries(months).map(([month, amountMinor]) => ({ month, amountMinor, ids: [`e-${month}-1`, `e-${month}-2`] }))
+});
+
+test("subscriptions and bills: the card's month total at its yearly and daily cost, opening exactly its charges", () => {
+  const repeating = card({ "2026-08": 7_609, "2026-09": 7_609 });
+  const signal = subscriptionsSignal(input({ repeating }));
   assert.equal(signal.weight, 91_308);
+  assert.equal(signal.numbers.primaryMinor, 7_609);
   assert.deepEqual(facts(signal), [
-    "Subscriptions came to $76.09 in August. That's about $913 a year.",
-    "About $913 a year goes on subscriptions. Are you still using all of them?",
-    "Your subscriptions cost about $2.50 a day."
+    "Subscriptions and bills came to $76.09 in August. That's about $913 a year.",
+    "About $913 a year goes on subscriptions and bills. Are you still using all of them?",
+    "Your subscriptions and bills cost about $2.50 a day."
   ]);
   assert.equal(signal.phrasings[0].think, "Automatic payments are easy to stop noticing. Looking at each one's yearly cost makes it easier to judge.");
   assert.equal(signal.phrasings[1].think, "Automatic payments are easy to stop noticing.");
+  // It opens exactly the card's charges that month.
+  assert.deepEqual(signal.basis.entries, { entryIds: ["e-2026-08-1", "e-2026-08-2"], month: "2026-08" });
+  assert.deepEqual(signal.basis.lines.map((line) => line.label), ["Subscriptions and bills in August 2026", "Subscriptions and bills in July 2026", "A year at this month's amount"]);
   // A focused month speaks about that month.
-  assert.match(facts(subscriptionsSignal(input({ focusMonth: "2026-09", categoryShareByMonth: shares(byMonth) })))[0], /in September/);
-  assert.equal(subscriptionsSignal(input({ categoryShareByMonth: shares({ "2026-08": { Groceries: 60_000 } }) })), null);
+  assert.match(facts(subscriptionsSignal(input({ focusMonth: "2026-09", repeating })))[0], /in September/);
+  // Nothing that month, no card answer yet, or a month the answer does not cover: silent.
+  assert.equal(subscriptionsSignal(input({ repeating: card({ "2026-09": 7_609 }) })), null);
+  assert.equal(subscriptionsSignal(input({})), null);
+  assert.equal(subscriptionsSignal(input({ repeating: card({ "2026-08": 7_609 }, "2026-09", "2026-10") })), null);
+  // A category named "Subscriptions" no longer counts by its name.
+  assert.equal(subscriptionsSignal(input({ categoryShareByMonth: shares({ "2026-08": { Subscriptions: 7_609 } }) })), null);
 });
 
 test("months under plan: most of the last 12 complete months", () => {

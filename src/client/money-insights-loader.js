@@ -26,24 +26,15 @@ export function loadSummaryInsights() {
   return pending;
 }
 
-// The loaded module, or null while it is still on its way.
+// The loaded module, or null while it is still on its way. A new object when
+// the Subscriptions and bills card's answer arrives, so the insights built
+// from it are built again (summary-signals.ts keepRepeatingMonths).
 export function useSummaryInsights() {
   const [module, setModule] = useState(summaryInsights);
-  useEffect(() => {
-    if (module) {
-      return undefined;
-    }
-    let active = true;
-    loadSummaryInsights()
-      .then((loaded) => {
-        if (active) {
-          setModule(loaded);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [module]);
+  // Loaded: listen for the card's answer. Not yet: load it (a module that
+  // arrives after unmount is harmless; the next mount reads it at once).
+  useEffect(() => (module
+    ? module.onCard(() => setModule({ ...module }))
+    : void loadSummaryInsights().then(setModule, () => {})), [module]);
   return module;
 }

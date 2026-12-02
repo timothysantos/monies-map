@@ -877,3 +877,12 @@ export function planRepeatingCharges(result: RepeatingChargesResult, month: stri
   }
   return parts.sort((left, right) => left.category.localeCompare(right.category) || left.seriesKey.localeCompare(right.seriesKey));
 }
+
+// What the listed series (active, late and stopped; never might repeat or
+// taken off) were charged in one month: Summary's card's focus figure for its
+// focus month, and Money insights' "Subscriptions and bills" figure for any
+// month the card covers (owner decision, 2026-12-02: one answer).
+export function repeatingMonthTotal(result: Pick<RepeatingChargesResult, "series">, month: string) {
+  const charges = result.series.flatMap((series) => series.charges.filter((charge) => charge.date.slice(0, 7) === month));
+  return { amountMinor: charges.reduce((sum, charge) => sum + charge.amountMinor, 0), ids: charges.flatMap((charge) => charge.ids) };
+}

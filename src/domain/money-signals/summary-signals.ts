@@ -78,9 +78,9 @@ export const SUMMARY_COPY = {
 
   subscriptions: {
     phrasings: [
-      "Subscriptions came to {amount} in {month}. That's about {yearly} a year.",
+      "Subscriptions and bills came to {amount} in {month}. That's about {yearly} a year.",
       {
-        fact: "About {yearly} a year goes on subscriptions. Are you still using all of them?",
+        fact: "About {yearly} a year goes on subscriptions and bills. Are you still using all of them?",
         think: [
           "Automatic payments are easy to stop noticing.",
           "The ones used every week are easy to keep.",
@@ -88,7 +88,7 @@ export const SUMMARY_COPY = {
           "Cancelling one you have stopped using saves its yearly cost."
         ]
       },
-      "Your subscriptions cost about {daily} a day."
+      "Your subscriptions and bills cost about {daily} a day."
     ],
     think: [
       "Automatic payments are easy to stop noticing. Looking at each one's yearly cost makes it easier to judge.",
@@ -310,7 +310,18 @@ export interface SummarySignalInput {
   // Bank fees from 1 January to the range's last month (the Summary DTO's
   // bankFeesYear); absent with no fee.
   bankFeesYear?: BankFeesYear;
+  // The view and scope, to find the Subscriptions and bills card's answer
+  // (repeatingMonthsFor), or that answer itself.
+  view?: { id: string; label?: string; selectedScope?: string };
+  repeating?: RepeatingMonths;
 }
+
+// What a page hands in: the view itself may stand in for its audience and
+// label (Summary passes `view`, which keeps its first-screen code short).
+export type SummarySignalPageInput = Omit<SummarySignalInput, "audience" | "viewLabel"> & {
+  audience?: Audience;
+  viewLabel?: string;
+};
 
 const MIN_STREAK = 3;
 const CREEP_MIN_ABOVE_MINOR = 5_000;
@@ -470,30 +481,77 @@ export function categoryCreepSignal(input: SummarySignalInput): MoneySignal | nu
   };
 }
 
-// The month's subscriptions category, for its Entries link.
-function subscriptionCategory(input: SummarySignalInput, month: string) {
-  return categoryTotals(input, month).find((item) => /subscription/i.test(item.label))?.label ?? "";
+// What Summary's "Subscriptions and bills" card counts in a month (owner
+// decision, 2026-12-02: one answer to what subscriptions cost): the charges
+// of its listed series in that month (active, late and stopped; never
+// "might repeat" or taken off), in its view and scope. The card's answer
+// (GET /api/repeating-charges, `months`) covers the month before its year
+// to its focus month; a month outside that is not known.
+export interface RepeatingMonths {
+  viewId: string;
+  scope: string;
+  fromMonth: string;
+  toMonth: string;
+  months: Array<{ month: string; amountMinor: number; ids: string[] }>;
 }
 
-function subscriptionsIn(input: SummarySignalInput, month: string) {
-  return sum(categoryTotals(input, month)
-    .filter((item) => /subscription/i.test(item.label))
-    .map((item) => item.valueMinor));
+// The card's answer, kept here when it arrives (use-repeating-charges.js),
+// so Money insights read the same figures without a read of their own.
+const keptRepeating = new Map<string, RepeatingMonths>();
+const repeatingListeners = new Set<() => void>();
+let repeatingVersion = 0;
+const repeatingKey = (viewId: string, scope: string) => `${viewId || "household"}|${viewId && viewId !== "household" ? scope || "direct_plus_shared" : "direct_plus_shared"}`;
+
+export function keepRepeatingMonths(answer: RepeatingMonths) {
+  keptRepeating.set(repeatingKey(answer.viewId, answer.scope), answer);
+  repeatingVersion += 1;
+  repeatingListeners.forEach((listener) => listener());
 }
 
-// Worth a look: subscriptions in the month, at their yearly cost. Notable
-// when they changed from the month before (10% or $20), when that month is
-// loaded with spending of its own; otherwise steady, leading only in the
-// last month of each quarter.
+export function subscribeRepeatingMonths(listener: () => void) {
+  repeatingListeners.add(listener);
+  return () => {
+    repeatingListeners.delete(listener);
+  };
+}
+
+export function repeatingMonthsVersion() {
+  return repeatingVersion;
+}
+
+// The first screen's loader (money-insights-loader.js) listens here, under
+// a short name (it ships with the first screen), to build the insights
+// again when the card's answer arrives.
+export const onCard = subscribeRepeatingMonths;
+
+export function repeatingMonthsFor(viewId: string | undefined, scope: string | undefined): RepeatingMonths | undefined {
+  return keptRepeating.get(repeatingKey(viewId ?? "", scope ?? ""));
+}
+
+// The card's figure for a month, or null when the card's answer does not
+// cover it.
+export function repeatingMonthFigure(repeating: RepeatingMonths | undefined, month: string) {
+  if (!repeating || !month || month < repeating.fromMonth || month > repeating.toMonth) {
+    return null;
+  }
+  return repeating.months.find((item) => item.month === month) ?? { month, amountMinor: 0, ids: [] };
+}
+
+// Worth a look: subscriptions and bills in the month (the card's figure), at
+// their yearly cost. Notable when they changed from the month before (10% or
+// $20); otherwise steady, leading only in the last month of each quarter.
+// Silent until the card's answer has arrived, and for a month it does not
+// cover.
 export function subscriptionsSignal(input: SummarySignalInput): MoneySignal | null {
   const month = targetMonth(input);
-  const amountMinor = subscriptionsIn(input, month);
-  if (!month || amountMinor <= 0) {
+  const repeating = input.repeating ?? repeatingMonthsFor(input.view?.id, input.view?.selectedScope);
+  const figure = repeatingMonthFigure(repeating, month);
+  const amountMinor = figure?.amountMinor ?? 0;
+  if (!month || !figure || amountMinor <= 0) {
     return null;
   }
   const previousMonth = addMonths(month, -1);
-  const previousKnown = categoryTotals(input, previousMonth).length > 0;
-  const previousMinor = previousKnown ? subscriptionsIn(input, previousMonth) : null;
+  const previousMinor = repeatingMonthFigure(repeating, previousMonth)?.amountMinor ?? null;
   const changeMinor = previousMinor === null ? 0 : Math.abs(amountMinor - previousMinor);
   const changed = previousMinor !== null
     && (previousMinor === 0 || changeMinor >= SUBSCRIPTIONS_CHANGE_MINOR || changeMinor / previousMinor >= SUBSCRIPTIONS_CHANGE_RATIO);
@@ -515,15 +573,12 @@ export function subscriptionsSignal(input: SummarySignalInput): MoneySignal | nu
     }),
     basis: {
       lines: [
-        amountLine(`Subscriptions in ${monthYear(month)}`, amountMinor),
-        ...(previousMinor === null ? [] : [amountLine(`Subscriptions in ${monthYear(previousMonth)}`, previousMinor)]),
+        amountLine(`Subscriptions and bills in ${monthYear(month)}`, amountMinor),
+        ...(previousMinor === null ? [] : [amountLine(`Subscriptions and bills in ${monthYear(previousMonth)}`, previousMinor)]),
         amountLine("A year at this month's amount", yearlyMinor)
       ],
-      entries: {
-        month,
-        type: "expense",
-        ...(subscriptionCategory(input, month) ? { categoryName: subscriptionCategory(input, month) } : {})
-      },
+      // Exactly the card's charges that month: Entries totals the figure.
+      entries: { entryIds: figure.ids, month },
       month
     },
     topic: "small-costs"
@@ -1079,7 +1134,12 @@ export function anniversaryTrivia(input: SummarySignalInput): MoneySignal | null
   return triviaSignal("anniversary", String(years), SUMMARY_COPY.anniversary, { years: years === 1 ? "A year" : `${years} years`, firstMonth: monthYear(first) }, { moment: true });
 }
 
-export function buildSummarySignals(input: SummarySignalInput): MoneySignal[] {
+export function buildSummarySignals(given: SummarySignalPageInput): MoneySignal[] {
+  const input: SummarySignalInput = {
+    ...given,
+    audience: given.audience ?? (given.view?.id === "household" ? "household" : "person"),
+    viewLabel: given.viewLabel ?? given.view?.label ?? ""
+  };
   return [
     statementGapSignal({ accountPills: input.accountPills, audience: input.audience, viewLabel: input.viewLabel, formatMoney: input.formatMoney }),
     cardBillSignal({ accountPills: input.accountPills, audience: input.audience, viewLabel: input.viewLabel, today: input.today, formatMoney: input.formatMoney }),

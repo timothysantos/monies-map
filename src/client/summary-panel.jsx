@@ -156,8 +156,6 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
     contextKey: [safeSummaryPage.rangeMonths[0], safeSummaryPage.rangeMonths.at(-1), checkInFocusMonth, view.selectedScope].join("|") + (leadView === "simple" ? "|simple" : ""),
     // Simple shows no plan, so it leaves out the insights about the plan.
     signals: (leadView === "simple" ? summaryInsights.withoutPlanSignals : (signals) => signals)(summaryInsights.buildSummarySignals({
-      audience: view.id === "household" ? "household" : "person",
-      viewLabel: view.label,
       today: checkInClock.today,
       focusMonth: checkInFocusMonth,
       months: safeSummaryPage.months,
@@ -166,6 +164,7 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
       accountKinds: Object.fromEntries(accounts.map((account) => [account.id, account.kind])),
       availableMonths: safeSummaryPage.availableMonths ?? [],
       bankFeesYear: safeSummaryPage.bankFeesYear,
+      view,
       formatMoney: unmaskedMoney
     })),
     page: "summary",

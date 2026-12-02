@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, loadSummaryAccountPills, postJson, reseedDemo } from "./helpers";
+import { addRepeatingSubscriptions, MAY_SUBSCRIPTIONS_WORDS } from "./repeating-fixture";
 import { MONTH_COPY } from "../../src/domain/money-signals/month-signals.ts";
 import { SHARED_COPY } from "../../src/domain/money-signals/shared-signals.ts";
 import { SPLITS_COPY } from "../../src/domain/money-signals/splits-signals.ts";
@@ -13,23 +14,12 @@ const thinksOf = (entry, { one = false } = {}) => [
   ...entry.phrasings.map((phrasing) => (typeof phrasing === "string" ? undefined : phrasing.think))
 ].flat().filter(Boolean);
 
-// The seed's subscriptions are the same every month it has them, so on
-// Summary they are steady: they lead only in the last month of each
-// quarter. A subscription added in April makes May's total differ from
-// April's by more than 10%, which is notable, so May's Summary leads with
-// it (docs/developer-guide.md, "Notability").
-async function addAprilSubscription(page, ownerName = "Tim") {
-  await postJson(page, "/api/entries/create", {
-    date: "2026-04-15",
-    description: "SPOTIFY P1234567",
-    accountName: "UOB One",
-    categoryName: "Entertainment",
-    amountMinor: 1_098,
-    entryType: "expense",
-    ownershipType: "direct",
-    ownerName
-  });
-}
+// Subscriptions and bills are the card's own figure (the repeating charge
+// engine's listed series): the demo has none in May, so its Summary is calm.
+// Netflix every month and StarHub every 3 months make May's total ($80.18)
+// differ from April's ($15.98) by more than 10%, which is notable, so May's
+// Summary leads with it (docs/developer-guide.md, "Notability").
+const addAprilSubscription = addRepeatingSubscriptions;
 
 // Money insights headlines use computed wording only. The AI rewording
 // route is gone, so no page may ask for it: every test here records any
@@ -75,9 +65,9 @@ test.describe("financial insights", () => {
     const summaryInsight = page.locator(".financial-insight-summary");
     await expect(summaryInsight).toBeVisible();
     await expect(summaryInsight).toContainText("Money insights");
-    // Seeded May 2026 has subscriptions of $28.70 and nothing to compare
-    // them with in a May-only range: steady, and May is not their turn, so
-    // the range is calm and nothing is listed under Also.
+    // Seeded May 2026 has no subscriptions and bills that repeat (its two
+    // app charges come once), so the range is calm and nothing is listed
+    // under Also.
     await expect(summaryInsight).toHaveAttribute("data-checkin-mode", "calm");
     await expect(summaryInsight.locator(".financial-insight-content > .checkin-chip")).toHaveCount(0);
     expect(SUMMARY_CALM_LINES).toContain((await summaryInsight.locator(".checkin-fact").innerText()).trim());
@@ -96,7 +86,7 @@ test.describe("financial insights", () => {
     );
     await expect(summaryInsight.locator(".financial-insight-content > .checkin-chip")).toHaveText("Worth knowing");
     await expect(summaryInsight.locator(".checkin-fact")).toContainText(/[Ss]ubscriptions/);
-    await expect(summaryInsight.locator(".checkin-fact")).toContainText(/\$28\.70|\$344|\$0\.94/);
+    await expect(summaryInsight.locator(".checkin-fact")).toContainText(MAY_SUBSCRIPTIONS_WORDS);
     expect(thinksOf(SUMMARY_COPY.subscriptions)).toContain((await summaryInsight.locator(".checkin-think").innerText()).trim());
     await expect(summaryInsight).not.toContainText("Before buying something non-essential");
     await expect(summaryInsight.getByRole("button", { name: "See all insights" })).toHaveAttribute("aria-expanded", "false");
@@ -371,8 +361,14 @@ test("four visits in one week: a first look, a new quick fix, sorted once, then 
   const insight = page.locator(".financial-insight-summary");
   const visit = async (isoInstant) => {
     await page.clock.setFixedTime(new Date(isoInstant));
+    // Subscriptions and bills joins Money insights when the card's answer
+    // arrives (after the page is usable): each visit reads the insights
+    // once it is in.
+    const cardAnswer = page.waitForResponse((response) => response.url().includes("/api/repeating-charges?"));
     await gotoPageAfterApi(page, "/summary?view=person-tim&month=2026-05&scope=direct_plus_shared", "/api/summary-page", () => page.getByRole("heading", { name: "Summary", exact: true }));
+    await cardAnswer;
     await expect(insight.locator(".financial-insight-narrative")).toBeVisible();
+    await page.waitForTimeout(300);
     const chip = insight.locator(".financial-insight-content > .checkin-chip");
     return {
       mode: await insight.getAttribute("data-checkin-mode"),

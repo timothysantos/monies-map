@@ -12,8 +12,10 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { hashKey } from "@tanstack/react-query";
 
+import { loadSummaryInsights } from "./money-insights-loader";
 import { queryKeys } from "./query-keys";
 import { requestRepeatingCharges, requestRepeatingMonth } from "./repeating-charges-api";
+import { addMonths } from "../domain/money-signals/format";
 
 export const REPEATING_CHARGES_MAX_AGE_MS = 5 * 60 * 1000;
 const REFRESH_AFTER_SAVE_MS = 400;
@@ -47,6 +49,23 @@ export function useRepeatingCharges({ queryClient, viewId, scope, enabled, fetch
     abortMessage: "Subscriptions request aborted.",
     fetcher: ({ signal: querySignal }) => requestRepeatingCharges(viewId, scope, { signal: querySignal })
   }), [fetchRequiredQuery, queryKey, scope, viewId]);
+
+  // Money insights' "Subscriptions and bills" reads this same answer, never
+  // a read of its own (summary-signals.ts keepRepeatingMonths).
+  useEffect(() => {
+    if (!answer) {
+      return;
+    }
+    loadSummaryInsights()
+      .then((insights) => insights.keepRepeatingMonths({
+        viewId: answer.viewId,
+        scope: answer.scope,
+        fromMonth: addMonths(answer.yearStartMonth, -1),
+        toMonth: answer.focusMonth,
+        months: answer.months ?? []
+      }))
+      .catch(() => {});
+  }, [answer]);
 
   useEffect(() => {
     if (!shouldFetchRepeatingCharges({ enabled, hasData: Boolean(answer), updatedAt, now: Date.now() })) {

@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { todayInAppTimeZone } from "../src/lib/app-calendar.ts";
+import { readRepeatingCharges } from "../src/client/repeating-charges-api.js";
+import { buildSubscriptionsModel } from "../src/client/subscriptions-model.js";
+import { subscriptionsSignal } from "../src/domain/money-signals/summary-signals.ts";
 import { addMonths } from "../src/domain/money-signals/format.ts";
 import {
   assertSameDatabase,
@@ -215,4 +218,42 @@ test("a choice is refused for a bad key, an unknown action or a name over 40 cha
   const get = await fetch("/api/repeating-charges/choice");
   assert.equal(get.status, 405);
   assertSameDatabase(await dumpDatabase(db), before);
+});
+
+// One answer to what subscriptions cost (owner decision, 2026-12-02): Money
+// insights' "Subscriptions and bills" for a month is the card's own figure
+// for that month, read from the card's answer: the same total, the month
+// before the same, the same entries (whose amounts add to it), in each view
+// and scope; never a "might repeat" charge.
+test("Money insights' Subscriptions and bills equals the card's figure, in every view and scope", async (t) => {
+  const { api, fetch, db } = await openSeededDatabase(t, template);
+  await addCharges(api);
+  // Two months only: might repeat, never counted.
+  const disney = [];
+  for (const back of [2, 1]) {
+    disney.push(await createEntry(api, { date: `${monthAgo(back)}-20`, description: "DISNEY PLUS", accountName: "Citi Rewards", categoryName: "Entertainment", amountMinor: 1198, ownerName: "Joyce" }));
+  }
+  const money = (minor) => `$${(minor / 100).toFixed(2)}`;
+  for (const [view, scope] of [["household", "direct_plus_shared"], [TIM, "direct_plus_shared"], [TIM, "direct"]]) {
+    const answer = readRepeatingCharges(await getCharges(fetch, `view=${view}&scope=${scope}`));
+    const cardModel = buildSubscriptionsModel(answer);
+    const signal = subscriptionsSignal({
+      audience: view === "household" ? "household" : "person", viewLabel: view, today, focusMonth: answer.focusMonth,
+      months: [], categoryShareByMonth: [], accountPills: [], accountKinds: {}, availableMonths: [], formatMoney: money,
+      repeating: { viewId: answer.viewId, scope: answer.scope, fromMonth: addMonths(answer.yearStartMonth, -1), toMonth: answer.focusMonth, months: answer.months }
+    });
+    assert.ok(cardModel.totals.focus.amountMinor > 0, `${view} ${scope}: the card has a figure`);
+    assert.equal(signal.numbers.primaryMinor, cardModel.totals.focus.amountMinor, `${view} ${scope}: the same figure`);
+    assert.equal(signal.numbers.previousMinor, cardModel.focusBeforeMinor, `${view} ${scope}: the same month before`);
+    assert.deepEqual([...signal.basis.entries.entryIds].sort(), [...cardModel.totals.focus.ids].sort(), `${view} ${scope}: the same entries`);
+    assert.equal(disney.some((id) => signal.basis.entries.entryIds.includes(id)), false, "might repeat is never counted");
+    if (view === "household") {
+      // Entries totals the figure to the cent.
+      const [{ total }] = await rows(db, `SELECT SUM(amount_minor) AS total FROM transactions WHERE id IN (${signal.basis.entries.entryIds.map(() => "?").join(", ")})`, ...signal.basis.entries.entryIds);
+      assert.equal(total, signal.numbers.primaryMinor);
+    }
+  }
+  // Concretely, for the household: Netflix $19.98, Singtel $42.90, SP $131.10.
+  const household = readRepeatingCharges(await getCharges(fetch, "view=household&scope=direct_plus_shared"));
+  assert.equal(household.months.find((item) => item.month === focusMonth).amountMinor, 1998 + 4290 + 13110);
 });

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { addRepeatingSubscriptions } from "./repeating-fixture";
 
-import { gotoPageAfterApi, openPasteRowsAndDefaults, postJson, reseedDemo } from "./helpers";
+import { gotoPageAfterApi, openPasteRowsAndDefaults, reseedDemo } from "./helpers";
 
 test("money values start hidden, reveal together, and cover individual activity", async ({ page }) => {
   await reseedDemo(page);
@@ -100,18 +101,9 @@ test("money values start hidden, reveal together, and cover individual activity"
 // real sentence at once; hiding masks it again.
 test("revealing totals after a hidden load shows the real money check-in on every page", async ({ page }) => {
   await reseedDemo(page);
-  // A subscription in April makes May's subscriptions differ, so Summary
-  // leads with a signal that carries money (a calm range carries none).
-  await postJson(page, "/api/entries/create", {
-    date: "2026-04-15",
-    description: "SPOTIFY P1234567",
-    accountName: "UOB One",
-    categoryName: "Entertainment",
-    amountMinor: 1_098,
-    entryType: "expense",
-    ownershipType: "direct",
-    ownerName: "Tim"
-  });
+  // Repeating charges that differ from April in May, so Summary leads with a
+  // signal that carries money (a calm range carries none).
+  await addRepeatingSubscriptions(page);
 
   const pages = [
     ["/summary?view=household&month=2026-05&scope=direct_plus_shared&summary_start=2026-04&summary_end=2026-05", "/api/summary-page", "Summary", ".financial-insight-summary"],
@@ -128,6 +120,11 @@ test("revealing totals after a hidden load shows the real money check-in on ever
     const narrative = insight.locator(".financial-insight-narrative");
     await expect(narrative, heading).toBeVisible();
     await expect(narrative, heading).not.toContainText("••••");
+    if (heading === "Summary") {
+      // Subscriptions and bills joins when the card's answer arrives; it
+      // leads (it changed from April), and only then is the list opened.
+      await expect(narrative.locator(".checkin-fact")).toContainText(/subscriptions and bills/i);
+    }
     await insight.getByRole("button", { name: "See all insights" }).click();
     // The check-in shows real amounts at once.
     await expect(insight, heading).toContainText(/\$\d/);

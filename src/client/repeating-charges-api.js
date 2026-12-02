@@ -39,6 +39,9 @@ export function readRepeatingCharges(body) {
     yearStartMonth: typeof body.yearStartMonth === "string" ? body.yearStartMonth : body.focusMonth,
     // The month before the focus month, for the change note; null without it.
     focusBeforeMinor: Number.isFinite(body.focusBeforeMinor) ? body.focusBeforeMinor : null,
+    // What the listed series were charged each month (Money insights'
+    // "Subscriptions and bills" figure); months with nothing are left out.
+    months: Array.isArray(body.months) ? body.months.filter((item) => item && typeof item.month === "string" && isAmount(item)) : [],
     series: readList(body.series),
     mightRepeat: readList(body.mightRepeat),
     takenOff: readList(body.takenOff),

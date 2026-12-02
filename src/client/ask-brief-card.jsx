@@ -56,6 +56,7 @@ export function AskBriefCard({ queryClient, view, scope, month, accounts, params
       accountPills: page.accountPills ?? [],
       accountKinds: Object.fromEntries(accounts.map((account) => [account.id, account.kind])),
       availableMonths: page.availableMonths ?? [],
+      view: { id: view.id, selectedScope: scope },
       formatMoney: unmaskedMoney
     });
     const composed = composeCheckInHeadline({
