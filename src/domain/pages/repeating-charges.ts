@@ -74,7 +74,8 @@ export interface RepeatingChargesDto {
   // Each month from the one before the year to the focus month that had a
   // listed charge: what the series were charged then, with the entries
   // (repeatingMonthTotal). Money insights' "Subscriptions and bills" reads it.
-  months: Array<{ month: string; amountMinor: number; ids: string[] }>;
+  // Left out when there is none (the reader takes it as empty).
+  months?: Array<{ month: string; amountMinor: number; ids: string[] }>;
   series: RepeatingSeriesDto[];
   mightRepeat: RepeatingSeriesDto[];
   takenOff: RepeatingSeriesDto[];
@@ -362,6 +363,9 @@ export async function buildRepeatingChargesDto(
 ): Promise<RepeatingChargesDto> {
   const { viewId, scope, rows, result, accountLatestDate, accountNames, income, toDto } = await readRepeating(db, selectedViewId, selectedScope, today, loadChoices, true);
   const monthBefore = addMonths(result.focusMonth, -1);
+  const months = monthsBetween(addMonths(result.yearStartMonth, -1), result.focusMonth)
+    .map((month) => ({ month, ...repeatingMonthTotal(result, month) }))
+    .filter((item) => item.amountMinor > 0);
   return {
     viewId,
     scope,
@@ -369,9 +373,7 @@ export async function buildRepeatingChargesDto(
     focusMonth: result.focusMonth,
     yearStartMonth: result.yearStartMonth,
     focusBeforeMinor: repeatingMonthTotal(result, monthBefore).amountMinor,
-    months: monthsBetween(addMonths(result.yearStartMonth, -1), result.focusMonth)
-      .map((month) => ({ month, ...repeatingMonthTotal(result, month) }))
-      .filter((item) => item.amountMinor > 0),
+    ...(months.length ? { months } : {}),
     series: result.series.map(toDto),
     mightRepeat: result.mightRepeat.map(toDto),
     takenOff: result.takenOff.map(toDto),
