@@ -11,8 +11,8 @@ export const splitsMessages = {
   reviewMatches: "Review matches",
   backToGroup: "Back to split group",
   thingsToCheck: "Things to check",
-  // A refund's row (DOMAIN.md "Split Refund"). NEW WORDING: waiting for the
-  // owner's approval. No payer name means the viewer got it.
+  // A refund's row (DOMAIN.md "Split Refund"), approved by the owner on
+  // 2026-12-02. No payer name means the viewer got it.
   // "Tim got a refund of $800.00 for SINGAPORE AIRLINES" / "You got a refund of ..."
   refundPaidLine: ({ payerName, amount, purchase }) => `${payerName || "You"} got a refund of ${amount} for ${purchase}`,
   entryCount: (count) => countOf(count, "entry", "entries"),
