@@ -22,6 +22,7 @@ import { rebalanceSplitSharesForTotal, splitAmountMinorWithRoundedRemainder } fr
 import { calculateNetSettlement } from "./split-settlement-policy";
 import { calculateFxRateBasisPoints, convertMinorAmount, normalizeSplitCurrency } from "./split-currency";
 import { truncateReviewDescription } from "./review-description";
+import { planSplitRefund } from "./split-refund";
 import { getCurrentMonthKey } from "../lib/month";
 import type {
   SplitExpenseDto,
@@ -187,6 +188,9 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
         split_expenses.payment_status,
         split_expenses.note,
         split_expenses.linked_transaction_id,
+        split_expenses.refunds_split_expense_id,
+        refunded.description AS refunds_description,
+        refunded.expense_date AS refunds_date,
         split_groups.group_name,
         split_batches.batch_name,
         split_batches.closed_on,
@@ -206,6 +210,7 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
       LEFT JOIN transactions ON transactions.id = split_expenses.linked_transaction_id
       LEFT JOIN accounts AS linked_accounts ON linked_accounts.id = transactions.account_id
       LEFT JOIN categories AS linked_categories ON linked_categories.id = transactions.category_id
+      LEFT JOIN split_expenses AS refunded ON refunded.id = split_expenses.refunds_split_expense_id
       WHERE split_expenses.household_id = ? AND split_expenses.deleted_at IS NULL${scoped.sql}
       ORDER BY split_expenses.expense_date DESC, split_expenses.created_at DESC${scoped.limit}
     `)
@@ -224,6 +229,9 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
       payment_status: SplitExpenseDto["paymentStatus"];
       note: string | null;
       linked_transaction_id: string | null;
+      refunds_split_expense_id: string | null;
+      refunds_description: string | null;
+      refunds_date: string | null;
       group_name: string | null;
       batch_name: string | null;
       closed_on: string | null;
@@ -296,6 +304,10 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
     linkedTransactionNote: row.linked_transaction_note ?? undefined,
     linkedTransactionCategoryName: row.linked_transaction_category_name ?? undefined,
     ...readSourceLink(row.source_link),
+    // Only on a refund (DOMAIN.md "Split Refund"), so other rows do not grow.
+    ...(row.refunds_split_expense_id
+      ? { refundOf: { splitExpenseId: row.refunds_split_expense_id, description: row.refunds_description ?? "", date: row.refunds_date ?? "" } }
+      : {}),
     shares: shareMap.get(row.id) ?? []
   }));
 }
@@ -1287,18 +1299,26 @@ export async function updateSplitExpenseRecord(
 
   const existing = await db
     .prepare(`
-      SELECT split_group_id, split_batch_id, linked_transaction_id
+      SELECT split_group_id, split_batch_id, linked_transaction_id, refunds_split_expense_id
       FROM split_expenses
       WHERE id = ? AND household_id = ?
     `)
     .bind(input.splitExpenseId, DEFAULT_HOUSEHOLD_ID)
-    .first<{ split_group_id: string | null; split_batch_id: string | null; linked_transaction_id: string | null }>();
+    .first<{ split_group_id: string | null; split_batch_id: string | null; linked_transaction_id: string | null; refunds_split_expense_id: string | null }>();
   if (!existing) {
     throw new Error("Split expense not found.");
   }
 
   const nextGroupId = input.groupId || null;
-  const { firstBasisPoints, secondBasisPoints, firstAmount, secondAmount } = buildSplitShareAmounts(input.amountMinor, input.splitBasisPoints, input.splitAmountMinor);
+  // A refund (DOMAIN.md "Split Refund") is edited by its size, like any
+  // split, and stays a credit: its total and shares are stored negative.
+  const sign = existing.refunds_split_expense_id ? -1 : 1;
+  const sized = buildSplitShareAmounts(Math.abs(input.amountMinor), input.splitBasisPoints, input.splitAmountMinor === undefined ? undefined : Math.abs(input.splitAmountMinor));
+  const { firstBasisPoints, secondBasisPoints } = sized;
+  const firstAmount = sign * sized.firstAmount;
+  const secondAmount = sign * sized.secondAmount;
+  const totalAmountMinor = sign < 0 ? -Math.abs(input.amountMinor) : input.amountMinor;
+  const homeAmountMinor = input.homeAmountMinor === undefined ? undefined : sign * Math.abs(input.homeAmountMinor);
   await assertSplitSettlementUnchanged(db, {
     recordKind: "expense",
     recordId: input.splitExpenseId,
@@ -1306,7 +1326,7 @@ export async function updateSplitExpenseRecord(
       date: input.date,
       groupId: nextGroupId,
       currency,
-      amountMinor: input.amountMinor,
+      amountMinor: totalAmountMinor,
       partyIds: [payerPersonId],
       shares: [
         { personId: sharePeople[0].id, amountMinor: firstAmount },
@@ -1339,9 +1359,9 @@ export async function updateSplitExpenseRecord(
         input.date,
         input.description.trim(),
         categoryId,
-        input.amountMinor,
+        totalAmountMinor,
         currency,
-        input.homeAmountMinor ?? null,
+        homeAmountMinor ?? null,
         input.fxRateBasisPoints ?? null,
         input.paymentMethod ?? "cash",
         input.paymentStatus ?? "recorded",
@@ -2262,6 +2282,141 @@ export async function createSplitExpenseFromEntryRecord(
   };
 }
 
+// ---- Split refunds: a refund of a shared purchase -------------------------
+
+// Puts a refund on Splits as a credit against the purchase it refunds
+// (DOMAIN.md "Split Refund", split-refund.ts). The refund is an entry of
+// money in; its split row copies the purchase's payer, group, category and
+// proportion, with a negative total and negative shares, so every balance and
+// settle-up that adds shares up gives each person back their part. It goes in
+// the group's open batch: a closed settle-up (or a simplified settlement) is
+// never reopened or changed, the refund is simply counted from now on.
+// All checks first (the entry is money in, on no split; the purchase is an
+// active shared purchase in the same currency; the refund is no larger than
+// what is left of it), then the split row, its shares, the audit event and
+// the month refresh markers commit in ONE batch. Undo is Remove from Splits
+// (removeSplitExpensesRecord), as for any added entry.
+export async function addRefundToSplitsRecord(db: D1Database, input: { entryId: string; splitExpenseId: string }) {
+  const entryId = String(input.entryId ?? "");
+  const purchaseId = String(input.splitExpenseId ?? "");
+  if (!entryId || !purchaseId) throw new Error("Choose the refund and the purchase it refunds.");
+
+  const [entry, purchase, shares, refunded, holder, sharePeople] = await Promise.all([
+    db
+      .prepare(`
+        SELECT transactions.id, transactions.transaction_date, transactions.description, transactions.amount_minor,
+          transactions.currency, transactions.note, transactions.entry_type, accounts.account_kind
+        FROM transactions
+        INNER JOIN accounts ON accounts.id = transactions.account_id
+        WHERE transactions.household_id = ? AND transactions.id = ?
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, entryId)
+      .first<{ id: string; transaction_date: string; description: string; amount_minor: number; currency: string; note: string | null; entry_type: string; account_kind: LinkableEntryRow["account_kind"] }>(),
+    db
+      .prepare(`
+        SELECT id, split_group_id, payer_person_id, expense_date, description, category_id, total_amount_minor, currency, refunds_split_expense_id, deleted_at
+        FROM split_expenses
+        WHERE id = ? AND household_id = ?
+      `)
+      .bind(purchaseId, DEFAULT_HOUSEHOLD_ID)
+      .first<{ id: string; split_group_id: string | null; payer_person_id: string; expense_date: string; description: string; category_id: string | null; total_amount_minor: number; currency: string; refunds_split_expense_id: string | null; deleted_at: string | null }>(),
+    db
+      .prepare(`
+        SELECT split_expense_shares.person_id, split_expense_shares.ratio_basis_points, split_expense_shares.amount_minor
+        FROM split_expense_shares
+        INNER JOIN people ON people.id = split_expense_shares.person_id
+        WHERE split_expense_shares.split_expense_id = ?
+        ORDER BY CASE people.role WHEN 'owner' THEN 0 WHEN 'partner' THEN 1 ELSE 2 END, people.created_at, people.id
+      `)
+      .bind(purchaseId)
+      .all<{ person_id: string; ratio_basis_points: number; amount_minor: number }>(),
+    db
+      .prepare(`
+        SELECT COALESCE(SUM(-total_amount_minor), 0) AS refunded_minor
+        FROM split_expenses
+        WHERE household_id = ? AND refunds_split_expense_id = ? AND deleted_at IS NULL
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, purchaseId)
+      .first<{ refunded_minor: number }>(),
+    findActiveLinkedSplitExpenseId(db, entryId),
+    loadSplitSharePeople(db)
+  ]);
+
+  if (!entry) throw new Error("Entry not found.");
+  if (entry.entry_type !== "income" || !(entry.amount_minor > 0)) throw new Error("Only money in, such as a refund, can be added to Splits as a refund.");
+  if (holder) throw new Error(ENTRY_ALREADY_LINKED);
+  if (!purchase || purchase.deleted_at) throw new Error("The purchase this refunds is no longer on Splits.");
+  if (purchase.refunds_split_expense_id) throw new Error("Choose the purchase itself, not another refund of it.");
+  if (entry.transaction_date < purchase.expense_date) throw new Error("A refund comes after the purchase it refunds.");
+  const plan = planSplitRefund({
+    purchase: {
+      totalAmountMinor: purchase.total_amount_minor,
+      currency: purchase.currency,
+      shares: shares.results.map((share) => ({ ratioBasisPoints: share.ratio_basis_points, amountMinor: share.amount_minor })),
+      refundedMinor: Number(refunded?.refunded_minor ?? 0)
+    },
+    refundAmountMinor: entry.amount_minor,
+    refundCurrency: entry.currency
+  });
+  if (!plan.ok) throw new Error(plan.reason);
+  if (shares.results.some((share) => !sharePeople.some((person) => person.id === share.person_id))) {
+    throw new Error("Splits are shared between two people, and this purchase is shared with someone else.");
+  }
+
+  const id = newSplitRecordId("split-expense");
+  const batch = await resolveActiveSplitBatch(db, { groupId: purchase.split_group_id, date: entry.transaction_date });
+  // The refund entry now counts by its split shares, so its month totals change.
+  const months = [entry.transaction_date.slice(0, 7)];
+  await runLinkingBatch(db, ENTRY_ALREADY_LINKED, () => findActiveLinkedSplitExpenseId(db, entryId), [
+    ...batch.statements,
+    db
+      .prepare(`
+        INSERT INTO split_expenses (
+          id, household_id, split_group_id, split_batch_id, payer_person_id, expense_date,
+          description, category_id, total_amount_minor, currency, home_amount_minor,
+          payment_method, payment_status, note, linked_transaction_id, refunds_split_expense_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .bind(
+        id,
+        DEFAULT_HOUSEHOLD_ID,
+        purchase.split_group_id,
+        batch.id,
+        purchase.payer_person_id,
+        entry.transaction_date,
+        entry.description,
+        purchase.category_id,
+        plan.totalAmountMinor,
+        normalizeSplitCurrency(purchase.currency),
+        plan.totalAmountMinor,
+        paymentMethodForLinkedAccount(entry.account_kind, "other"),
+        "certified",
+        entry.note,
+        entry.id,
+        purchase.id
+      ),
+    ...shares.results.map((share, index) => db
+      .prepare("INSERT INTO split_expense_shares (id, split_expense_id, person_id, ratio_basis_points, amount_minor) VALUES (?, ?, ?, ?, ?)")
+      .bind(`${id}-${share.person_id}`, id, share.person_id, plan.shares[index].ratioBasisPoints, plan.shares[index].amountMinor)),
+    buildAuditEventStatement(db, {
+      entityType: "split_expense",
+      entityId: id,
+      action: "split_refund_added",
+      detail: `Added a refund to Splits against ${truncateReviewDescription(purchase.description, 80)}.`
+    }),
+    ...buildMonthlySnapshotRefreshMarkers(db, months)
+  ], archiveStatePrecondition(db, "split_expenses", purchase.id, false, "The purchase this refunds is no longer on Splits."));
+  await refreshMonthlySnapshotsAfterWrite(db, months);
+
+  return {
+    splitExpenseId: id,
+    refundsSplitExpenseId: purchase.id,
+    splitGroupId: purchase.split_group_id ?? "split-group-none",
+    totalAmountMinor: plan.totalAmountMinor,
+    months
+  };
+}
+
 // ---- Usually shared: many entries on Splits at once ------------------------
 
 export interface AddEntriesToSplitsItem {
@@ -2506,30 +2661,33 @@ export async function buildLinkedSplitAmountStatements(
 ) {
   const linkedSplits = await db
     .prepare(`
-      SELECT id, total_amount_minor, currency
+      SELECT id, total_amount_minor, currency, refunds_split_expense_id
       FROM split_expenses
       WHERE household_id = ? AND linked_transaction_id = ?
       ORDER BY id
     `)
     .bind(DEFAULT_HOUSEHOLD_ID, input.entryId)
-    .all<{ id: string; total_amount_minor: number; currency: string }>();
+    .all<{ id: string; total_amount_minor: number; currency: string; refunds_split_expense_id: string | null }>();
   return buildSplitAmountFollowStatements(db, { splits: linkedSplits.results, entryCurrency: input.entryCurrency, amountMinor: input.amountMinor });
 }
 
 // The amount follow-up above for the given split expenses.
 async function buildSplitAmountFollowStatements(
   db: D1Database,
-  input: { splits: Array<{ id: string; total_amount_minor: number; currency: string | null }>; entryCurrency: string; amountMinor: number }
+  input: { splits: Array<{ id: string; total_amount_minor: number; currency: string | null; refunds_split_expense_id?: string | null }>; entryCurrency: string; amountMinor: number }
 ) {
   const statements: D1PreparedStatement[] = [];
-  const homeAmountMinor = Math.abs(input.amountMinor);
 
   for (const split of input.splits) {
+    // A refund's split row (DOMAIN.md "Split Refund") is a credit: it follows
+    // its entry's amount as a negative total and negative shares.
+    const sign = split.refunds_split_expense_id ? -1 : 1;
+    const homeAmountMinor = sign * Math.abs(input.amountMinor);
     if (normalizeSplitCurrency(split.currency) !== normalizeSplitCurrency(input.entryCurrency)) {
       statements.push(
         db
           .prepare("UPDATE split_expenses SET home_amount_minor = ?, fx_rate_basis_points = ? WHERE id = ? AND household_id = ?")
-          .bind(homeAmountMinor, calculateFxRateBasisPoints(Math.abs(split.total_amount_minor), homeAmountMinor), split.id, DEFAULT_HOUSEHOLD_ID)
+          .bind(homeAmountMinor, calculateFxRateBasisPoints(Math.abs(split.total_amount_minor), Math.abs(homeAmountMinor)), split.id, DEFAULT_HOUSEHOLD_ID)
       );
       continue;
     }
@@ -2550,17 +2708,17 @@ async function buildSplitAmountFollowStatements(
       .bind(split.id)
       .all<{ id: string; ratio_basis_points: number; amount_minor: number }>();
     const nextShares = rebalanceSplitSharesForTotal(
-      shares.results.map((share) => ({ ratioBasisPoints: share.ratio_basis_points, amountMinor: share.amount_minor })),
-      input.amountMinor
+      shares.results.map((share) => ({ ratioBasisPoints: share.ratio_basis_points, amountMinor: Math.abs(share.amount_minor) })),
+      sign < 0 ? Math.abs(input.amountMinor) : input.amountMinor
     );
 
     statements.push(
       db
         .prepare("UPDATE split_expenses SET total_amount_minor = ?, home_amount_minor = ? WHERE id = ? AND household_id = ?")
-        .bind(input.amountMinor, homeAmountMinor, split.id, DEFAULT_HOUSEHOLD_ID),
+        .bind(sign < 0 ? -Math.abs(input.amountMinor) : input.amountMinor, homeAmountMinor, split.id, DEFAULT_HOUSEHOLD_ID),
       ...shares.results.map((share, index) => db
         .prepare("UPDATE split_expense_shares SET ratio_basis_points = ?, amount_minor = ? WHERE id = ?")
-        .bind(nextShares[index].ratioBasisPoints, nextShares[index].amountMinor, share.id))
+        .bind(nextShares[index].ratioBasisPoints, sign * nextShares[index].amountMinor, share.id))
     );
   }
 

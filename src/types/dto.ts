@@ -524,6 +524,9 @@ export interface SplitActivityDto {
   linkedTransactionCategoryName?: string;
   // Where the purchase came from (DOMAIN.md "Source Link"), when one was kept.
   sourceLink?: SourceLinkDto;
+  // A refund of a shared purchase (DOMAIN.md "Split Refund"): its total is
+  // negative and the viewer's amount is their part of the refund.
+  refundOf?: SplitRefundOfDto;
   matched: boolean;
   settlementCheckpointId?: string;
   settlementCheckpointStatus?: "open" | "matched" | "partially_matched" | "internally_offset" | "reopened" | "voided";
@@ -620,7 +623,16 @@ export interface SplitExpenseDto {
   linkedTransactionDescription?: string;
   linkedTransactionNote?: string;
   linkedTransactionCategoryName?: string;
+  // A refund on Splits (DOMAIN.md "Split Refund"): the purchase it credits.
+  // Its total and shares are negative.
+  refundOf?: SplitRefundOfDto;
   shares: EntrySplitDto[];
+}
+
+export interface SplitRefundOfDto {
+  splitExpenseId: string;
+  description: string;
+  date: string;
 }
 
 export interface SplitSettlementDto {

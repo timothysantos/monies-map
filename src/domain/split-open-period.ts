@@ -162,16 +162,19 @@ export function buildOpenPeriodDonut(
   const byLabel = new Map<string, { valueMinor: number; entryCount: number }>();
   for (const item of summariseOpenPeriod(activity).openExpenses) {
     const amountMinor = expenseAmountForView(item, viewId);
-    if (amountMinor <= 0) {
+    // A refund (DOMAIN.md "Split Refund") is negative and lowers its category.
+    if (amountMinor === 0) {
       continue;
     }
     const label = item.categoryName || "Other";
     const current = byLabel.get(label) ?? { valueMinor: 0, entryCount: 0 };
     current.valueMinor += amountMinor;
-    current.entryCount += 1;
+    if (amountMinor > 0) current.entryCount += 1;
     byLabel.set(label, current);
   }
+  // A category refunded down to nothing (or below) is left out.
   return [...byLabel.entries()]
+    .filter(([, { valueMinor }]) => valueMinor > 0)
     .map(([label, { valueMinor, entryCount }]) => ({
       key: label,
       categoryId: categories.find((category) => category.name === label)?.id,

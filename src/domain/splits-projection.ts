@@ -14,6 +14,7 @@ import type {
   SplitSettlementCheckpointDto
 } from "../types/dto";
 import { splitViewerTone } from "./money-tone";
+import type { MoneyTone } from "../types/dto";
 
 export function buildSplitsPage(
   viewId: string,
@@ -354,6 +355,10 @@ function buildSplitActivity(
   for (const expense of expenses) {
     const viewerShare = viewerExpenseAmountForChart(expense, viewId);
     const editableShare = canonicalEditableExpenseShare(expense, personNameById);
+    // A refund (DOMAIN.md "Split Refund") credits the purchase it refunds:
+    // the payer now owes back the other person's part, which the other
+    // person gets back. The viewer sees the size of their part.
+    const refund = expense.refundOf ? refundViewerReading(expense, viewId) : null;
     activity.push({
       id: expense.id,
       kind: "expense",
@@ -369,12 +374,13 @@ function buildSplitActivity(
       paidByPersonName: expense.payerPersonName,
       totalAmountMinor: expense.totalAmountMinor,
       shares: expense.shares,
-      viewerAmountMinor: viewerShare,
+      viewerAmountMinor: refund ? Math.abs(viewerShare) : viewerShare,
       editableSplitPersonName: editableShare?.personName,
       editableSplitBasisPoints: editableShare?.ratioBasisPoints,
-      editableSplitAmountMinor: editableShare?.amountMinor,
-      viewerDirectionLabel: formatExpenseDirectionLabel(expense, viewId, personNameById),
-      viewerTone: splitViewerTone("expense", viewId, expense.payerPersonId),
+      editableSplitAmountMinor: editableShare ? Math.abs(editableShare.amountMinor) : undefined,
+      viewerDirectionLabel: refund ? refund.label : formatExpenseDirectionLabel(expense, viewId, personNameById),
+      viewerTone: refund ? refund.tone : splitViewerTone("expense", viewId, expense.payerPersonId),
+      ...(expense.refundOf ? { refundOf: expense.refundOf } : {}),
       note: expense.note,
       linkedTransactionId: expense.linkedTransactionId,
       linkedTransactionDescription: expense.linkedTransactionDescription,
@@ -445,6 +451,13 @@ function viewerExpenseAmountForChart(expense: SplitExpenseDto, viewId: string) {
 function canonicalEditableExpenseShare(expense: SplitExpenseDto, personNameById: Record<string, string>) {
   const [primaryPersonId] = getOrderedPersonIds(personNameById);
   return expense.shares.find((share) => share.personId === primaryPersonId) ?? expense.shares[0];
+}
+
+function refundViewerReading(expense: SplitExpenseDto, viewId: string): { label: string; tone: MoneyTone } {
+  if (viewId === "household") return { label: "", tone: "neutral" };
+  return expense.payerPersonId === viewId
+    ? { label: "you owe back", tone: "short" }
+    : { label: "you get back", tone: "in" };
 }
 
 function formatExpenseDirectionLabel(expense: SplitExpenseDto, viewId: string, personNameById: Record<string, string>) {

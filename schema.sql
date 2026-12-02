@@ -518,6 +518,9 @@ CREATE TABLE IF NOT EXISTS split_expenses (
   deleted_at TEXT,
   note TEXT,
   linked_transaction_id TEXT,
+  -- A refund on Splits (DOMAIN.md "Split Refund"): the purchase it credits.
+  -- Its total and shares are negative, copied from that purchase's shares.
+  refunds_split_expense_id TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (household_id) REFERENCES households(id),
   FOREIGN KEY (split_group_id) REFERENCES split_groups(id),
