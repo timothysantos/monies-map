@@ -1,7 +1,7 @@
 import { todayInAppTimeZone } from "../../lib/app-calendar";
 import { DEFAULT_HOUSEHOLD_ID } from "../app-repository-constants";
 import { buildLinkedSplitShareMap, LINKED_SPLIT_SHARES_SQL, type LinkedSplitShareRow } from "../app-repository-entries";
-import { loadRepeatingChoices, loadRepeatingMarks } from "../app-repository-repeating-charges";
+import { loadRepeatingChoices, loadRepeatingChoicesAndMarks, loadRepeatingMarks } from "../app-repository-repeating-charges";
 import { addDays, addMonths } from "../money-signals/format";
 import { buildPaceDto, type PaceDto } from "./pace-facts";
 import { personEntryAmountMinor } from "../person-entry-amount";
@@ -101,6 +101,35 @@ export const REPEATING_CHARGES_SQL = `
   GROUP BY transactions.description, month
 `;
 
+// The price change reminder's read of the same charges: one short row per
+// description and month (a payee charged several times in one month is
+// never read for a price change, the reminder's own guard), with short
+// names, no entry ids and no category (a series the rule reads has one
+// fixed amount, which no category changes), so it carries a fraction of
+// the bytes of the card's read: `t` is the first date as days since
+// 1970-01-01, and `x` is 1 for another currency plus 2 for several charges.
+export const REPEATING_REMINDER_SQL = `
+  SELECT
+    transactions.description AS d,
+    CAST(julianday(MIN(transactions.transaction_date)) - 2440587.5 AS INTEGER) AS t,
+    SUM(transactions.amount_minor) AS a,
+    MAX(transactions.account_id) AS c,
+    MAX(CASE WHEN transactions.currency <> 'SGD' OR transactions.original_currency IS NOT NULL THEN 1 ELSE 0 END)
+      + CASE WHEN COUNT(*) > 1 THEN 2 ELSE 0 END AS x
+  FROM transactions
+  LEFT JOIN imports ON imports.id = transactions.import_id
+  LEFT JOIN categories ON categories.id = transactions.category_id
+  WHERE transactions.household_id = ?
+    AND transactions.transaction_date >= ?
+    AND transactions.transaction_date <= ?
+    AND transactions.entry_type = 'expense'
+    AND transactions.transfer_group_id IS NULL
+    AND transactions.amount_minor > 0
+    AND (transactions.import_id IS NULL OR imports.status = 'completed')
+    AND (categories.name IS NULL OR lower(categories.name) NOT IN ('investments', 'savings'))
+  GROUP BY transactions.description, substr(transactions.transaction_date, 1, 7)
+`;
+
 // Money in of the last 4 months (pace-facts.ts reads what came in and the
 // regular income still due), for the view: the household's, or a person's
 // own.
@@ -191,12 +220,16 @@ async function readRepeating(
 ) {
   const start = repeatingWindowStart(today);
   const endExclusive = addDays(today, 1);
-  const [people, grouped, accounts, choices, marks, splitShares, income] = await Promise.all([
+  // The usual loader reads the choices and the marks in one statement; a
+  // test's own choices loader reads the marks beside it.
+  const choicesAndMarks = loadChoices === loadRepeatingChoices
+    ? loadRepeatingChoicesAndMarks(db)
+    : Promise.all([loadChoices(db), loadRepeatingMarks(db)]).then(([choices, marks]) => ({ choices, marks }));
+  const [people, grouped, accounts, { choices, marks }, splitShares, income] = await Promise.all([
     loadPeople(db),
     db.prepare(REPEATING_CHARGES_SQL).bind(DEFAULT_HOUSEHOLD_ID, start, today).all<GroupedChargeRow>(),
     db.prepare(REPEATING_ACCOUNTS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<AccountRow>(),
-    loadChoices(db),
-    loadRepeatingMarks(db),
+    choicesAndMarks,
     selectedViewId !== "household" ? loadSplitShares(db, start, endExclusive) : Promise.resolve(null),
     withIncome
       ? db.prepare(PACE_INCOME_SQL).bind(DEFAULT_HOUSEHOLD_ID, `${addMonths(today.slice(0, 7), -3)}-01`, today, selectedViewId, selectedViewId)
@@ -356,13 +389,32 @@ export async function buildRepeatingMonthDto(
 }
 
 // The household's listed series for the price change reminder
-// (src/domain/pages/reminders.ts): the same reads and rules as Summary's
-// card, in the household view, with the choices the caller already reads.
+// (src/domain/pages/reminders.ts): the same rules as Summary's card, in the
+// household view, over the reminders' own read of the accounts (with each
+// one's latest entry date), so it adds only the charges and one read of the
+// choices and marks.
 export async function findHouseholdRepeating(
   db: D1Database,
   today: string,
-  choicesRead: Promise<Record<string, RepeatingChoice>>
+  accountLatestDateRead: Promise<Record<string, string>>
 ): Promise<RepeatingChargesResult> {
-  const { result } = await readRepeating(db, "household", "direct_plus_shared", today, () => choicesRead, false);
-  return result;
+  const [grouped, { choices, marks }, accountLatestDate] = await Promise.all([
+    db.prepare(REPEATING_REMINDER_SQL).bind(DEFAULT_HOUSEHOLD_ID, repeatingWindowStart(today), today)
+      .all<{ d: string; t: number; a: number; c: string; x: number }>(),
+    loadRepeatingChoicesAndMarks(db),
+    accountLatestDateRead
+  ]);
+  const rows: RepeatingChargeRow[] = grouped.results.map((group, index) => ({
+    // Ids only tell the rows apart here; a month of several charges keeps
+    // that it was several (never priced).
+    ids: group.x & 2 ? [`r${index}.0`, `r${index}.1`] : [`r${index}`],
+    date: new Date(group.t * 86_400_000).toISOString().slice(0, 10),
+    description: group.d,
+    amountMinor: group.a,
+    accountId: group.c,
+    categoryName: "",
+    entryType: "expense",
+    isForeign: Boolean(group.x & 1)
+  }));
+  return findRepeatingCharges({ today, rows, accountLatestDate, choices, marks });
 }

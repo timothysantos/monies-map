@@ -554,7 +554,8 @@ function findSpaced(all: Charge[], choices: Record<string, RepeatingChoice>, key
 // row is its own series, named with the payee and the amount. Rides and
 // groceries change amount and day, so they never line up.
 function findSameAmount(all: Charge[], key: string, choices: Record<string, RepeatingChoice>, taken: Set<string>): Found[] {
-  const singles = expand(all).filter((charge) => !taken.has(charge.ids[0]));
+  // A row of several charges read without its parts cannot be split here.
+  const singles = expand(all).filter((charge) => !charge.multiple && !taken.has(charge.ids[0]));
   const groups: Charge[][] = [];
   for (const charge of singles) {
     const group = groups.find((list) => withinFixed(charge.amountMinor, list[0].amountMinor, charge.isForeign));

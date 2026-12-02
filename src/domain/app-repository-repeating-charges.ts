@@ -167,6 +167,43 @@ export async function loadRepeatingMarks(db: D1Database): Promise<RepeatingMark[
   }
 }
 
+// The choices and the marks in one statement (a page read stays one step and
+// one round trip). A database without the marks table (not migrated yet)
+// falls back to the choices alone; without either, nothing.
+export async function loadRepeatingChoicesAndMarks(db: D1Database): Promise<{ choices: Record<string, RepeatingChoice>; marks: RepeatingMark[] }> {
+  try {
+    const result = await db.prepare(`
+        SELECT 'choice' AS kind, series_key AS key_text, choice, display_name, 0 AS amount_minor, NULL AS period, NULL AS ends_month
+        FROM repeating_charge_choices WHERE household_id = ?
+        UNION ALL
+        SELECT 'mark', payee_key, NULL, NULL, amount_minor, period, ends_month
+        FROM repeating_charge_marks WHERE household_id = ?
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, DEFAULT_HOUSEHOLD_ID)
+      .all<{ kind: string; key_text: string; choice: RepeatingChoiceKind | null; display_name: string | null; amount_minor: number; period: RepeatingPeriod | null; ends_month: string | null }>();
+    const choices: Record<string, RepeatingChoice> = {};
+    const marks: RepeatingMark[] = [];
+    for (const row of result.results) {
+      if (row.kind === "choice") {
+        choices[row.key_text] = { choice: row.choice, displayName: row.display_name };
+      } else if (row.period && REPEATING_PERIODS.includes(row.period)) {
+        marks.push({
+          payeeKey: row.key_text,
+          amountMinor: row.amount_minor > 0 ? row.amount_minor : null,
+          period: row.period,
+          endsMonth: row.ends_month && MONTH.test(row.ends_month) ? row.ends_month : null
+        });
+      }
+    }
+    return { choices, marks };
+  } catch (error) {
+    if (isMissingTable(error)) {
+      return { choices: await loadRepeatingChoices(db), marks: [] };
+    }
+    throw error;
+  }
+}
+
 export type RepeatingMarkAction = "set" | "clear" | "restore";
 // What a mark was before a command, for Undo: null when there was none.
 export type RepeatingMarkState = { period: RepeatingPeriod; endsMonth: string | null } | null;

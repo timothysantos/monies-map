@@ -5,7 +5,6 @@ import { loadSplitExpenses, loadSplitGroups, loadSplitSettlementCheckpoints, loa
 import { cardBillWindowStart, type CardBillTransactionRow } from "../card-bill-projection";
 import { adjustEntriesForView } from "../month-projection";
 import { filterEntriesForView } from "../person-view-scope";
-import { loadRepeatingChoices } from "../app-repository-repeating-charges";
 import { findHouseholdRepeating } from "./repeating-charges";
 import type { RepeatingChargesResult } from "../repeating-charges";
 import { buildReminders } from "../reminders/build-reminders";
@@ -36,14 +35,13 @@ export async function buildRemindersDto(
   // the month close only for the people and the accounts.
   const peopleRead = loadPeople(db);
   const accountsRead = loadReminderAccounts(db);
-  // "Not a subscription or bill" on Subscriptions and bills keeps a series
-  // off the list, so the price change reminder never reads it.
-  const choicesRead = loadRepeatingChoices(db);
   const [people, accounts, cardPayments, charges, splits, monthClose, taxRelief, waitingTaps, quickWords] = await Promise.all([
     peopleRead,
     accountsRead,
     loadCardPayments(db, today),
-    findHouseholdRepeating(db, today, choicesRead).then(seriesCharges),
+    // "Not a subscription or bill" keeps a series off the list, so the price
+    // change reminder never reads it.
+    findHouseholdRepeating(db, today, accountsRead.then((list) => Object.fromEntries(list.map((account) => [account.id, account.latestDate ?? ""])))).then(seriesCharges),
     peopleRead.then((list) => loadSplitsFacts(db, resolvePageViewId(selectedViewId, list), list)),
     // Statements first: a month's entries and note are read only for a
     // month whose statements are all in (the only one a card can show for).
@@ -75,8 +73,11 @@ async function loadPeople(db: D1Database) {
 }
 
 // The reads, exported so a test can check each is answered from an index.
+// Each account's latest entry date rides along for the repeating charge
+// rules ("not seen since" waits for the account's later entries).
 export const REMINDER_ACCOUNTS_SQL = `
-  SELECT id, account_name, account_kind, currency, is_active, is_joint, owner_person_id
+  SELECT id, account_name, account_kind, currency, is_active, is_joint, owner_person_id,
+    (SELECT MAX(transaction_date) FROM transactions WHERE transactions.account_id = accounts.id) AS latest_date
   FROM accounts
   WHERE household_id = ?
 `;
@@ -103,7 +104,7 @@ async function loadReminderAccounts(db: D1Database): Promise<ReminderAccount[]> 
   const [accounts, checkpoints] = await Promise.all([
     db.prepare(REMINDER_ACCOUNTS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<{
       id: string; account_name: string; account_kind: string; currency: string;
-      is_active: number; is_joint: number; owner_person_id: string | null;
+      is_active: number; is_joint: number; owner_person_id: string | null; latest_date: string | null;
     }>(),
     db.prepare(REMINDER_CHECKPOINTS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<{
       account_id: string; checkpoint_month: string; statement_end_date: string | null;
@@ -130,6 +131,7 @@ async function loadReminderAccounts(db: D1Database): Promise<ReminderAccount[]> 
     isActive: row.is_active === 1,
     isJoint: row.is_joint === 1,
     ownerPersonId: row.owner_person_id ?? undefined,
+    latestDate: row.latest_date ?? undefined,
     checkpoints: byAccount.get(row.id) ?? []
   }));
 }

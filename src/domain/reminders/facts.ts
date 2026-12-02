@@ -23,6 +23,9 @@ export interface ReminderAccount {
   isActive: boolean;
   isJoint: boolean;
   ownerPersonId?: string;
+  // The account's latest entry date (the loader reads it for the repeating
+  // charge rules); absent in hand-built facts.
+  latestDate?: string;
   checkpoints: ReminderCheckpoint[];
 }
 
