@@ -8,7 +8,9 @@ import { personEntryAmountMinor } from "../person-entry-amount";
 import { effectiveScopeForView } from "../person-view-scope";
 import {
   findRepeatingCharges,
+  planRepeatingCharges,
   repeatingWindowStart,
+  type PlanRepeatingCharge,
   type RepeatingChargeRow,
   type RepeatingChargesResult,
   type RepeatingChoice,
@@ -355,6 +357,8 @@ export interface RepeatingMonthDto {
   series: RepeatingSeriesDto[];
   // Each of the month's entries in one of them: entry id -> series key.
   entries: Record<string, string>;
+  // "Of this repeats" on the month's plan lines (planRepeatingCharges).
+  planCharges: PlanRepeatingCharge[];
 }
 
 // The listed series behind one month's entries (GET
@@ -385,7 +389,7 @@ export async function buildRepeatingMonthDto(
 ): Promise<RepeatingMonthDto> {
   const { viewId, scope, result, toDto } = await readRepeating(db, selectedViewId, selectedScope, today, loadRepeatingChoices, false);
   const { listed, entries } = repeatingMonthFromResult(result, month);
-  return { viewId, scope, today, month, series: listed.map(toDto), entries };
+  return { viewId, scope, today, month, series: listed.map(toDto), entries, planCharges: planRepeatingCharges(result, month, today) };
 }
 
 // The household's listed series for the price change reminder

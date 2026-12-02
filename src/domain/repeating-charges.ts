@@ -225,7 +225,7 @@ export interface RepeatingSeries {
   nextDate: string;
   // How many charges in a row were found.
   runLength: number;
-  charges: Array<RepeatingCharge & { accountId: string; isForeign: boolean }>;
+  charges: Array<RepeatingCharge & { accountId: string; isForeign: boolean; categoryName: string }>;
   latest: RepeatingCharge;
   // The lowest and highest of the last 3 charges.
   lastThree: { lowMinor: number; highMinor: number };
@@ -450,7 +450,7 @@ function buildSeries(
     usualDay,
     nextDate,
     runLength: run.length,
-    charges: run.map(({ date, amountMinor, ids, accountId, isForeign }) => ({ date, amountMinor, ids, accountId, isForeign })),
+    charges: run.map(({ date, amountMinor, ids, accountId, isForeign, categoryName }) => ({ date, amountMinor, ids, accountId, isForeign, categoryName })),
     latest: { date: latest.date, amountMinor: latest.amountMinor, ids: latest.ids },
     lastThree: {
       lowMinor: Math.min(...lastThree.map((charge) => charge.amountMinor)),
@@ -819,4 +819,61 @@ export function upcomingCharges(series: UpcomingSource[], today: string, days = 
     }
   }
   return upcoming.sort((left, right) => left.date.localeCompare(right.date) || left.key.localeCompare(right.key));
+}
+
+// One part of "of this repeats" on a plan line (owner decision, 2026-12-02,
+// stage 2): a listed series' charge in the plan's month, by the category it
+// is filed under. `expected` is one not recorded yet that Coming up names in
+// the month (the next 30 days, on its usual day); its amount and entries are
+// the series' latest recorded charge, so View entries still totals it.
+export interface PlanRepeatingCharge {
+  seriesKey: string;
+  category: string;
+  amountMinor: number;
+  ids: string[];
+  // The month of those entries (an expected one's is its latest charge's).
+  month: string;
+  expected: boolean;
+}
+
+/**
+ * The listed series' charges in `month`, for a plan line: each recorded
+ * charge in the month at the view's amount, under its own category; and,
+ * for a series with none recorded there yet that is coming as usual, the one
+ * Coming up places in the month (never further ahead than Coming up looks),
+ * at its latest recorded amount. Stopped, late, might-repeat and taken-off
+ * series are never read. Information only: nothing here is a budget.
+ */
+export function planRepeatingCharges(result: RepeatingChargesResult, month: string, today: string): PlanRepeatingCharge[] {
+  const parts: PlanRepeatingCharge[] = [];
+  for (const series of result.series) {
+    const recorded = series.charges.filter((charge) => charge.date.slice(0, 7) === month);
+    if (recorded.length) {
+      for (const charge of recorded) {
+        parts.push({ seriesKey: series.seriesKey, category: charge.categoryName, amountMinor: charge.amountMinor, ids: charge.ids, month, expected: false });
+      }
+      continue;
+    }
+    if (series.status !== "active") {
+      continue;
+    }
+    const source: UpcomingSource = {
+      key: series.seriesKey,
+      period: series.period,
+      status: series.status,
+      usualDay: series.usualDay,
+      nextDate: series.nextDate,
+      // Coming up's amount for a fixed one is its last; the line uses the
+      // latest recorded charge either way, so its entries add up to it.
+      kind: "fixed",
+      latest: series.latest,
+      lowMinor: series.latest.amountMinor,
+      highMinor: series.latest.amountMinor,
+      ...(series.endsMonth ? { endsMonth: series.endsMonth } : {})
+    };
+    if (upcomingCharges([source], today).some((charge) => charge.date.slice(0, 7) === month)) {
+      parts.push({ seriesKey: series.seriesKey, category: series.categoryName, amountMinor: series.latest.amountMinor, ids: series.latest.ids, month: series.latest.date.slice(0, 7), expected: true });
+    }
+  }
+  return parts.sort((left, right) => left.category.localeCompare(right.category) || left.seriesKey.localeCompare(right.seriesKey));
 }

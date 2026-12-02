@@ -29,7 +29,8 @@ import { buildEarnedSpentMonths } from "../src/client/summary-earned-spent-model
 import { buildChartMonths, chartSeries, pointFigure } from "../src/client/earned-spent-chart-model.js";
 import { buildSavingsBarModel } from "../src/client/savings-bar-model.js";
 import { buildSimpleMetrics } from "../src/client/simple-metrics-model.js";
-import { bankFeesFigureMinor, cardRewardSpendFigureMinor, changedFigureMinor, dayRangeSpentMinor, monthWrapUpFigureMinor, taxReliefFigureMinor, investmentPutInFigure, investmentPutInFigureMinor, MONEY_FIGURES, repeatingFigureMinor, usuallySharedFigureMinor } from "../src/domain/money-figures.ts";
+import { bankFeesFigureMinor, cardRewardSpendFigureMinor, changedFigureMinor, dayRangeSpentMinor, monthWrapUpFigureMinor, planRepeatsFigureMinor, taxReliefFigureMinor, investmentPutInFigure, investmentPutInFigureMinor, MONEY_FIGURES, repeatingFigureMinor, usuallySharedFigureMinor } from "../src/domain/money-figures.ts";
+import { repeatsByPlanLine } from "../src/client/plan-repeats-model.js";
 import { buildInvestmentsOverTimeDto } from "../src/domain/pages/investments-over-time.ts";
 import { buildTaxReliefsDto } from "../src/domain/pages/tax-reliefs.ts";
 import { buildSubscriptionsModel, monthPeriod } from "../src/client/subscriptions-model.js";
@@ -755,6 +756,50 @@ test("Subscriptions and bills: every figure opens exactly its charges and Entrie
     }
   }
   assert.ok(checked >= 20, `checked ${checked} figures`);
+});
+
+// "$48 of this repeats" on a plan line (the plan repeats figure,
+// plan-repeats-model.js): last month's recorded charges and this month's
+// mix of recorded and still-to-come ones (at their latest recorded charge)
+// open exactly their entries in every view and scope, and Entries' Spent
+// total is the figure. A person view counts their share of a shared bill.
+test("Of this repeats: a plan line's figure opens exactly its charges and Entries' total is the figure", async (t) => {
+  const { api } = await openSeededDatabase(t, template);
+  const { accounts } = await get(api, "/api/reference-data");
+  const today = todayInAppTimeZone();
+  const thisMonth = today.slice(0, 7);
+  const ago = (count) => addMonths(thisMonth, -count);
+  // Charged on the 1st (already in this month) and on the day after today
+  // (still to come this month when today is before the month's end).
+  const comingDay = Math.min(Number(today.slice(8, 10)) + 1, 28);
+  for (let back = 4; back >= 0; back -= 1) {
+    await createEntry(api, { date: `${ago(back)}-01`, description: "SINGTEL MOBILE 81234567", accountName: "UOB One", categoryName: "Bills", amountMinor: 3890, ownerName: "Tim" });
+    if (back > 0) {
+      const shared = await api("/api/entries/create", {
+        date: `${ago(back)}-${String(comingDay).padStart(2, "0")}`, description: "STARHUB FIBRE BROADBAND", accountName: "Household Float", categoryName: "Bills",
+        entryType: "expense", amountMinor: 4990, ownershipType: "shared", ownerName: "Tim", splitBasisPoints: 6000
+      });
+      assert.equal(shared.status, 200, JSON.stringify(shared.payload));
+    }
+  }
+  let checked = 0;
+  for (const view of VIEWS) {
+    for (const month of [ago(1), thisMonth]) {
+      const answer = await get(api, `/api/repeating-charges/month?month=${month}&view=${view.viewId}&scope=${view.scope}`);
+      // One plan line for Bills: all of the month's repeating Bills charges.
+      const lines = repeatsByPlanLine([{ id: "line-bills", categoryName: "Bills", actualEntryIds: [] }], answer.planCharges, month);
+      const figure = lines.get("line-bills");
+      if (view.viewId !== "household" && view.scope === "shared" && !figure) continue;
+      assert.ok(figure, `${view.viewId}:${view.scope} ${month} has a figure`);
+      const [startMonth, endMonth] = figure.period.split(":");
+      assert.equal(endMonth, month);
+      const { model: entries, derived } = await viewEntries(api, accounts, "spent", { search: viewSearch(view, month), period: { startMonth, endMonth }, ids: figure.ids });
+      assert.equal(shownTotal(entries), figure.amountMinor, `${view.viewId}:${view.scope} ${month}`);
+      assert.equal(planRepeatsFigureMinor(figure.ids, derived.filteredEntries), figure.amountMinor, `${view.viewId}:${view.scope} ${month} (rule)`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked >= 6, `checked ${checked} figures`);
 });
 
 // Bank fees this year (the `bank_fees` figure): the Money insights line's

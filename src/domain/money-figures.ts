@@ -198,6 +198,16 @@ export function repeatingFigureMinor(ids: readonly string[], entries: FigureEntr
 }
 
 /**
+ * "$48 of this repeats" on a plan line (DOMAIN.md "Repeating Charge", "of
+ * this repeats"; plan-repeats-model.js): the listed repeating charges of the
+ * line's category in the plan's month, recorded ones at the view's amounts
+ * and ones still to come at their latest recorded charge. It opens as `spent`
+ * narrowed to exactly those entry ids, so the Entries Spent total is the
+ * figure to the cent.
+ */
+export const planRepeatsFigureMinor = repeatingFigureMinor;
+
+/**
  * Miles and cashback (DOMAIN.md "Card reward rule"): a spending figure on the
  * card (a bonus's eligible spending, a card's spending this cycle) is the
  * card entries the server named, at their whole amounts (a bank pays on the
