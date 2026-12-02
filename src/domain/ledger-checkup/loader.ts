@@ -326,6 +326,14 @@ export const UNMATCHED_TRANSFERS_SQL = `
 // or account of the household's: the unmatched-transfer check skips those.
 export const OWN_MOVE_RULES_SQL = "SELECT account_id, match_key FROM payee_rules WHERE household_id = ? AND answer = 'own_account' LIMIT 500";
 
+// Whether any transfer out came back with no possible partner at all: only
+// such a transfer can be skipped by an own-move rule, so on a household with
+// none the rules are not read.
+function hasLoneTransferOut(transferRows: Row[]) {
+  const partnered = new Set(transferRows.filter((row) => row.c_id).map((row) => str(row.id)));
+  return transferRows.some((row) => nullable(row.transfer_direction) === "out" && !partnered.has(str(row.id)));
+}
+
 export const STALE_ESTIMATES_SQL = `
   SELECT t.id, t.account_id, t.transaction_date, t.description, t.amount_minor, t.currency, t.original_amount_minor, t.original_currency, t.owner_person_id
   FROM transactions AS t
@@ -869,7 +877,7 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
     db.prepare(SENT_PURCHASE_LOOKS_SQL).bind(household).all<Row>().then((result) => result.results).catch(() => [] as Row[]),
     // "Who you pay" moves to the household's own cards or accounts; the
     // table may not exist.
-    transferFacts.transfers.length
+    hasLoneTransferOut(transferRows)
       ? db.prepare(OWN_MOVE_RULES_SQL).bind(household).all<Row>().then((result) => result.results).catch(() => [] as Row[])
       : Promise.resolve([] as Row[])
   ]);
