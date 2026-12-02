@@ -4045,6 +4045,17 @@ opens the standard list sheet (`split-list-sheet`, swipe down, Close at the
 bottom bar). No new control style: money is plain ink, the pastel mint notice
 and the Splits terracotta button are the existing tokens.
 
+### Refunds not on Splits yet
+
+The Usually shared section's other callout (DOMAIN.md "Split Refund"), in the
+same cream callout with its rows under the count line instead of beside it:
+one white row per refund (14 px radius, `--line` border, `--paper`), its
+line and date, the amount right-aligned in the money-in tone (text only),
+one plain line naming the purchase and how it was shared, and one primary
+"Add to Splits". After an Add the section's notice reads "Added the refund
+to Splits." with Undo. No new control style or colour; the rows wrap at
+320 px (the phone fit check in `tests/e2e/splits-refunds.spec.js`).
+
 ## Waiting tap card
 
 An Apple Pay payment that reached the app without its amount (DOMAIN.md

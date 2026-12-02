@@ -253,6 +253,28 @@ and renders nothing until the list has an entry. The list is the sweep in
   and an Undo through `remove-added`. Entries, Month, Summary and Splits
   refresh through `onBroadcastSplitMutation`.
 
+### Refunds not on Splits yet
+
+The same lazy section and the same request (`GET /api/splits/usually-shared`,
+its `refunds` list; DOMAIN.md "Split Refund") also name refunds of shared
+purchases that are not on Splits yet: one callout, "Refunds not on Splits
+yet", above the usual list, with one row per refund (its line, date and
+amount in the money-in tone, and "Refund of {purchase} on {date}, shared half
+each.") and Add to Splits. It sits inside the folded "Things to check" line
+when split matches are waiting, like the rest of the section.
+
+- Add to Splits posts `{ entryId, splitExpenseId }` to
+  `POST /api/splits/expenses/add-refund`; the row leaves the list and the
+  notice "Added the refund to Splits." carries Undo (`remove-added`).
+  Entries, Month and Summary refresh through the section's `onChanged`.
+- The refund's split row is in the activity like any expense, with
+  `refundOf` naming the purchase: "Tim got a refund of $800.00 for
+  SINGAPORE AIRLINES", and "you owe back" (payer) or "you get back" (the
+  other person) at the viewer's part. The donut lowers the purchase's
+  category by the refund; a category refunded to nothing is left out.
+- Refused cases come back as the command's own sentence in the section's
+  error line; nothing is written.
+
 ## Ownership Notes
 
 Splits owns:
