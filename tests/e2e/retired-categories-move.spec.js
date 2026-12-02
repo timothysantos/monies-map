@@ -35,7 +35,7 @@ for (const viewport of [
       test.setTimeout(180_000);
       await reseedDemo(page);
       await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
-      await seedRetiredCategories((path, body) => postJson(page, path, body));
+      await seedRetiredCategories((path, body) => postJson(page, path, body), (path) => page.request.get(path).then((response) => response.json()));
       await openCategories(page);
 
       const panel = page.locator(".settings-retired-move-panel");
@@ -46,28 +46,38 @@ for (const viewport of [
       await expect(netflix).toContainText("Entertainment");
       await expect(panel.locator(".lsd-row").filter({ hasText: "Anywheel Sg · 3 entries" })).toContainText("Public Transport");
       await expect(panel.locator(".lsd-row").filter({ hasText: "Notion Labs · 1 entry" })).toContainText("Apps and software");
+      await expect(panel).toContainText("The reward settings for UOB Lady's use Subscriptions MO and Subscriptions YR. After the move they use Apps and software instead. You can change that in Cards and rewards.");
       // The plan is folded: its months show only when opened.
       const planToggle = panel.getByRole("button", { name: "Your plan in 4 months" });
       await expect(planToggle).toHaveAttribute("aria-expanded", "false");
       await expect(panel.locator(".settings-retired-move-months")).toHaveCount(0);
       await panel.scrollIntoViewIfNeeded();
       await panelShot(page, `panel-collapsed-${viewport.name}`);
-      if (viewport.phone) await expectFits(page, { root: ".settings-retired-move-panel" });
+      if (viewport.phone) {
+        // No category name is cut short on a phone, at any of the fit sizes.
+        for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+          await page.setViewportSize(size);
+          await expectFits(page, { root: ".settings-retired-move-panel" });
+          const cut = await panel.locator(".lsd-row-text").evaluateAll((spans) => spans.filter((span) => span.scrollWidth > span.clientWidth + 1).map((span) => span.textContent));
+          expect(cut, `${size.width}px`).toEqual([]);
+        }
+        await page.setViewportSize(viewport.size);
+      }
 
-      // Change Anywheel to Taxi from the one category list.
-      await panel.locator(".lsd-row").filter({ hasText: "Anywheel Sg · 3 entries" }).click();
+      // Change Notion to Education from the one category list.
+      await panel.locator(".lsd-row").filter({ hasText: "Notion Labs · 1 entry" }).click();
       const search = page.getByRole("searchbox").or(page.getByPlaceholder(/search/i)).first();
       await expect(search).toBeVisible();
-      await search.fill("Taxi");
-      await page.getByRole("option", { name: /Taxi/ }).first().click();
-      await expect(panel.locator(".lsd-row").filter({ hasText: "Anywheel Sg · 3 entries" })).toContainText("Taxi");
+      await search.fill("Education");
+      await page.getByRole("option", { name: /Education/ }).first().click();
+      await expect(panel.locator(".lsd-row").filter({ hasText: "Notion Labs · 1 entry" })).toContainText("Education");
 
       await planToggle.click();
       const months = panel.locator(".settings-retired-move-months li");
       await expect(months).toHaveCount(4);
       const march = months.filter({ hasText: "Mar 2026" });
       await expect(march).toContainText("Now Subscriptions MO $58.98");
-      await expect(march).toContainText("After Entertainment $31.77 · Apps and software $21.82 · Taxi $5.39");
+      await expect(march).toContainText("After Entertainment $31.77 · Apps and software $12.39 · Education $9.44 · Public Transport $5.38");
       await expect(months.filter({ hasText: "May 2026" })).toContainText("After Apps and software $40.00");
       await panelShot(page, `panel-expanded-${viewport.name}`);
 
@@ -98,7 +108,7 @@ for (const viewport of [
 
       if (SHOTS) {
         await page.goto("/entries?view=person-tim&month=2026-03");
-        await expect(page.locator(".entry-row").filter({ hasText: "ANYWHEEL" }).first()).toBeVisible({ timeout: 45_000 });
+        await expect(page.locator(".entry-row").filter({ hasText: "NOTION" }).first()).toBeVisible({ timeout: 45_000 });
         await shot(page, `entries-after-${viewport.name}`);
         await page.addInitScript(() => {
           window.localStorage.setItem("monies-map:lead-view", "plan");
@@ -133,7 +143,7 @@ test("dark: the proposal on a phone", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await reseedDemo(page);
   await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
-  await seedRetiredCategories((path, body) => postJson(page, path, body));
+  await seedRetiredCategories((path, body) => postJson(page, path, body), (path) => page.request.get(path).then((response) => response.json()));
   await openCategories(page);
   const panel = page.locator(".settings-retired-move-panel");
   await expect(panel).toBeVisible({ timeout: 30_000 });

@@ -750,6 +750,29 @@
   color: var(--text);
 }
 
+/* Each shop's row: the shop and its count on one line, where it goes on the
+   next, so no category name is ever cut short on a phone. */
+.settings-retired-move-payees .lsd-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.settings-retired-move-payees .lsd-row-label {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+.settings-retired-move-payees .lsd-row-value {
+  flex: 1 1 100%;
+  justify-content: space-between;
+}
+
+.settings-retired-move-payees .lsd-row-text {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .settings-retired-move-months {
   display: grid;
   gap: 10px;
