@@ -9,6 +9,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { assertCpuWithin } from "./support/cpu-budget.mjs";
+
 import worker from "../src/index.ts";
 import { countingDatabase } from "./support/d1-counting.mjs";
 import { createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
@@ -86,7 +88,7 @@ test("100 clear pairs on the 10k household: a small preview, one write batch, no
   assert.ok(previewSummary.statements <= BUDGET.previewRoundTrips, `${previewSummary.statements} round trips`);
   assert.ok(previewSummary.sqlStatements <= BUDGET.previewStatements, `${previewSummary.sqlStatements} statements`);
   assert.ok(previewRowsRead <= BUDGET.previewRowsRead, `${previewRowsRead} rows read`);
-  assert.ok(cpuSamples[2] <= BUDGET.previewCpuMs, `${cpuSamples[2].toFixed(0)} ms CPU`);
+  assertCpuWithin(cpuSamples[2], BUDGET.previewCpuMs, "preview median CPU");
 
   counting.reset();
   const before = process.cpuUsage();
@@ -110,7 +112,7 @@ test("100 clear pairs on the 10k household: a small preview, one write batch, no
   assert.equal(writeBatches.filter((entry) => entry.statements >= 400).length, 1, "the 100 pairs are one batch");
   assert.ok(largest <= BUDGET.linkBatchStatements, `largest batch ${largest} statements`);
   assert.ok(reads <= BUDGET.refreshReadsPerMonth * months + BUDGET.linkOtherRoundTrips, `${reads} reads`);
-  assert.ok(cpuMs <= BUDGET.linkCpuMs, `${cpuMs.toFixed(0)} ms CPU`);
+  assertCpuWithin(cpuMs, BUDGET.linkCpuMs, "link CPU");
   // No statement binds more than D1's 100 values.
   for (const entry of counting.calls) {
     const marks = (entry.sql.match(/\?/g) ?? []).length;

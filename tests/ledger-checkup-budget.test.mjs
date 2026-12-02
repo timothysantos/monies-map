@@ -8,6 +8,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { assertCpuWithin } from "./support/cpu-budget.mjs";
+
 import { APPLE_PAY_ENTRIES_SQL, buildEarlierImportWindowsSql, buildNearbyEntriesSql, buildPostingLagSql } from "../src/domain/import-wrong-card-duplicates.ts";
 import {
   ACCOUNTS_SQL,
@@ -126,7 +128,7 @@ test("on the 10k household with a settled history and problems of every kind the
   assert.ok(rowsRead <= BUDGET.maxRowsRead, `${rowsRead} rows read (max ${BUDGET.maxRowsRead})`);
   assert.ok(rowBytes <= BUDGET.maxRowBytes, `${rowBytes} row bytes (max ${BUDGET.maxRowBytes})`);
   assert.ok(bytes <= BUDGET.maxResponseBytes, `${bytes} response bytes (max ${BUDGET.maxResponseBytes})`);
-  assert.ok(cpuSamples[2] <= BUDGET.maxMedianCpuMs, `median node CPU ${cpuSamples[2].toFixed(0)} ms (max ${BUDGET.maxMedianCpuMs})`);
+  assertCpuWithin(cpuSamples[2], BUDGET.maxMedianCpuMs, "median node CPU");
 
   // Never the heavy tables: no stored preview, no diagnostics, no whole-ledger select.
   const sqlSeen = calls.map((call) => call.sql).join("\n");

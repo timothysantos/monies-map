@@ -7,6 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { assertCpuWithin } from "./support/cpu-budget.mjs";
+
 import {
   CARD_PAYMENTS_SQL,
   REMINDER_ACCOUNTS_SQL,
@@ -100,7 +102,7 @@ test("on the 10k household the reminders are a few round trips, bounded reads, a
   assert.ok(rowsRead <= BUDGET.maxRowsRead, `${rowsRead} rows read (max ${BUDGET.maxRowsRead})`);
   assert.ok(rowBytes <= BUDGET.maxRowBytes, `${rowBytes} row bytes (max ${BUDGET.maxRowBytes})`);
   assert.ok(bytes <= BUDGET.maxResponseBytes, `${bytes} response bytes (max ${BUDGET.maxResponseBytes})`);
-  assert.ok(cpuSamples[2] <= BUDGET.maxMedianCpuMs, `median node CPU ${cpuSamples[2].toFixed(0)} ms (max ${BUDGET.maxMedianCpuMs})`);
+  assertCpuWithin(cpuSamples[2], BUDGET.maxMedianCpuMs, "median node CPU");
 
   const sqlSeen = calls.map((call) => call.sql).join("\n");
   assert.doesNotMatch(sqlSeen, /raw_row_json|response_body|app_error_diagnostics/);

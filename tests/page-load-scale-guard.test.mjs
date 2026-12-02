@@ -12,6 +12,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { assertCpuWithin } from "./support/cpu-budget.mjs";
+
 import worker from "../src/index.ts";
 import { buildUsuallySharedDto } from "../src/domain/pages/usually-shared.ts";
 import { countingDatabase } from "./support/d1-counting.mjs";
@@ -126,7 +128,7 @@ test("a 10k-transaction household with heavy stored previews and diagnostics kee
     assert.ok(measured.rowsRead <= page.maxRowsRead, `${page.name}: ${measured.rowsRead} rows read (max ${page.maxRowsRead})`);
     assert.ok(measured.rowBytes <= page.maxRowBytes, `${page.name}: ${measured.rowBytes} row bytes (max ${page.maxRowBytes})`);
     assert.ok(measured.responseBytes <= page.maxResponseBytes, `${page.name}: ${measured.responseBytes} response bytes (max ${page.maxResponseBytes})`);
-    assert.ok(cpuMedianMs <= MAX_MEDIAN_NODE_CPU_MS, `${page.name}: median node CPU ${cpuMedianMs.toFixed(0)} ms (max ${MAX_MEDIAN_NODE_CPU_MS})`);
+    assertCpuWithin(cpuMedianMs, MAX_MEDIAN_NODE_CPU_MS, `${page.name}: median node CPU`);
   }
 });
 
@@ -417,10 +419,10 @@ test("the Splits page never sends settled rows; a settled section's rows are one
   assert.ok(scanRows[0].rows <= 2_000, `match scan: ${scanRows[0].rows} imported rows (max 2,000; 4,999 before)`);
   assert.ok(scanRows[0].rowsRead <= 8_000, `match scan: ${scanRows[0].rowsRead} rows read (max 8,000; 20,220 before)`);
   assert.ok(page.rowsRead <= 110_000, `splits-page: ${page.rowsRead} rows read (max 110,000)`);
-  assert.ok(page.medianMs <= MAX_MEDIAN_NODE_CPU_MS, `splits-page: median node CPU ${page.medianMs.toFixed(0)} ms (max ${MAX_MEDIAN_NODE_CPU_MS}; ~2,300 before)`);
+  assertCpuWithin(page.medianMs, MAX_MEDIAN_NODE_CPU_MS, "splits-page: median node CPU (~2,300 before)");
   assert.equal(JSON.parse(rows.body).items.length, 287);
   assert.ok(rows.statements <= 8, `settled-rows: ${rows.statements} round trips (max 8)`);
-  assert.ok(rows.medianMs <= MAX_MEDIAN_NODE_CPU_MS, `settled-rows: ${rows.medianMs.toFixed(0)} ms (max ${MAX_MEDIAN_NODE_CPU_MS})`);
+  assertCpuWithin(rows.medianMs, MAX_MEDIAN_NODE_CPU_MS, "settled-rows: median node CPU");
 });
 
 // "Usually shared, not on Splits yet" (DOMAIN.md "Usually Shared") on the 10k
@@ -457,5 +459,5 @@ test("Usually shared reads a bounded window on the 10k household and stays withi
   assert.ok(measured.rowsRead <= 120_000, `usually-shared: ${measured.rowsRead} rows read (max 120,000)`);
   assert.ok(measured.rowBytes <= 2_100_000, `usually-shared: ${measured.rowBytes} row bytes (max 2,100,000)`);
   assert.ok(JSON.stringify(dto).length <= 400_000, "the answer stays small");
-  assert.ok(cpuSamples[2] <= MAX_MEDIAN_NODE_CPU_MS, `usually-shared: median node CPU ${cpuSamples[2].toFixed(0)} ms (max ${MAX_MEDIAN_NODE_CPU_MS})`);
+  assertCpuWithin(cpuSamples[2], MAX_MEDIAN_NODE_CPU_MS, "usually-shared: median node CPU");
 });

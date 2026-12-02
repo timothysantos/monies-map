@@ -47,6 +47,13 @@ const taps = (db) => rows(db, `
 const entryCount = async (db) => (await rows(db, "SELECT COUNT(*) AS n FROM transactions"))[0].n;
 const uobOne = async (db) => (await rows(db, "SELECT id FROM accounts WHERE account_name = 'UOB One'"))[0].id;
 
+// The seconds since a tap that ageTap moved back: the Worker reads the
+// clock when the request arrives, so a slow run can add a second or two,
+// never take one away.
+function assertSecondsSince(actual, aged) {
+  assert.ok(Number.isInteger(actual) && actual >= aged && actual <= aged + 3, `${actual} seconds (aged ${aged})`);
+}
+
 // Moves the tap's arrival back in time, as if it came `seconds` ago.
 async function ageTap(db, requestId, seconds) {
   await db.prepare("UPDATE waiting_taps SET received_at = ? WHERE request_id = ?")
@@ -153,19 +160,20 @@ test("tap 2 with the amount inside the window saves the entry and completes the 
 
   assert.equal(second.status, 200, JSON.stringify(second.payload));
   assert.deepEqual(
-    [second.payload.amountMinor, second.payload.currency, second.payload.accountName, second.payload.completedHeldTap, second.payload.heldTapSeconds],
-    [2294, "SGD", "UOB One", true, 31]
+    [second.payload.amountMinor, second.payload.currency, second.payload.accountName, second.payload.completedHeldTap],
+    [2294, "SGD", "UOB One", true]
   );
+  assertSecondsSince(second.payload.heldTapSeconds, 31);
   assert.equal(await entryCount(db), before + 1);
   const [row] = await taps(db);
   assert.deepEqual(
     [row.status, row.completed_by, row.has_entry, row.second_run_seconds, row.second_run_had_amount],
-    ["completed", "second_tap", 1, 31, 1]
+    ["completed", "second_tap", 1, second.payload.heldTapSeconds, 1]
   );
   const [entry] = await rows(db, "SELECT transaction_date, amount_minor, external_reference, owner_person_id FROM transactions WHERE id = ?", second.payload.entryId);
   assert.deepEqual(entry, { transaction_date: "2026-10-05", amount_minor: 2294, external_reference: `shortcut:${TAP_2}`, owner_person_id: TIM });
   const [audit] = await rows(db, "SELECT detail FROM audit_events WHERE action = 'waiting_tap_completed'");
-  assert.match(audit.detail, /completed by a second Shortcut run with the amount 31 seconds after the first/);
+  assert.ok(audit.detail.includes(`completed by a second Shortcut run with the amount ${second.payload.heldTapSeconds} seconds after the first`), audit.detail);
 
   // Asking about tap 1 now: it is saved, with the entry's words.
   const asked = await status(fetchWorker, TAP_1);
@@ -259,7 +267,9 @@ test("a second blank run for a waiting tap is recorded on it and does not ask ag
 
   assert.equal(second.status, 202);
   assert.deepEqual([second.payload.requestId, second.payload.askAfterSeconds], [TAP_1, undefined]);
-  assert.deepEqual((await taps(db)).map((row) => [row.request_id, row.status, row.second_run_seconds, row.second_run_had_amount]), [[TAP_1, "waiting", 12, 0]]);
+  const [held, ...others] = await taps(db);
+  assert.deepEqual([held.request_id, held.status, held.second_run_had_amount, others.length], [TAP_1, "waiting", 0, 0]);
+  assertSecondsSince(held.second_run_seconds, 12);
 });
 
 test("Entries: Save runs the Apple Pay save in the card's currency or another, and Not a payment removes the tap", async (t) => {
