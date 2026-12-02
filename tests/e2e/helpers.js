@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { APP_SHELL_PERSISTED_CACHE_KEY } from "../../src/client/app-shell-query.js";
 
 export async function gotoPageAfterApi(page, path, apiPath, readyLocator) {
   let lastError = null;
@@ -45,6 +46,19 @@ export function sectionLink(page, name) {
   return page.getByRole("navigation", { name: "Dashboard sections", exact: true }).getByRole("link", { name, exact: true });
 }
 
+// The reseed goes past the app, so a shell the page already saved (people,
+// views) is from before it: on a fresh stack that is the empty household, and
+// the next load would read the demo's person views as unknown and fall back to
+// the household. Drop it so the next load asks again, as the app does after
+// its own changes (clearPersistedAppShell).
+async function dropPersistedAppShell(page) {
+  try {
+    await page.evaluate((key) => window.localStorage.removeItem(key), APP_SHELL_PERSISTED_CACHE_KEY);
+  } catch {
+    // No app page open yet (about:blank): nothing saved to drop.
+  }
+}
+
 export async function reseedDemo(page) {
   let lastText = "";
   let lastOk = false;
@@ -55,6 +69,7 @@ export async function reseedDemo(page) {
       lastOk = response.ok();
       lastText = await response.text();
       if (lastOk) {
+        await dropPersistedAppShell(page);
         return;
       }
     } catch (error) {
