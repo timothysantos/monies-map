@@ -4604,7 +4604,18 @@ rules win over base rules of the same specificity.
   Settings and FAQ behind the existing "More pages" menu, as on a phone
   (`@container shell (min-width: 840px) and (max-width: 1063px)`;
   `header-tab-fit.spec.js` checks every page at 1,024 px and with the panel
-  docked at 1,280 and 1,440 px). Below
+  docked at 1,280 and 1,440 px). The spare room at 1,100 px is a few
+  pixels at best and none with a wider system font (Windows, Linux need
+  about 30 px more), so the fit is measured, not assumed: `useTightTabs`
+  (`app-shell-navigation.jsx`) marks the strip `is-tight` whenever its tabs
+  overflow it (re-checked on a header or period-box resize, a page change
+  and font load, toggled on the element without a render), and a tight
+  strip puts Imports, Settings, FAQ and Check my books behind More pages (as
+  below 1,064 px) at any desktop
+  width. `header-tab-fit.spec.js` runs on Linux CI too, accepts either
+  seven tabs or the tight three plus More pages, never a covered tab, and its wider-text case (0.05 em letter spacing) checks
+  the tight state, that no tab is covered, and that widening the window
+  brings all seven back. Below
   840 px (a 761 to 875 px window) the wrap above still applies: there one
   row does not fit (at 761 to 960 px the view pills already sit on their
   own row).
