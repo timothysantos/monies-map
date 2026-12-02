@@ -69,7 +69,8 @@ import {
   QUICK_EXPENSE_PARAMS
 } from "./quick-entry-url";
 import { buildRequestErrorMessage } from "./request-errors";
-import { deleteSplitExpense, updateSplitExpenseCategory, updateSplitExpenseNote } from "./splits-api";
+import { deleteSplitExpense, readEntryLinkedSplit, updateSplitExpenseCategory, updateSplitExpenseNote } from "./splits-api";
+import { describeEntryDeleteSplit } from "./entry-delete-split-model";
 import { buildEntriesSignals, ENTRIES_CALM_LINES, ENTRIES_TRIVIA_ROTATION } from "../domain/money-signals/entries-signals";
 import { useRouteWorkReport } from "./use-route-work-status";
 import { fetchQueryWithLease } from "./query-leases";
@@ -183,6 +184,8 @@ export function EntriesPanel({
   const [deletingCreatedSplitId, setDeletingCreatedSplitId] = useState("");
   const [createdSplitActionError, setCreatedSplitActionError] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [deleteEntryError, setDeleteEntryError] = useState("");
+  const checkingDeleteEntryIdRef = useRef("");
   const [entryNoteSyncPrompt, setEntryNoteSyncPrompt] = useState(null);
   const [isSyncingEntryNote, setIsSyncingEntryNote] = useState(false);
   const [entryCategorySyncPrompt, setEntryCategorySyncPrompt] = useState(null);
@@ -1266,8 +1269,8 @@ export function EntriesPanel({
     }
   }
 
-  async function handleDeleteEntry(entry) {
-    const result = await deleteEntry(entry);
+  async function handleDeleteEntry(entry, options) {
+    const result = await deleteEntry(entry, options);
     if (result?.ok) {
       clearEditingEntrySearchParam();
       setCreatedSplitAction(null);
@@ -1278,11 +1281,33 @@ export function EntriesPanel({
     return result;
   }
 
-  function requestDeleteEntry(entry) {
-    if (!entry?.id || deletingEntryId === entry.id || savingEntryId === entry.id) {
+  async function requestDeleteEntry(entry) {
+    if (!entry?.id || deletingEntryId === entry.id || savingEntryId === entry.id || checkingDeleteEntryIdRef.current === entry.id) {
       return;
     }
-    setDeleteConfirmation({ kind: "entry", entry });
+    // An entry that is also in Splits asks about its split (owner,
+    // 2026-12-02): the dialog reads the split first, so it can name the
+    // group and share and know whether a settlement holds it. If that read
+    // fails, it words the split from the entry's own fields and the delete
+    // itself still refuses to remove a settled split.
+    const isLinked = Boolean(entry.linkedSplitExpenseId)
+      || (createdSplitAction?.entryId === entry.id && Boolean(createdSplitAction.splitExpenseId));
+    if (!isLinked) {
+      setDeleteConfirmation({ kind: "entry", entry });
+      return;
+    }
+    checkingDeleteEntryIdRef.current = entry.id;
+    setDeleteEntryError("");
+    try {
+      const linkedSplit = await readEntryLinkedSplit(entry.id).catch(() => ({
+        groupName: entry.linkedSplitGroupName ?? null,
+        payerShareBasisPoints: null,
+        settled: false
+      }));
+      setDeleteConfirmation({ kind: "entry", entry, linkedSplit });
+    } finally {
+      checkingDeleteEntryIdRef.current = "";
+    }
   }
 
   function requestDeleteCreatedSplit(entryId, splitExpenseId) {
@@ -1294,16 +1319,22 @@ export function EntriesPanel({
     setDeleteConfirmation({ kind: "created-split", entryId, splitExpenseId, entry });
   }
 
-  async function confirmDeleteAction() {
+  // `withLinkedSplit`: "Remove from both". A refusal (a split settled since
+  // the dialog opened) shows inside the dialog.
+  async function confirmDeleteAction({ withLinkedSplit = false } = {}) {
     const pending = deleteConfirmation;
     if (!pending) {
       return;
     }
 
     if (pending.kind === "entry") {
-      const result = await handleDeleteEntry(pending.entry);
+      setDeleteEntryError("");
+      const removeSplit = withLinkedSplit && Boolean(pending.linkedSplit) && !pending.linkedSplit.settled;
+      const result = await handleDeleteEntry(pending.entry, { withLinkedSplit: removeSplit });
       if (result?.ok) {
         setDeleteConfirmation(null);
+      } else if (pending.linkedSplit && result?.error) {
+        setDeleteEntryError(result.error);
       }
       return;
     }
@@ -2050,20 +2081,41 @@ export function EntriesPanel({
             ? deletingEntryId === deleteConfirmation.entry?.id
             : deletingCreatedSplitId === deleteConfirmation?.splitExpenseId
         }
-        errorMessage={deleteConfirmation?.kind === "created-split" ? createdSplitActionError : ""}
-        onCancel={() => setDeleteConfirmation(null)}
-        onConfirm={() => void confirmDeleteAction()}
+        errorMessage={deleteConfirmation?.kind === "created-split" ? createdSplitActionError : deleteEntryError}
+        onCancel={() => {
+          setDeleteConfirmation(null);
+          setDeleteEntryError("");
+        }}
+        onConfirm={() => void confirmDeleteAction({ withLinkedSplit: true })}
+        onKeepSplit={() => void confirmDeleteAction({ withLinkedSplit: false })}
       />
     </article>
   );
 }
 
 // A refusal to remove a split shows inside the dialog, where the person is.
-function EntriesDeleteConfirmationDialog({ confirmation, isSubmitting = false, errorMessage = "", onCancel, onConfirm }) {
+// An entry that is also in Splits asks about its split (owner, 2026-12-02):
+// "Remove from both" (primary), "Keep it in Splits", Cancel; a settled split
+// offers only "Keep it in Splits" (entry-delete-split-model.js).
+function EntriesDeleteConfirmationDialog({ confirmation, isSubmitting = false, errorMessage = "", onCancel, onConfirm, onKeepSplit }) {
   if (!confirmation) {
     return null;
   }
   const isEntryDelete = confirmation.kind === "entry";
+  const splitChoice = isEntryDelete ? describeEntryDeleteSplit(confirmation.linkedSplit) : null;
+  if (splitChoice) {
+    return (
+      <EntryAndSplitDeleteDialog
+        entry={confirmation.entry}
+        splitChoice={splitChoice}
+        isSubmitting={isSubmitting}
+        errorMessage={errorMessage}
+        onCancel={onCancel}
+        onRemoveBoth={onConfirm}
+        onKeepSplit={onKeepSplit}
+      />
+    );
+  }
   const entry = confirmation.entry;
   const amountMinor = entry ? moniesClient.entries.getTotalAmountMinor(entry) : null;
   const amountLabel = amountMinor == null ? null : moniesClient.format.money(amountMinor);
@@ -2094,6 +2146,43 @@ function EntriesDeleteConfirmationDialog({ confirmation, isSubmitting = false, e
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
       onSubmit={onConfirm}
+      onClose={onCancel}
+    />
+  );
+}
+
+// The same "Delete entry?" lead, with the split question under it. An open
+// split's primary removes both and the second button keeps the split; a
+// settled split's only choice keeps it.
+function EntryAndSplitDeleteDialog({ entry, splitChoice, isSubmitting, errorMessage, onCancel, onRemoveBoth, onKeepSplit }) {
+  const amountMinor = entry ? moniesClient.entries.getTotalAmountMinor(entry) : null;
+  const amountLabel = amountMinor == null ? null : moniesClient.format.money(amountMinor);
+  const dateLabel = entry?.date ? moniesClient.format.formatDateOnly(entry.date) : "";
+  const description = entry?.description || "this row";
+  const hasSecondChoice = Boolean(splitChoice.secondaryLabel);
+
+  return (
+    <SheetDialog
+      tone="danger"
+      className={`entry-delete-dialog${hasSecondChoice ? " is-three-actions" : ""}`}
+      title="Delete entry?"
+      description={`Delete ${[dateLabel, description].filter(Boolean).join(" - ")}? ${splitChoice.note}`}
+      descriptionHidden
+      lead={(
+        <ConfirmLead icon={Trash2} title={description} subtitle={dateLabel || null} amount={amountLabel}>
+          <p className="lsd-note">{splitChoice.note}</p>
+        </ConfirmLead>
+      )}
+      primaryLabel={isSubmitting ? messages.common.working : splitChoice.primaryLabel}
+      primaryDisabled={isSubmitting}
+      secondary={hasSecondChoice ? (
+        <button type="button" className="lsd-secondary" disabled={isSubmitting} onClick={onKeepSplit}>
+          {splitChoice.secondaryLabel}
+        </button>
+      ) : null}
+      isSubmitting={isSubmitting}
+      errorMessage={errorMessage}
+      onSubmit={splitChoice.settled ? onKeepSplit : onRemoveBoth}
       onClose={onCancel}
     />
   );

@@ -89,6 +89,13 @@ export function deleteSplitExpense(splitExpenseId) {
   );
 }
 
+// Read-only: the split an entry is in (group, payer's share, settled), for
+// the Entries delete dialog. Null when the entry is in no split.
+export async function readEntryLinkedSplit(entryId) {
+  const data = await postJson("/api/entries/linked-split", { entryId }, "Failed to read the entry's split.");
+  return data.linkedSplit ?? null;
+}
+
 export function deleteSplitSettlement(settlementId) {
   return postJson(
     "/api/splits/settlements/delete",

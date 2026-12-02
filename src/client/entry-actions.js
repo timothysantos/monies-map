@@ -799,7 +799,10 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
     }));
   }
 
-  async function deleteEntry(entry) {
+  // `withLinkedSplit`: the person chose "Remove from both", so the entry's
+  // split on Splits goes in the same delete (the server refuses it for a
+  // settled split, and nothing is deleted).
+  async function deleteEntry(entry, { withLinkedSplit = false } = {}) {
     if (!entry?.id || deletingEntryId) {
       return { ok: false };
     }
@@ -813,7 +816,8 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          entryId: entry.id
+          entryId: entry.id,
+          ...(withLinkedSplit ? { withLinkedSplit: true } : {})
         })
       });
       const data = await response.json().catch(() => ({}));
