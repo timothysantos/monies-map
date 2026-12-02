@@ -15,7 +15,8 @@
 //   middle.
 // - Bills still to come: each monthly series whose usual day is after today
 //   and still this month, at its last amount (one that changes: the lowest
-//   and highest of its last 3); a yearly one only when its date falls in
+//   and highest of its last 3); one every 3, 6 or 12 months only when its
+//   next date falls in
 //   the month.
 // - Money in: what came in so far, plus regular income still due this month
 //   on its usual day. Nothing else is assumed.

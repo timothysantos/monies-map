@@ -113,7 +113,7 @@ export function buildPaceDto(input: {
   for (const series of input.result.series) {
     if (series.status !== "active") continue;
     const charged = series.latest.date.slice(0, 7) >= month;
-    const date = series.period === "yearly"
+    const date = series.period !== "monthly"
       ? series.nextDate
       : `${month}-${String(Math.min(series.usualDay, daysInMonth(month))).padStart(2, "0")}`;
     if (charged || date.slice(0, 7) !== month || Number(date.slice(8, 10)) <= day) continue;

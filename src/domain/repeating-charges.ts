@@ -1,5 +1,5 @@
 // Repeating charges (DOMAIN.md "Repeating charge"): the charges that come
-// back every month or every year (streaming, phone, broadband, S&CC,
+// back every month, every 3 or 6 months, or every year (streaming, phone, broadband, S&CC,
 // insurance, utilities), found in recorded entries by fixed rules. One engine
 // for the Summary card "Subscriptions and bills", its Coming up list and the
 // subscription price change reminder, so they never disagree about what a
@@ -9,13 +9,23 @@
 // never Investments or Savings), each account's latest entry date and the
 // household's choices, and passes today. Nothing here calls AI or guesses:
 // a series is the same payee (payeeKey, the rule Account routines use),
-// charged about a month (or a year) apart, at similar amounts.
+// charged about a month (or 3, 6 or 12 months) apart, at similar amounts, or
+// one the household said repeats on an entry (a hand mark beats the rules).
 import { addDays, addMonths, daysBetween, daysInMonth, monthsBetween } from "./money-signals/format";
 import { payeeKey, payeeName } from "./account-routines";
 import { isInvestmentsCategoryName, isSavingsCategoryName } from "./money-jobs";
 import { REMINDER_THRESHOLDS } from "./reminders/thresholds";
 
-export type RepeatingPeriod = "monthly" | "yearly";
+export type RepeatingPeriod = "monthly" | "quarterly" | "half_yearly" | "yearly";
+export const REPEATING_PERIODS: readonly RepeatingPeriod[] = Object.freeze(["monthly", "quarterly", "half_yearly", "yearly"]);
+
+// How many months one period is.
+export const PERIOD_MONTHS: Readonly<Record<RepeatingPeriod, number>> = Object.freeze({
+  monthly: 1,
+  quarterly: 3,
+  half_yearly: 6,
+  yearly: 12
+});
 
 // The rules' numbers, as the approved design states them.
 export const REPEATING_RULES = Object.freeze({
@@ -31,17 +41,32 @@ export const REPEATING_RULES = Object.freeze({
   mightRepeatRun: 2,
   // A kept series may miss a month without leaving the list.
   keptGapMaxDays: 70,
-  // Yearly: 11 to 13 months apart, 2 or more.
+  // Every 3 or every 6 months: 3 or more charges that far apart, each within
+  // this many days of the same day, with nothing else from the payee between
+  // (nor in the period before the first).
+  spacedMinRun: 3,
+  spacedDayToleranceDays: 7,
+  // Yearly: 2 or more charges 11 to 13 months apart (the old rule, now at most
+  // "might repeat"); a listed one is also on the same day of the year within
+  // this many days. Either way nothing else from the payee in the months
+  // between (nor in the 11 months before the first): a shop is never yearly.
   yearlyGapMinMonths: 11,
   yearlyGapMaxMonths: 13,
   yearlyMinRun: 2,
+  yearlyDayToleranceDays: 5,
+  // A payee charged several times a month (an app store, a ride app): the
+  // same amount on about the same day, one a month, 3 or more months in a row
+  // is its own series. "About the same day": within this many days.
+  sameAmountDayToleranceDays: 4,
+  sameAmountMinRun: 3,
   // A fixed charge stays within $1 or 5% (10% when charged in another
   // currency) of its amount.
   fixedToleranceMinor: 100,
   fixedToleranceRatio: 0.05,
   foreignToleranceRatio: 0.1,
   // A bill that changes each month stays within half to double its middle
-  // amount, and only in these categories (or once kept).
+  // amount. Counted only in these categories (or once kept); elsewhere it
+  // "might repeat".
   varyingCategories: Object.freeze(["Bills", "Insurance"]),
   // "Not seen since": the usual day plus this many days has passed.
   lateGraceDays: 10,
@@ -61,11 +86,14 @@ export interface PriceCharge {
   amountMinor: number;
 }
 
-// Whether two charges are one period apart: next month, or about a year on
-// (a yearly charge can land a few days either side of the anniversary).
+// Whether two charges are one period apart: next month, 3 or 6 months on,
+// or about a year on (a yearly charge can land a few days either side of
+// the anniversary).
 function isNextPeriod(period: RepeatingPeriod, previous: PriceCharge, next: PriceCharge) {
   const gap = monthsBetween(previous.month, next.month);
-  return period === "monthly" ? gap === 1 : gap >= 11 && gap <= 13;
+  return period === "yearly"
+    ? gap >= REPEATING_RULES.yearlyGapMinMonths && gap <= REPEATING_RULES.yearlyGapMaxMonths
+    : gap === PERIOD_MONTHS[period];
 }
 
 // The length of the run of one amount that ends just before `endIndex`
@@ -87,9 +115,9 @@ function runLengthBefore(period: RepeatingPeriod, series: PriceCharge[], endInde
 
 /**
  * The price change in a series sorted by date, or null: the newest run of
- * one amount, the run before it at a different amount (3 charges, 2 for a
- * yearly one), a step of at least $1 and 5%, and a first new charge no more
- * than `showDays` before today.
+ * one amount, the run before it at a different amount (3 charges for a
+ * monthly one, 2 for any longer period), a step of at least $1 and 5%, and
+ * a first new charge no more than `showDays` before today.
  */
 export function detectPriceChange<T extends PriceCharge>(period: RepeatingPeriod, series: T[], today: string, showDays: number) {
   const { stableMonthlyCharges, stableYearlyCharges, minChangeMinor, minChangeRatio } = PRICE_CHANGE_RULES;
@@ -117,7 +145,9 @@ export function detectPriceChange<T extends PriceCharge>(period: RepeatingPeriod
 
 // One charge as the engine reads it. A loader may pass one row for several
 // charges of one description in one month (`ids` longer than one): such a
-// month is never part of a series unless the household kept it.
+// month is never part of a whole-payee series unless the household kept it.
+// `parts` then names each charge, so a payee charged several times a month
+// can still show a series of one amount inside it.
 export interface RepeatingChargeRow {
   ids: string[];
   date: string;
@@ -129,6 +159,9 @@ export interface RepeatingChargeRow {
   entryType: string;
   // Charged in another currency: amounts are compared within 10%.
   isForeign: boolean;
+  // Each charge of a row that holds several (same order as `ids` need not
+  // hold): its id, date and the view's amount.
+  parts?: Array<{ id: string; date: string; amountMinor: number }>;
 }
 
 export type RepeatingChoiceKind = "kept" | "not_repeating";
@@ -136,6 +169,20 @@ export type RepeatingChoiceKind = "kept" | "not_repeating";
 export interface RepeatingChoice {
   choice: RepeatingChoiceKind | null;
   displayName: string | null;
+}
+
+// Said by hand on an entry (DOMAIN.md "Repeating Charge", "said by hand"):
+// this payee's charges (or, for a payee charged several times a month, its
+// charges of about this amount) repeat every `period`, until `endsMonth`
+// when one is given. Beats the rules: listed even when they would not find
+// it, and never "not seen since" or "stopped" once it has an end.
+export interface RepeatingMark {
+  payeeKey: string;
+  // Null: every charge of the payee. A number: the charges within the fixed
+  // tolerance of it.
+  amountMinor: number | null;
+  period: RepeatingPeriod;
+  endsMonth: string | null;
 }
 
 export type RepeatingStatus = "active" | "late" | "stopped" | "might_repeat" | "taken_off";
@@ -147,35 +194,47 @@ export interface RepeatingCharge {
 }
 
 export interface RepeatingSeries {
-  // payeeKey + "|monthly" or "|yearly": what a choice is kept against.
+  // payeeKey + "|" + period, and "|" + the amount for a series of one amount
+  // inside a payee charged several times a month: what a choice is kept
+  // against.
   seriesKey: string;
   payeeKey: string;
   // The household's own name for it (Rename), else the payee as said.
   name: string;
   payeeName: string;
+  // A series of one amount inside a busy payee: that amount, shown beside
+  // the name so two can be told apart.
+  amountTag?: number;
   period: RepeatingPeriod;
   // "fixed" (one amount, maybe a price change) or "varies" (a bill that
   // changes each month).
   amountKind: "fixed" | "varies";
   status: RepeatingStatus;
   kept: boolean;
+  // Said by hand on an entry, and the last month it runs, when given.
+  handMarked: boolean;
+  endsMonth?: string;
   renamed: boolean;
   // The latest charge's category and account.
   categoryName: string;
   accountId: string;
   // The middle day of the month of the last 3 charges.
   usualDay: number;
-  // When the next one usually comes (yearly: the last date a year on).
+  // When the next one usually comes (every 3, 6 or 12 months: the last
+  // date that many months on).
   nextDate: string;
   // How many charges in a row were found.
   runLength: number;
-  charges: RepeatingCharge[];
+  charges: Array<RepeatingCharge & { accountId: string; isForeign: boolean }>;
   latest: RepeatingCharge;
   // The lowest and highest of the last 3 charges.
   lastThree: { lowMinor: number; highMinor: number };
   // The focus month (the last complete month) and the 12 months ending it.
   focus: { amountMinor: number; ids: string[] };
   year: { amountMinor: number; ids: string[] };
+  // Whether the price change rule may read it: one fixed amount, each charge
+  // in this currency and on its own (the reminder's guard).
+  priceable: boolean;
   // The last charge at the old price and the first at the new one.
   wentUp?: { fromMinor: number; toMinor: number; lastOldDate: string; firstNewDate: string; fromIds: string[]; toIds: string[] };
   // The month of the last charge, for a series that is late or stopped.
@@ -189,6 +248,7 @@ export interface RepeatingChargesInput {
   // stopped subscription.
   accountLatestDate: Record<string, string>;
   choices?: Record<string, RepeatingChoice>;
+  marks?: RepeatingMark[];
 }
 
 export interface RepeatingChargesResult {
@@ -197,7 +257,9 @@ export interface RepeatingChargesResult {
   // Listed and counted: active and late series, then stopped ones (paid,
   // so counted, shown in the fold).
   series: RepeatingSeries[];
-  // Two in a row: listed apart, never counted until kept.
+  // Two in a row, a year apart without the same day, or an amount that
+  // changes outside Bills and Insurance: listed apart, never counted until
+  // kept.
   mightRepeat: RepeatingSeries[];
   // "Not a subscription or bill": listed apart, never counted.
   takenOff: RepeatingSeries[];
@@ -209,7 +271,7 @@ const median = (values: number[]) => {
   return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 };
 
-function withinFixed(amount: number, base: number, foreign: boolean) {
+export function withinFixed(amount: number, base: number, foreign: boolean) {
   const ratio = foreign ? REPEATING_RULES.foreignToleranceRatio : REPEATING_RULES.fixedToleranceRatio;
   return Math.abs(amount - base) <= Math.max(REPEATING_RULES.fixedToleranceMinor, base * ratio);
 }
@@ -244,6 +306,11 @@ function dayIn(month: string, day: number) {
   return `${month}-${String(Math.min(day, daysInMonth(month))).padStart(2, "0")}`;
 }
 
+// The same day `months` later, kept inside that month.
+function sameDayLater(date: string, months: number) {
+  return dayIn(addMonths(date.slice(0, 7), months), Number(date.slice(8, 10)));
+}
+
 interface Charge extends RepeatingCharge {
   month: string;
   description: string;
@@ -251,6 +318,8 @@ interface Charge extends RepeatingCharge {
   categoryName: string;
   isForeign: boolean;
   multiple: boolean;
+  // A row of several charges: each one on its own.
+  parts?: Charge[];
 }
 
 // The latest run: back from the newest charge while each is one period
@@ -274,38 +343,80 @@ function mergeMonths(charges: Charge[]): Charge[] {
   return [...byMonth.values()];
 }
 
+// Each charge on its own: a row of several is split into its parts.
+const expand = (charges: Charge[]) => charges.flatMap((charge) => charge.parts ?? [charge]);
+
+// Whether the payee charged anything else strictly between two charges.
+function nothingBetween(all: Charge[], previous: Charge, next: Charge) {
+  return !all.some((other) => other.date > previous.date && other.date < next.date);
+}
+
+// Whether the run's charges are the payee's only ones from `monthsBefore`
+// months before the first of them to the last: nothing between, and no
+// visit just before (a trip's two shops a year apart are not a yearly bill).
+function onlyChargesOfPayee(all: Charge[], run: Charge[], monthsBefore: number) {
+  const from = addMonths(run[0].month, -monthsBefore);
+  const last = run[run.length - 1].date;
+  const ids = new Set(run.flatMap((charge) => charge.ids));
+  return all.every((other) => other.month < from || other.date > last || other.ids.every((id) => ids.has(id)));
+}
+
+// Whether `next` lands on `previous`'s day `months` on, within `tolerance`.
+function onTheSameDay(previous: Charge, next: Charge, months: number, tolerance: number) {
+  return Math.abs(daysBetween(sameDayLater(previous.date, months), next.date)) <= tolerance;
+}
+
+interface Found {
+  period: RepeatingPeriod;
+  run: Charge[];
+  choice?: RepeatingChoice;
+  // "might repeat" whatever its length (a weak yearly match, or an amount
+  // that changes outside Bills and Insurance).
+  weak?: boolean;
+  handMark?: RepeatingMark;
+  amountTag?: number;
+}
+
+type Built = { series: RepeatingSeries; weak: boolean };
+
 function buildSeries(
   key: string,
-  period: RepeatingPeriod,
-  run: Charge[],
+  found: Found,
   input: RepeatingChargesInput,
-  windows: { focusMonth: string; yearStartMonth: string },
-  choice: RepeatingChoice | undefined
-): RepeatingSeries | null {
-  const kept = choice?.choice === "kept";
+  windows: { focusMonth: string; yearStartMonth: string }
+): Built | null {
+  const { period, run, choice, handMark } = found;
+  const kept = choice?.choice === "kept" || Boolean(handMark);
   const fixed = isFixedAmount(run);
-  const varies = !fixed && isVaryingAmount(run) && (kept || REPEATING_RULES.varyingCategories.includes(run.at(-1)!.categoryName));
-  if (!fixed && !varies) {
+  const varies = !fixed && isVaryingAmount(run);
+  if (!fixed && !varies && !handMark) {
     return null;
   }
+  // An amount that changes counts only in Bills or Insurance, or once kept;
+  // anywhere else, charged once a month, it "might repeat".
+  const varyingWeak = !fixed && !kept && !REPEATING_RULES.varyingCategories.includes(run.at(-1)!.categoryName);
   const latest = run[run.length - 1];
   const lastThree = run.slice(-3);
   const usualDay = median(lastThree.map((charge) => Number(charge.date.slice(8, 10))));
   const nextDate = period === "monthly"
     ? dayIn(addMonths(latest.month, 1), usualDay)
-    : dayIn(addMonths(latest.month, 12), Number(latest.date.slice(8, 10)));
-  const seriesKey = `${key}|${period}`;
+    : sameDayLater(latest.date, PERIOD_MONTHS[period]);
+  const seriesKey = `${key}|${period}${found.amountTag !== undefined ? `|${found.amountTag}` : ""}`;
 
   // Late: the usual day plus 10 days has passed with no charge, and the
-  // account it came from has later entries (so the statement is in). Two
-  // missed (monthly) moves it to stopped; a kept one never stops.
+  // account it came from has later entries (so the statement is in). A
+  // second missed charge (every month or every 3 months) moves it to
+  // stopped; a kept one never stops, and one said by hand to end is never
+  // late at all (it leaves the list after its last month).
   const grace = REPEATING_RULES.lateGraceDays;
   const accountReach = input.accountLatestDate[latest.accountId] ?? "";
   const missedOnce = addDays(nextDate, grace);
-  const nextAfter = period === "monthly" ? dayIn(addMonths(nextDate.slice(0, 7), 1), usualDay) : "";
+  const nextAfter = period === "monthly"
+    ? dayIn(addMonths(nextDate.slice(0, 7), 1), usualDay)
+    : period === "quarterly" ? sameDayLater(nextDate, 3) : "";
   const missedTwice = nextAfter ? addDays(nextAfter, grace) : "";
   let status: RepeatingStatus = "active";
-  if (input.today > missedOnce && accountReach > missedOnce) {
+  if (!handMark?.endsMonth && input.today > missedOnce && accountReach > missedOnce) {
     status = !kept && missedTwice && input.today > missedTwice && accountReach > missedTwice ? "stopped" : "late";
   }
 
@@ -314,31 +425,32 @@ function buildSeries(
   const total = (list: Charge[]) => ({ amountMinor: list.reduce((sum, charge) => sum + charge.amountMinor, 0), ids: list.flatMap((charge) => charge.ids) });
 
   // "Went up": the reminder's own rule, over charges in this currency.
-  const priced = run.filter((charge) => !charge.isForeign && !charge.multiple);
-  const change = fixed && priced.length === run.length
-    ? detectPriceChange(period, priced, input.today, REPEATING_RULES.wentUpShowDays)
-    : null;
+  const priceable = fixed && run.every((charge) => !charge.isForeign && !charge.multiple);
+  const change = priceable ? detectPriceChange(period, run, input.today, REPEATING_RULES.wentUpShowDays) : null;
 
   const ownName = choice?.displayName?.trim() || "";
   // The payee as a person says it, without a web address's ending
   // ("NETFLIX.COM" is "Netflix").
   const said = payeeName(latest.description.replace(/\.(?:COM|NET|ORG|SG|CO|IO)\b/gi, "")) || key;
-  return {
+  const series: RepeatingSeries = {
     seriesKey,
     payeeKey: key,
     name: ownName || said,
     payeeName: said,
+    ...(found.amountTag !== undefined ? { amountTag: found.amountTag } : {}),
     period,
     amountKind: fixed ? "fixed" : "varies",
     status,
     kept,
+    handMarked: Boolean(handMark),
+    ...(handMark?.endsMonth ? { endsMonth: handMark.endsMonth } : {}),
     renamed: Boolean(ownName),
     categoryName: latest.categoryName,
     accountId: latest.accountId,
     usualDay,
     nextDate,
     runLength: run.length,
-    charges: run.map(({ date, amountMinor, ids }) => ({ date, amountMinor, ids })),
+    charges: run.map(({ date, amountMinor, ids, accountId, isForeign }) => ({ date, amountMinor, ids, accountId, isForeign })),
     latest: { date: latest.date, amountMinor: latest.amountMinor, ids: latest.ids },
     lastThree: {
       lowMinor: Math.min(...lastThree.map((charge) => charge.amountMinor)),
@@ -346,6 +458,7 @@ function buildSeries(
     },
     focus: total(inFocus),
     year: total(inYear),
+    priceable,
     ...(change ? {
       wentUp: {
         fromMinor: change.oldAmount,
@@ -358,6 +471,7 @@ function buildSeries(
     } : {}),
     ...(status === "late" || status === "stopped" ? { lastSeenMonth: latest.month } : {})
   };
+  return { series, weak: Boolean(found.weak) || varyingWeak };
 }
 
 // Whether an entry can be part of a repeating series at all: an expense, not
@@ -372,6 +486,163 @@ export function isRepeatingCandidate(row: Pick<RepeatingChargeRow, "entryType" |
 // The first and last month a page reads, for today: the yearly window.
 export function repeatingWindowStart(today: string) {
   return `${addMonths(today.slice(0, 7), -REPEATING_RULES.yearlyLookbackMonths)}-01`;
+}
+
+// Said by hand: the payee's charges (one amount's, for a busy payee), one a
+// month at most (two in one month added together), back from the newest
+// while each is no more than two periods after the one before (one may be
+// missed). Needs only one charge.
+function handRun(charges: Charge[], mark: RepeatingMark, monthlyStart: string): Charge[] {
+  const pool = mark.amountMinor === null
+    ? charges
+    : expand(charges).filter((charge) => withinFixed(charge.amountMinor, mark.amountMinor!, charge.isForeign));
+  const windowed = mark.period === "monthly" ? pool.filter((charge) => charge.month >= monthlyStart) : pool;
+  const merged = mergeMonths(windowed.filter((charge) => !mark.endsMonth || charge.month <= mark.endsMonth));
+  if (!merged.length) {
+    return [];
+  }
+  const step = PERIOD_MONTHS[mark.period];
+  return latestRun(merged, (previous, next) => monthsBetween(previous.month, next.month) <= step * 2);
+}
+
+// The longer periods the rules look for when a payee is not charged every
+// month: every 3 months, every 6 months (3 charges or more, on the same day,
+// nothing else between), then every year.
+function findSpaced(all: Charge[], choices: Record<string, RepeatingChoice>, key: string): Found | null {
+  const singles = expand(all);
+  for (const period of ["quarterly", "half_yearly"] as const) {
+    const choice = choices[`${key}|${period}`];
+    const kept = choice?.choice === "kept";
+    const months = PERIOD_MONTHS[period];
+    const run = latestRun(all, (previous, next) => (
+      !previous.multiple && !next.multiple
+      && monthsBetween(previous.month, next.month) === months
+      && onTheSameDay(previous, next, months, REPEATING_RULES.spacedDayToleranceDays)
+      && nothingBetween(singles, previous, next)
+    ));
+    if ((run.length >= REPEATING_RULES.spacedMinRun && onlyChargesOfPayee(singles, run, months - 1)) || (kept && run.length >= 2)) {
+      return { period, run, choice };
+    }
+  }
+
+  // Yearly. The old rule (11 to 13 months apart) is the floor; a listed one
+  // is also on the same day of the year within a few days with nothing else
+  // from the payee in the months between. A shop that happens to see the
+  // same amount a year apart "might repeat" at most; one visited in between
+  // is never yearly. A kept one is listed on the old rule alone.
+  const choice = choices[`${key}|yearly`];
+  const kept = choice?.choice === "kept";
+  const loose = (previous: Charge, next: Charge) => {
+    const gap = monthsBetween(previous.month, next.month);
+    return gap >= REPEATING_RULES.yearlyGapMinMonths && gap <= REPEATING_RULES.yearlyGapMaxMonths
+      && (kept || nothingBetween(singles, previous, next));
+  };
+  const run = latestRun(all, loose);
+  if (!(run.length >= REPEATING_RULES.yearlyMinRun || (kept && run.length >= 1)) || !run.every((charge) => !charge.multiple || kept)) {
+    return null;
+  }
+  if (!kept && !onlyChargesOfPayee(singles, run, REPEATING_RULES.yearlyGapMinMonths)) {
+    return null;
+  }
+  const strict = run.every((charge, index) => index === 0
+    || onTheSameDay(run[index - 1], charge, 12, REPEATING_RULES.yearlyDayToleranceDays));
+  return { period: "yearly", run, choice, weak: !kept && !strict };
+}
+
+// A payee charged several times a month (APPLE.COM/BILL, Google Play, Grab):
+// the same amount on about the same day, once a month, 3 or more months in a
+// row is its own series, named with the payee and the amount. Rides and
+// groceries change amount and day, so they never line up.
+function findSameAmount(all: Charge[], key: string, choices: Record<string, RepeatingChoice>, taken: Set<string>): Found[] {
+  const singles = expand(all).filter((charge) => !taken.has(charge.ids[0]));
+  const groups: Charge[][] = [];
+  for (const charge of singles) {
+    const group = groups.find((list) => withinFixed(charge.amountMinor, list[0].amountMinor, charge.isForeign));
+    if (group) {
+      group.push(charge);
+    } else {
+      groups.push([charge]);
+    }
+  }
+  const found: Found[] = [];
+  for (const group of groups) {
+    // Two of one amount in one month: not one charge a month.
+    const months = new Set(group.map((charge) => charge.month));
+    if (months.size !== group.length) {
+      continue;
+    }
+    const run = latestRun(group, (previous, next) => (
+      monthsBetween(previous.month, next.month) === 1
+      && onTheSameDay(previous, next, 1, REPEATING_RULES.sameAmountDayToleranceDays)
+    ));
+    if (run.length >= REPEATING_RULES.sameAmountMinRun) {
+      const amountTag = run[0].amountMinor;
+      found.push({ period: "monthly", run, amountTag, choice: choices[`${key}|monthly|${amountTag}`] });
+    }
+  }
+  return found;
+}
+
+// The charges the hand marks did not take. A row of several keeps the parts
+// left: one part is a charge of its own, several stay one row.
+function withoutTaken(all: Charge[], taken: Set<string>): Charge[] {
+  if (!taken.size) {
+    return all;
+  }
+  return all.flatMap((charge) => {
+    if (!charge.ids.some((id) => taken.has(id))) {
+      return [charge];
+    }
+    const left = (charge.parts ?? []).filter((part) => !taken.has(part.ids[0]));
+    if (left.length <= 1) {
+      return left;
+    }
+    return [{ ...charge, amountMinor: left.reduce((sum, part) => sum + part.amountMinor, 0), ids: left.map((part) => part.ids[0]), parts: left }];
+  });
+}
+
+function detectPayee(key: string, all: Charge[], monthlyStart: string, choices: Record<string, RepeatingChoice>, taken: Set<string>): Found[] {
+  const monthlyChoice = choices[`${key}|monthly`];
+  const pool = withoutTaken(all, taken);
+  if (!pool.length) {
+    return [];
+  }
+  // Monthly first: the last 13 months, one charge a month, 25 to 35 days
+  // apart. A kept one may have two in a month (added together) or miss one.
+  const recent = pool.filter((charge) => charge.month >= monthlyStart);
+  const keptMonthly = monthlyChoice?.choice === "kept";
+  const monthlyCharges = keptMonthly ? mergeMonths(recent) : recent;
+  let monthly: Found | null = null;
+  if (monthlyCharges.length) {
+    const run = latestRun(monthlyCharges, (previous, next) => {
+      const gap = daysBetween(previous.date, next.date);
+      if (previous.multiple || next.multiple) {
+        return keptMonthly && monthsBetween(previous.month, next.month) === 1;
+      }
+      return gap >= REPEATING_RULES.monthlyGapMinDays && gap <= (keptMonthly ? REPEATING_RULES.keptGapMaxDays : REPEATING_RULES.monthlyGapMaxDays);
+    });
+    const clean = run.every((charge) => !charge.multiple) || keptMonthly;
+    if (clean && (run.length >= REPEATING_RULES.mightRepeatRun || (keptMonthly && run.length >= 1))) {
+      monthly = { period: "monthly", run, choice: monthlyChoice };
+    }
+  }
+  if (monthly && monthly.run.length >= REPEATING_RULES.monthlyMinRun) {
+    return [monthly];
+  }
+  const spaced = findSpaced(pool, choices, key);
+  if (spaced && !spaced.weak) {
+    return [spaced];
+  }
+  // Busy in the last 13 months (two charges in one month, or a row of
+  // several): look for series of one amount inside it.
+  const busy = recent.some((charge, index) => charge.multiple || (index > 0 && recent[index - 1].month === charge.month));
+  if (busy && !keptMonthly) {
+    const sameAmount = findSameAmount(recent, key, choices, taken);
+    if (sameAmount.length) {
+      return sameAmount;
+    }
+  }
+  return [monthly ?? spaced].filter((item): item is Found => Boolean(item));
 }
 
 export function findRepeatingCharges(input: RepeatingChargesInput): RepeatingChargesResult {
@@ -390,86 +661,97 @@ export function findRepeatingCharges(input: RepeatingChargesInput): RepeatingCha
     if (!key || !isRepeatingCandidate(row) || row.date > input.today || month < yearlyStart) {
       continue;
     }
+    const base = {
+      description: row.description,
+      accountId: row.accountId,
+      categoryName: row.categoryName,
+      isForeign: row.isForeign
+    };
     const list = byPayee.get(key) ?? [];
     list.push({
+      ...base,
       date: row.date,
       month,
       amountMinor: row.amountMinor,
       ids: row.ids,
-      description: row.description,
-      accountId: row.accountId,
-      categoryName: row.categoryName,
-      isForeign: row.isForeign,
-      multiple: row.ids.length > 1
+      multiple: row.ids.length > 1,
+      ...(row.ids.length > 1 && row.parts?.length
+        ? {
+          parts: row.parts
+            .filter((part) => part.amountMinor > 0)
+            .map((part) => ({ ...base, date: part.date, month: part.date.slice(0, 7), amountMinor: part.amountMinor, ids: [part.id], multiple: false }))
+            .sort((left, right) => left.date.localeCompare(right.date) || left.ids[0].localeCompare(right.ids[0]))
+        }
+        : {})
     });
     byPayee.set(key, list);
+  }
+
+  const marksByPayee = new Map<string, RepeatingMark[]>();
+  for (const mark of input.marks ?? []) {
+    marksByPayee.set(mark.payeeKey, [...(marksByPayee.get(mark.payeeKey) ?? []), mark]);
   }
 
   const series: RepeatingSeries[] = [];
   const mightRepeat: RepeatingSeries[] = [];
   const takenOff: RepeatingSeries[] = [];
-  const { monthlyGapMinDays, monthlyGapMaxDays, keptGapMaxDays, yearlyGapMinMonths, yearlyGapMaxMonths } = REPEATING_RULES;
   for (const [key, all] of byPayee) {
     all.sort((left, right) => left.date.localeCompare(right.date) || left.ids[0].localeCompare(right.ids[0]));
-    const monthlyChoice = choices[`${key}|monthly`];
-    const yearlyChoice = choices[`${key}|yearly`];
-
-    // Monthly first: the last 13 months, one charge a month, 25 to 35 days
-    // apart. A kept one may have two in a month (added together) or miss one.
-    const recent = all.filter((charge) => charge.month >= monthlyStart);
-    const keptMonthly = monthlyChoice?.choice === "kept";
-    const monthlyCharges = keptMonthly ? mergeMonths(recent) : recent;
-    let found: { period: RepeatingPeriod; run: Charge[]; choice?: RepeatingChoice } | null = null;
-    if (monthlyCharges.length) {
-      const run = latestRun(monthlyCharges, (previous, next) => {
-        const gap = daysBetween(previous.date, next.date);
-        if (previous.multiple || next.multiple) {
-          return keptMonthly && monthsBetween(previous.month, next.month) === 1;
+    const found: Found[] = [];
+    // Said by hand first: it beats the rules. A whole-payee mark leaves the
+    // rules nothing to find; a mark of one amount takes only its charges.
+    const marks = marksByPayee.get(key) ?? [];
+    const taken = new Set<string>();
+    for (const mark of marks) {
+      if (mark.endsMonth && thisMonth > mark.endsMonth) {
+        // Past its last month: off the list quietly, and its charges are
+        // not the rules' to find again.
+        for (const charge of expand(all)) {
+          if (mark.amountMinor === null || withinFixed(charge.amountMinor, mark.amountMinor, charge.isForeign)) {
+            charge.ids.forEach((id) => taken.add(id));
+          }
         }
-        return gap >= monthlyGapMinDays && gap <= (keptMonthly ? keptGapMaxDays : monthlyGapMaxDays);
-      });
-      const clean = run.every((charge) => !charge.multiple) || keptMonthly;
-      if (clean && (run.length >= REPEATING_RULES.mightRepeatRun || (keptMonthly && run.length >= 1))) {
-        found = { period: "monthly", run, choice: monthlyChoice };
+        continue;
       }
-    }
-    // Yearly: 2 or more charges 11 to 13 months apart.
-    if (!found || found.run.length < REPEATING_RULES.monthlyMinRun) {
-      const keptYearly = yearlyChoice?.choice === "kept";
-      const run = latestRun(all, (previous, next) => {
-        const gap = monthsBetween(previous.month, next.month);
-        return gap >= yearlyGapMinMonths && gap <= yearlyGapMaxMonths;
-      });
-      if ((run.length >= REPEATING_RULES.yearlyMinRun || (keptYearly && run.length >= 1)) && run.every((charge) => !charge.multiple || keptYearly)) {
-        found = { period: "yearly", run, choice: yearlyChoice };
+      const run = handRun(all, mark, monthlyStart);
+      if (!run.length) {
+        continue;
       }
+      run.forEach((charge) => charge.ids.forEach((id) => taken.add(id)));
+      const amountTag = mark.amountMinor ?? undefined;
+      const seriesKey = `${key}|${mark.period}${amountTag !== undefined ? `|${amountTag}` : ""}`;
+      found.push({ period: mark.period, run, handMark: mark, amountTag, choice: choices[seriesKey] });
     }
-    if (!found) {
-      continue;
+    const wholePayeeMarked = marks.some((mark) => mark.amountMinor === null);
+    if (!wholePayeeMarked) {
+      found.push(...detectPayee(key, all, monthlyStart, choices, taken));
     }
 
-    const built = buildSeries(key, found.period, found.run, input, windows, found.choice);
-    if (!built) {
-      continue;
-    }
-    // Too old to matter: nothing in the last 12 months.
-    if (built.latest.date.slice(0, 7) < yearStartMonth) {
-      continue;
-    }
-    if (found.choice?.choice === "not_repeating") {
-      takenOff.push({ ...built, status: "taken_off" });
-    } else if (found.period === "monthly" && built.runLength < REPEATING_RULES.monthlyMinRun && !built.kept) {
-      // Two in a row: only while still current (not late or stopped).
-      if (built.status === "active") {
-        mightRepeat.push({ ...built, status: "might_repeat" });
+    for (const item of found) {
+      const built = buildSeries(key, item, input, windows);
+      if (!built) {
+        continue;
       }
-    } else {
-      series.push(built);
+      const { series: one, weak } = built;
+      // Too old to matter: nothing in the last 12 months.
+      if (one.latest.date.slice(0, 7) < yearStartMonth) {
+        continue;
+      }
+      if (!item.handMark && item.choice?.choice === "not_repeating") {
+        takenOff.push({ ...one, status: "taken_off" });
+      } else if (!one.kept && (weak || (item.period === "monthly" && one.runLength < REPEATING_RULES.monthlyMinRun))) {
+        // Might repeat: only while still current (not late or stopped).
+        if (one.status === "active") {
+          mightRepeat.push({ ...one, status: "might_repeat" });
+        }
+      } else {
+        series.push(one);
+      }
     }
   }
 
   const byCost = (left: RepeatingSeries, right: RepeatingSeries) => (
-    right.year.amountMinor - left.year.amountMinor || left.name.localeCompare(right.name)
+    right.year.amountMinor - left.year.amountMinor || left.name.localeCompare(right.name) || left.seriesKey.localeCompare(right.seriesKey)
   );
   const rank = (status: RepeatingStatus) => (status === "stopped" ? 1 : 0);
   series.sort((left, right) => rank(left.status) - rank(right.status) || byCost(left, right));
@@ -490,6 +772,8 @@ export interface UpcomingSource {
   latest: { date: string; amountMinor: number };
   lowMinor: number;
   highMinor: number;
+  // Said by hand to end: nothing comes after this month.
+  endsMonth?: string;
 }
 
 export interface UpcomingCharge {
@@ -506,7 +790,8 @@ export const COMING_UP_DAYS = 30;
 /**
  * Coming up (DOMAIN.md "Repeating Charge"): each listed series' next charges
  * from today to `days` ahead, on its usual day (a monthly one once a month
- * after the month of its last charge, a yearly one on its next date), in
+ * after the month of its last charge, any longer one on its next date, and
+ * never after the last month it was said to end), in
  * date order. Only series that are coming as usual: never one not seen
  * lately, stopped, taken off or only found twice. Dates and recorded
  * amounts only; nothing here adds them up.
@@ -522,12 +807,12 @@ export function upcomingCharges(series: UpcomingSource[], today: string, days = 
       ? { lowMinor: item.lowMinor, highMinor: item.highMinor }
       : { lowMinor: item.latest.amountMinor, highMinor: item.latest.amountMinor };
     const lastMonth = item.latest.date.slice(0, 7);
-    const dates = item.period === "yearly"
+    const dates = item.period !== "monthly"
       ? [item.nextDate]
       : [0, 1, 2].map((ahead) => dayIn(addMonths(today.slice(0, 7), ahead), item.usualDay))
         .filter((date) => date.slice(0, 7) > lastMonth);
     for (const date of dates) {
-      if (date >= today && date <= end) {
+      if (date >= today && date <= end && (!item.endsMonth || date.slice(0, 7) <= item.endsMonth)) {
         upcoming.push({ key: item.key, date, ...amounts });
       }
     }

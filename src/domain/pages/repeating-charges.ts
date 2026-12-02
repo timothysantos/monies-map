@@ -11,6 +11,7 @@ import {
   repeatingWindowStart,
   type RepeatingChargeRow,
   type RepeatingChoice,
+  type RepeatingPeriod,
   type RepeatingSeries
 } from "../repeating-charges";
 import { resolvePageViewId } from "../route-context";
@@ -30,7 +31,7 @@ export interface RepeatingSeriesDto {
   name: string;
   // The payee as the statement says it, when the household renamed it.
   payee?: string;
-  period: "monthly" | "yearly";
+  period: RepeatingPeriod;
   kind: "fixed" | "varies";
   status: "active" | "late" | "stopped" | "might_repeat" | "taken_off";
   kept?: true;
