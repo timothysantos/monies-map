@@ -342,7 +342,7 @@ function paramOf(path, name) {
  * ids and fix path (no new field): two unlinked sides with exactly one
  * possible match (the id names both), any other transfer that needs its other
  * side, and a mistake in a settled period.
- * @returns {{ type: "link_pair", entryIds: [string, string] } | { type: "transfer", entryId: string } | { type: "correct_settled", recordId: string } | null}
+ * @returns {{ type: "link_pair", entryIds: [string, string] } | { type: "transfer" | "say_what", entryId: string } | { type: "correct_settled", recordId: string } | null}
  */
 export function inPlaceFor(finding) {
   if (!finding?.fix) {
@@ -355,6 +355,11 @@ export function inPlaceFor(finding) {
       return { type: "link_pair", entryIds: [ids[0], ids[1]] };
     }
     const entryId = paramOf(finding.fix.path, "editing_entry");
+    // Payments out with no other side ("series:<account>:out:..."): the
+    // person says what they are (Who you pay, payee-sheet.jsx).
+    if (entryId && subject.startsWith("series:") && subject.split(":")[2] === "out") {
+      return { type: "say_what", entryId };
+    }
     return entryId ? { type: "transfer", entryId } : null;
   }
   if (finding.kind === "settled_period_error") {

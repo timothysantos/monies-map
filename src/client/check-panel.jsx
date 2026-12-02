@@ -9,6 +9,7 @@ import { CheckLinkPairsDialog } from "./check-link-pairs-dialog";
 import { CheckLinkTwoDialog } from "./check-link-two-dialog";
 import { createCheckOwner } from "./check-data-owner";
 import { postTransferLink, postTransferSettle } from "./check-api";
+import { savePayeeAnswer } from "./payee-api";
 import { checkCopy } from "./copy/check-copy";
 import { formatDate, moneyWithCurrency } from "./formatters";
 import { todayInAppTimeZone } from "./app-dates";
@@ -36,6 +37,7 @@ import { useRouteWorkReport } from "./use-route-work-status";
 // Loaded only when the person opens them.
 const CheckTransferDialog = lazy(() => import("./check-transfer-dialog").then((module) => ({ default: module.CheckTransferDialog })));
 const SplitCorrectionDialog = lazy(() => import("./split-correction-dialog").then((module) => ({ default: module.SplitCorrectionDialog })));
+const PayeeSheet = lazy(() => import("./payee-sheet").then((module) => ({ default: module.PayeeSheet })));
 
 // How long "Fixed. 3 things left." replaces the "Checking ..." line.
 const CHANGE_LINE_MS = 6000;
@@ -499,6 +501,16 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
             onClose={closeFixHere}
             onLink={(pair) => fixHere(fixing.row, () => postTransferLink(pair))}
             onSettle={(body) => fixHere(fixing.row, () => postTransferSettle(body))}
+          />
+        </Suspense>
+      ) : null}
+      {fixing?.row.inPlace?.type === "say_what" ? (
+        <Suspense fallback={null}>
+          <PayeeSheet
+            entryId={fixing.row.inPlace.entryId}
+            categories={categories}
+            onClose={closeFixHere}
+            onSave={(body) => fixHere(fixing.row, async () => (await savePayeeAnswer(body, checkCopy.inPlace.fixFailed)).ok)}
           />
         </Suspense>
       ) : null}

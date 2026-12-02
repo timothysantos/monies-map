@@ -106,7 +106,9 @@ export const checkCopy = {
     label: {
       link_pair: "Link these two",
       transfer: "Open transfer details",
-      correct_settled: "Correct this"
+      correct_settled: "Correct this",
+      // A transfer out with no other side (payee-sheet.jsx).
+      say_what: "Say what this is"
     },
     openInEntries: "Open in Entries",
     openInSplits: "Open in Splits",
