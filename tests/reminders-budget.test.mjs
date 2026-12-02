@@ -15,7 +15,7 @@ import {
   REMINDER_CHECKPOINTS_SQL,
   buildRemindersDto
 } from "../src/domain/pages/reminders.ts";
-import { REPEATING_REMINDER_SQL } from "../src/domain/pages/repeating-charges.ts";
+import { REPEATING_REMINDER_MORE_SQL, REPEATING_REMINDER_SQL } from "../src/domain/pages/repeating-charges.ts";
 import { addDays, addMonths } from "../src/domain/money-signals/format.ts";
 import { countingDatabase } from "./support/d1-counting.mjs";
 import { createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
@@ -126,7 +126,8 @@ test("every reminder read is answered from an index, never a scan of the ledger"
   const reads = {
     cardPayments: [CARD_PAYMENTS_SQL, h, "2026-06-01"],
     // The price change reminder reads the repeating charge engine's series.
-    charges: [REPEATING_REMINDER_SQL, h, "2024-08-01", "2026-11-10"],
+    charges: [REPEATING_REMINDER_SQL, h, "2024-08-01", "2026-11-10", "2026-09-26"],
+    chargesMore: [REPEATING_REMINDER_MORE_SQL, h, "2024-08-01", "2026-11-10", JSON.stringify(["SPOTIFY P0012"])],
     checkpoints: [REMINDER_CHECKPOINTS_SQL, h],
     accounts: [REMINDER_ACCOUNTS_SQL, h]
   };

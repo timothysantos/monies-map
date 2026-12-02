@@ -105,6 +105,20 @@ a card bill, a late statement and last month's statements seeded
 | CPU in the Worker's code (node) | 80 to 110 ms median | 150 ms target; the test bound is 250 ms so a busy machine does not trip it |
 | reads | every one from an index (EXPLAIN pinned) | no scan of the ledger |
 
+Since the price change reminder reads the repeating charge engine (stage 1,
+2026-12-02) its read covers every category for 26 months. Measured on this
+machine under load (10 cores, 1-minute load 7 to 10): before narrowing,
+19 round trips, 49,576 rows read, 590,371 row bytes, 327 ms median CPU
+(over the 250 ms bound). The read now returns months only for descriptions
+charged in the last 45 days (no price change can show for any other payee:
+`REPEATING_REMINDER_SQL`, grouped and windowed in SQL), every other
+description as one bare row, and fetches an older description's months
+only when its payee is a recent one worded differently
+(`REPEATING_REMINDER_MORE_SQL`, rare; one more round trip then). After: 19
+round trips, 59,766 rows read (the window pass), 426,502 row bytes, 228 ms
+median CPU at a load of 6 to 10; the reminder still agrees with the card
+(`tests/reminder-repeating-read.test.mjs`).
+
 The app shell's context (categories and every tracked month) is not loaded:
 that alone was 3 statements and 30,000 rows. The one read that grows with the
 ledger is the subscription charges (about 13 months for monthly series, 26 for

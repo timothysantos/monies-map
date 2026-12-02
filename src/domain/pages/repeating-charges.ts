@@ -3,6 +3,8 @@ import { DEFAULT_HOUSEHOLD_ID } from "../app-repository-constants";
 import { buildLinkedSplitShareMap, LINKED_SPLIT_SHARES_SQL, type LinkedSplitShareRow } from "../app-repository-entries";
 import { loadRepeatingChoices, loadRepeatingChoicesAndMarks, loadRepeatingMarks } from "../app-repository-repeating-charges";
 import { addDays, addMonths } from "../money-signals/format";
+import { payeeKey } from "../account-routines";
+import { REMINDER_THRESHOLDS } from "../reminders/thresholds";
 import { buildPaceDto, type PaceDto } from "./pace-facts";
 import { personEntryAmountMinor } from "../person-entry-amount";
 import { effectiveScopeForView } from "../person-view-scope";
@@ -107,29 +109,59 @@ export const REPEATING_CHARGES_SQL = `
 // description and month (a payee charged several times in one month is
 // never read for a price change, the reminder's own guard), with short
 // names, no entry ids and no category (a series the rule reads has one
-// fixed amount, which no category changes), so it carries a fraction of
-// the bytes of the card's read: `t` is the first date as days since
-// 1970-01-01, and `x` is 1 for another currency plus 2 for several charges.
-export const REPEATING_REMINDER_SQL = `
+// fixed amount, which no category changes): `t` is the first date as days
+// since 1970-01-01, and `x` is 1 for another currency plus 2 for several
+// charges.
+//
+// A price change shows only for 45 days from its first new charge, so a
+// payee with no charge since then can never raise one, and the engine reads
+// each payee on its own. So months come only for the descriptions charged
+// since then; every other description is one bare row (`t` null), so a
+// statement line that words a recent payee differently (a reference number
+// that changes) is still fetched (REPEATING_REMINDER_MORE_SQL).
+//
+// Each description's months are grouped once (one pass of the date index);
+// a window over those groups says whether the description was charged
+// since the recent start. Binds: ?1 household, ?2 window start, ?3 today,
+// ?4 the recent start (or, for the follow-up, a JSON array of descriptions).
+const REMINDER_MONTHS_SQL = (only: string) => `
   SELECT
     transactions.description AS d,
     CAST(julianday(MIN(transactions.transaction_date)) - 2440587.5 AS INTEGER) AS t,
     SUM(transactions.amount_minor) AS a,
     MAX(transactions.account_id) AS c,
     MAX(CASE WHEN transactions.currency <> 'SGD' OR transactions.original_currency IS NOT NULL THEN 1 ELSE 0 END)
-      + CASE WHEN COUNT(*) > 1 THEN 2 ELSE 0 END AS x
+      + CASE WHEN COUNT(*) > 1 THEN 2 ELSE 0 END AS x,
+    substr(transactions.transaction_date, 1, 7) AS m,
+    MAX(transactions.transaction_date) AS last_date
   FROM transactions
   LEFT JOIN imports ON imports.id = transactions.import_id
   LEFT JOIN categories ON categories.id = transactions.category_id
-  WHERE transactions.household_id = ?
-    AND transactions.transaction_date >= ?
-    AND transactions.transaction_date <= ?
+  WHERE transactions.household_id = ?1
+    AND transactions.transaction_date >= ?2
+    AND transactions.transaction_date <= ?3
     AND transactions.entry_type = 'expense'
     AND transactions.transfer_group_id IS NULL
     AND transactions.amount_minor > 0
     AND (transactions.import_id IS NULL OR imports.status = 'completed')
     AND (categories.name IS NULL OR lower(categories.name) NOT IN ('investments', 'savings'))
-  GROUP BY transactions.description, substr(transactions.transaction_date, 1, 7)
+    ${only}
+  GROUP BY transactions.description, m
+`;
+export const REPEATING_REMINDER_SQL = `
+  SELECT d, CASE WHEN recent THEN t END AS t, CASE WHEN recent THEN a END AS a, CASE WHEN recent THEN c END AS c, CASE WHEN recent THEN x END AS x
+  FROM (
+    SELECT d, t, a, c, x,
+      MAX(last_date) OVER (PARTITION BY d) >= ?4 AS recent,
+      ROW_NUMBER() OVER (PARTITION BY d ORDER BY m DESC) AS newest
+    FROM (${REMINDER_MONTHS_SQL("")})
+  )
+  WHERE recent OR newest = 1
+`;
+// The months of older descriptions that turned out to be a recent payee's
+// (rare: only when a statement words one payee differently).
+export const REPEATING_REMINDER_MORE_SQL = `
+  SELECT d, t, a, c, x FROM (${REMINDER_MONTHS_SQL("AND transactions.description IN (SELECT value FROM json_each(?4))")})
 `;
 
 // Money in of the last 4 months (pace-facts.ts reads what came in and the
@@ -397,22 +429,37 @@ export async function buildRepeatingMonthDto(
 // household view, over the reminders' own read of the accounts (with each
 // one's latest entry date), so it adds only the charges and one read of the
 // choices and marks.
+type ReminderMonthRow = { d: string; t: number | null; a: number; c: string; x: number };
+
+// The first day a price change still showing today could have started.
+export function reminderRecentStart(today: string) {
+  return addDays(today, -REMINDER_THRESHOLDS.priceChange.showDays);
+}
+
 export async function findHouseholdRepeating(
   db: D1Database,
   today: string,
   accountLatestDateRead: Promise<Record<string, string>>
 ): Promise<RepeatingChargesResult> {
+  const start = repeatingWindowStart(today);
   const [grouped, { choices, marks }, accountLatestDate] = await Promise.all([
-    db.prepare(REPEATING_REMINDER_SQL).bind(DEFAULT_HOUSEHOLD_ID, repeatingWindowStart(today), today)
-      .all<{ d: string; t: number; a: number; c: string; x: number }>(),
+    db.prepare(REPEATING_REMINDER_SQL).bind(DEFAULT_HOUSEHOLD_ID, start, today, reminderRecentStart(today))
+      .all<ReminderMonthRow>(),
     loadRepeatingChoicesAndMarks(db),
     accountLatestDateRead
   ]);
-  const rows: RepeatingChargeRow[] = grouped.results.map((group, index) => ({
+  const months = grouped.results.filter((group) => group.t !== null);
+  const recentPayees = new Set(months.map((group) => payeeKey(group.d)));
+  const others = grouped.results.filter((group) => group.t === null && recentPayees.has(payeeKey(group.d))).map((group) => group.d);
+  if (others.length) {
+    const more = await db.prepare(REPEATING_REMINDER_MORE_SQL).bind(DEFAULT_HOUSEHOLD_ID, start, today, JSON.stringify(others)).all<ReminderMonthRow>();
+    months.push(...more.results);
+  }
+  const rows: RepeatingChargeRow[] = months.map((group, index) => ({
     // Ids only tell the rows apart here; a month of several charges keeps
     // that it was several (never priced).
     ids: group.x & 2 ? [`r${index}.0`, `r${index}.1`] : [`r${index}`],
-    date: new Date(group.t * 86_400_000).toISOString().slice(0, 10),
+    date: new Date(Number(group.t) * 86_400_000).toISOString().slice(0, 10),
     description: group.d,
     amountMinor: group.a,
     accountId: group.c,
