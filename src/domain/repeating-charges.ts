@@ -584,6 +584,18 @@ function findSameAmount(all: Charge[], key: string, choices: Record<string, Repe
   }
   const found: Found[] = [];
   for (const group of groups) {
+    if (group.length < REPEATING_RULES.sameAmountMinRun) {
+      continue;
+    }
+    const byMonth = new Map<string, Charge[]>();
+    for (const charge of group) {
+      const list = byMonth.get(charge.month);
+      if (list) {
+        list.push(charge);
+      } else {
+        byMonth.set(charge.month, [charge]);
+      }
+    }
     // Back from the newest charge that has a run behind it: each month the
     // one charge on about the same day. A stray charge at the same amount
     // (a ride, a top-up) is stepped over, never part of the run.
@@ -591,21 +603,21 @@ function findSameAmount(all: Charge[], key: string, choices: Record<string, Repe
       const run = [group[end]];
       for (;;) {
         const next = run[0];
-        const before = group.filter((charge) => (
-          monthsBetween(charge.month, next.month) === 1
-          && onTheSameDay(charge, next, 1, REPEATING_RULES.sameAmountDayToleranceDays)
+        const before = (byMonth.get(addMonths(next.month, -1)) ?? []).filter((charge) => (
+          onTheSameDay(charge, next, 1, REPEATING_RULES.sameAmountDayToleranceDays)
         ));
         if (before.length !== 1) {
           break;
         }
         run.unshift(before[0]);
       }
+      if (run.length < REPEATING_RULES.sameAmountMinRun) {
+        continue;
+      }
       // Two of one amount from the same account in one of its months: not
       // one charge a month (a grocer's usual basket, twice).
-      const inRun = new Set(run.map((charge) => charge.ids[0]));
-      const doubled = group.some((charge) => !inRun.has(charge.ids[0])
-        && run.some((one) => one.month === charge.month && one.accountId === charge.accountId));
-      if (run.length >= REPEATING_RULES.sameAmountMinRun && !doubled) {
+      const doubled = run.some((one) => byMonth.get(one.month)!.some((charge) => charge !== one && charge.accountId === one.accountId));
+      if (!doubled) {
         const amountTag = run[0].amountMinor;
         found.push({ period: "monthly", run, amountTag, choice: choices[`${key}|monthly|${amountTag}`] });
         break;
@@ -687,26 +699,27 @@ function detectPayee(key: string, all: Charge[], monthlyStart: string, choices: 
 // joined payee takes the newest wording's key.
 function joinRewordedPayees(byPayee: Map<string, Charge[]>, settled: (key: string) => boolean) {
   const facts = [...byPayee.keys()].filter((key) => !settled(key)).map((key) => {
-    const words = key.split(" ").filter(Boolean);
-    return { key, squashed: words.join(""), words: new Set(words), singles: expand(byPayee.get(key)!) };
+    const words = [...new Set(key.split(" ").filter(Boolean))];
+    return { key, squashed: words.join(""), words, wordSet: new Set(words), singles: null as Charge[] | null };
   });
-  const buckets = new Map<string, typeof facts>();
+  type Fact = typeof facts[number];
+  const buckets = new Map<string, Fact[]>();
   for (const fact of facts) {
     const bucket = fact.squashed.slice(0, 8);
-    buckets.set(bucket, [...(buckets.get(bucket) ?? []), fact]);
-  }
-  const alike = (left: typeof facts[number], right: typeof facts[number]) => {
-    const [short, long] = left.squashed.length <= right.squashed.length ? [left, right] : [right, left];
-    if (short.squashed.length >= 8 && long.squashed.startsWith(short.squashed)) {
-      return true;
+    const list = buckets.get(bucket);
+    if (list) {
+      list.push(fact);
+    } else {
+      buckets.set(bucket, [fact]);
     }
-    const [few, many] = left.words.size <= right.words.size ? [left, right] : [right, left];
-    return few.words.size >= 3 && [...few.words].every((word) => many.words.has(word));
-  };
+  }
+  const singlesOf = (fact: Fact) => (fact.singles ??= expand(byPayee.get(fact.key)!));
   const follows = (left: Charge[], right: Charge[]) => left.some((one) => right.some((other) => {
+    if (one.accountId !== other.accountId) {
+      return false;
+    }
     const gap = Math.abs(daysBetween(one.date, other.date));
-    return one.accountId === other.accountId
-      && gap >= REPEATING_RULES.monthlyGapMinDays && gap <= REPEATING_RULES.monthlyGapMaxDays
+    return gap >= REPEATING_RULES.monthlyGapMinDays && gap <= REPEATING_RULES.monthlyGapMaxDays
       && withinFixed(other.amountMinor, one.amountMinor, one.isForeign || other.isForeign);
   }));
   const parent = new Map<string, string>();
@@ -714,11 +727,48 @@ function joinRewordedPayees(byPayee: Map<string, Charge[]>, settled: (key: strin
     const up = parent.get(key);
     return up && up !== key ? root(up) : key;
   };
+  const join = (left: Fact, right: Fact) => {
+    if (root(left.key) !== root(right.key) && follows(singlesOf(left), singlesOf(right))) {
+      parent.set(root(left.key), root(right.key));
+    }
+  };
   for (const bucket of buckets.values()) {
+    if (bucket.length < 2) {
+      continue;
+    }
+    // One wording cut short: sorted, the longer wordings that start with a
+    // shorter one sit right after it, so no pair is tried that cannot match.
+    bucket.sort((left, right) => (left.squashed < right.squashed ? -1 : left.squashed > right.squashed ? 1 : 0));
     for (let left = 0; left < bucket.length; left += 1) {
-      for (let right = left + 1; right < bucket.length; right += 1) {
-        if (root(bucket[left].key) !== root(bucket[right].key) && alike(bucket[left], bucket[right]) && follows(bucket[left].singles, bucket[right].singles)) {
-          parent.set(root(bucket[left].key), root(bucket[right].key));
+      const short = bucket[left].squashed;
+      if (short.length < 8) {
+        continue;
+      }
+      for (let right = left + 1; right < bucket.length && bucket[right].squashed.startsWith(short); right += 1) {
+        join(bucket[left], bucket[right]);
+      }
+    }
+    // The same words in another order, or with words added: found through
+    // each wording's rarest word, so only wordings that share it are tried.
+    const byWord = new Map<string, Fact[]>();
+    for (const fact of bucket) {
+      for (const word of fact.words) {
+        const list = byWord.get(word);
+        if (list) {
+          list.push(fact);
+        } else {
+          byWord.set(word, [fact]);
+        }
+      }
+    }
+    for (const few of bucket) {
+      if (few.words.length < 3) {
+        continue;
+      }
+      const rarest = few.words.reduce((best, word) => (byWord.get(word)!.length < byWord.get(best)!.length ? word : best));
+      for (const many of byWord.get(rarest)!) {
+        if (many !== few && many.words.length >= few.words.length && few.words.every((word) => many.wordSet.has(word))) {
+          join(few, many);
         }
       }
     }
