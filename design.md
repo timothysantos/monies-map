@@ -1676,7 +1676,10 @@ Where it is used:
   "Filters" with "All entries" or "2 filters on" (opens the View and
   scope sheet, which holds the filters; `onOpenMobileContext`). A wide
   screen puts the pills 2 x 2 beside the lead and its row (as Summary) and
-  keeps the filter bar on the page; a phone stacks lead, pills, rows. The
+  keeps the filter bar on the page; a phone stacks lead, pills, rows,
+  compact (owner, 2026-12-02: the entries are why the person came): a tight
+  lead, each pill one line with its label left and figure right, and 44 px
+  rows, so the first entries show on the first screen. The
   inline "+ Add entry" is gone (the round + opens Ask's new entry card,
   whose "Edit in form" opens the Entries form). Hidden money: dots in plain
   ink, no sign, pills lose their tint. Nothing scrolls sideways or is cut

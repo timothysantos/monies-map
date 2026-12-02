@@ -422,6 +422,65 @@
   font-weight: 600;
 }
 
+/* A phone: the entries are why the person came, so the top is compact and
+   the first rows show on the first screen. The lead is one tight card, the
+   four pills are one-line chips (label left, figure right) in a 2 x 2 grid,
+   and the Detail rows keep a 44 px tap target. Same figures, same menus. */
+@media (max-width: 760px) {
+  .entries-totals {
+    gap: 6px;
+    margin: 2px 0 8px;
+  }
+
+  .entries-totals-lead {
+    gap: 6px;
+    padding: 12px 16px;
+    border-radius: 18px;
+  }
+
+  .entries-totals-lead .lsd-figure .lsd-amount {
+    font-size: 1.6rem;
+  }
+
+  .entries-totals-lead .lsd-amount-aside {
+    font-size: 0.82rem;
+  }
+
+  .entries-totals-pills {
+    gap: 6px;
+  }
+
+  .entries-totals-pill {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+
+  .entries-totals-label {
+    font-size: 0.74rem;
+  }
+
+  .entries-totals-pill strong {
+    justify-self: end;
+    font-size: 0.94rem;
+  }
+
+  .entries-totals-secondary {
+    grid-column: 1 / -1;
+    justify-self: end;
+    font-size: 0.7rem;
+  }
+
+  .entries-totals-rows .lsd-row {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.9rem;
+  }
+}
+
 /* The wide filter bar: the Search label sits over its field like the
    other filters' labels (beside it, it took 60 px and left "Me" at 1,024
    px), and the search gets the widest column. Narrow desktops (961 to
