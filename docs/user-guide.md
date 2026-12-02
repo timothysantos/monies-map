@@ -2362,15 +2362,18 @@ A card payment leaves your bank on one day and arrives on the card the same
 day, and a monthly transfer to your partner leaves one account and lands in
 another. When both sides are recorded but were never matched up, each pair
 waits in **Transfers waiting for their other side**. Matching a hundred of
-them one by one is slow, so when some pairs leave no doubt at all, that group
-says **Only pairs with exactly one possible match on each side.** and offers
-**Link these N clear pairs**.
+them one by one is slow, so when some pairs leave no doubt at all, the group
+shows them as one line, such as **152 payments between your own accounts are
+not linked**, with the newest three, how many more and which months, and
+**Link these N clear pairs**. The other transfers in the group stay as cards
+of their own, with a note such as **5 more each need a look one at a time.**
 
 A pair counts as clear only when the two entries are the same amount to the
 cent, one going out of one account and one coming into another, within a week
 of each other, and nothing else of that amount sits within a week of either of
-them. If anything else could be the other side, the pair is left in the list
-for you to look at yourself.
+them. A purchase of the same amount on the card being paid does not count:
+it cannot be the payment's other side. If anything else could be the other
+side, the pair is left in the list for you to look at yourself.
 
 ![The confirmation: how many pairs, the first ones, and Link N pairs](/faq/guide/desktop/thumbs/check-link-pairs.webp)
 
@@ -2975,6 +2978,30 @@ The import is checked again before you save it.
   identical payments on one day, so both are kept. If one is a copy, skip it
   in **Edit rows**. A statement's rows are checked against its printed
   balance, so this note is not shown for statements.
+
+## Card payments the import links for you
+
+When you import a card statement, its **PAYMENT RECEIVED** rows are the same
+money as the bill payments your bank file already recorded (and the other way
+round when you import the bank file second). If the two are clearly the same
+payment, the review says so in one line, such as **6 card payments match
+payments from your bank account**.
+
+1. Select that line to see the pairs: the amount, the two dates and the two
+   accounts, each with a tick.
+2. Every pair starts ticked. Untick one to leave it as it is.
+3. The bar at the bottom says how many will be linked, for example **5 pairs
+   will link**, and on a phone each ticked row says **links to** and the bank
+   account.
+4. Select **Commit**. The ticked pairs are linked at the same time as the rows
+   are saved, so each payment counts once, as a move between your accounts.
+   The Done card says, for example, **5 linked to payments from Everyday
+   account**.
+
+A pair is offered only when the amount is the same to the cent, the dates are
+a week apart at most and nothing else could be the other side. If the bank
+side is not in your books yet, nothing is offered; the pair shows on **Check
+my books** later. **Roll back this import** unlinks them again.
 
 ## After you save an import
 

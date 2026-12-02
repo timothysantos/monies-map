@@ -175,8 +175,13 @@ Every string the page shows (all in `check-copy.js`):
   from before.") with "Try again".
 - Hidden money and a plan problem: "Money is hidden. Show money totals to read
   this.", "The plan needs a look".
-- Link clear pairs (all in `check-copy.js`, `clear`): "Only pairs with exactly
-  one possible match on each side.", "Link these N clear pairs" ("Link this
+- Link clear pairs (all in `check-copy.js`, `clear`): the grouped line "N
+  payments between your own accounts are not linked" ("1 payment … is not
+  linked"), its sentence "Each one left one of your accounts and arrived in
+  another for the same amount, a day or two apart, and nothing else could be
+  its other side. Until they are linked, each is counted on its own.", "and N
+  more, Dec 2024 to Nov 2026", the note under the other cards "N more each
+  need a look one at a time." ("1 more needs a look on its own."), "Link these N clear pairs" ("Link this
   clear pair" for one), the dialog's title, summary, rows, "and N more", the
   sentence, "There is no undo for all of them at once.", the cap note, "Link N
   pairs", "Linking…", "Cancel", "Close", the result line, and the two failure
@@ -196,9 +201,16 @@ group arrow's turn off.
 The group "Transfers waiting for their other side" (Needs fixing) can hold a
 hundred pairs that are plainly the same money moving between the household's
 own accounts (card payments, a monthly $450). When the report counts any
-`clearTransferPairCount`, that group shows, above its rows, the line "Only pairs
-with exactly one possible match on each side." and the button "Link these N
-clear pairs" (owner approval, 2026-10-27). The rules for a clear pair and why
+`clearTransferPairCount`, that group shows, as its first item, one grouped line
+instead of one card per pair (owner approval, 2026-12-02): "N payments between
+your own accounts are not linked", the sentence, the newest three pairs (from
+account → to account, date and amount; no amount while money is hidden), "and
+N more, <month> to <month>" and the button "Link these N clear pairs" (owner
+approval, 2026-10-27). The report counts the pairs' findings as before (the
+group's count and "N things need fixing" do not change) but does not list them
+(`clearTransferPairs` carries the three and the months), so the 50-per-kind
+cap never hides the other cards behind them; under those cards, "N more each
+need a look one at a time." The rules for a clear pair and why
 each is zero doubt are in `docs/audits/ledger-checkup.md`, "Clear pairs";
 pairs that are not clear stay as ordinary rows with their own "Open the
 transfer and link them".

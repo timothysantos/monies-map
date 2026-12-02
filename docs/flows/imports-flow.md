@@ -305,6 +305,53 @@ Imports owns:
   `docs/audits/wrong-card-apple-pay-duplicate.md`,
   `tests/e2e/wrong-card-apple-pay-duplicate.spec.js`.
 
+## Card payments at import
+
+Owner approval, 2026-12-02 (Proposal 2). A row of the file that is the other
+side of a transfer already in the books (a card statement's "PAYMENT
+RECEIVED" and the bank's bill payment, or a bank statement's bill payment and
+the card's payment received) gets `transferMatch` with basis `clear_pair` in
+the preview (`attachClearPairTransferMatches`, `src/domain/import-clear-pairs.ts`),
+by Check my books' own clear-pair rule with the file's rows added, so import
+and Check never disagree. Only new rows the commit saves are offered, never
+an investment account, never two rows of the same file; with no transfer row
+the preview makes no extra read (otherwise one batch: the check-up's
+`loadTransferPairFacts`).
+
+- Review: one strip line, "N card payments match payments from your bank
+  account" ("N payments match payments from your other accounts" when they
+  are not all bank-to-card; "1 card payment matches a payment from your bank
+  account"), a button with `aria-expanded`. In a statement it sits under the
+  card sections, above "More checks"; in an activity file in the summary
+  strip. It opens the box "Card payments from your bank account" ("Payments
+  from your other accounts"): "Each one left <account> and arrived on <card>:
+  the same amount, a day apart at most, with no other entry it could be.
+  Ticked pairs are linked when you commit, so each counts once, as a move
+  between your accounts." (several accounts: "Each one left one of your
+  accounts and arrived in another"; pairs further apart: "N days apart at
+  most"), one tick per pair (amount, then "<date> → <date> · <from> → <to>";
+  •••• while money is hidden) and "Only pairs with exactly one possible match
+  on each side. Untick one to leave it as it is." Words and list:
+  `import-clear-pairs-model.js`; drawing: `import-clear-pairs.jsx`.
+- All pairs start ticked. Unticking sets `transferMatchDeclined` on the row
+  (kept on a refreshed preview through the raw row's `leaveUnlinked`).
+  Editing a row's date, amount, type or account drops its pair.
+- The commit bar adds "N pairs will link" ("1 pair will link") after "N rows
+  will import"; the phone's row list says "links to <account>" in place of the
+  row's type on a row that will link (the desktop preview table is unchanged).
+- Commit: the ticked pairs are linked in the import's one `db.batch()`
+  (`buildTransferLinkStatements`, an `import_transfer_links` row each, an
+  audit event each). `loadTransferLinkPlan` checks each again first and
+  refuses the whole commit before writing if the bank entry changed.
+- Done card: "N linked to payments from <account>" per card ("… into
+  <account>" for a bank file's bill payments). Roll back this import unlinks
+  them and puts the other side back as it was.
+- Proved by `tests/import-clear-pairs.test.mjs` (near-real UOB card and UOB
+  One savings statements; purchase on the card, ambiguous pair, unticked
+  pair, stale entry, rollback), `tests/atomic-writes-import-clear-pairs.test.mjs`,
+  `tests/import-clear-pairs-model.test.mjs` and
+  `tests/e2e/import-card-payment-pairs.spec.js` (desktop and 390px).
+
 ## Waiting Files
 
 "Send to Monies Map" (DOMAIN.md "Waiting File"; security review:
