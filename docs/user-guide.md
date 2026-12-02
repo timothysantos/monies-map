@@ -836,7 +836,10 @@ bar on the left is the owner's colour.
   you to select and copy yourself.
 - **Delete entry**: asks you to confirm first. An entry a bank statement
   confirmed can't be deleted on its own; roll back that statement import
-  instead.
+  instead. If the entry is also in Splits, it asks whether to remove it from
+  Splits too: **Remove from both**, or **Keep it in Splits** to delete only
+  the entry. If that split is already settled, it stays in Splits, so the
+  settled balance doesn't change.
 - **Refresh** (circular arrows at the start of the filters): reload this
   month, for example after importing in another tab.
 - **By wallet** lists every active account, even ones with no entries this
@@ -2446,7 +2449,10 @@ them ([Record entries before the bank file arrives](#record-entries-before-the-b
    **Category** or **Note** (on a phone the posted date and type are under
    **More details**, with the date and wallet). Select **Save**, or **Cancel**
    to leave it as it was.
-4. To remove it, select **Delete entry**, then confirm.
+4. To remove it, select **Delete entry**, then confirm. If the entry is
+   also in Splits, choose **Remove from both** to take it off Splits too,
+   or **Keep it in Splits** to keep the split there. A split that is
+   already settled always stays in Splits.
 
 Good to know:
 

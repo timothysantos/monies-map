@@ -1792,6 +1792,19 @@ Important distinction:
   `linked_transaction_id` only so a restore can bring the link back; it does
   not count as the entry's split in any projection (Entries, Month, Summary,
   month totals), and the entry can be added to or matched with a new split
+- deleting the entry from Entries asks about its split (owner decision,
+  2026-12-02): "This entry is also in Splits (Okaeri, half each). Remove it
+  from Splits too?" with **Remove from both** (the entry delete archives the
+  split to Splits activity history in the same batch, `withLinkedSplit`),
+  **Keep it in Splits** (the split stays, no longer linked) and Cancel. The
+  dialog reads the split first (`POST /api/entries/linked-split`,
+  `src/domain/entry-linked-split.ts`). A split held by a settlement (an
+  active simplified settlement or a closed group settle-up, the same
+  settlement lock every Splits write checks) is never removed with its
+  entry: the dialog says it is settled and offers only Keep it in Splits,
+  and the delete refuses `withLinkedSplit` for it as a whole (409
+  `split_settlement_locked`). Deletes made by an import and Ask's paths keep
+  their own behaviour
 - a ledger entry has at most one active split expense (and a transfer at most
   one active settle-up). The database holds this with a partial unique index
   on `linked_transaction_id` where `deleted_at IS NULL`, so when two writes
