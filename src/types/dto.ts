@@ -1535,8 +1535,15 @@ export interface ImportInboxAccountCheckDto {
   deltaMinor?: number;
   difference?: StatementDifferenceDto;
   latestEntryDate?: string;
-  // Statement months still to bring in, oldest first.
+  // Statement months still to bring in, oldest first: those missing between
+  // saved statements and those out since the latest (DOMAIN.md "Statement
+  // Schedule"). Months are the statements' own `checkpoint_month`.
   missingStatementMonths: string[];
+  // Only with a statement saved, dates only: the latest overdue statement
+  // and the day it came out around ("came_out"), or the next one and the
+  // day it is expected around, its period closed ("not_out_yet") or still
+  // open ("next").
+  expectedStatement?: { month: string; on: string; state: "came_out" | "not_out_yet" | "next" };
 }
 
 export interface ImportInboxExpectedFileDto {
