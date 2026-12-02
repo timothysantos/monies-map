@@ -75,9 +75,11 @@ pushed, nothing stored on the server.
   any page payload.
 - Loader: people, accounts and statement checkpoints (two small reads), card
   payments (transfers into cards since the card bill window), the repeating
-  charge engine's listed series (Subscriptions and bills' own reads, 26
-  months grouped in SQL, any category; owner decision 2026-12-02: never a
-  category's name), Splits (the
+  charge engine's listed series (the same rules as Subscriptions and bills
+  over a short read of 26 months of expenses grouped in SQL,
+  `REPEATING_REMINDER_SQL`, plus one read of the choices and marks, with
+  each account's latest entry date on the accounts read; any category,
+  owner decision 2026-12-02: never a category's name), Splits (the
   Splits page's own loaders and `buildSplitsPage`), and per month a month
   checklist can show for (every statement account has its statement), that
   month's entries and note. About 13 to 16 statements on the 10k household
