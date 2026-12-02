@@ -52,7 +52,7 @@ export async function setUpWrongCardLedger(page) {
   })).entryId;
   await entry(oneCardId, "2026-04-11", "HONG KONG ZHAI DIM SUM", 1140, "Food & Drinks");
   await entry(ladysCardId, "2026-04-30", "Don Don Donki", 1890, "Groceries");
-  const openaiId = await entry(ladysCardId, "2026-04-20", "OpenAI", 2949, "Subscriptions MO");
+  const openaiId = await entry(ladysCardId, "2026-04-20", "OpenAI", 2949, "Apps and software");
   const buyandshipId = await entry(ladysCardId, "2026-05-05", "Buyandship", 1313, "Shopping");
   await entry(ladysCardId, "2026-05-14", "Sabai Sabai - Valley P", 2049, "Food & Drinks");
   return { oneCardId, ladysCardId, openaiId, buyandshipId, entry };

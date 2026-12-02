@@ -68,7 +68,7 @@ async function addMonths(page) {
   // Netflix from June, so every month this year has entries (the year line).
   for (let back = 5; back >= 1; back -= 1) {
     await postJson(page, "/api/entries/create", {
-      date: `${monthsAgo(back)}-28`, description: "NETFLIX.COM 866-579-7172", accountName: "UOB One", categoryName: "Subscriptions MO",
+      date: `${monthsAgo(back)}-28`, description: "NETFLIX.COM 866-579-7172", accountName: "UOB One", categoryName: "Entertainment",
       entryType: "expense", ownershipType: "direct", ownerName: "Tim", amountMinor: 1_998
     });
   }

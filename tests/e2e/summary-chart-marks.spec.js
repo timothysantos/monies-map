@@ -24,7 +24,7 @@ async function addEntry(page, date, description, categoryName, amountMinor) {
 
 async function addFixtures(page) {
   for (let back = 4; back >= 1; back -= 1) {
-    await addEntry(page, `${monthsAgo(back)}-14`, "NETFLIX.COM 866-579-7172", "Subscriptions MO", 1998);
+    await addEntry(page, `${monthsAgo(back)}-14`, "NETFLIX.COM 866-579-7172", "Entertainment", 1998);
   }
   // Two months with a bank fee, the annual fee the biggest.
   await addEntry(page, `${now.getFullYear()}-01-05`, "ANNUAL FEE CITI REWARDS", "Fees", 19260);

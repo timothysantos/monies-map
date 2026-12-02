@@ -24,7 +24,7 @@ import { readPlanRequest } from "../src/domain/plan-draft-reader.ts";
 import { categoryFromEverydayWords } from "../src/domain/category-everyday-words.ts";
 
 const TODAY = "2026-11-18";
-const CATEGORIES = ["Food & Drinks", "Groceries", "Taxi", "Public Transport", "Shopping", "Subscriptions MO", "Subscriptions YR", "Other", "Other - Income", "Transfer"];
+const CATEGORIES = ["Food & Drinks", "Groceries", "Taxi", "Public Transport", "Shopping", "Entertainment", "Apps and software", "Other", "Other - Income", "Transfer"];
 
 function account(id, name, ownerPersonId, extra = {}) {
   return { id, institutionId: "inst", name, institution: "Bank", kind: "credit_card", ownerLabel: "", ownerPersonId, currency: "SGD", isJoint: false, isActive: true, ...extra };
@@ -262,10 +262,10 @@ test("B19 negative: the model's own reason stands when the words name nothing, a
 
 // ---- B23 -------------------------------------------------------------------
 
-test("B23: \"netflix 15.98 subscriptions\" files under Subscriptions MO and does not say the category was left out", () => {
+test("B23: \"netflix 15.98 subscriptions\" files under Entertainment and does not say the category was left out", () => {
   const reply = validateAskTurnAction(act("draft_entry", { entry: { type: "expense", description: "netflix", amount: "15.98", category: "subscriptions" } }), makeContext({ text: "netflix 15.98 subscriptions" }));
   assert.equal(reply.kind, "entry_draft");
-  assert.equal(reply.draft.fields.categoryName.value, "Subscriptions MO");
+  assert.equal(reply.draft.fields.categoryName.value, "Entertainment");
   assert.ok(!(reply.assumptions ?? []).some((line) => /left the category out/.test(line.text)), JSON.stringify(reply.assumptions));
 });
 

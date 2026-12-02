@@ -20,7 +20,7 @@ const monthsAgo = (back) => {
 async function addCharges(page, { long = false } = {}) {
   for (let back = 4; back >= 1; back -= 1) {
     await postJson(page, "/api/entries/create", {
-      date: `${monthsAgo(back)}-14`, description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards", categoryName: "Subscriptions MO",
+      date: `${monthsAgo(back)}-14`, description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards", categoryName: "Entertainment",
       entryType: "expense", ownershipType: "direct", ownerName: "Joyce", amountMinor: 1998
     });
   }

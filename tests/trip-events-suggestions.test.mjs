@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { createEntry, createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
+import { RETIRED_SUBSCRIPTION_CATEGORY_NAMES } from "../src/domain/retired-subscription-categories.ts";
 import { enableShortcut, postWalletPurchase, saveRate } from "./support/foreign-wallet.mjs";
 import { parseCitibankActivityCsv } from "../src/lib/statement-import.ts";
 import {
@@ -102,7 +103,8 @@ const shape = (group) => ({
 });
 
 test("the rules: home bills by category, a bank line's won, the defaults from picked rows, search words and the window", () => {
-  assert.deepEqual(["Bills", "Loans", "insurance", "Rent", "Subscriptions MO", "Groceries", "Travel", null].map(isHomeBill), [true, true, true, true, true, false, false, false]);
+  // The old monthly subscription category, while a household still has it.
+  assert.deepEqual(["Bills", "Loans", "insurance", "Rent", "Apps and software", ...RETIRED_SUBSCRIPTION_CATEGORY_NAMES, "Groceries", "Travel", "Entertainment", null].map(isHomeBill), [true, true, true, true, true, true, true, false, false, false, false]);
   assert.equal(foreignCurrencyOf({ description: "LOTTE HOTEL SEOUL       SEOUL        KOR KRW 1,260,000 ₩1,260,000" }), "KRW");
   assert.equal(foreignCurrencyOf({ description: "Paris Baguette", originalCurrency: "KRW" }), "KRW");
   // "PTE 5" is not a currency, and the home currency is not abroad.

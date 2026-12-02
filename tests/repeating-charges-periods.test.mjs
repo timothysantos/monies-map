@@ -132,7 +132,7 @@ test("the reminder and the card agree: any category, every rhythm, never might r
   const charges = [
     // Quarterly in Bills, went up in October.
     ...every(3, "STARHUB QUARTERLY", [6420, 6420, 6420, 6960], { firstMonth: "2026-01", day: 2, categoryName: "Bills" }),
-    // Monthly in a category no rule names (it used to need "Subscriptions MO").
+    // Monthly in any category (it used to need a subscription category).
     ...every(1, "SPOTIFY", [1598, 1598, 1598, 1798], { firstMonth: "2026-07", day: 7, categoryName: "Entertainment" }),
     // Two months only: might repeat, so no reminder.
     ...every(1, "DISNEY PLUS", [1198, 1398], { firstMonth: "2026-09", day: 20, categoryName: "Entertainment" }),
@@ -198,10 +198,10 @@ const FALSE_HITS = [
 ];
 
 const TRUE_YEARLY = [
-  charge("2024-11-28", "GOOGLE *Google One g.co/helppay#", 1390, { categoryName: "Subscriptions YR" }),
-  charge("2025-11-28", "GOOGLE *Google One g.co/helppay#", 1390, { categoryName: "Subscriptions YR" }),
-  charge("2025-04-19", "Amazon Prime*2K4LH81Q3 Amzn.com/billWA", 4900, { categoryName: "Subscriptions YR" }),
-  charge("2026-04-19", "Amazon Prime*7Y0PZ23R1 Amzn.com/billWA", 4900, { categoryName: "Subscriptions YR" }),
+  charge("2024-11-28", "GOOGLE *Google One g.co/helppay#", 1390, { categoryName: "Apps and software" }),
+  charge("2025-11-28", "GOOGLE *Google One g.co/helppay#", 1390, { categoryName: "Apps and software" }),
+  charge("2025-04-19", "Amazon Prime*2K4LH81Q3 Amzn.com/billWA", 4900, { categoryName: "Apps and software" }),
+  charge("2026-04-19", "Amazon Prime*7Y0PZ23R1 Amzn.com/billWA", 4900, { categoryName: "Apps and software" }),
   charge("2024-03-12", "INCOME INSURANCE LTD GIRO 2203998", 124800, { categoryName: "Insurance" }),
   charge("2025-03-11", "INCOME INSURANCE LTD GIRO 2203998", 124800, { categoryName: "Insurance" }),
   charge("2026-03-12", "INCOME INSURANCE LTD GIRO 2203998", 124800, { categoryName: "Insurance" })
@@ -266,12 +266,12 @@ function appleBill() {
   const charges = [];
   for (let index = 0; index < 6; index += 1) {
     const month = monthKey("2026-05", index);
-    charges.push(charge(`${month}-03`, "APPLE.COM/BILL ITUNES.COM SG", 448, { categoryName: "Subscriptions MO" }));
-    charges.push(charge(`${month}-${index % 2 ? "10" : "09"}`, "APPLE.COM/BILL ITUNES.COM SG", 1098, { categoryName: "Subscriptions MO" }));
+    charges.push(charge(`${month}-03`, "APPLE.COM/BILL ITUNES.COM SG", 448, { categoryName: "Apps and software" }));
+    charges.push(charge(`${month}-${index % 2 ? "10" : "09"}`, "APPLE.COM/BILL ITUNES.COM SG", 1098, { categoryName: "Apps and software" }));
   }
-  charges.push(charge("2026-06-17", "APPLE.COM/BILL ITUNES.COM SG", 298, { categoryName: "Subscriptions MO" }));
-  charges.push(charge("2026-08-25", "APPLE.COM/BILL ITUNES.COM SG", 1398, { categoryName: "Subscriptions MO" }));
-  charges.push(charge("2026-10-14", "APPLE.COM/BILL ITUNES.COM SG", 598, { categoryName: "Subscriptions MO" }));
+  charges.push(charge("2026-06-17", "APPLE.COM/BILL ITUNES.COM SG", 298, { categoryName: "Apps and software" }));
+  charges.push(charge("2026-08-25", "APPLE.COM/BILL ITUNES.COM SG", 1398, { categoryName: "Apps and software" }));
+  charges.push(charge("2026-10-14", "APPLE.COM/BILL ITUNES.COM SG", 598, { categoryName: "Apps and software" }));
   return charges;
 }
 
@@ -326,7 +326,7 @@ test("two charges of one amount in one month are not one charge a month", () => 
 
 test("a usage bill charged once a month in another currency might repeat, never counted until kept", () => {
   const amounts = [691, 1184, 742, 1520, 905];
-  const charges = every(1, "CLOUDFLARE CLOUDFLARE.COM US", amounts, { firstMonth: "2026-06", day: 2, isForeign: true, categoryName: "Subscriptions MO" });
+  const charges = every(1, "CLOUDFLARE CLOUDFLARE.COM US", amounts, { firstMonth: "2026-06", day: 2, isForeign: true, categoryName: "Apps and software" });
   const result = find(charges);
   assert.deepEqual(result.series, []);
   assert.deepEqual(keys(result.mightRepeat), ["CLOUDFLARE CLOUDFLARE COM US|monthly"]);
@@ -389,7 +389,7 @@ test("said to end: never late before its last month, gone quietly after it, and 
 test("said by hand on a busy payee: only charges of that amount, and the rules keep the rest", () => {
   const charges = appleBill();
   // Apple One family at $37.95 started in October: one charge so far.
-  charges.push(charge("2026-10-21", "APPLE.COM/BILL ITUNES.COM SG", 3795, { categoryName: "Subscriptions MO" }));
+  charges.push(charge("2026-10-21", "APPLE.COM/BILL ITUNES.COM SG", 3795, { categoryName: "Apps and software" }));
   const result = find(charges, { marks: [{ payeeKey: "APPLE COM BILL ITUNES COM SG", amountMinor: 3795, period: "monthly", endsMonth: null }] });
   assert.deepEqual(keys(result.series).sort(), [
     "APPLE COM BILL ITUNES COM SG|monthly|1098",

@@ -67,13 +67,19 @@ export function tripCurrencyWord(code: string | null | undefined): string {
 // engine is not on this branch, so the rule is the category alone. Tax is
 // left out: an imported "KAKAO T TAXI" row can land in Tax, and a taxi
 // abroad must stay ticked.
+// Apps and software holds the household's app and cloud subscriptions, which
+// are charged at home wherever the household is.
 export const HOME_BILL_CATEGORY_NAMES = Object.freeze([
-  "home", "rent", "bills", "utilities", "loans", "insurance", "subscriptions mo", "subscriptions yr"
+  "home", "rent", "bills", "utilities", "loans", "insurance", "apps and software"
 ]);
 const HOME_BILL_KEYS = new Set(HOME_BILL_CATEGORY_NAMES);
+// A category named for subscriptions (the two old ones, while a household
+// still has them, or one of its own).
+const SUBSCRIPTIONS_NAME = /^subscriptions?\b/;
 
 export function isHomeBill(categoryName: string | null | undefined): boolean {
-  return HOME_BILL_KEYS.has(String(categoryName ?? "").trim().toLowerCase());
+  const key = String(categoryName ?? "").trim().toLowerCase();
+  return HOME_BILL_KEYS.has(key) || SUBSCRIPTIONS_NAME.test(key);
 }
 
 // One entry as the suggestion reads see it.

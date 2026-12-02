@@ -31,7 +31,7 @@ async function setUpUnmappedLedger(page) {
   await createAccount("My One Card", 15000);
   for (const [date, description, amountMinor, categoryName] of [
     ["2026-04-30", "Don Don Donki", 1890, "Groceries"],
-    ["2026-04-20", "OpenAI", 2949, "Subscriptions MO"],
+    ["2026-04-20", "OpenAI", 2949, "Apps and software"],
     ["2026-05-05", "Buyandship", 1313, "Shopping"],
     ["2026-05-14", "Sabai Sabai - Valley P", 2049, "Food & Drinks"]
   ]) {

@@ -138,7 +138,7 @@ test.describe("Summary dashboard", () => {
     for (let back = 4; back >= 1; back -= 1) {
       const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 14));
       await postJson(page, "/api/entries/create", {
-        date: date.toISOString().slice(0, 10), description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards", categoryName: "Subscriptions MO",
+        date: date.toISOString().slice(0, 10), description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards", categoryName: "Entertainment",
         entryType: "expense", ownershipType: "direct", ownerName: "Joyce", amountMinor: 1998
       });
     }

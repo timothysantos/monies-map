@@ -15,8 +15,8 @@ export const CATEGORY_COLOURS_BY_FORMER: Readonly<Record<string, string>> = Obje
   "#22B573": "#758C4D", // Salary: avocado
   "#D5A24B": "#B48639", // Extra Income: harvest gold
   "#B8875D": "#A98466", // Other - Income: tan
-  "#E96A7A": "#B97680", // Subscriptions MO: mauve (dusty rose)
-  "#F08FA0": "#9F667B", // Subscriptions YR: mauve
+  "#E96A7A": "#B97680", // Apps and software (was the monthly subscription category): mauve (dusty rose)
+  "#F08FA0": "#9F667B", // the retired yearly subscription category: mauve
   "#F7A21B": "#C67D3F", // Food & Drinks: burnt orange
   "#D4B35D": "#A58F45", // Healthcare: mustard
   "#4F8FD6": "#46788E", // Family & Personal: dusty teal (denim)

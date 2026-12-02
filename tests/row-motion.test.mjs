@@ -30,7 +30,7 @@ test("each common category's icon has its own move; the rest pop", () => {
   assert.equal(byName("Groceries", "shopping-cart"), "bounce");
   assert.equal(byName("Shopping", "shopping-bag"), "bounce");
   assert.equal(byName("Bills", "lightbulb"), "shake");
-  assert.equal(byName("Subscriptions MO", "washing-machine"), "shake");
+  assert.equal(byName("Apps and software", "washing-machine"), "shake");
   assert.equal(byName("Salary", "badge-dollar-sign"), "rise");
   // Investments wears the Bills banknote and Savings the plain receipt: they
   // go by name, money put away nudges up.

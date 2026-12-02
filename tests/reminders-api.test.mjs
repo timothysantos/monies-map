@@ -109,7 +109,7 @@ test("each view gets the reminders its rules raise, in order, and reading change
   for (const [offset, amountMinor] of [[-3, 1598], [-2, 1598], [-1, 1598], [0, 1798]]) {
     await createEntry(api, {
       date: `${addMonths(thisMonth, offset)}-01`, description: "SPOTIFY P3A1B2C3D4", accountName: "Serene Visa",
-      categoryName: "Subscriptions MO", amountMinor, ownerName: "Serene"
+      categoryName: "Entertainment", amountMinor, ownerName: "Serene"
     });
   }
 

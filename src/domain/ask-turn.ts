@@ -990,7 +990,7 @@ function validateEntryDraft(action: AskTurnAction, context: AskTurnContext, grou
   }
   // "There's no category called …, so I left the category out" only when it
   // was left out: not when the person's own words found one ("netflix"
-  // files under Subscriptions MO).
+  // files under Entertainment).
   const categoryFound = fields.entryType.value !== "transfer" && Boolean(fields.categoryName.value) && !/^other\b/i.test(fields.categoryName.value);
   if (category === "unknown" && !categoryFound) {
     assumptions.splice(categoryAt, 0, assumption(COPY.assumed.noCategory(String(raw.category)), askableNames(raw.category, context.entry.categoryNames, 3).map(COPY.chips.inCategory)));

@@ -158,7 +158,7 @@ test("UOB card PDF text parses a two-card statement with post and transaction da
     { date: "2026-04-14", description: "PAYMENT VIA FAST", amountMinor: 15000, account: "UOB One Card", category: "Transfer", type: "transfer", note: "txn date: 2026-04-13", reference: "00000000000000000000002" },
     { date: "2026-04-15", description: "2280 SINGAPORE", amountMinor: -2350, account: "UOB Lady's Card", category: "Other", type: "expense", note: "txn date: 2026-04-14", reference: "00000000000000000000006" },
     { date: "2026-04-18", description: "NTUC FAIRPRICE CO-OP SINGAPORE", amountMinor: -6435, account: "UOB Lady's Card", category: "Groceries", type: "expense", note: "txn date: 2026-04-17", reference: "00000000000000000000007" },
-    { date: "2026-04-22", description: "OPENAI OPENAI.COM", amountMinor: -2949, account: "UOB One Card", category: "Subscriptions MO", type: "expense", note: "txn date: 2026-04-20", reference: "00000000000000000000003" },
+    { date: "2026-04-22", description: "OPENAI OPENAI.COM", amountMinor: -2949, account: "UOB One Card", category: "Apps and software", type: "expense", note: "txn date: 2026-04-20", reference: "00000000000000000000003" },
     { date: "2026-05-02", description: "DON DON DONKI SINGAPORE", amountMinor: -1890, account: "UOB Lady's Card", category: "Groceries", type: "expense", note: "txn date: 2026-04-30", reference: "00000000000000000000008" },
     { date: "2026-05-03", description: "SHAW THEATRES SINGAPORE", amountMinor: -2800, account: "UOB Lady's Card", category: "Entertainment", type: "expense", note: "txn date: 2026-05-03", reference: "00000000000000000000009" },
     { date: "2026-05-05", description: "NTUC FAIRPRICE CO-OP SINGAPORE", amountMinor: 520, account: "UOB Lady's Card", category: "Groceries", type: "income", note: "txn date: 2026-05-04", reference: "00000000000000000000010" },
@@ -322,7 +322,7 @@ test("OCBC 365 card PDF text parses spaced amounts and dates across a year bound
     { date: "2026-12-29", description: "PAYMENT BY INTERNET", amountMinor: 61245, account: "OCBC 365 Credit Card", category: "Transfer", type: "transfer", note: "" },
     { date: "2026-12-31", description: "CASH REBATE", amountMinor: 2000, account: "OCBC 365 Credit Card", category: "Other - Income", type: "income", note: "" },
     { date: "2027-01-02", description: "SHELL SERVICE STATION SINGAPORE SGP", amountMinor: -12000, account: "OCBC 365 Credit Card", category: "Other", type: "expense", note: "" },
-    { date: "2027-01-09", description: "NETFLIX . COM SINGAPORE SGP", amountMinor: -1998, account: "OCBC 365 Credit Card", category: "Subscriptions MO", type: "expense", note: "" },
+    { date: "2027-01-09", description: "NETFLIX . COM SINGAPORE SGP", amountMinor: -1998, account: "OCBC 365 Credit Card", category: "Entertainment", type: "expense", note: "" },
     { date: "2027-01-15", description: "COLD STORAGE - JELITA SINGAPORE SGP", amountMinor: 1290, account: "OCBC 365 Credit Card", category: "Groceries", type: "income", note: "" },
     { date: "2027-01-20", description: "DIN TAI FUNG - PARAGON SINGAPORE SGP", amountMinor: -25682, account: "OCBC 365 Credit Card", category: "Food & Drinks", type: "expense", note: "" }
   ]);

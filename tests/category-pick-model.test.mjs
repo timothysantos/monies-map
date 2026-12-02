@@ -54,7 +54,7 @@ test("everyday words find the category: kopi and coffee reach Food & Drinks, mrt
   assert.equal(buildCategoryList({ options, query: "kopi" }).rest[0].label, "Food & Drinks");
   assert.deepEqual(labels(buildCategoryList({ options, query: "coffee" }).rest), ["Food & Drinks"]);
   assert.deepEqual(labels(buildCategoryList({ options, query: "mrt" }).rest), ["Public Transport"]);
-  assert.deepEqual(labels(buildCategoryList({ options, query: "netflix" }).rest), ["Subscriptions MO", "Subscriptions YR"].filter((name) => name === "Subscriptions MO"));
+  assert.deepEqual(labels(buildCategoryList({ options, query: "netflix" }).rest), ["Entertainment"]);
 });
 
 test("a name match ranks above an everyday-word match, then alphabetical", () => {

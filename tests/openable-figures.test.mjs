@@ -718,7 +718,7 @@ test("Subscriptions and bills: every figure opens exactly its charges and Entrie
   const thisMonth = todayInAppTimeZone().slice(0, 7);
   const ago = (count) => addMonths(thisMonth, -count);
   for (let back = 6; back >= 1; back -= 1) {
-    await createEntry(api, { date: `${ago(back)}-14`, description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards", categoryName: "Subscriptions MO", amountMinor: 1998, ownerName: "Joyce" });
+    await createEntry(api, { date: `${ago(back)}-14`, description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards", categoryName: "Entertainment", amountMinor: 1998, ownerName: "Joyce" });
     await createEntry(api, { date: `${ago(back)}-22`, description: "SINGTEL MOBILE 81234567", accountName: "UOB One", categoryName: "Bills", amountMinor: back === 1 ? 4290 : 3890, ownerName: "Tim" });
     const shared = await api("/api/entries/create", {
       date: `${ago(back)}-18`, description: "SP SERVICES UTILITIES", accountName: "Household Float", categoryName: "Bills",

@@ -104,9 +104,9 @@ test.describe("Change notes", () => {
       entryType: "expense", ownershipType: "direct", ownerName: "Joyce", amountMinor
     });
     for (let back = 5; back >= 1; back -= 1) {
-      await charge(back, 1998, "NETFLIX.COM 866-579-7172", "Subscriptions MO");
+      await charge(back, 1998, "NETFLIX.COM 866-579-7172", "Entertainment");
       // The same fixed amount, until the last month, when it goes up.
-      await charge(back, back === 1 ? 15_000 : 12_000, "GREAT EASTERN INSURANCE", "Subscriptions MO");
+      await charge(back, back === 1 ? 15_000 : 12_000, "GREAT EASTERN INSURANCE", "Insurance");
     }
     await openSummary(page);
     const card = page.locator(".subs-card");
@@ -121,7 +121,7 @@ test.describe("Change notes", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (let back = 5; back >= 1; back -= 1) {
       await postJson(page, "/api/entries/create", {
-        date: `${monthsAgo(back)}-14`, description: "GREAT EASTERN INSURANCE", accountName: "Citi Rewards", categoryName: "Subscriptions MO",
+        date: `${monthsAgo(back)}-14`, description: "GREAT EASTERN INSURANCE", accountName: "Citi Rewards", categoryName: "Insurance",
         entryType: "expense", ownershipType: "direct", ownerName: "Joyce", amountMinor: 12_000
       });
     }

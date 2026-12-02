@@ -772,10 +772,10 @@ export function buildShowcaseDataset(options: { seedMonth: string; cutoffDay?: n
     }
 
     // Ethan: Citi Rewards for food, shopping and streaming.
-    expense(A.ethanCard, d(4), "APPLE.COM/BILL", 398, "Subscriptions MO", { planKey: "icloud" });
+    expense(A.ethanCard, d(4), "APPLE.COM/BILL", 398, "Apps and software", { planKey: "icloud" });
     // Netflix went up from $15.98 to $18.98 two months ago (the Subscriptions
     // and bills row says "Went up").
-    expense(A.ethanCard, d(9), "NETFLIX.COM", offset <= -3 ? 1_598 : 1_898, "Subscriptions MO", { planKey: "netflix" });
+    expense(A.ethanCard, d(9), "NETFLIX.COM", offset <= -3 ? 1_598 : 1_898, "Entertainment", { planKey: "netflix" });
     for (let index = 0; index < 13; index += 1) {
       const day = 1 + index * 2 + Math.floor(rng() * 2);
       const place = pick(rng, ethanDining);
@@ -810,11 +810,11 @@ export function buildShowcaseDataset(options: { seedMonth: string; cutoffDay?: n
 
     // Serene: UOB Lady's for food, beauty and clothes.
     expense(A.sereneCard, d(2), "STARHUB MOBILE", 2_800, "Bills", { planKey: "starhub" });
-    expense(A.sereneCard, d(7), "SPOTIFY SINGAPORE", 1_198, "Subscriptions MO", { planKey: "spotify" });
+    expense(A.sereneCard, d(7), "SPOTIFY SINGAPORE", 1_198, "Entertainment", { planKey: "spotify" });
     // Viu for most of a year, stopped three months ago (Subscriptions and
     // bills folds it under "stopped").
     if (offset >= -9 && offset <= -3) {
-      expense(A.sereneCard, d(15), "VIU PREMIUM SUBSCRIPTION", 898, "Subscriptions MO");
+      expense(A.sereneCard, d(15), "VIU PREMIUM SUBSCRIPTION", 898, "Entertainment");
     }
     for (let index = 0; index < 11; index += 1) {
       const day = 2 + index * 2 + Math.floor(rng() * 3);
@@ -876,7 +876,7 @@ export function buildShowcaseDataset(options: { seedMonth: string; cutoffDay?: n
       expense(A.ethanCard, d(12), "TAKASHIMAYA DEPT STORE", 26_800, "Gifts", { note: "Gifts for both families." });
       expense(A.sereneCard, d(13), "TAKASHIMAYA DEPT STORE", 14_900, "Gifts");
       expense(A.ethanBank, d(14), "ATM WITHDRAWAL TAMPINES MRT", 60_000, "Gifts", { note: "Red packets for the family visits." });
-      expense(A.sereneCard, d(19), "DISNEY PLUS", 11_898, "Subscriptions YR");
+      expense(A.sereneCard, d(19), "DISNEY PLUS", 11_898, "Entertainment");
       expense(A.ethanCard, d(21), "BOON TONG KEE", 16_800, "Food & Drinks", { note: "Family dinner." });
     }
     if (offset === -7) {
@@ -1491,8 +1491,8 @@ function planTemplatesFor(offset: number, month: string): PlanTemplate[] {
     { key: "allowance", personId: ETHAN, section: "planned_items", category: "Family & Personal", label: "Parents allowance", plannedMinor: 50_000, day: 1, accountId: A.ethanBank },
     { key: "aia", personId: ETHAN, section: "planned_items", category: "Insurance", label: "AIA premium", plannedMinor: 18_640, day: 3, accountId: A.ethanBank },
     { key: "gym", personId: ETHAN, section: "planned_items", category: "Sports & Hobbies", label: "Gym membership", plannedMinor: 9_800, day: 2, accountId: A.ethanTransportCard },
-    { key: "icloud", personId: ETHAN, section: "planned_items", category: "Subscriptions MO", label: "iCloud storage", plannedMinor: 398, day: 4, accountId: A.ethanCard },
-    { key: "netflix", personId: ETHAN, section: "planned_items", category: "Subscriptions MO", label: "Netflix", plannedMinor: 1_898, day: 9, accountId: A.ethanCard },
+    { key: "icloud", personId: ETHAN, section: "planned_items", category: "Apps and software", label: "iCloud storage", plannedMinor: 398, day: 4, accountId: A.ethanCard },
+    { key: "netflix", personId: ETHAN, section: "planned_items", category: "Entertainment", label: "Netflix", plannedMinor: 1_898, day: 9, accountId: A.ethanCard },
     { key: "singtel", personId: ETHAN, section: "planned_items", category: "Bills", label: "Singtel mobile", plannedMinor: 4_280, day: 14, accountId: A.ethanTransportCard },
     { key: "ethan-food", personId: ETHAN, section: "budget_buckets", category: "Food & Drinks", label: "Food & Drinks", plannedMinor: 45_000 },
     { key: "ethan-transport", personId: ETHAN, section: "budget_buckets", category: "Public Transport", label: "Public Transport", plannedMinor: 9_000 },
@@ -1505,7 +1505,7 @@ function planTemplatesFor(offset: number, month: string): PlanTemplate[] {
     { key: "serene-parents", personId: SERENE, section: "planned_items", category: "Family & Personal", label: "Mum's allowance", plannedMinor: 30_000, day: 1, accountId: A.sereneBank },
     { key: "starhub", personId: SERENE, section: "planned_items", category: "Bills", label: "StarHub mobile", plannedMinor: 2_800, day: 2, accountId: A.sereneCard },
     { key: "prudential", personId: SERENE, section: "planned_items", category: "Insurance", label: "Prudential premium", plannedMinor: 14_280, day: 5, accountId: A.sereneBank },
-    { key: "spotify", personId: SERENE, section: "planned_items", category: "Subscriptions MO", label: "Spotify", plannedMinor: 1_198, day: 7, accountId: A.sereneCard },
+    { key: "spotify", personId: SERENE, section: "planned_items", category: "Entertainment", label: "Spotify", plannedMinor: 1_198, day: 7, accountId: A.sereneCard },
     { key: "serene-food", personId: SERENE, section: "budget_buckets", category: "Food & Drinks", label: "Food & Drinks", plannedMinor: 36_000 },
     { key: "serene-transport", personId: SERENE, section: "budget_buckets", category: "Public Transport", label: "Public Transport", plannedMinor: 5_500 },
     { key: "serene-taxi", personId: SERENE, section: "budget_buckets", category: "Taxi", label: "Taxi", plannedMinor: 5_000 },

@@ -46,7 +46,7 @@ test("overlapping defaults are retired: TEA EXPLORER, LATE CHARGES, YOUTUBEPREMI
     assert.ok(deprecatedDefaultCategoryMatchRuleIds.includes(id), id);
   }
   assert.equal(categoryFor("TEA EXPLORER PTE LTD SINGAPORE"), "Food & Drinks");
-  assert.equal(categoryFor("GOOGLE*YOUTUBEPREMIUM"), "Subscriptions MO");
+  assert.equal(categoryFor("GOOGLE*YOUTUBEPREMIUM"), "Entertainment");
   assert.equal(categoryFor("LATE CHARGES"), "Fees");
 });
 
@@ -75,8 +75,8 @@ test("frequent merchants that used to land in Other have a default rule", () => 
     ["PELAGO SINGAPORE", "Travel"],
     ["GOMO MOBILE PLAN SINGAPORE", "Bills"],
     ["GOMO BY SINGTEL SINGAPORE SG", "Bills"],
-    ["CURSOR,AIPOWEREDIDECURSOR.COMUS", "Subscriptions MO"],
-    ["CAPCUT SINGAPORE", "Subscriptions MO"]
+    ["CURSOR,AIPOWEREDIDECURSOR.COMUS", "Apps and software"],
+    ["CAPCUT SINGAPORE", "Apps and software"]
   ];
   assert.deepEqual(expected.map(([description]) => [description, categoryFor(description)]), expected);
 });

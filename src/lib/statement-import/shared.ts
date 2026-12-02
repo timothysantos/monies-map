@@ -538,7 +538,7 @@ export function inferCategory(description: string, isIncome: boolean) {
     return "Bills";
   }
   if (/JOSEPHPRINCE/.test(normalized)) {
-    return "Subscriptions MO";
+    return "Church";
   }
   if (/BUS\/MRT/.test(normalized)) {
     return "Public Transport";
@@ -549,8 +549,13 @@ export function inferCategory(description: string, isIncome: boolean) {
   if (/FAIRPRICE|CS FRESH|FINEST|MARKET PLACE|COLD STORAGE|DON DON DONKI|GROCER|NITORI/.test(normalized)) {
     return "Groceries";
   }
-  if (/APPLE\.COM\/BILL|GOOGLE\*?YOUTUBE|YOUTUBEPREMIUM|NETFLIX|OPENAI/.test(normalized)) {
-    return "Subscriptions MO";
+  // What the money is for, never how often it comes (owner decision,
+  // 2026-12-02): Repeats says that.
+  if (/GOOGLE\*?YOUTUBE|YOUTUBEPREMIUM|NETFLIX/.test(normalized)) {
+    return "Entertainment";
+  }
+  if (/APPLE\.COM\/BILL|OPENAI/.test(normalized)) {
+    return "Apps and software";
   }
   if (/KINOKUNIYA|BOOK/.test(normalized)) {
     return "Education";

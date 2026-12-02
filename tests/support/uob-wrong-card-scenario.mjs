@@ -51,7 +51,7 @@ export async function setUpWrongCardScenario(api) {
     dimSum: await entry(ONE_CARD, "2026-04-11", "HONG KONG ZHAI DIM SUM", 1140, "Food & Drinks"),
     donki: await entry(LADYS_CARD, "2026-04-30", "Don Don Donki", 1890, "Groceries"),
     // On the wrong card: the statement prints these under UOB One Card.
-    openai: await entry(LADYS_CARD, "2026-04-20", "OpenAI", 2949, "Subscriptions MO"),
+    openai: await entry(LADYS_CARD, "2026-04-20", "OpenAI", 2949, "Apps and software"),
     buyandship: await entry(LADYS_CARD, "2026-05-05", "Buyandship", 1313, "Shopping"),
     // After the 12 May statement: stays provisional for the June statement.
     sabai: await entry(LADYS_CARD, "2026-05-14", "Sabai Sabai - Valley P", 2049, "Food & Drinks")

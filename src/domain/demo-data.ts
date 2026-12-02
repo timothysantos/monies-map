@@ -127,8 +127,10 @@ export const categories: CategoryDto[] = [
   { id: "cat-salary", name: "Salary", slug: "salary", iconKey: "badge-dollar-sign", colorHex: "#22B573", sortOrder: 8, isSystem: true },
   { id: "cat-extra-income", name: "Extra Income", slug: "extra-income", iconKey: "banknote-arrow-up", colorHex: "#D5A24B", sortOrder: 9, isSystem: true },
   { id: "cat-other-income", name: "Other - Income", slug: "other-income", iconKey: "wallet-cards", colorHex: "#B8875D", sortOrder: 10, isSystem: true },
-  { id: "cat-subscriptions-mo", name: "Subscriptions MO", slug: "subscriptions-mo", iconKey: "washing-machine", colorHex: "#E96A7A", sortOrder: 11, isSystem: true },
-  { id: "cat-subscriptions-yr", name: "Subscriptions YR", slug: "subscriptions-yr", iconKey: "washing-machine", colorHex: "#F08FA0", sortOrder: 12, isSystem: true },
+  // Apps and software (owner decision, 2026-12-02): what the money is for,
+  // never how often it comes (Repeats says that). It takes the colour of
+  // the retired monthly subscription category.
+  { id: "cat-apps-software", name: "Apps and software", slug: "apps-and-software", iconKey: "receipt", colorHex: "#E96A7A", sortOrder: 11, isSystem: true },
   { id: "cat-food-drinks", name: "Food & Drinks", slug: "food-drinks", iconKey: "utensils", colorHex: "#F7A21B", sortOrder: 20, isSystem: true },
   { id: "cat-shopping", name: "Shopping", slug: "shopping", iconKey: "shopping-bag", colorHex: "#D86B73", sortOrder: 30, isSystem: true },
   { id: "cat-family-personal", name: "Family & Personal", slug: "family-personal", iconKey: "users", colorHex: "#4F8FD6", sortOrder: 40, isSystem: true },
@@ -476,7 +478,7 @@ function buildGenericMonthArtifacts(seed: MonthDetailSeed) {
     {
       id: `plan-${monthPrefix}-subscriptions`,
       section: "planned_items",
-      categoryName: "Subscriptions MO",
+      categoryName: "Apps and software",
       label: "Shared subscriptions",
       dayLabel: "15",
       dayOfWeek: undefined,
@@ -618,7 +620,7 @@ function buildGenericMonthArtifacts(seed: MonthDetailSeed) {
       date: `${monthPrefix}-15`,
       description: "Shared subscriptions",
       accountName: "Citi Rewards",
-      categoryName: "Subscriptions MO",
+      categoryName: "Apps and software",
       entryType: "expense",
       ownershipType: "shared",
       amountMinor: fixedActual.subscriptions,
@@ -762,7 +764,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-cursor",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     label: "Cursor AI",
     dayLabel: "1",
     dayOfWeek: "Wed",
@@ -794,7 +796,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-netflix",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Entertainment",
     label: "Netflix",
     dayLabel: "2",
     dayOfWeek: "Thu",
@@ -844,7 +846,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-openai",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     label: "openAI",
     dayLabel: "2",
     dayOfWeek: "Thu",
@@ -891,7 +893,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-youtube",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Entertainment",
     label: "YouTube",
     dayLabel: "15",
     dayOfWeek: "Wed",
@@ -908,7 +910,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-gospel",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Church",
     label: "GospelPartner",
     dayLabel: "17",
     dayOfWeek: "Fri",
@@ -959,7 +961,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-icloud",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     label: "iCloud",
     dayLabel: "28",
     dayOfWeek: "Tue",
@@ -977,7 +979,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-apple-tv",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Entertainment",
     label: "Apple TV",
     dayLabel: "30",
     dayOfWeek: "Thu",
@@ -993,7 +995,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-amazon-prime",
     section: "planned_items",
-    categoryName: "Subscriptions YR",
+    categoryName: "Shopping",
     label: "Amazon Prime",
     plannedMinor: 0,
     actualMinor: 0,
@@ -1047,7 +1049,7 @@ const octoberMonthPlanRows: MonthPlanRowDto[] = [
   {
     id: "plan-oct-anywheel",
     section: "planned_items",
-    categoryName: "Subscriptions MO",
+    categoryName: "Public Transport",
     label: "Anywheel",
     plannedMinor: 990,
     actualMinor: 0,
@@ -1271,7 +1273,7 @@ const octoberMonthEntries: EntryDto[] = [
     date: "2025-10-13",
     description: "Cursor AI",
     accountName: "Citi Rewards",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     entryType: "expense",
     ownershipType: "direct",
     ownerName: "Tim",
@@ -1400,7 +1402,7 @@ const octoberMonthEntries: EntryDto[] = [
     date: "2025-10-28",
     description: "iCloud",
     accountName: "Citi Rewards",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     entryType: "expense",
     ownershipType: "shared",
     amountMinor: 201,

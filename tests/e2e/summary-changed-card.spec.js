@@ -73,7 +73,7 @@ test.describe("What changed this month", () => {
   test("phone: one block, the first 3 rows, then Show all and Show fewer", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     // Two more categories that rose, so there are more than 3 rows.
-    for (const [description, category] of [["SP SERVICES", "Bills"], ["NETFLIX.COM", "Subscriptions MO"]]) {
+    for (const [description, category] of [["SP SERVICES", "Bills"], ["NETFLIX.COM", "Entertainment"]]) {
       await addEntry(page, monthsAgo(0), description, category, 40_000);
     }
     const card = await openSummary(page);

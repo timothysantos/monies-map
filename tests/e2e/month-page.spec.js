@@ -846,7 +846,7 @@ test.describe("month page", () => {
       date: "2026-05-01",
       description: "Linked visibility actual",
       accountName: "Citi Rewards",
-      categoryName: "Subscriptions MO",
+      categoryName: "Apps and software",
       amountMinor: 23407,
       entryType: "expense",
       ownershipType: "direct",

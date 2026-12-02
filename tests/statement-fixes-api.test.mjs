@@ -118,7 +118,7 @@ test("committing approved moves certifies the entries on their statement card an
     description: "OPENAI OPENAI.COM",
     bank_certification_status: "statement_certified",
     note: "Recorded by hand",
-    category_name: "Subscriptions MO"
+    category_name: "Apps and software"
   });
   assert.equal((await entryState(db, entryIds.buyandship)).account_id, oneCardId);
   // Sabai Sabai is untouched.
@@ -188,7 +188,7 @@ test("a fix that no longer holds is refused by the preview and by the commit", a
     date: "2026-04-20",
     description: "OpenAI",
     accountName: "UOB Savings",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     amountMinor: 2949,
     entryType: "expense",
     ownershipType: "direct",
@@ -255,7 +255,7 @@ test("a later statement on the account an entry was moved off locks the earlier 
     date: "2026-04-20",
     description: "OpenAI",
     accountName: "UOB One",
-    categoryName: "Subscriptions MO",
+    categoryName: "Apps and software",
     amountMinor: 2949,
     entryType: "expense",
     ownershipType: "direct",

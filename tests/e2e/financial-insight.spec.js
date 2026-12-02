@@ -23,7 +23,7 @@ async function addAprilSubscription(page, ownerName = "Tim") {
     date: "2026-04-15",
     description: "SPOTIFY P1234567",
     accountName: "UOB One",
-    categoryName: "Subscriptions MO",
+    categoryName: "Entertainment",
     amountMinor: 1_098,
     entryType: "expense",
     ownershipType: "direct",

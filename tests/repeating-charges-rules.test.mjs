@@ -16,7 +16,7 @@ const row = (date, description, amountMinor, extra = {}) => ({
   description,
   amountMinor,
   accountId: "citi",
-  categoryName: "Subscriptions MO",
+  categoryName: "Apps and software",
   entryType: "expense",
   isForeign: false,
   ...extra

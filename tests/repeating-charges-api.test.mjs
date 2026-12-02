@@ -45,7 +45,7 @@ async function addCharges(api) {
   for (let back = 12; back >= 1; back -= 1) {
     ids.netflix.push(await createEntry(api, {
       date: `${monthAgo(back)}-14`, description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards",
-      categoryName: "Subscriptions MO", amountMinor: 1998, ownerName: "Joyce"
+      categoryName: "Entertainment", amountMinor: 1998, ownerName: "Joyce"
     }));
   }
   for (let back = 5; back >= 1; back -= 1) {
@@ -96,7 +96,7 @@ test("the household's repeating charges, with exact figures, and reading changes
     period: "monthly",
     kind: "fixed",
     status: "active",
-    category: "Subscriptions MO",
+    category: "Entertainment",
     account: "Citi Rewards • Joyce",
     usualDay: 14,
     nextDate: `${thisMonth}-14`,
@@ -152,7 +152,7 @@ test("keep, take off, show again, rename and Undo change the list for the whole 
   await addCharges(api);
   // Disney+ twice in a row: it might repeat, and is not counted.
   for (const back of [2, 1]) {
-    await createEntry(api, { date: `${monthAgo(back)}-20`, description: "DISNEY PLUS", accountName: "Citi Rewards", categoryName: "Subscriptions MO", amountMinor: 1198, ownerName: "Joyce" });
+    await createEntry(api, { date: `${monthAgo(back)}-20`, description: "DISNEY PLUS", accountName: "Citi Rewards", categoryName: "Entertainment", amountMinor: 1198, ownerName: "Joyce" });
   }
   const before = await getCharges(fetch, "view=household");
   assert.deepEqual(before.mightRepeat.map((series) => series.key), ["DISNEY PLUS|monthly"]);

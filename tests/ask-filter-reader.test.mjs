@@ -8,8 +8,8 @@ import test from "node:test";
 import { isQueryForm, readFilterRequest } from "../src/client/ask-filter-reader.js";
 
 const categories = [
-  "Income", "Transfer", "Savings", "Investments", "Salary", "Extra Income", "Other - Income", "Subscriptions MO",
-  "Subscriptions YR", "Food & Drinks", "Shopping", "Family & Personal", "Baby & Kids", "Home", "Church", "Tax",
+  "Income", "Transfer", "Savings", "Investments", "Salary", "Extra Income", "Other - Income", "SRS top-up",
+  "CPF top-up", "Food & Drinks", "Shopping", "Family & Personal", "Baby & Kids", "Home", "Church", "Tax",
   "Groceries", "Travel", "Loans", "Sports & Hobbies", "Bills", "Education", "Insurance", "Fees", "Beauty",
   "Entertainment", "Healthcare", "Gifts", "Other", "Public Transport", "Taxi", "Freelance Income", "Pet Care"
 ].map((name) => ({ name }));
@@ -121,10 +121,10 @@ test("two months ask which one: Entries shows one month at a time", () => {
 });
 
 test("a word that fits two categories asks which, and every open question waits its turn", () => {
-  const result = readFilterRequest("uob subscriptions", context);
+  const result = readFilterRequest("uob top-up", context);
   assert.equal(result.kind, "question");
   assert.deepEqual(result.questions.map((question) => question.field), ["wallet", "category"]);
-  assert.deepEqual(result.questions[1].options.map((option) => option.label), ["Subscriptions MO", "Subscriptions YR", "All of them"]);
+  assert.deepEqual(result.questions[1].options.map((option) => option.label), ["SRS top-up", "CPF top-up", "All of them"]);
 });
 
 test("an unknown category named as a category is never guessed", () => {
