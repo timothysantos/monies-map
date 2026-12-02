@@ -6,10 +6,12 @@ import { entryAmountTone } from "../domain/money-tone";
 import { messages } from "./copy/en-SG";
 import { entriesMessages } from "./copy/en-SG-entries";
 import { importMessages } from "./copy/en-SG-imports";
+import { payeeCopy } from "./copy/payee-copy";
 import { GrowingTextarea, PickerRow } from "./detail-field-rows";
 import { EntryMobileSheet } from "./entry-mobile-sheet";
 import { selectAllOnFocus } from "./focus-utils";
 import { isInferredAmountRow, useInferredAmountKeys } from "./import-inferred-amounts";
+import { isFiledAsBefore } from "./import-filed-as-before";
 import {
   buildAccountChange,
   canPromoteExistingRowMatch,
@@ -126,7 +128,8 @@ function describeRowLine(row) {
   const parts = [
     formatService.formatDateOnly(row.date),
     row.categoryName || null,
-    row.entryType && row.entryType !== "expense" ? row.entryType.charAt(0).toUpperCase() + row.entryType.slice(1) : null
+    row.entryType && row.entryType !== "expense" ? row.entryType.charAt(0).toUpperCase() + row.entryType.slice(1) : null,
+    isFiledAsBefore(row) ? payeeCopy.imports.rowLine : null
   ].filter(Boolean);
   return parts.join(" · ");
 }
@@ -176,6 +179,7 @@ function PreviewRowSheet({
   const accountValue = row.accountId ?? row.accountName ?? "";
   const accountLabel = accountOptions.find((account) => account.value === accountValue)?.label ?? row.accountName;
   const ownerLabel = row.ownerName ?? "";
+  const filedAsBefore = isFiledAsBefore(row);
 
   function restore() {
     if (duplicateMatch?.matchKind === "exact") {
@@ -269,10 +273,17 @@ function PreviewRowSheet({
               {formatService.formatDateOnly(row.date)}
             </MetaChip>,
             ownerLabel ? <MetaChip key="owner" person={ownerLabel}>{ownerLabel}</MetaChip> : null,
+            filedAsBefore ? <MetaChip key="filed" tone="sky">{payeeCopy.imports.chip}</MetaChip> : null,
             row.commitStatus === "needs_review" ? <MetaChip key="review" tone="butter">{importMessages.needsReview}</MetaChip> : null,
             isInferredAmountRow(row, inferredAmountKeys) ? <MetaChip key="inferred" tone="sky">{importMessages.statementInferredAmount}</MetaChip> : null
           ].filter(Boolean).slice(0, 4)}
         />
+
+        {filedAsBefore ? (
+          <div className="import-row-review" data-filed-as-before>
+            <small className="duplicate-row-detail muted">{payeeCopy.imports.detail(row.filedAsBefore)}</small>
+          </div>
+        ) : null}
 
         {showReviewDetails ? (
           <div className="import-row-review">

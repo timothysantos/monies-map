@@ -26,6 +26,8 @@ import { getPersonColourVars } from "./person-colour";
 import { StatementBankCharges } from "./statement-bank-charges";
 import { describePaymentDue, summarizeStatementCharges } from "./statement-charges-model";
 import "./import-review.css";
+import { payeeCopy } from "./copy/payee-copy";
+import { countFiledAsBefore } from "./import-filed-as-before";
 
 const {
   accounts: accountService,
@@ -164,6 +166,7 @@ export function ImportPreviewReview({
           <>
             <PreviewGuardrailPills
               preview={preview}
+              previewRows={previewRows}
               previewReconciliationRowCount={previewReconciliationRowCount}
               skippedPreviewRowCount={skippedPreviewRowCount}
               needsReviewPreviewRowCount={needsReviewPreviewRowCount}
@@ -229,6 +232,7 @@ export function ImportPreviewReview({
       <PreviewGuardrailPills
         showCoverage={false}
         preview={preview}
+        previewRows={previewRows}
         previewReconciliationRowCount={previewReconciliationRowCount}
         skippedPreviewRowCount={skippedPreviewRowCount}
         needsReviewPreviewRowCount={needsReviewPreviewRowCount}
@@ -622,6 +626,7 @@ function UnknownCategories({ categoryNames, unknownCategoryMode }) {
 
 function PreviewGuardrailPills({
   preview,
+  previewRows = [],
   previewReconciliationRowCount,
   reconciledExistingRowCount,
   statementImportSourceType,
@@ -631,8 +636,9 @@ function PreviewGuardrailPills({
   showCoverage = true
 }) {
   const coverageShown = showCoverage && Boolean(preview.startDate && preview.endDate);
+  const filedAsBeforeCount = countFiledAsBefore(previewRows);
   // Nothing to say (the file card already gives the dates): no empty strip.
-  if (!coverageShown && !previewReconciliationRowCount && !reconciledExistingRowCount && !skippedPreviewRowCount && !needsReviewPreviewRowCount && !visibleOverlapImports.length) {
+  if (!coverageShown && !previewReconciliationRowCount && !reconciledExistingRowCount && !skippedPreviewRowCount && !needsReviewPreviewRowCount && !visibleOverlapImports.length && !filedAsBeforeCount) {
     return null;
   }
   return (
@@ -659,6 +665,9 @@ function PreviewGuardrailPills({
       ) : null}
       {visibleOverlapImports.length ? (
         <span className="import-summary-item is-warning">{importMessages.overlappingImports(visibleOverlapImports.length)}</span>
+      ) : null}
+      {filedAsBeforeCount ? (
+        <span className="import-summary-item" data-filed-as-before>{payeeCopy.imports.filed(filedAsBeforeCount)}</span>
       ) : null}
     </div>
   );
