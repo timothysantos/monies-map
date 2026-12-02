@@ -61,6 +61,21 @@ export const importMessages = {
   accountCheckEntriesTo: (date) => `Entries up to ${date}`,
   accountCheckNoEntries: "No entries yet",
   accountCheckMissing: (months) => `Still to bring in: ${listOf(months)} ${months.length === 1 ? "statement" : "statements"}.`,
+  // Which statements are missing (dates only, never money). Months are
+  // month names ("September"), dates a day and short month ("7 Dec").
+  accountCheckMissingTotal: (count) => `· ${countOf(count, "statement")} missing`,
+  accountCheckMissingChip: (count) => `${count} missing`,
+  // One, two or a run of months: "September", "March and April", "March to May".
+  accountCheckGap: (months, before, after) => {
+    const named = months.length > 2 ? `${months[0]} to ${months.at(-1)}` : listOf(months);
+    return `${named} ${months.length === 1 ? "is" : "are"} missing, between the ${before} and ${after} statements.`;
+  },
+  accountCheckOverdue: (since, months) => months.length === 1
+    ? `No statement since ${since}: ${months[0]} is missing.`
+    : `No statement since ${since}: ${months.length} missing, ${months[0]} to ${months.at(-1)}.`,
+  accountCheckCameOut: (month, date) => `The ${month} one came out around ${date}`,
+  accountCheckNotOutYet: (month, date) => `${month}'s statement is not out yet. Expected around ${date}`,
+  accountCheckNextStatement: (date) => `Next statement around ${date}`,
   inboxShow: "Show",
   inboxHide: "Hide",
   intakeParsing: (count) => `Reading ${countOf(count, "file")} in this browser. Original files are not stored.`,

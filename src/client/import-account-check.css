@@ -63,6 +63,25 @@
   margin: 0;
 }
 
+/* Which statements are missing: a chip with the count (butter for a gap,
+   rose for overdue), the missing lines, then when one is expected. */
+.import-account-check-statements {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.import-account-check-statements p {
+  margin: 0;
+  color: var(--text);
+}
+
+.import-account-check-statements p.is-when {
+  color: var(--muted);
+}
+
 /* The confirm button's own "remove" look is a large ×; here it is a plain
    text action in the line it belongs to. */
 .import-account-check-detail .import-account-check-remove {

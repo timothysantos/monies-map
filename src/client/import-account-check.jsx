@@ -1,6 +1,9 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 
+import { todayInAppTimeZone } from "../lib/app-calendar";
 import { DeleteRowButton } from "./delete-row-button";
+import { countMissingStatements, describeStatementSchedule } from "./import-account-check-model";
+import { MetaChip } from "./ui/lead-support-detail";
 import { describeStatementDifference } from "./statement-difference-model";
 import { getPersonColourVars } from "./person-colour";
 import { moneyToneClass } from "./money-tone-class";
@@ -12,16 +15,19 @@ import "./import-account-check.css";
 
 // One line per bank or card account: the latest statement saved, whether it
 // balances (and what explains it when it does not), how far the entries go
-// and the statement months still to bring in. Open while anything needs a
-// look; one summary line once every account balances.
-export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined }) {
+// and which statements are missing (between saved ones, or since the latest)
+// or when the next is expected. Open while anything needs a look; one
+// summary line once every account balances.
+export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, today = todayInAppTimeZone() }) {
   if (!checks.length) {
     return null;
   }
   const lines = checks.map((check) => ({
     check,
-    line: check.balance === "no_statement" ? null : describeStatementDifference(check)
+    line: check.balance === "no_statement" ? null : describeStatementDifference(check),
+    schedule: describeStatementSchedule(check, today)
   }));
+  const missingCount = countMissingStatements(checks, today);
   const balancedCount = lines.filter(({ line }) => line?.tone === "in").length;
   const needsLook = lines.some(({ check, line }) => line?.tone === "short" || check.missingStatementMonths.length > 0);
 
@@ -32,10 +38,13 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined }) {
           ? <CircleAlert size={16} aria-hidden="true" />
           : <CheckCircle2 size={16} aria-hidden="true" />}
         <strong>{importMessages.accountCheckTitle}</strong>
-        <span>{importMessages.accountCheckSummary(balancedCount, checks.length)}</span>
+        <span>
+          {importMessages.accountCheckSummary(balancedCount, checks.length)}
+          {missingCount ? ` ${importMessages.accountCheckMissingTotal(missingCount)}` : null}
+        </span>
       </summary>
       <ul className="import-account-check-list">
-        {lines.map(({ check, line }) => (
+        {lines.map(({ check, line, schedule }) => (
           <li
             key={check.accountId}
             className="import-account-check-row"
@@ -60,7 +69,15 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined }) {
                 ? importMessages.accountCheckEntriesTo(formatDateOnly(check.latestEntryDate))
                 : importMessages.accountCheckNoEntries}
             </span>
-            {line?.details.length || check.missingStatementMonths.length ? (
+            {schedule ? (
+              <div className="import-account-check-statements">
+                {schedule.chip ? (
+                  <MetaChip tone={schedule.chip.tone}>{importMessages.accountCheckMissingChip(schedule.chip.count)}</MetaChip>
+                ) : null}
+                {schedule.lines.map(({ kind, text }) => <p key={text} className={`is-${kind}`}>{text}</p>)}
+              </div>
+            ) : null}
+            {line?.details.length || (!schedule && check.missingStatementMonths.length) ? (
               <div className="import-account-check-detail">
                 {line?.details.map((detail) => <p key={detail}>{detail}</p>)}
                 {line?.removableEntry && onRemoveEntry ? (
@@ -75,7 +92,7 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined }) {
                     {statementDifferenceMessages.removeEntry}
                   </DeleteRowButton>
                 ) : null}
-                {check.missingStatementMonths.length ? (
+                {!schedule && check.missingStatementMonths.length ? (
                   <p>{importMessages.accountCheckMissing(check.missingStatementMonths.map(formatMonthLabel))}</p>
                 ) : null}
               </div>
