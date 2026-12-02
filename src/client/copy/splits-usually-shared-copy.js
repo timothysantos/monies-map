@@ -44,7 +44,7 @@ export const usuallySharedCopy = {
   undoFailed: "These could not be taken back off Splits. Nothing was changed.",
   loadFailed: "The usual list could not be loaded.",
   // Refunds of shared purchases, not on Splits yet (DOMAIN.md "Split Refund").
-  // NEW WORDING: waiting for the owner's approval.
+  // Approved by the owner, 2026-12-02.
   refundsTitle: "Refunds not on Splits yet",
   refundsSummary: (count) => `${countOf(count, "refund")} of shared purchases. Add ${count === 1 ? "it" : "them"} so each of you gets your part back.`,
   // "Refund of SINGAPORE AIRLINES on 23 Oct, shared half each." /
