@@ -893,6 +893,37 @@ Rules:
   `waiting file` the person sent to the app themselves (below)
 - multi-file intake may keep parsed rows, checkpoints, and generic CSV text in
   browser memory only until cleared, reloaded, or loaded into review
+- the statements it asks for come from each account's `statement schedule`
+  (below); an account with no statement saved is asked for last month's
+
+### Statement Schedule
+
+Which of an account's statements are missing and when the next is expected,
+read from its own saved `statement checkpoints` (no storage of its own;
+`src/domain/statement-schedule.ts`, config in
+`statement-schedule-config.ts`). Shown in the Imports page's account check
+as dates only, never money, so hiding money changes nothing.
+
+- A statement's month is its `checkpoint_month`, the month the app already
+  names it by. For most banks that is the month its period ends in; a card
+  named by the month before its closing day (an October statement that
+  closes on 4 November) keeps that naming, because expected months are
+  counted from the latest saved statement's own month-to-closing offset.
+- `usual closing day`: the middle of the end days of the latest 3 saved
+  statements; an end date on the last day of its month means month end
+  (the 31st, kept inside shorter months, so February closes on the 28th or
+  29th). With no end date saved, month end.
+- `expected day` (shown as "around"): the closing day plus a publish lag of
+  about 3 days (`publishLagDays`, an estimate).
+- `gap`: a month with no saved statement between the first and latest saved
+  ones.
+- `overdue`: a month after the latest saved statement whose expected day has
+  come (Singapore time, `src/lib/app-calendar.ts`). A statement whose period
+  has closed but whose expected day has not come is "not out yet" and is
+  not missing.
+- The month wrap-up's month in progress still asks, as on the 1st of the
+  next month, for every statement of that month (`statementDue:
+  "month_after"`); a past month uses the expected day, like the inbox.
 
 ### Waiting Tap
 

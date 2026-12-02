@@ -2003,9 +2003,22 @@ leave Ask.
   **Off by** an amount), and the date of the newest entry. When a statement
   is off and one entry you added by hand is exactly the difference, the line
   names it ("... is not on the statement.") with **Remove this entry**,
-  which asks you to confirm first. A line also lists any statement months
-  you still have to bring in. The list is open while anything needs a look
-  and folds to "13 of 13 balanced" when everything matches.
+  which asks you to confirm first. Each line also says which statements are
+  missing, with dates only, never amounts: a month missing between two
+  statements you saved ("September is missing, between the August and
+  October statements."), or every month since the latest one ("No statement
+  since July: 4 missing, August to November."), with a small "4 missing"
+  tag (yellow for a gap, red for statements since the latest). It then says
+  when the next statement should be out ("Next statement around 7 Dec"),
+  when the latest missing one came out, or that a statement whose month has
+  ended is not out yet ("November's statement is not out yet. Expected
+  around 3 Dec"). The day comes from the day the account's statements
+  usually end, plus about three days for the bank to publish it, so it
+  always says "around"; a statement is not counted as missing before then.
+  An account with no statement saved yet lists the month to bring in. The
+  list heading counts them ("· 5 statements missing"). The list is open
+  while anything needs a look and folds to "13 of 13 balanced" when
+  everything matches.
 - **While a picture of a statement is read**: some banks send statements as
   pictures (HSBC). The status box says which page is being read and how
   much is done, with a bar. If some amounts were unclear it says the file is
