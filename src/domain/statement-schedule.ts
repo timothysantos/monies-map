@@ -18,6 +18,9 @@ export type StatementSchedule = {
   gapMonths: string[];
   // Months after the latest saved statement whose statement is out by now.
   overdueMonths: string[];
+  // The earliest overdue month and the day its period closed around, for the
+  // Summary reminder, which is late by this same rule.
+  firstOverdue?: { month: string; closedOn: string };
   // "came_out": the latest overdue month and the day it came out around.
   // "not_out_yet": the next month's period has closed, its statement is not
   // expected before `on`. "next": the next month's period is still open.
@@ -75,7 +78,8 @@ export function readStatementSchedule({
   const expected: StatementSchedule["expected"] = lastOverdue
     ? { month: lastOverdue, on: outOn(lastOverdue), state: "came_out" }
     : { month: next, on: outOn(next), state: closesOn(next) < today ? "not_out_yet" : "next" };
-  return { gapMonths, overdueMonths, expected };
+  const firstOverdue = overdueMonths.length ? { month: overdueMonths[0], closedOn: closesOn(overdueMonths[0]) } : undefined;
+  return { gapMonths, overdueMonths, ...(firstOverdue ? { firstOverdue } : {}), expected };
 }
 
 // The account's usual closing day and how many months after its named month

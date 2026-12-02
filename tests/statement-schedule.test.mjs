@@ -44,6 +44,7 @@ test("statements after the latest saved one whose expected day has passed are ov
   assert.deepEqual(schedule, {
     gapMonths: [],
     overdueMonths: ["2026-08", "2026-09", "2026-10", "2026-11"],
+    firstOverdue: { month: "2026-08", closedOn: "2026-08-12" },
     expected: { month: "2026-11", on: "2026-11-15", state: "came_out" }
   });
 });
@@ -60,6 +61,7 @@ test("a statement whose period has closed but which is not expected yet is not m
   assert.deepEqual(readStatementSchedule({ today: "2026-12-03", checkpoints }), {
     gapMonths: [],
     overdueMonths: ["2026-11"],
+    firstOverdue: { month: "2026-11", closedOn: "2026-11-30" },
     expected: { month: "2026-11", on: "2026-12-03", state: "came_out" }
   });
 });

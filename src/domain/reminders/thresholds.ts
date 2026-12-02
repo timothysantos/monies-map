@@ -12,12 +12,10 @@ export const REMINDER_THRESHOLDS = Object.freeze({
     daysOverdue: 30
   }),
   statementMissing: Object.freeze({
-    // Statements an account needs before its closing day can be inferred,
-    // and how many of the latest are used (median of their end days).
-    minStatements: 2,
-    closingDaySample: 3,
-    // Banks publish the PDF a few days after the statement closes.
-    graceDays: 5
+    // Statements an account needs before a reminder trusts its closing day.
+    // The closing day and the days a bank takes to publish are the statement
+    // schedule's (statement-schedule-config.ts), the one rule Imports uses.
+    minStatements: 2
   }),
   splits: Object.freeze({
     // An open settle-up waiting longer than this many days.
