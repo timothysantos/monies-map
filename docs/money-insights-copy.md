@@ -44,7 +44,7 @@ to the money, not the finance term: the gap was paid from savings, or put
 on a credit card that isn't paid off yet, never "went onto a card".
 App and finance words the lint rejects: the app, chart, charts, unlinked, ledger, trustworthy, whole story, same story, checkpoint, onto a card, went onto, spoken for, runway, cushion, drawdown, skew, basis.
 
-Retired names the lint rejects, with what to say instead (owner, 2026-10-15): Overplanned -> Planned more than you earn; To allocate -> Not planned yet; Money jobs -> Where your money goes; Wallets in view -> Accounts; Intent vs Outcome -> Plan vs actual; Budget bucket -> Monthly budget; Planned items -> Bills and dated payments; from its statement -> as the statement says; Receipts from an assistant -> Purchases from another app; Where receipts come from -> Apps that may link back; From a receipt · not checked -> From {app} · not checked.
+Retired names the lint rejects, with what to say instead (owner, 2026-10-15): Overplanned -> Planned more than you earn; To allocate -> Not planned yet; Money jobs -> Where your money goes; Wallets in view -> Accounts; Intent vs Outcome -> Plan vs actual; Budget bucket -> Monthly budget; Planned items -> Bills and dated payments; from its statement -> as the statement says; Receipts from an assistant -> Purchases from another app; Where receipts come from -> Apps that may link back; From a receipt · not checked -> From {app} · not checked; Subscriptions MO -> Apps and software.
 
 Words the tone lint rejects: overspent, overspend, overspending, blew, blown, bad month, cut back, cutting back, should, shouldn't, non-essential, nonessential, guilty, guilt, sacrifice, deny yourself, warning, alert, problem, problems.
 
@@ -77,7 +77,7 @@ May, Aug, Nov; 2: Mar, Jun, Sep, Dec). A month with nothing notable leads
 with a Going well that fires, otherwise the calm line.
 
 - Entries, five largest: notable when one-off purchases among the five (purchases at a named place: not a bill, utility, loan, rent, insurance, subscription, tax, savings, investment, fee or transfer, nor a PayNow or GIRO payment with no place name) come to 25% or more of the month's spending. The usual obligations are the largest entries every month, so they alone never count. No turn.
-- Summary, subscriptions and bills: notable when the card's month total moved 10% or $20 (either) from the month before, or the month before had none, when the card's answer covers that month. Otherwise turn 2.
+- Summary, subscriptions: notable when the month's total moved 10% or $20 (either) from the month before, when that month is in the range with spending of its own. Otherwise turn 2.
 - Summary, months under plan: notable in the month that comes back under plan after one over it. Otherwise turn 0.
 - Month, category over plan: notable when 10% and $20 over its plan. Smaller overs: no turn.
 - Month, plan left (in progress or finished): turn 1. Savings on plan: turn 2.
@@ -552,7 +552,7 @@ Action: Show those fees
 
 ### subscriptions (Worth knowing)
 
-Subscriptions and bills in the focus month (or the latest complete month), at their yearly and daily cost: the Subscriptions and bills card's own figure for that month (what its listed series were charged then, in the view and scope: active, late and stopped, never "might repeat" or taken off; owner decision, 2026-12-02, one answer, no category's name). Read from the card's answer (GET /api/repeating-charges `months`, the month before its year to its focus month), never a read of its own; silent before that answer arrives and for a month it does not cover. It opens exactly those charges (`basis.entries.entryIds`). Steady unless they changed from the month before (see Notability); a month before with nothing is a change.
+Subscriptions in the focus month (or the latest complete month), at their yearly and daily cost. Steady unless they changed from the month before (see Notability).
 
 Phrasings:
 

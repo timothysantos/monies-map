@@ -157,7 +157,10 @@ const PAGE_CHAINS = [
   { name: "entries-page", path: "/api/entries-page?view=household&month=2026-08", maxStatements: 9, maxWaves: 3, maxRowsRead: 10_000 },
   { name: "splits-page", path: "/api/splits-page?view=person-tim&month=2026-08", maxStatements: 24, maxWaves: 5, maxRowsRead: 70_000 },
   // 16: one bounded read (three days, LIMIT 48) for quick payments that need a few words (2026-11-17).
-  { name: "reminders", path: "/api/reminders?view=household", maxStatements: 16, maxWaves: 4, maxRowsRead: 40_000 },
+  // 65,000 rows: the price change reminder now reads the repeating charges (any category, one grouped row per
+  // description over the engine's window, months only for payees charged in the last 45 days), about 52k rows
+  // here against about 30k when it read three category names (2026-12-03, docs/audits/reminders.md).
+  { name: "reminders", path: "/api/reminders?view=household", maxStatements: 16, maxWaves: 4, maxRowsRead: 65_000 },
   { name: "repeating-charges household", path: "/api/repeating-charges?view=household", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges person", path: "/api/repeating-charges?view=person-tim", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges month", path: `/api/repeating-charges/month?month=${new Date().toISOString().slice(0, 7)}&view=person-tim`, maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },

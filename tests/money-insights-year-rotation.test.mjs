@@ -221,7 +221,10 @@ test("without notability, always-true signals lead month after month", () => {
     return { view: composeCheckIn({ signals: all, memory: emptyVisitMemory(), nowMs: NOW, today, seed: `${page}:household|${period}`, contextKey: period, period, triviaRotation: rotation, calmLines: calmLines(period) }), signals: all };
   });
   const summary = routineLeaders(walkWithout("summary", { reconciled: true, flat: false }));
-  assert.ok(summary.some((line) => line.startsWith("subscriptions:")), summary.join(" | "));
+  // Subscriptions and bills is no longer built with the page (it reads the
+  // repeating charges, which arrive after it), so the always-true signal that
+  // leads Summary here is the months under plan.
+  assert.ok(summary.some((line) => line.startsWith("months-under-plan:")), summary.join(" | "));
   // The reported bug: the five largest entries led Entries most months.
   const entries = routineLeaders(walkWithout("entries", { flat: false }));
   assert.ok(entries.some((line) => line.startsWith("top-five:")), entries.join(" | "));
