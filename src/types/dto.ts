@@ -835,8 +835,13 @@ export interface ImportPreviewRowDto {
   // its account: whether that statement covers it.
   certifiedStatement?: { checkpointMonth: string; covered: boolean };
   // An investment statement's contribution or withdrawal: the bank entry it
-  // is the other side of. The commit links the two as one transfer.
+  // is the other side of. The commit links the two as one transfer. Also a
+  // clear transfer pair (basis "clear_pair", import-clear-pairs.ts): a bank's
+  // bill payment and a card's payment received, one in this file and one in
+  // the ledger.
   transferMatch?: ImportTransferMatchDto;
+  // The person unticked this row's clear pair: the commit leaves it unlinked.
+  transferMatchDeclined?: boolean;
 }
 
 // An entry an earlier activity export created that this one, covering its
@@ -1132,7 +1137,9 @@ export interface ImportTransferMatchDto {
   description: string;
   amountMinor: number;
   // "reference": the bank row names the statement's account number.
-  basis: "reference" | "amount_and_date";
+  // "clear_pair": Check my books' clear-pair rule (exactly one possible match
+  // on each side).
+  basis: "reference" | "amount_and_date" | "clear_pair";
 }
 
 // What an investment statement import will save for one account and month.

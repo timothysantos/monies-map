@@ -59,6 +59,7 @@ import type {
 } from "../types/dto";
 import { cleanStatementNotices } from "./statement-notices";
 import { attachInvestmentTransferMatches } from "./import-investment-statement";
+import { attachClearPairTransferMatches } from "./import-clear-pairs";
 import { buildImportPreviewInvestmentValues, isInvestmentValueCheckpoint } from "./import-investment-values";
 
 export async function buildImportPreview(
@@ -329,6 +330,9 @@ export async function buildImportPreview(
   // cannot be found yet joins the unknown accounts, so the statement can be
   // mapped or the account created, as for a bank statement.
   attachInvestmentTransferMatches({ previewRows, valueCheckpoints, ledgerRows, accountsById });
+  // Card payments and the bank payments they came from: Check's clear pairs,
+  // with this file's rows added, offered ticked for the commit to link.
+  await attachClearPairTransferMatches(db, { previewRows, ledgerRows, accountsById });
   const investmentValues = await buildImportPreviewInvestmentValues(db, valueCheckpoints, new Map(accounts.map((account) => [account.id, account])));
   for (const value of investmentValues) {
     if (!value.accountId) {

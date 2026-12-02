@@ -563,19 +563,25 @@ export async function commitImportBatch(
   // Statement rows paired with a bank entry already in the ledger, checked
   // now against the ledger as it is.
   const transferLinkPlans = new Map<string, TransferLinkPlan>();
+  // A clear pair (a card payment and the bank payment it came from) is linked
+  // only while its row is ticked; an investment statement's pair always is.
   for (const row of input.rows) {
-    if (!row.transferMatch || row.commitStatus === "skipped" || row.commitStatus === "needs_review") {
+    if (!row.transferMatch || row.transferMatchDeclined || row.commitStatus === "skipped" || row.commitStatus === "needs_review") {
       continue;
     }
+    const isClearPair = row.transferMatch.basis === "clear_pair";
     const account = resolveImportAccount(accountsById, accountRowsByName, row.accountId, row.accountName);
-    if (!account || account.account_kind !== "investment" || row.entryType !== "transfer" || !row.transferDirection) {
-      throw new Error("A statement row can only be paired with a bank entry when it moves money in or out of an investment account.");
+    if (!account || row.entryType !== "transfer" || !row.transferDirection || (isClearPair ? account.account_kind === "investment" : account.account_kind !== "investment")) {
+      throw new Error(isClearPair
+        ? "A clear pair can only link a transfer between two of your own accounts."
+        : "A statement row can only be paired with a bank entry when it moves money in or out of an investment account.");
     }
     transferLinkPlans.set(row.rowId, await loadTransferLinkPlan(db, {
       match: row.transferMatch,
       rowAccountId: account.id,
       rowAmountMinor: row.amountMinor,
-      rowDirection: row.transferDirection
+      rowDirection: row.transferDirection,
+      rowDate: row.date
     }));
   }
   // The values to save, checked before anything is written.

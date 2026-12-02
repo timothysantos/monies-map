@@ -1,11 +1,15 @@
 // Transfer links an import commit makes between a new statement row and an
 // entry already in the ledger: an investment statement's contribution and the
-// bank's GIRO row that paid it become one transfer instead of two entries.
+// bank's GIRO row that paid it, or a clear pair (a card's payment received
+// and the bank's bill payment, import-clear-pairs.ts), become one transfer
+// instead of two entries.
 // The same linking the Entries editor does (`linkTransferPair`), made inside
 // the import's own batch and recorded with the bank entry's earlier
 // classification so a rollback puts it back. Nothing here writes on its own.
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
+import { PARTNER_WINDOW_DAYS } from "./ledger-checkup/unmatched-transfers";
+import { daysBetween } from "./transfer-candidates";
 import type { ImportTransferMatchDto } from "../types/dto";
 
 interface CounterpartEntry {
@@ -28,12 +32,15 @@ export interface TransferLinkPlan {
 
 // Checks, against the ledger as it is now, that the bank entry a preview
 // offered is still there, unlinked, on another account and for the same
-// amount on the opposite side. Throws before the commit writes anything.
+// amount on the opposite side. A clear pair's other side must also still be a
+// transfer within the pair rule's week. Throws before the commit writes
+// anything.
 export async function loadTransferLinkPlan(db: D1Database, input: {
   match: ImportTransferMatchDto;
   rowAccountId: string;
   rowAmountMinor: number;
   rowDirection: "in" | "out";
+  rowDate?: string;
 }): Promise<TransferLinkPlan> {
   const counterpart = await db
     .prepare(`
@@ -54,6 +61,11 @@ export async function loadTransferLinkPlan(db: D1Database, input: {
     || counterpart.account_id === input.rowAccountId
     || counterpart.amount_minor !== input.rowAmountMinor
     || side !== wanted
+    || (input.match.basis === "clear_pair" && (
+      counterpart.entry_type !== "transfer"
+      || !input.rowDate
+      || Math.abs(daysBetween(input.rowDate, counterpart.transaction_date)) > PARTNER_WINDOW_DAYS
+    ))
   ) {
     throw new Error("The bank entry this statement row pairs with is no longer available. Refresh the import preview and try again.");
   }
@@ -76,7 +88,7 @@ export function buildTransferLinkStatements(db: D1Database, input: {
   return [
     db
       .prepare("INSERT INTO transfer_groups (id, household_id, note, matched_confidence) VALUES (?, ?, ?, ?)")
-      .bind(groupId, DEFAULT_HOUSEHOLD_ID, `Linked by the ${input.sourceLabel} import`, input.plan.match.basis === "reference" ? 1 : 0.8),
+      .bind(groupId, DEFAULT_HOUSEHOLD_ID, `Linked by the ${input.sourceLabel} import`, input.plan.match.basis === "amount_and_date" ? 0.8 : 1),
     db
       .prepare(`
         INSERT INTO import_transfer_links (
