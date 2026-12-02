@@ -1925,12 +1925,24 @@ comparison use `post_date`.
 - HSBC mid-cycle Transaction History CSV files are headerless too. The parser
   uses the posting date and final SGD amount, retains the purchase date and
   original-currency amount in the note, and recognises the export from its
-  HSBC filename or an HSBC credit-card context. Its rows go to the selected
+  HSBC filename or an HSBC credit-card context, or, as it downloads (plain
+  `TransactionHistory.csv`, no card selected), from its rows alone: every
+  line an HSBC row and most ending in the masked card text
+  (`29/11/2026 •••• •••• •••• 1234 -6.14 SGD`). It is checked before the
+  OCBC export, which shares the name. A detail cell split at the comma of a
+  1,000-plus amount is joined back. Its rows go to the selected
   HSBC card; else to the household's HSBC card whose name carries the file's
   last four digits (or its only HSBC card, when that name has no other card
   number); otherwise to "HSBC card ending 1234", which the preview lists as
   an unknown account to choose before saving. It never names an account the
   household does not have.
+- A plain CSV with no heading row (pasted, or a bank file no parser knows)
+  is not read with its first transaction as the headings: when the first
+  line is a date, one text cell and a plain amount, laid out like the line
+  below it, `inspectCsv` (`src/lib/csv.ts`) keeps every line as a row and
+  names the columns Date, Description and Amount, so the Data mapping step
+  maps them already. Any other first line (real headings, a title, a
+  preamble, more columns) stays the headings as before.
 - OCBC card and 360 current-activity CSV files use transaction-history headers
   with withdrawal and deposit columns, so the app can recognize them from
   either the filename or the OCBC account-details and transaction-history

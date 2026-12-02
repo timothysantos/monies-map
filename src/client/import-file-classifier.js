@@ -19,12 +19,15 @@ export function classifyImportFile({ fileName, fileType, text, activityContext }
     return "citibank-activity-csv";
   }
 
-  if (/\.csv$/i.test(fileName) && canRecognizeOcbcActivityCsv(text, fileName, activityContext)) {
-    return "ocbc-activity-csv";
-  }
-
+  // HSBC before OCBC: both banks name the export "TransactionHistory", and
+  // OCBC's check trusts the name with an OCBC account selected, while HSBC's
+  // always needs HSBC's three-column card rows, which OCBC files never have.
   if (/\.csv$/i.test(fileName) && canRecognizeHsbcActivityCsv(text, fileName, activityContext)) {
     return "hsbc-activity-csv";
+  }
+
+  if (/\.csv$/i.test(fileName) && canRecognizeOcbcActivityCsv(text, fileName, activityContext)) {
+    return "ocbc-activity-csv";
   }
 
   return "unknown";

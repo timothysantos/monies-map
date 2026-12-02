@@ -26,10 +26,26 @@ interface HsbcActivityCandidate {
 
 // HSBC's mid-cycle Transaction History export is headerless. Its first amount
 // is the purchase currency; the final column is the posted SGD amount.
+// It downloads as plain "TransactionHistory.csv", so with no HSBC card
+// selected its rows alone identify it (hasHsbcActivitySignature).
 export function canRecognizeHsbcActivityCsv(text: string, fileName?: string, context?: HsbcActivityContext) {
-  return (isHsbcActivityFileName(fileName) || isHsbcCardContext(context))
-    && parseCsvMatrix(text).map(parseHsbcActivityRow).filter(Boolean).length >= 2;
+  const matrix = parseCsvMatrix(text);
+  if (isHsbcActivityFileName(fileName) || isHsbcCardContext(context)) {
+    return matrix.map(parseHsbcActivityRow).filter(Boolean).length >= 2;
+  }
+  return hasHsbcActivitySignature(matrix);
 }
+
+// Every line is an HSBC activity row and most carry the card text HSBC
+// writes after the merchant ("29/11/2026 •••• •••• •••• 1234 -6.14 SGD").
+// A bank charge can lack the country, never the masked card.
+function hasHsbcActivitySignature(matrix: string[][]) {
+  if (matrix.length < 2 || !matrix.every((cells) => parseHsbcActivityRow(cells))) return false;
+  const carded = matrix.filter((cells) => HSBC_CARD_TEXT.test(clean(joinDetailCells(cells)[1]))).length;
+  return carded >= 2 && carded * 2 >= matrix.length;
+}
+
+const HSBC_CARD_TEXT = /\d{2}\/\d{2}\/\d{4}\s+(?:[•*]{4}\s+){3}\d{4}\s+[-+]?[\d,]+(?:\.\d{1,2})?\s+[A-Z]{3}\s*$/;
 
 export function parseHsbcActivityCsv(text: string, fileName?: string, context?: HsbcActivityContext): ParsedStatementImport {
   if (!canRecognizeHsbcActivityCsv(text, fileName, context)) {
@@ -70,7 +86,8 @@ export function parseHsbcActivityCsv(text: string, fileName?: string, context?: 
   };
 }
 
-function parseHsbcActivityRow(cells: string[]): HsbcActivityCandidate | undefined {
+function parseHsbcActivityRow(rawCells: string[]): HsbcActivityCandidate | undefined {
+  const cells = joinDetailCells(rawCells);
   if (cells.length !== 3) return undefined;
   const date = parseDate(cells[0]);
   const amountMinor = parseAmount(cells[2]);
@@ -80,7 +97,7 @@ function parseHsbcActivityRow(cells: string[]): HsbcActivityCandidate | undefine
     .replace(/\s+\d{2}\/\d{2}\/\d{4}\s+.*$/i, ""));
   if (!date || amountMinor == null || !description) return undefined;
   const transactionDate = detail.match(/\b(\d{2}\/\d{2}\/\d{4})\b/)?.[1];
-  const original = detail.match(/\s(-?\d+(?:\.\d{1,2})?)\s+([A-Z]{3})\s*$/i);
+  const original = detail.match(/\s(-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|-?\d+(?:\.\d{1,2})?)\s+([A-Z]{3})\s*$/i);
   const cardEnding = detail.match(/[•*]{2,}\s*(\d{4})\s+[-+]?\d/)?.[1];
   return {
     date,
@@ -90,6 +107,13 @@ function parseHsbcActivityRow(cells: string[]): HsbcActivityCandidate | undefine
     ...(cardEnding ? { cardEnding } : {}),
     ...(original ? { originalAmount: `${original[1]} ${original[2].toUpperCase()}` } : {})
   };
+}
+
+// The detail cell is not quoted, so a purchase of 1,000 or more splits it at
+// the comma in its trailing amount text ("-1,024.60 SGD"): date first and
+// posted amount last, everything between is the detail.
+function joinDetailCells(cells: string[]) {
+  return cells.length > 3 ? [cells[0], cells.slice(1, -1).join(","), cells[cells.length - 1]] : cells;
 }
 
 function parseDate(value: string) {
