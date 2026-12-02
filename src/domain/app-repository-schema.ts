@@ -858,6 +858,7 @@ async function ensureDemoSchemaOnce(rawDb: D1Database) {
         payment_status TEXT NOT NULL DEFAULT 'recorded',
         note TEXT,
         linked_transaction_id TEXT,
+        refunds_split_expense_id TEXT,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (household_id) REFERENCES households(id),
         FOREIGN KEY (split_group_id) REFERENCES split_groups(id),
@@ -1012,7 +1013,9 @@ async function ensureDemoSchemaOnce(rawDb: D1Database) {
     ["home_amount_minor", "INTEGER"],
     ["fx_rate_basis_points", "INTEGER"],
     ["payment_method", "TEXT NOT NULL DEFAULT 'cash'"],
-    ["payment_status", "TEXT NOT NULL DEFAULT 'recorded'"]
+    ["payment_status", "TEXT NOT NULL DEFAULT 'recorded'"],
+    // A refund on Splits names the purchase it credits (DOMAIN.md "Split Refund").
+    ["refunds_split_expense_id", "TEXT"]
   ]) {
     if (splitExpenseColumns.results.length > 0 && !splitExpenseColumns.results.some((item) => item.name === column[0])) {
       await db.prepare(`ALTER TABLE split_expenses ADD COLUMN ${column[0]} ${column[1]}`).run();

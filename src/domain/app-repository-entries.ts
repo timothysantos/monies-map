@@ -143,7 +143,10 @@ export const LINKED_SPLIT_SHARES_SQL = `
         split_expenses.linked_transaction_id AS transaction_id,
         split_expense_shares.person_id,
         split_expense_shares.ratio_basis_points,
-        split_expense_shares.amount_minor,
+        -- A refund's split shares are stored negative (a credit on Splits,
+        -- DOMAIN.md "Split Refund"); on its entry each is that person's part
+        -- of the money in, so entries read the size.
+        ABS(split_expense_shares.amount_minor) AS amount_minor,
         people.display_name,
         split_expenses.currency AS split_currency,
         transactions.currency AS entry_currency,

@@ -5,12 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { usuallySharedCopy as copy } from "./copy/splits-usually-shared-copy";
 import { moniesClient } from "./monies-client-service";
+import { moneyToneClass } from "./money-tone-class";
 import { PrivateMoney } from "./money-privacy";
 import { SheetSwipeDismiss } from "./sheet-swipe";
 import { BottomActions, MetaChip } from "./ui/lead-support-detail";
 import { useIsMobileLayout } from "./use-viewport";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import {
+  addRefundToSplits,
   addUsualToSplits,
   getUsuallyShared,
   removeAddedFromSplits,
@@ -40,6 +42,8 @@ export function SplitsUsuallyShared({ viewId, readOnly = false, fetchRequiredQue
   const queryClient = useQueryClient();
   const isMobile = useIsMobileLayout();
   const [groups, setGroups] = useState(null);
+  // Refunds of shared purchases not on Splits yet (DOMAIN.md "Split Refund").
+  const [refunds, setRefunds] = useState([]);
   const [open, setOpen] = useState(false);
   // Entry ids the person unticked, by group key.
   const [unticked, setUnticked] = useState({});
@@ -63,7 +67,10 @@ export function SplitsUsuallyShared({ viewId, readOnly = false, fetchRequiredQue
         abortMessage: "Usually shared request aborted.",
         fetcher: ({ signal }) => getUsuallyShared(signal, copy.loadFailed)
       });
-      if (mine === generation.current) setGroups(data?.groups ?? []);
+      if (mine === generation.current) {
+        setGroups(data?.groups ?? []);
+        setRefunds(data?.refunds ?? []);
+      }
     } catch {
       // The list is only a convenience: a failed read shows nothing.
       if (mine === generation.current) setGroups((current) => current ?? []);
@@ -112,6 +119,25 @@ export function SplitsUsuallyShared({ viewId, readOnly = false, fetchRequiredQue
     }
   }
 
+  async function addRefund(refund) {
+    if (busy) return;
+    const key = `refund:${refund.refundEntryId}`;
+    setBusy(key);
+    setError("");
+    setNotice(null);
+    try {
+      const result = await addRefundToSplits({ entryId: refund.refundEntryId, splitExpenseId: refund.purchaseSplitExpenseId }, copy.refundFailed);
+      forget();
+      setRefunds((current) => current.filter((item) => item.refundEntryId !== refund.refundEntryId));
+      setNotice({ kind: "refund", undo: { splitExpenseIds: result.undoSplitExpenseIds } });
+      onChanged?.();
+    } catch (failure) {
+      setError(failure instanceof Error && failure.message ? failure.message : copy.refundFailed);
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function undo() {
     if (!notice?.undo || busy) return;
     setBusy("undo");
@@ -131,7 +157,7 @@ export function SplitsUsuallyShared({ viewId, readOnly = false, fetchRequiredQue
 
   if (readOnly || !groups) return null;
   const entryCount = groups.reduce((sum, group) => sum + group.entries.length, 0);
-  if (!entryCount && !notice && !error) return null;
+  if (!entryCount && !refunds.length && !notice && !error) return null;
 
   const list = (
     <div className="split-usually-list">
@@ -163,12 +189,21 @@ export function SplitsUsuallyShared({ viewId, readOnly = false, fetchRequiredQue
           </button>
         </div>
       ) : null}
+      {notice?.kind === "refund" ? (
+        <div className="split-usually-notice" role="status">
+          <span>{copy.refundAdded}</span>
+          <button type="button" className="lsd-quiet" disabled={Boolean(busy)} onClick={() => void undo()}>
+            {busy === "undo" ? copy.undoing : copy.undo}
+          </button>
+        </div>
+      ) : null}
       {notice?.kind === "undone" ? <p className="split-usually-notice" role="status">{copy.undone}</p> : null}
     </>
   );
 
   return (
     <section className="split-usually-shared" aria-label={copy.title}>
+      {refunds.length ? <SplitRefunds refunds={refunds} busy={busy} onAdd={(refund) => void addRefund(refund)} /> : null}
       {entryCount ? (
         <div className="split-match-inbox-callout split-usually-callout">
           <div>
@@ -271,5 +306,43 @@ function UsuallySharedGroup({ group, unticked, confirming, busy, onToggle, onAdd
         )}
       </div>
     </article>
+  );
+}
+
+// Refunds of shared purchases that are not on Splits yet (DOMAIN.md "Split
+// Refund"): each names the purchase it refunds and how that was shared, and
+// Add to Splits credits it with the purchase's own shares.
+function SplitRefunds({ refunds, busy, onAdd }) {
+  return (
+    <div className="split-match-inbox-callout split-usually-callout split-refunds" data-split-refunds>
+      <div>
+        <strong>{copy.refundsTitle}</strong>
+        <p>{copy.refundsSummary(refunds.length)}</p>
+      </div>
+      <ul className="split-refund-list">
+        {refunds.map((refund) => (
+          <li key={refund.refundEntryId} className="split-refund-row" data-refund-entry={refund.refundEntryId}>
+            <div className="split-refund-head">
+              <strong>{refund.refundDescription}</strong>
+              <span className="split-usually-entry-date">{formatService.formatDateOnly(refund.refundDate)}</span>
+              <span className={`split-usually-entry-amount ${moneyToneClass("in")}`}>
+                <PrivateMoney>{formatService.moneyWithCurrency(refund.refundAmountMinor, refund.currency)}</PrivateMoney>
+              </span>
+            </div>
+            <p className="split-usually-detail">
+              {copy.refundOf({ ...refund, purchaseDate: formatService.formatDateOnly(refund.purchaseDate) })}
+            </p>
+            <button
+              type="button"
+              className="lsd-primary"
+              disabled={Boolean(busy)}
+              onClick={() => onAdd(refund)}
+            >
+              {busy === `refund:${refund.refundEntryId}` ? copy.adding : copy.addRefund}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

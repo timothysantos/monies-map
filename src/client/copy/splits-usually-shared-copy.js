@@ -42,5 +42,19 @@ export const usuallySharedCopy = {
   notAdded: (count) => `${entries(count)} could not be added.`,
   failed: "These could not be added to Splits. Nothing was changed.",
   undoFailed: "These could not be taken back off Splits. Nothing was changed.",
-  loadFailed: "The usual list could not be loaded."
+  loadFailed: "The usual list could not be loaded.",
+  // Refunds of shared purchases, not on Splits yet (DOMAIN.md "Split Refund").
+  // NEW WORDING: waiting for the owner's approval.
+  refundsTitle: "Refunds not on Splits yet",
+  refundsSummary: (count) => `${countOf(count, "refund")} of shared purchases. Add ${count === 1 ? "it" : "them"} so each of you gets your part back.`,
+  // "Refund of SINGAPORE AIRLINES on 23 Oct, shared half each." /
+  // "Refund of IKEA on 2 Nov, shared Tim 70% and Joyce 30%."
+  refundOf: ({ purchaseDescription, purchaseDate, firstPersonName, secondPersonName, firstBasisPoints }) => {
+    const percent = Math.round(firstBasisPoints / 100);
+    const share = percent === 50 ? "half each" : `${firstPersonName} ${percent}% and ${secondPersonName} ${100 - percent}%`;
+    return `Refund of ${purchaseDescription} on ${purchaseDate}, shared ${share}.`;
+  },
+  addRefund: "Add to Splits",
+  refundAdded: "Added the refund to Splits.",
+  refundFailed: "This refund could not be added to Splits. Nothing was changed."
 };

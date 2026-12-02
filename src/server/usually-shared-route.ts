@@ -6,12 +6,14 @@
 // - POST /api/splits/expenses/add-chosen     the picked rows' "Add to Splits": one group and one
 //                                            share for every entry ({ splitGroupId, payerShareBasisPoints, entryIds, confirmedCount })
 // - POST /api/splits/expenses/remove-added   Undo: take those splits back off ({ splitExpenseIds, source? })
+// - POST /api/splits/expenses/add-refund     put a refund on Splits against the purchase it refunds
+//                                            ({ entryId, splitExpenseId }; DOMAIN.md "Split Refund")
 //
 // Both writes are one all-or-nothing command (app-repository-splits.ts) and
 // reuse the rows "Add to splits" writes for one entry. A cross-site write
 // never reaches here (cross-site-guard.ts).
 
-import { addEntriesToSplitsRecord, removeSplitExpensesRecord, type AddEntriesToSplitsItem } from "../domain/app-repository-splits";
+import { addEntriesToSplitsRecord, addRefundToSplitsRecord, removeSplitExpensesRecord, type AddEntriesToSplitsItem } from "../domain/app-repository-splits";
 import { buildUsuallySharedDto } from "../domain/pages/usually-shared";
 import { SplitSettlementLockedError } from "../domain/split-settlement-lock";
 import { USUALLY_SHARED_POLICY } from "../domain/usually-shared";
@@ -23,11 +25,12 @@ export const USUALLY_SHARED_PATH = "/api/splits/usually-shared";
 const ADD_PATH = "/api/splits/expenses/add-usual";
 const CHOSEN_PATH = "/api/splits/expenses/add-chosen";
 const REMOVE_PATH = "/api/splits/expenses/remove-added";
+const REFUND_PATH = "/api/splits/expenses/add-refund";
 // 200 ids with room to spare.
 const MAX_BODY_BYTES = 64 * 1024;
 
 export function isUsuallySharedPath(pathname: string) {
-  return pathname === USUALLY_SHARED_PATH || pathname === ADD_PATH || pathname === CHOSEN_PATH || pathname === REMOVE_PATH;
+  return pathname === USUALLY_SHARED_PATH || pathname === ADD_PATH || pathname === CHOSEN_PATH || pathname === REMOVE_PATH || pathname === REFUND_PATH;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -67,7 +70,7 @@ export async function handleUsuallySharedRoute(request: Request, url: URL, env: 
       ...(await buildUsuallySharedDto(env.DB, { today: todayInAppTimeZone(), ...(Number.isInteger(days) && days > 0 ? { days } : {}) }))
     });
   }
-  if (url.pathname !== ADD_PATH && url.pathname !== CHOSEN_PATH && url.pathname !== REMOVE_PATH) {
+  if (url.pathname !== ADD_PATH && url.pathname !== CHOSEN_PATH && url.pathname !== REMOVE_PATH && url.pathname !== REFUND_PATH) {
     return null;
   }
   if (request.method !== "POST") {
@@ -83,6 +86,11 @@ export async function handleUsuallySharedRoute(request: Request, url: URL, env: 
     throw error;
   }
   try {
+    if (url.pathname === REFUND_PATH) {
+      const result = await addRefundToSplitsRecord(env.DB, { entryId: text(body.entryId), splitExpenseId: text(body.splitExpenseId) });
+      // Undo posts undoSplitExpenseIds to remove-added, as for any added entry.
+      return json({ ok: true, ...result, undoSplitExpenseIds: [result.splitExpenseId] });
+    }
     if (url.pathname === ADD_PATH || url.pathname === CHOSEN_PATH) {
       const chosen = url.pathname === CHOSEN_PATH;
       const result = await addEntriesToSplitsRecord(env.DB, {

@@ -4076,6 +4076,52 @@ Important distinctions:
 - Its figure ("View entries") opens `spent` narrowed to the group's entry ids,
   so Entries' Spent total equals the group's amount to the cent.
 
+### Split Refund
+
+A refund of a shared purchase, on Splits as a credit against that purchase.
+The refund is an entry of money in; its split row copies the purchase's payer,
+group and category, and its shares are the purchase's own proportion applied
+to the refund amount (half each for a half-each purchase), stored negative.
+So every balance, settle-up and spend that adds split shares up gives each
+person back the part of the refund their share paid for, with no special
+case. The row names the purchase it refunds (`refunds_split_expense_id`) and
+is linked to the refund entry like any added entry.
+
+Rules (owner decision, 2026-12-02):
+- Always linked to the purchase it refunds. The app suggests the link: a
+  refund from the same shop (the first words of the line, without refund
+  words such as "REFUND", "CR" or "REVERSAL" and long numbers), on or after
+  the purchase and within 180 days, no larger than what is left of it.
+- Partial refunds are fine; a refund larger than what is left of the
+  purchase (its total less refunds already on Splits) is refused, as is a
+  refund in another currency, a refund of another refund, and an expense.
+- No new share picker: the shares are copied, and the refund stays editable
+  like any split (by its size; it stays a credit).
+- A refund after a settle-up goes in the group's open batch. It never
+  reopens or changes a closed settle-up or a simplified settlement.
+- Never automatic: the person taps Add to Splits on the Splits page's
+  "Things to check" line ("Refunds not on Splits yet", refunds of the last
+  120 days). One all-or-nothing batch with a `split_refund_added` audit
+  event; Undo is Remove from Splits (`remove-added`).
+
+On the refund's entry each person's part reads as a positive amount (its
+part of the money in), so person views count the refund at their share. On
+Splits the payer reads "you owe back" and the other person "you get back",
+each at the other person's part.
+
+Canonical term:
+- `split refund`
+
+Code:
+- `src/domain/split-refund.ts` (the shop match, `planSplitRefund`,
+  `findSplitRefundSuggestions`, `SPLIT_REFUND_POLICY`)
+- `loadSplitRefundSuggestions` in `src/domain/pages/usually-shared.ts` (one
+  bounded join, date windows and a LIMIT), served as `refunds` by
+  `GET /api/splits/usually-shared`
+- `POST /api/splits/expenses/add-refund` (`src/server/usually-shared-route.ts`;
+  command `addRefundToSplitsRecord` in `src/domain/app-repository-splits.ts`)
+- `refundOf` on `SplitExpenseDto` and `SplitActivityDto`
+
 ### Card Suggestion
 
 The card Ask asks about for a new expense at a shop the household has mostly

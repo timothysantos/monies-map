@@ -3425,6 +3425,31 @@ Shops you have not shared before never show up there. To put any entries on
 Splits yourself, in one go, pick them on Entries and use **Add to Splits**
 (see "Many entries at once" under trips and events).
 
+## Share a refund of a shared purchase
+
+When a shop refunds something you split, such as a cancelled flight, the
+money comes back to whoever paid. Half of it belongs to the other person,
+so the refund goes on Splits too.
+
+When Splits finds a refund from the same shop, after a purchase you shared,
+it shows it under **Things to check** as **Refunds not on Splits yet**. Each
+refund says which purchase it is for and how that was shared, for example
+"Refund of SINGAPORE AIRLINES on 2 Nov 2026, shared half each."
+
+1. Open **Splits** and find the refund under **Things to check**.
+2. Select **Add to Splits**. The refund is shared the same way as the
+   purchase: half each for a purchase you split half each, 70% and 30% for
+   one you split that way.
+3. The refund now shows in the list, such as "Tim got a refund of $800.00
+   for SINGAPORE AIRLINES". Tim sees **you owe back** and Joyce sees
+   **you get back**, each with Joyce's part. The balance changes to match.
+4. Changed your mind? Select **Undo** straight away.
+
+A refund can't be more than what is left of the purchase. Two refunds of one
+booking (the flight and the seat) are fine as long as together they are no
+more than what was paid. A refund that comes after you have settled up is
+counted from now on; the settle-up you already made stays as it was.
+
 ## Record Apple Pay purchases automatically
 
 On an iPhone, a Shortcut can save each Apple Pay purchase as an entry and
