@@ -735,6 +735,20 @@ export const importMessages = {
   rowFieldNoteEmpty: "Add a note",
   rowFieldChooseCategory: "Choose a category",
   willImportRows: (count) => `${count} row${count === 1 ? "" : "s"} will import`,
+  // Card payments at import (import-clear-pairs-model.js): rows of this file
+  // that are the other side of a transfer already in the books.
+  clearPairsStrip: (count, isCardPayments) => (isCardPayments
+    ? (count === 1 ? "1 card payment matches a payment from your bank account" : `${count} card payments match payments from your bank account`)
+    : (count === 1 ? "1 payment matches a payment from your other accounts" : `${count} payments match payments from your other accounts`)),
+  clearPairsTitle: (isCardPayments) => (isCardPayments ? "Card payments from your bank account" : "Payments from your other accounts"),
+  clearPairsText: (single, mostDaysApart) => `${single
+    ? `Each one left ${single.from} and arrived ${single.toIsCard ? "on" : "in"} ${single.to}`
+    : "Each one left one of your accounts and arrived in another"}: the same amount, ${mostDaysApart <= 1 ? "a day" : `${mostDaysApart} days`} apart at most, with no other entry it could be. Ticked pairs are linked when you commit, so each counts once, as a move between your accounts.`,
+  clearPairsLine: (fromDate, toDate, fromName, toName) => `${fromDate} → ${toDate} · ${fromName} → ${toName}`,
+  clearPairsFoot: "Only pairs with exactly one possible match on each side. Untick one to leave it as it is.",
+  clearPairsWillLink: (count) => (count === 1 ? "1 pair will link" : `${count} pairs will link`),
+  clearPairsRowLink: (accountName) => `links to ${accountName}`,
+  clearPairsDone: (count, accountName, direction) => `${count} linked to payments ${direction === "out" ? "into" : "from"} ${accountName}`,
   willReconcileExistingRows: (count, sourceType) => sourceType === "pdf"
     ? `${count} existing row${count === 1 ? "" : "s"} will be certified by the statement`
     : `${countOf(count, "existing entry", "existing entries")} will be updated`,

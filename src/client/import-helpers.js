@@ -62,7 +62,9 @@ export function buildRawImportRowFromPreviewRow(row) {
     note: row.note ?? "",
     type: row.entryType,
     ...(row.reconciliationTargetTransactionId ? { previewReconciliationTargetTransactionId: row.reconciliationTargetTransactionId } : {}),
-    ...(row.commitStatusExplicit && row.commitStatus ? { commitStatus: row.commitStatus } : {})
+    ...(row.commitStatusExplicit && row.commitStatus ? { commitStatus: row.commitStatus } : {}),
+    // An unticked card payment pair stays unticked when the preview refreshes.
+    ...(row.transferMatchDeclined ? { leaveUnlinked: "1" } : {})
   };
 }
 

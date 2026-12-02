@@ -5,6 +5,7 @@ import { messages } from "./copy/en-SG";
 import { importMessages } from "./copy/en-SG-imports";
 import { ImportAskFirst } from "./import-batch-bar";
 import { countRowsToImport } from "./import-preview-model";
+import { describeClearPairsCommit } from "./import-clear-pairs-model";
 
 // The one commit control of an import preview. It stays in view at the
 // bottom of the review, says what the commit will do, and asks first when
@@ -41,10 +42,12 @@ export function ImportCommitBar({
   const newImportCount = countRowsToImport(previewRows);
   const skippedCount = visibleRows.filter((row) => row.commitStatus === "skipped").length;
   const needsReviewCount = visibleRows.filter((row) => row.commitStatus === "needs_review").length;
+  const clearPairsLink = describeClearPairsCommit(previewRows);
   const summaryItems = ledgerMatchedStatement ? [
     { text: importMessages.noRowsToImportAllInLedger(ledgerMatchedStatement.matchedCount, ledgerMatchedStatement.toCertifyCount) }
   ] : [
     newImportCount || (!statementCheckpointCount && !investmentValueCount) ? { text: importMessages.willImportRows(newImportCount) } : null,
+    clearPairsLink ? { text: clearPairsLink } : null,
     reconciledExistingRowCount ? { text: importMessages.willReconcileExistingRows(reconciledExistingRowCount, statementImportSourceType) } : null,
     statementCheckpointCount ? { text: importMessages.willSaveStatementCheckpoints(statementCheckpointCount) } : null,
     investmentValueCount ? { text: importMessages.willSaveInvestmentValues(investmentValueCount) } : null,

@@ -113,6 +113,9 @@ export function ImportDoneCard({ summary, nextItem = undefined, onReviewNext = u
               <strong>{card.name}</strong>
               <span>{importMessages.doneCardBalance(formatStatementBalance(card.reconciliation), card.balanced)}</span>
               <span className="import-history-inline">{importMessages.doneCardDetail(card.counts)}</span>
+              {(card.linked ?? []).map((line) => (
+                <span key={line} className="import-history-inline import-done-linked">{line}</span>
+              ))}
             </article>
           ))}
         </div>
@@ -129,7 +132,12 @@ export function ImportDoneCard({ summary, nextItem = undefined, onReviewNext = u
           ))}
         </div>
       ) : (
-        <p className="lede compact">{importMessages.doneRowsDetail(summary.counts)}</p>
+        <>
+          <p className="lede compact">{importMessages.doneRowsDetail(summary.counts)}</p>
+          {(summary.linked ?? []).map((line) => (
+            <p key={line} className="lede compact import-done-linked">{line}</p>
+          ))}
+        </>
       )}
       <div className="import-done-actions">
         {rollback ?? <span />}
