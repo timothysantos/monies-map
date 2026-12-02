@@ -1143,11 +1143,14 @@ export function EntriesPanel({
     enabled: !isEntriesPageLoading && Boolean(entryView.monthPage.month),
     fetchRequiredQuery: fetchRepeatingQuery
   });
+  // seriesOf changes only when the answer does; the hook's own object is new
+  // every render and would redraw every row.
+  const seriesOf = repeating.seriesOf;
   const [repeatSheet, setRepeatSheet] = useState(null);
   const openRepeatSheet = useCallback((entry) => {
-    setRepeatSheet({ entry, series: repeating.seriesOf(entry.id), saving: false, error: "" });
-  }, [repeating]);
-  const getRepeatSeries = useCallback((entry) => repeating.seriesOf(entry.id), [repeating]);
+    setRepeatSheet({ entry, series: seriesOf(entry.id), saving: false, error: "" });
+  }, [seriesOf]);
+  const getRepeatSeries = useCallback((entry) => seriesOf(entry.id), [seriesOf]);
   const afterRepeatSave = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["repeating-charges"] });
     void queryClient.invalidateQueries({ queryKey: ["repeating-charges-month"] });
@@ -1179,7 +1182,7 @@ export function EntriesPanel({
   }, [afterRepeatSave, repeatSheet]);
   const renderRepeatsRow = useCallback((entry) => {
     if (entry.entryType !== "expense") return null;
-    const series = repeating.seriesOf(entry.id);
+    const series = seriesOf(entry.id);
     return (
       <DetailRow
         key="repeats"
@@ -1190,7 +1193,7 @@ export function EntriesPanel({
         onClick={() => openRepeatSheet(entry)}
       />
     );
-  }, [openRepeatSheet, repeating]);
+  }, [openRepeatSheet, seriesOf]);
 
   // Picking many rows: Shift-click a run, Ctrl or Cmd-click one, press and
   // hold on a phone, or a day at once; the bar acts on them in screen order.
