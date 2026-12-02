@@ -1629,7 +1629,11 @@ Where it is used:
   the card is about 40 px shorter (the stated cap at 1,280 px is 380 px for
   the editor, `entries-lsd.spec.js`). The saved request is the one the rows
   sent. Delete entry, Cancel and Save are in the bottom bar, one row with
-  one destructive action. Removing the entry from Splits is in its Splits
+  one destructive action. Deleting an entry that is in Splits asks about its
+  split (`EntryAndSplitDeleteDialog`; wording in `entry-delete-split-model.js`;
+  the split is read with `POST /api/entries/linked-split`, only for a linked
+  entry): Remove from both, Keep it in Splits, Cancel; a settled split can
+  only be kept, and the server refuses its removal (409). Removing the entry from Splits is in its Splits
   row's menu (View split, Remove from Splits; `EntrySplitsMenuRow`, a Radix
   popover rendered in place so the phone sheet's focus trap keeps it). Its
   confirmation uses the menu's words: "Remove from Splits?", "The entry
