@@ -18,6 +18,7 @@ import {
   snapshotTotals
 } from "./support/d1-workspace.mjs";
 import { SAVINGS, TIM_CARD, daysAgo, insertAccount, insertEntry, categoryId } from "./support/ledger-checkup-seed.mjs";
+import { hashFacts } from "../src/domain/ledger-checkup/helpers.ts";
 
 let template;
 test.before(async () => {
@@ -240,8 +241,11 @@ test("a pair marked as fine in the check-up, a held transfer, a young one and a 
   await db.prepare("UPDATE transactions SET amount_minor = 44_401 WHERE id = ?").bind(odd.toEntryId).run();
   await db.prepare("UPDATE transactions SET transfer_review_dismissed_at = CURRENT_TIMESTAMP WHERE id = ?").bind(held.fromEntryId).run();
   const good = await addPair(db, "good", { date: daysAgo(50), amountMinor: 55_500 });
-  const finding = (await api("/api/ledger-checkup")).payload.findings.find((item) => item.id.includes(fine.fromEntryId));
-  assert.equal(finding.tier, "high");
+  // A clear pair is not listed as a card of its own (it is in the grouped
+  // line), so its finding is named from the pair, as the check-up names it.
+  const pairKey = [fine.fromEntryId, fine.toEntryId].sort().join("+");
+  const finding = { id: `unmatched_transfer:${pairKey}`, evidenceKey: hashFacts(["high", pairKey, 11_100]) };
+  assert.equal((await api("/api/ledger-checkup")).payload.findings.some((item) => item.id === finding.id), false);
   assert.equal((await api("/api/ledger-checkup/dismiss", { id: finding.id, evidenceKey: finding.evidenceKey })).status, 200);
 
   const shown = await preview(api);
