@@ -131,6 +131,7 @@ export default function RetiredCategoriesPanel({ categories, onMoved }) {
           </MoreDetails>
         </DetailRows>
       ) : null}
+      {(move.rewardCards ?? []).map((reward) => <p key={reward.card} className="settings-hint">{copy.rewardCard(reward.card, reward.names)}</p>)}
       {error && !confirming ? <p className="settings-hint settings-error-text" role="alert">{error}</p> : null}
       <div className="settings-actions">
         <button type="button" className="subtle-action" onClick={() => { setError(""); setConfirming(true); }}>

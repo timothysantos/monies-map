@@ -39,7 +39,12 @@ async function seed(db, api) {
     assert.equal(status, 200, `${path}: ${JSON.stringify(payload)}`);
     return payload;
   };
-  const ids = await seedRetiredCategories(post);
+  const get = async (path) => {
+    const { status, payload } = await api(path);
+    assert.equal(status, 200, `${path}: ${JSON.stringify(payload)}`);
+    return payload;
+  };
+  const ids = await seedRetiredCategories(post, get);
   const [household] = await rows(db, "SELECT id FROM households LIMIT 1");
   // A Splits record filed under the monthly one, not linked to an entry.
   await db.prepare(`
@@ -110,6 +115,7 @@ test("the proposal lists each payee with its count and home, and the plan; readi
   assert.deepEqual(move.planLines.find((line) => line.id === "retired-netflix").linked, [{ payeeKey: "NETFLIX COM LOS GATOS NL", amountMinor: 1_898 }]);
   assert.equal(move.ruleCount, 1);
   assert.equal(move.habitCount, 1);
+  assert.deepEqual(move.rewardCards, [{ card: "UOB Lady's", names: ["Subscriptions MO", "Subscriptions YR"] }]);
   // Only months with a plan line carry spending weights.
   assert.deepEqual([...new Set(move.weights.map((weight) => weight.month))], ["2026-02", "2026-03", "2026-04"]);
   assertSameDatabase(await dumpDatabase(db), before);
@@ -124,6 +130,10 @@ test("Confirm moves entries, Splits, plan, rules and habits, removes both catego
   const planTotal = async (month) => (await planOf(db, month)).reduce((sum, line) => sum + line.planned, 0);
   const planBefore = {};
   for (const month of ALL_MONTHS) planBefore[month] = await planTotal(month);
+
+  // Subscriptions and bills (the card, and Money insights from it) reads no
+  // category: the same before and after the move.
+  const cardBefore = (await api("/api/repeating-charges?view=household")).payload;
 
   // The person changes one destination: Anywheel to Taxi.
   const anywheel = move.payees.find((payee) => payee.name === "Anywheel Sg");
@@ -164,6 +174,18 @@ test("Confirm moves entries, Splits, plan, rules and habits, removes both catego
     assert.deepEqual(await snapshotTotals(db, month), totalsBefore[month], `${month} totals`);
     assert.equal(await planTotal(month), planBefore[month], `${month} plan total`);
   }
+
+  const cardAfter = (await api("/api/repeating-charges?view=household")).payload;
+  assert.ok(cardBefore.months.length > 0);
+  assert.deepEqual(cardAfter.months, cardBefore.months);
+  assert.deepEqual(cardAfter.series.map((series) => [series.key, series.focus, series.year]), cardBefore.series.map((series) => [series.key, series.focus, series.year]));
+
+  // UOB Lady's reward rules name Apps and software where they named the old ones.
+  const [reward] = await rows(db, "SELECT rules_json FROM card_reward_rules WHERE account_id = ?", ids.rewardAccountId);
+  const rewardRules = JSON.parse(reward.rules_json);
+  assert.deepEqual(rewardRules.bonuses[0].categories, ["Apps and software", "Food & Drinks"]);
+  assert.equal(rewardRules.excludedCategories[0], "Apps and software");
+  assert.equal(rewardRules.excludedCategories.some((name) => /^Subscriptions/.test(name)), false);
 
   // The rule, the Splits record and the habit.
   assert.deepEqual(await rows(db, "SELECT categories.name FROM category_match_rules JOIN categories ON categories.id = category_match_rules.category_id WHERE category_match_rules.id = ?", ids.ruleId), [{ name: "Entertainment" }]);
@@ -248,6 +270,7 @@ const WRITES = [
   [/^\s*INSERT INTO monthly_plan_row_splits/, "a new part's shares"],
   [/^\s*UPDATE category_match_rules SET category_id/, "matching rules"],
   [/^\s*UPDATE ask_habits/, "Ask habits"],
+  [/^\s*UPDATE card_reward_rules/, "card reward rules"],
   [/^\s*UPDATE monthly_budgets/, "old monthly budgets"],
   [/^\s*DELETE FROM category_match_rule_suggestions/, "rule suggestions"],
   [/^\s*DELETE FROM categories/, "the categories"],

@@ -9,6 +9,7 @@ import {
   guessHome,
   isRetiredSubscriptionCategory,
   moveFingerprint,
+  moveRewardRuleNames,
   planRetiredMove,
   splitByWeights
 } from "../src/domain/retired-subscription-categories.ts";
@@ -39,6 +40,12 @@ test("each payee goes where its money is for, and one with no home goes to Apps 
   }
   // A home the household does not have (it deleted Church): Apps and software.
   assert.equal(guessHome("JOSEPHPRINCE.COM SG", HOUSEHOLD.filter((name) => name !== "Church")), APPS_AND_SOFTWARE);
+  // Shared bikes go to Public Transport; a household without it gets Apps
+  // and software, never a guess such as Taxi.
+  for (const bikes of ["ANYWHEEL SG", "HELLO RIDE SG", "ANYWHERE SG"]) {
+    assert.equal(guessHome(bikes, HOUSEHOLD), "Public Transport", bikes);
+    assert.equal(guessHome(bikes, [...HOUSEHOLD.filter((name) => name !== "Public Transport"), "Taxi"]), APPS_AND_SOFTWARE, bikes);
+  }
   // The household's own spelling of a home is kept.
   assert.equal(guessHome("NETFLIX.COM", ["entertainment"]), "entertainment");
 });
@@ -141,4 +148,20 @@ test("the fingerprint changes when an entry or a plan line changes, and not when
   assert.notEqual(moveFingerprint([...entries, { id: "e3", categoryId: "mo" }], lines), base);
   assert.notEqual(moveFingerprint([{ id: "e1", categoryId: "yr" }, entries[1]], lines), base);
   assert.notEqual(moveFingerprint(entries, [{ ...lines[0], plannedMinor: 600 }]), base);
+});
+
+test("a card's reward rules name Apps and software where they named an old category, once, and nothing else changes", () => {
+  const rules = {
+    unit: "miles", baseRate: 0.4, presetKey: "uob-ladys",
+    bonuses: [{ id: "chosen", categories: ["Subscriptions MO", "Apps and software", "Food & Drinks"], exceptCategories: ["Subscriptions YR"], rate: 4 }],
+    excludedCategories: ["Tax", "subscriptions yr"]
+  };
+  assert.deepEqual(moveRewardRuleNames(rules), {
+    ...rules,
+    bonuses: [{ id: "chosen", categories: ["Apps and software", "Food & Drinks"], exceptCategories: ["Apps and software"], rate: 4 }],
+    excludedCategories: ["Tax", "Apps and software"]
+  });
+  // Rules that name neither: nothing to write.
+  assert.equal(moveRewardRuleNames({ bonuses: [{ categories: ["Shopping"], exceptCategories: [] }], excludedCategories: ["Tax"] }), null);
+  assert.equal(moveRewardRuleNames(null), null);
 });

@@ -14,6 +14,9 @@ export const retiredCategoriesCopy = {
   planLabel: (count) => `Your plan in ${plural(count, "month")}`,
   planOpenLabel: "Hide your plan",
   planNote: "Planned amounts move with the charges. Each month's total stays the same.",
+  // A card's reward rules name a category as a whole, so they cannot follow
+  // each charge.
+  rewardCard: (card, names) => `The reward settings for ${card} use ${both(names)}. After the move they use Apps and software instead. You can change that in Cards and rewards.`,
   before: "Now",
   after: "After",
   partsLine: (parts) => parts.map((part) => `${part.categoryName} ${part.amount}`).join(" · "),

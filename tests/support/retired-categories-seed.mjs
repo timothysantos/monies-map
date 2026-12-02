@@ -17,7 +17,7 @@ const charge = (date, description, amountMinor, categoryName, ownerName = "Tim",
   date, description, amountMinor, categoryName, ownerName, accountName, entryType: "expense", ownershipType: "direct"
 });
 
-export async function seedRetiredCategories(post) {
+export async function seedRetiredCategories(post, get) {
   const { monthly, yearly, months, emptyPlanMonth } = RETIRED_SEED;
   const categoryIds = {};
   for (const [name, slug, colorHex] of [[monthly, "subscriptions-mo", "#E96A7A"], [yearly, "subscriptions-yr", "#F08FA0"]]) {
@@ -59,5 +59,24 @@ export async function seedRetiredCategories(post) {
   await line("yearly", { month: months[2], sectionKey: "budget_buckets", categoryName: yearly, label: "Yearly renewals", plannedMinor: 6_000, ownerName: "Joyce", accountName: "UOB Lady's" });
 
   const rule = await post("/api/category-match-rules/save", { pattern: "SPOTIFY SINGAPORE", categoryId: categoryIds[monthly], priority: 20 });
-  return { categoryIds, entries, lines, ruleId: rule.ruleId };
+
+  // UOB Lady's chosen bonus category was the monthly one, beside dining,
+  // and the yearly one earned nothing.
+  let rewardAccountId = null;
+  if (get) {
+    const { cards } = await get("/api/card-rewards/rules");
+    const card = cards.find((item) => item.name === "UOB Lady's");
+    const rules = card.rules;
+    await post("/api/card-rewards/rules", {
+      action: "save",
+      accountId: card.accountId,
+      rules: {
+        ...rules,
+        bonuses: rules.bonuses.map((bonus, index) => (index === 0 ? { ...bonus, categories: [monthly, ...bonus.categories] } : bonus)),
+        excludedCategories: [yearly, ...rules.excludedCategories]
+      }
+    });
+    rewardAccountId = card.accountId;
+  }
+  return { categoryIds, entries, lines, ruleId: rule.ruleId, rewardAccountId };
 }

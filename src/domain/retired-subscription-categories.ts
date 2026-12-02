@@ -174,3 +174,28 @@ export function moveFingerprint(entries: ReadonlyArray<{ id: string; categoryId:
   }
   return `${entries.length}.${lines.length}.${hash.toString(36)}`;
 }
+
+// A card's reward rules name categories as a whole (a bonus's categories,
+// the ones it leaves out, the ones that earn nothing), so they cannot follow
+// each charge. Each old name becomes Apps and software (once in a list), and
+// Settings says so in plain words. Returns null when the rules name neither.
+export function moveRewardRuleNames(rules: unknown): unknown | null {
+  if (!rules || typeof rules !== "object") return null;
+  let changed = false;
+  const fix = (list: unknown) => {
+    if (!Array.isArray(list)) return list;
+    if (!list.some((name) => isRetiredSubscriptionCategory(String(name)))) return list;
+    changed = true;
+    const next = list.map((name) => (isRetiredSubscriptionCategory(String(name)) ? APPS_AND_SOFTWARE : name));
+    return next.filter((name, index) => next.findIndex((other) => String(other).toLowerCase() === String(name).toLowerCase()) === index);
+  };
+  const source = rules as { bonuses?: unknown; excludedCategories?: unknown };
+  const next = {
+    ...source,
+    ...(Array.isArray(source.bonuses) ? { bonuses: source.bonuses.map((bonus) => (bonus && typeof bonus === "object"
+      ? { ...bonus, categories: fix((bonus as { categories?: unknown }).categories), exceptCategories: fix((bonus as { exceptCategories?: unknown }).exceptCategories) }
+      : bonus)) } : {}),
+    ...("excludedCategories" in source ? { excludedCategories: fix(source.excludedCategories) } : {})
+  };
+  return changed ? next : null;
+}

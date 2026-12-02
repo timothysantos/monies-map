@@ -23,6 +23,7 @@ import {
   guessHome,
   isRetiredSubscriptionCategory,
   moveFingerprint,
+  moveRewardRuleNames,
   planRetiredMove,
   type RetiredMoveMonth,
   type RetiredMovePlanLine,
@@ -52,6 +53,9 @@ export interface RetiredCategoryMoveDto {
   planLines: RetiredMovePlanLine[];
   ruleCount: number;
   habitCount: number;
+  // Cards whose reward rules name an old category: they will name Apps and
+  // software instead (a reward rule covers a category as a whole).
+  rewardCards: Array<{ card: string; names: string[] }>;
 }
 
 export class RetiredMoveRefusedError extends Error {
@@ -71,6 +75,35 @@ type EntryRow = { id: string; description: string; transaction_date: string; pos
 type PlanRow = { id: string; year: number; month: number; person_id: string | null; label: string; planned_amount_minor: number; category_id: string };
 type LinkRow = { row_id: string; description: string; amount_minor: number; entry_type: string; category_id: string | null; category_name: string | null };
 type HabitRow = { key: string; value_json: string };
+type RewardRow = { account_id: string; account_name: string | null; rules_json: string };
+
+// Cards whose reward rules name an old category, with the rules rewritten
+// (moveRewardRuleNames). A missing table means none.
+async function readRewardRules(db: D1Database) {
+  try {
+    const result = await db.prepare(`
+      SELECT card_reward_rules.account_id, accounts.account_name, card_reward_rules.rules_json
+      FROM card_reward_rules LEFT JOIN accounts ON accounts.id = card_reward_rules.account_id
+      WHERE card_reward_rules.household_id = ?
+      ORDER BY accounts.account_name
+    `).bind(DEFAULT_HOUSEHOLD_ID).all<RewardRow>();
+    return result.results.flatMap((row) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(row.rules_json);
+      } catch {
+        return [];
+      }
+      const next = moveRewardRuleNames(parsed);
+      // The old names as the rules wrote them, for Settings' sentence.
+      const names = [...new Set((row.rules_json.match(/"[^"]*"/g) ?? []).map((text) => text.slice(1, -1)).filter((text) => isRetiredSubscriptionCategory(text)))];
+      return next ? [{ accountId: row.account_id, card: row.account_name ?? "", names, oldJson: row.rules_json, rulesJson: JSON.stringify(next) }] : [];
+    });
+  } catch (error) {
+    if (isMissingTable(error)) return [];
+    throw error;
+  }
+}
 
 async function readHabits(db: D1Database): Promise<HabitRow[]> {
   try {
@@ -104,7 +137,7 @@ async function readMoveFacts(db: D1Database) {
   const oldIds = JSON.stringify(old.map((category) => category.id));
   const h = DEFAULT_HOUSEHOLD_ID;
   const all = <T>(sql: string, ...binds: unknown[]) => db.prepare(sql).bind(...binds).all<T>().then((result) => result.results);
-  const [entries, planRows, links, rules, habits, splits, purposes, transferLinks, hints] = await Promise.all([
+  const [entries, planRows, links, rules, habits, splits, purposes, transferLinks, hints, rewards] = await Promise.all([
     all<EntryRow>(`SELECT id, description, transaction_date, post_date, amount_minor, entry_type, owner_person_id, category_id
       FROM transactions WHERE household_id = ? AND category_id IN ${inJson}`, h, oldIds),
     all<PlanRow>(`SELECT id, year, month, person_id, label, planned_amount_minor, category_id
@@ -124,9 +157,10 @@ async function readMoveFacts(db: D1Database) {
     all<{ id: string; description: string | null }>(`SELECT import_transfer_links.id, transactions.description
       FROM import_transfer_links LEFT JOIN transactions ON transactions.id = import_transfer_links.transaction_id
       WHERE import_transfer_links.household_id = ? AND import_transfer_links.previous_category_id IN ${inJson}`, h, oldIds),
-    all<{ id: string; description_pattern: string }>(`SELECT id, description_pattern FROM monthly_plan_match_hints WHERE household_id = ? AND category_id IN ${inJson}`, h, oldIds)
+    all<{ id: string; description_pattern: string }>(`SELECT id, description_pattern FROM monthly_plan_match_hints WHERE household_id = ? AND category_id IN ${inJson}`, h, oldIds),
+    readRewardRules(db)
   ]);
-  return { categories, old, oldIds, entries, planRows, links, rules, habits: habits.filter((row) => isRetiredSubscriptionCategory(habitCategory(row))), splits, purposes, transferLinks, hints };
+  return { categories, old, oldIds, entries, planRows, links, rules, habits: habits.filter((row) => isRetiredSubscriptionCategory(habitCategory(row))), splits, purposes, transferLinks, hints, rewards };
 }
 
 type MoveFacts = NonNullable<Awaited<ReturnType<typeof readMoveFacts>>>;
@@ -177,7 +211,8 @@ function buildProposal(facts: MoveFacts): RetiredCategoryMoveDto {
     weights: [...weightMap.values()].sort((left, right) => left.month.localeCompare(right.month) || left.payeeKey.localeCompare(right.payeeKey)),
     planLines,
     ruleCount: facts.rules.length,
-    habitCount: facts.habits.length
+    habitCount: facts.habits.length,
+    rewardCards: facts.rewards.filter((reward) => reward.card).map((reward) => ({ card: reward.card, names: reward.names }))
   };
 }
 
@@ -335,6 +370,14 @@ export async function moveRetiredCategories(db: D1Database, input: { token?: str
     categoryIdFor(name);
     statements.push(db.prepare("UPDATE ask_habits SET value_json = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND kind = 'category' AND key = ?")
       .bind(JSON.stringify({ categoryName: name }), h, habit.key));
+  }
+
+  // Card reward rules name categories as a whole: Apps and software instead.
+  if (facts.rewards.length) categoryIdFor(APPS_AND_SOFTWARE);
+  for (const reward of facts.rewards) {
+    // Only the rules as read: a card changed meanwhile in Cards and rewards keeps its own.
+    statements.push(db.prepare("UPDATE card_reward_rules SET rules_json = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND account_id = ? AND rules_json = ?")
+      .bind(reward.rulesJson, h, reward.accountId, reward.oldJson));
   }
 
   // The rest that can name a category: plan matching hints (a duplicate of
