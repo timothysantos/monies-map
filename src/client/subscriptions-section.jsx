@@ -11,13 +11,13 @@ import { getCategory } from "./category-utils";
 import { money } from "./formatters";
 import { ChangeNoteLine } from "./change-note-line";
 import { subsChange } from "./summary-tiles-model";
-import { useMoneyPrivacy } from "./money-privacy";
+import { PrivateMoney, useMoneyPrivacy } from "./money-privacy";
 import { paletteColour } from "./palette-colour";
 import { buildComingUp, buildSubscriptionsModel, buildSubsGlance, monthPeriod } from "./subscriptions-model";
 import { ICON_REGISTRY } from "./ui-options";
 import { useCompactSummaryCard } from "./use-viewport";
 import { useRepeatingCharges } from "./use-repeating-charges";
-import { saveRepeatingChoice } from "./repeating-charges-api";
+import { saveRepeatingChoice, saveRepeatingMark } from "./repeating-charges-api";
 import { CardHead, cardTitle } from "./summary-card-head";
 
 // A rounded total reads "$540", never "$540.00".
@@ -78,7 +78,13 @@ function amountLabel(series) {
   if (series.status === "late" || series.kind === "varies") {
     return copy.lastOne;
   }
-  return series.period === "yearly" ? copy.aYear : copy.aMonth;
+  return copy.per(series);
+}
+
+// A series of one amount inside a busy payee carries that amount after its
+// name, so two can be told apart (hidden with the rest of the money).
+export function SeriesName({ series }) {
+  return series.amountTag ? <>{series.name} <PrivateMoney>{money(series.amountTag)}</PrivateMoney></> : series.name;
 }
 
 function WentUp({ series, phone }) {
@@ -129,7 +135,7 @@ function SeriesRow({ series, categories, yearPeriod, phone, onOpen }) {
       <CategoryIcon categories={categories} name={series.category} />
       <div className="subs-row-main">
         <span className="subs-name">
-          <button type="button" className="subs-open" aria-label={copy.openRow(series.name)} onClick={() => onOpen(series)}>{series.name}</button>
+          <button type="button" className="subs-open" aria-label={copy.openRow(series.name)} onClick={() => onOpen(series)}><SeriesName series={series} /></button>
           {phone ? null : chips}
         </span>
         <span className="subs-meta">{phone && (series.wentUp || isLate) ? chips : meta}</span>
@@ -172,7 +178,7 @@ function ComingUpList({ comingUp, categories, phone }) {
         <li key={`${item.key}:${item.date}`} className="subs-row" data-coming={item.key}>
           <CategoryIcon categories={categories} name={item.series?.category} />
           <div className="subs-row-main">
-            <span className="subs-name">{item.series?.name ?? ""}</span>
+            <span className="subs-name">{item.series ? <SeriesName series={item.series} /> : ""}</span>
             <span className="subs-meta">{copy.usuallyAround(item.date)}</span>
           </div>
           <span className="subs-usual">
@@ -290,6 +296,7 @@ export function SubscriptionsSection({ view, categories, enabled, fetchRequiredQ
       });
     }
     void queryClient.invalidateQueries({ queryKey: ["reminders"] });
+    void queryClient.invalidateQueries({ queryKey: ["repeating-charges-month"] });
   }
 
   async function choose(series, action, displayName = undefined) {
@@ -306,8 +313,33 @@ export function SubscriptionsSection({ view, categories, enabled, fetchRequiredQ
     refreshAfterSave();
   }
 
+  // "It doesn't repeat" on a charge said by hand: the mark goes (Undo puts
+  // it back). The mark is found from the series' latest charge.
+  async function clearMark(series) {
+    setSaving(true);
+    setErrorMessage("");
+    const entryId = series.latest.ids[0];
+    const result = await saveRepeatingMark({ entryId, action: "clear" });
+    setSaving(false);
+    if (!result.ok) {
+      setErrorMessage(result.error || copy.saveFailed);
+      return;
+    }
+    setOpenSeries(null);
+    setNotice({ action: "mark", message: copy.markDone(null), entryId, previous: result.previous });
+    refreshAfterSave();
+  }
+
   async function undo() {
     if (!notice || notice.action === "restore") {
+      return;
+    }
+    if (notice.action === "mark") {
+      const restored = await saveRepeatingMark({ entryId: notice.entryId, action: "restore", previous: notice.previous });
+      setNotice(restored.ok ? { action: "restore" } : { ...notice, failed: true });
+      if (restored.ok) {
+        refreshAfterSave();
+      }
       return;
     }
     const result = await saveRepeatingChoice({ seriesKey: notice.seriesKey, action: "restore", choice: notice.previous.choice, displayName: notice.previous.displayName });
@@ -348,7 +380,7 @@ export function SubscriptionsSection({ view, categories, enabled, fetchRequiredQ
       {glance ? <SubsGlance glance={glance} hiddenMoney={hiddenMoney} /> : null}
       {notice ? (
         <p className="subs-notice" role="status">
-          <span>{notice.failed ? copy.saveFailed : copy.done[notice.action]}</span>
+          <span>{notice.failed ? copy.saveFailed : notice.message ?? copy.done[notice.action]}</span>
           {notice.action !== "restore" ? <button type="button" className="subtle-action" onClick={undo}>{copy.undo}</button> : null}
         </p>
       ) : null}
@@ -393,11 +425,26 @@ export function SubscriptionsSection({ view, categories, enabled, fetchRequiredQ
             saving={saving}
             errorMessage={errorMessage}
             onChoose={(action, displayName) => choose(openSeries, action, displayName)}
+            onMark={() => clearMark(openSeries)}
             onClose={() => setOpenSeries(null)}
           />
         </Suspense>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * The details sheet opened from an entry (Entries' "Repeats" row and repeat
+ * mark). Entries loads it from this chunk, which already holds the card's
+ * words, so the sheet adds no chunk of its own to the first screen's list.
+ * @param {any} props
+ */
+export function RepeatsSheet(props) {
+  return (
+    <Suspense fallback={null}>
+      <SubscriptionsChargeDialog {...props} />
+    </Suspense>
   );
 }
 

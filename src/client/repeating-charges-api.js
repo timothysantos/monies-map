@@ -76,3 +76,56 @@ export async function saveRepeatingChoice(body, { fetchImpl = fetch } = {}) {
     return { ok: false, error: fallbackError };
   }
 }
+
+// POST /api/repeating-charges/mark: say an expense repeats (set, with
+// period and endsMonth), take that back (clear), or put back what it was
+// (restore, with `previous`). Answers { ok: true, previous, current } or
+// { ok: false, error }; never throws.
+export async function saveRepeatingMark(body, { fetchImpl = fetch } = {}) {
+  const fallbackError = "That didn't save. Try again.";
+  try {
+    const response = await fetchImpl("/api/repeating-charges/mark", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => null);
+    return response.ok && data?.ok ? data : { ok: false, error: data?.error || fallbackError };
+  } catch {
+    return { ok: false, error: fallbackError };
+  }
+}
+
+// GET /api/repeating-charges/month: the listed series with a charge in one
+// month, and which of its entries belong to which (Entries' repeat mark and
+// an entry card's "Repeats" row).
+export function repeatingMonthEndpoint(month, viewId, scope) {
+  const params = new URLSearchParams({ month, view: viewId || "household" });
+  if (scope && viewId && viewId !== "household") {
+    params.set("scope", scope);
+  }
+  return `/api/repeating-charges/month?${params.toString()}`;
+}
+
+// The answer as the client keeps it, or null for one that is not.
+export function readRepeatingMonth(body) {
+  if (!body || typeof body !== "object" || typeof body.month !== "string" || !Array.isArray(body.series) || !body.entries || typeof body.entries !== "object") {
+    return null;
+  }
+  const series = readList(body.series);
+  const keys = new Set(series.map((item) => item.key));
+  const entries = Object.fromEntries(Object.entries(body.entries).filter(([id, key]) => typeof id === "string" && keys.has(key)));
+  return { month: body.month, today: typeof body.today === "string" ? body.today : "", series, entries };
+}
+
+export async function requestRepeatingMonth(month, viewId, scope, { signal = undefined, fetchImpl = fetch } = {}) {
+  const response = await fetchImpl(repeatingMonthEndpoint(month, viewId, scope), { cache: "no-store", signal, headers: { Accept: "application/json" } });
+  if (!response.ok) {
+    throw new Error(`Repeating charges request failed (${response.status}).`);
+  }
+  const answer = readRepeatingMonth(await response.json().catch(() => null));
+  if (!answer) {
+    throw new Error("Repeating charges answer was unreadable.");
+  }
+  return answer;
+}

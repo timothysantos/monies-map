@@ -348,6 +348,12 @@
     background: var(--pastel-lavender);
   }
 
+  /* Every 3 or 6 months: between monthly (sky) and yearly (plum). */
+  .subs-kind.is-spaced,
+  .subs-kind-dot.is-spaced {
+    background: color-mix(in srgb, var(--pastel-lavender) 50%, var(--pastel-sky));
+  }
+
   .subs-kinds-legend {
     display: flex;
     flex-wrap: wrap;

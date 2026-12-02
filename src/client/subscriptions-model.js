@@ -4,9 +4,10 @@
 // figures are tested without a page: every amount shown is the sum the
 // server named, with the entry ids behind it.
 
-import { addDays } from "../domain/money-signals/format";
+import { addDays, addMonths } from "../domain/money-signals/format";
 import { COMING_UP_DAYS, upcomingCharges } from "../domain/repeating-charges";
 import { roundRange } from "../domain/pace";
+import { monthYear, subscriptionsCopy } from "./copy/subscriptions-copy";
 
 const PHONE_ROWS = 4;
 // A wide card lists the 8 most worth a look in two columns (the rest hide
@@ -109,10 +110,13 @@ export function buildSubsGlance(model, comingUp) {
   const kinds = [
     { key: "monthly", minor: 0 },
     { key: "varies", minor: 0 },
+    { key: "spaced", minor: 0 },
     { key: "yearly", minor: 0 }
   ];
   for (const series of model.rows) {
-    const kind = series.period === "yearly" ? kinds[2] : series.kind === "varies" ? kinds[1] : kinds[0];
+    const kind = series.period === "yearly" ? kinds[3]
+      : series.period !== "monthly" ? kinds[2]
+        : series.kind === "varies" ? kinds[1] : kinds[0];
     kind.minor += Math.max(0, series.year.amountMinor);
   }
   const total = kinds.reduce((sum, kind) => sum + kind.minor, 0);
@@ -121,4 +125,22 @@ export function buildSubsGlance(model, comingUp) {
     next,
     kinds: kinds.filter((kind) => kind.minor > 0).map((kind) => ({ ...kind, share: total > 0 ? kind.minor / total : 0 }))
   };
+}
+
+// How far ahead the sheet's Ends offers months: three years.
+const ENDS_MONTHS = 36;
+
+/**
+ * The months the sheet's Ends offers: no end, then from `fromMonth` (the
+ * later of the charge's month and this month) three years on.
+ * @param {string} fromMonth
+ */
+export function endsMonthOptions(fromMonth) {
+  return [
+    { value: "", label: subscriptionsCopy.noEnd },
+    ...Array.from({ length: ENDS_MONTHS + 1 }, (_, index) => {
+      const month = addMonths(fromMonth, index);
+      return { value: month, label: monthYear(month) };
+    })
+  ];
 }
