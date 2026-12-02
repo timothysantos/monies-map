@@ -825,8 +825,16 @@ import and classification workflows. The first active rule by priority wins and
 overrides the parser's own guess. Default rules live in
 `src/domain/category-match-defaults.ts`; a retired default id goes in
 `deprecatedDefaultCategoryMatchRuleIds` so it is removed from existing
-households. No two default rules may duplicate or overlap
-(`tests/category-match-defaults.test.mjs`).
+households. No two default rules may duplicate or overlap, except the few
+listed in `tests/category-match-defaults.test.mjs` where a narrower rule runs
+first on purpose.
+
+A pattern matches the bank text ignoring spaces and punctuation; comma-separated
+parts must all appear, and `#` stands for one digit. The default
+`GRAB* #-C8` files a card row like `Grab* 6-C8…` (a GrabFood or GrabMart
+order, every time in a receipt review) as Food & Drinks before `GRAB` files
+it as Taxi; `Grab* A-…` codes, which are rides and some food, stay with
+`GRAB` and the household's own corrections.
 
 A rule files new imports. Past entries still in `Other` or `Other - Income`
 that a rule now matches (it is the first active rule to match them) are listed
