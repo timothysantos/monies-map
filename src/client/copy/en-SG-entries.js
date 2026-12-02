@@ -2,6 +2,24 @@
 // screen: src/client/copy/en-SG.js holds the copy every page needs.
 import { messages } from "./en-SG";
 
+// "Repeats" on an expense (DOMAIN.md "Repeating Charge", "said by hand"):
+// the card's row, the row's quiet mark and the note after a save. The sheet
+// itself speaks with Subscriptions and bills' words (subscriptions-copy.js).
+const REPEATS_EVERY = { monthly: "Every month", quarterly: "Every 3 months", half_yearly: "Every 6 months", yearly: "Every year" };
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthYear = (month) => `${SHORT_MONTHS[Number(String(month).slice(5, 7)) - 1] ?? ""} ${String(month).slice(0, 4)}`;
+
+export const repeatsMessages = {
+  label: "Repeats",
+  no: "No",
+  // "Every 3 months, until Jun 2027".
+  value: (series) => `${REPEATS_EVERY[series.period] ?? REPEATS_EVERY.monthly}${series.endsMonth ? `, until ${monthYear(series.endsMonth)}` : ""}`,
+  // The row's mark has no words; this is its name for a screen reader.
+  mark: (name) => `${name} repeats: details`,
+  done: (current) => (current ? `Repeats ${(REPEATS_EVERY[current.period] ?? REPEATS_EVERY.monthly).toLowerCase()}` : "No longer repeats"),
+  saveFailed: "That didn't save. Try again."
+};
+
 export const entriesMessages = {
   viewing: (label) => `Viewing entries for ${label}`,
   wallet: "By wallet",

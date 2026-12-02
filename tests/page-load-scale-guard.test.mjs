@@ -66,6 +66,8 @@ const PAGES = [
   // 40,200 rows, 612 kB of rows, ~40 ms node CPU for either view).
   { name: "repeating-charges household", path: "/api/repeating-charges?view=household", maxStatements: 8, maxRowsRead: 80_000, maxRowBytes: 1_300_000, maxResponseBytes: 12_000 },
   { name: "repeating-charges person", path: "/api/repeating-charges?view=person-tim&scope=direct_plus_shared", maxStatements: 8, maxRowsRead: 80_000, maxRowBytes: 1_300_000, maxResponseBytes: 12_000 },
+  // Entries' repeat marks: the same reads without the pace's income read.
+  { name: "repeating-charges month", path: `/api/repeating-charges/month?month=${new Date().toISOString().slice(0, 7)}&view=household`, maxStatements: 7, maxRowsRead: 80_000, maxRowBytes: 1_300_000, maxResponseBytes: 12_000 },
   // What changed this month (2026-11): the view's entries of 7 months in the
   // one date-window read Ask's "What changed?" uses; optional, read after the
   // first screen (measured 6 round trips, 11,155 rows, 1.7 MB of rows, ~45 ms node CPU).
@@ -158,6 +160,7 @@ const PAGE_CHAINS = [
   { name: "reminders", path: "/api/reminders?view=household", maxStatements: 16, maxWaves: 4, maxRowsRead: 40_000 },
   { name: "repeating-charges household", path: "/api/repeating-charges?view=household", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges person", path: "/api/repeating-charges?view=person-tim", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
+  { name: "repeating-charges month", path: `/api/repeating-charges/month?month=${new Date().toISOString().slice(0, 7)}&view=person-tim`, maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "card-rewards household", path: "/api/card-rewards?view=household", maxStatements: 8, maxWaves: 2, maxRowsRead: 20_000 },
   { name: "imports-page", path: "/api/imports-page", maxStatements: 15, maxWaves: 4, maxRowsRead: 250_000 },
   { name: "settings-page", path: "/api/settings-page", maxStatements: 21, maxWaves: 2, maxRowsRead: 250_000 },

@@ -1582,6 +1582,35 @@ body[data-entry-inline-editor] > .entries-ask-chip {
   outline-offset: 2px;
 }
 
+/* Repeats: a quiet mark on a row in a listed repeating charge (no words;
+   its name is for a screen reader). A taller invisible target for a finger. */
+.entry-chip.entry-chip-repeat {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.entry-chip.entry-chip-repeat::before {
+  content: "";
+  position: absolute;
+  inset: -12px -6px;
+}
+
+.entry-chip.entry-chip-repeat:hover {
+  color: var(--text);
+}
+
+.entry-chip.entry-chip-repeat:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
 /* The filter bar's "Trip or event" control (entries-filter-stack.jsx). */
 /* From and To: two date fields side by side, each a 44 px target. */
 .entries-filter-days {

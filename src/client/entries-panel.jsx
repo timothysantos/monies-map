@@ -74,6 +74,9 @@ import { describeEntryDeleteSplit } from "./entry-delete-split-model";
 import { buildEntriesSignals, ENTRIES_CALM_LINES, ENTRIES_TRIVIA_ROTATION } from "../domain/money-signals/entries-signals";
 import { useRouteWorkReport } from "./use-route-work-status";
 import { fetchQueryWithLease } from "./query-leases";
+import { useRepeatingMonth } from "./use-repeating-month";
+import { saveRepeatingMark } from "./repeating-charges-api";
+import { repeatsMessages } from "./copy/en-SG-entries";
 import { createEntriesDataOwner } from "./entries-data-owner";
 import { buildEntriesPageParams } from "./app-routing";
 import { useIsMobileLayout } from "./use-viewport";
@@ -112,6 +115,9 @@ const TripEventLead = lazy(() => import("./entries-trip-events").then((module) =
 const TripEventsSheet = lazy(() => import("./entries-trip-events").then((module) => ({ default: module.TripEventsSheet })));
 const TripEventEditSheet = lazy(() => import("./entries-trip-events").then((module) => ({ default: module.TripEventEditSheet })));
 const TripEventReviewSheet = lazy(() => import("./entries-trip-events").then((module) => ({ default: module.TripEventReviewSheet })));
+// "Repeats" (DOMAIN.md "Repeating Charge", "said by hand"): the details
+// sheet of Subscriptions and bills, from the chunk that holds the card.
+const RepeatsSheet = lazy(() => import("./spending-mix-section").then((module) => ({ default: module.RepeatsSheet })));
 const TripEventsEmptyActions = lazy(() => import("./entries-trip-events").then((module) => ({ default: module.TripEventsEmptyActions })));
 // Picking many rows: the floating bar is its own lazy chunk, fetched when
 // picking starts.
@@ -1123,6 +1129,69 @@ export function EntriesPanel({
     );
   }, [getTripChip, openTripPicker]);
 
+  // Repeats (owner decision, 2026-12-02): the listed series behind this
+  // month's rows, read once the list is on screen. A row in one gets the
+  // quiet repeat mark; an expense's card gets the "Repeats" row. Both open
+  // the Subscriptions and bills details sheet for that entry.
+  // The read goes through the same lease as the page (query-leases.js).
+  const fetchRepeatingQuery = useCallback((options) => fetchQueryWithLease(queryClient, options), [queryClient]);
+  const repeating = useRepeatingMonth({
+    queryClient,
+    month: entryView.monthPage.month,
+    viewId: entryView.id,
+    scope: selectedScope,
+    enabled: !isEntriesPageLoading && Boolean(entryView.monthPage.month),
+    fetchRequiredQuery: fetchRepeatingQuery
+  });
+  const [repeatSheet, setRepeatSheet] = useState(null);
+  const openRepeatSheet = useCallback((entry) => {
+    setRepeatSheet({ entry, series: repeating.seriesOf(entry.id), saving: false, error: "" });
+  }, [repeating]);
+  const getRepeatSeries = useCallback((entry) => repeating.seriesOf(entry.id), [repeating]);
+  const afterRepeatSave = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["repeating-charges"] });
+    void queryClient.invalidateQueries({ queryKey: ["repeating-charges-month"] });
+    void queryClient.invalidateQueries({ queryKey: ["reminders"] });
+  }, [queryClient]);
+  const saveRepeatMark = useCallback(async (action, mark) => {
+    const sheet = repeatSheet;
+    if (!sheet) return;
+    setRepeatSheet({ ...sheet, saving: true, error: "" });
+    const entryId = sheet.entry.id;
+    const result = await saveRepeatingMark({ entryId, action, ...(mark ?? {}) });
+    if (!result.ok) {
+      setRepeatSheet({ ...sheet, saving: false, error: result.error || repeatsMessages.saveFailed });
+      return;
+    }
+    setRepeatSheet(null);
+    afterRepeatSave();
+    setTripNote({
+      key: `repeat-${Date.now()}`,
+      undoId: "",
+      message: repeatsMessages.done(result.current),
+      changes: [],
+      undo: async () => {
+        const undone = await saveRepeatingMark({ entryId, action: "restore", previous: result.previous });
+        if (undone.ok) afterRepeatSave();
+        return undone;
+      }
+    });
+  }, [afterRepeatSave, repeatSheet]);
+  const renderRepeatsRow = useCallback((entry) => {
+    if (entry.entryType !== "expense") return null;
+    const series = repeating.seriesOf(entry.id);
+    return (
+      <DetailRow
+        key="repeats"
+        label={repeatsMessages.label}
+        value={series ? repeatsMessages.value(series) : repeatsMessages.no}
+        state="action"
+        data-row="repeats"
+        onClick={() => openRepeatSheet(entry)}
+      />
+    );
+  }, [openRepeatSheet, repeating]);
+
   // Picking many rows: Shift-click a run, Ctrl or Cmd-click one, press and
   // hold on a phone, or a day at once; the bar acts on them in screen order.
   const screenOrder = useMemo(() => rowOrder(groupedEntries), [groupedEntries]);
@@ -1850,6 +1919,7 @@ export function EntriesPanel({
             onAmountChange={(patch) => updateEntryAmount(activeEditingEntry.id, patch)}
             onCategoryAppearanceChange={onCategoryAppearanceChange}
             tripEventRow={renderTripEventRow(activeEditingEntry)}
+            repeatsRow={renderRepeatsRow(activeEditingEntry)}
             onOwnerChange={(nextValue) => {
               if (nextValue === "Shared") {
                 updateEntry(activeEditingEntry.id, { ownershipType: "shared", ownerName: undefined });
@@ -1966,6 +2036,9 @@ export function EntriesPanel({
           onOpenTripPicker={(entry, element) => openTripPicker([entry], element)}
           onAcceptTripSuggestion={acceptTripSuggestion}
           renderTripEventRow={renderTripEventRow}
+          getRepeatSeries={getRepeatSeries}
+          onOpenRepeat={openRepeatSheet}
+          renderRepeatsRow={renderRepeatsRow}
           isPicking={pick.picking}
           pickedIds={pick.ids}
           onPickRow={handlePickRow}
@@ -2072,6 +2145,19 @@ export function EntriesPanel({
       {tripNote ? (
         <Suspense fallback={null}>
           <TripEventNote key={tripNote.key} note={tripNote} onUndone={handleTripEventUndone} onDismiss={dismissTripNote} />
+        </Suspense>
+      ) : null}
+      {repeatSheet ? (
+        <Suspense fallback={null}>
+          <RepeatsSheet
+            series={repeatSheet.series}
+            entry={repeatSheet.entry}
+            today={todayInAppTimeZone()}
+            saving={repeatSheet.saving}
+            errorMessage={repeatSheet.error}
+            onMark={(action, mark) => void saveRepeatMark(action, mark)}
+            onClose={() => setRepeatSheet(null)}
+          />
         </Suspense>
       ) : null}
       <EntriesDeleteConfirmationDialog

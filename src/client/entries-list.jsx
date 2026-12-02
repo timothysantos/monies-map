@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, Nfc, RefreshCw, Sparkles, X } from "lucide-react";
+import { Check, Nfc, RefreshCw, Repeat, Sparkles, X } from "lucide-react";
 
 import { CategoryAppearancePopover } from "./category-visuals";
 import { messages } from "./copy/en-SG";
@@ -28,6 +28,7 @@ import { EntryLinkCopyButton } from "./entry-link-copy";
 import { splitShareCopy } from "./copy/split-share-copy";
 import { EntryTransferPurposeRow, offersTransferPurpose } from "./entry-transfer-purpose-row";
 import { TripEventGlyph } from "./trip-event-glyph";
+import { repeatsMessages } from "./copy/en-SG-entries";
 import { tripEventsCopy } from "./copy/trip-events-copy";
 
 const {
@@ -129,6 +130,11 @@ export function EntriesDateGroups({
   // the suggested trip.
   onAcceptTripSuggestion = undefined,
   renderTripEventRow = undefined,
+  // Repeats (DOMAIN.md "Repeating Charge"): the listed series a row belongs
+  // to (its quiet mark opens the details sheet) and the card's "Repeats" row.
+  getRepeatSeries = undefined,
+  onOpenRepeat = undefined,
+  renderRepeatsRow = undefined,
   // Picking many rows (design.md "Trips and events on Entries", "Picking
   // many"): while picking, a row's bubble is a tick box, a click picks it
   // and each date heading offers its whole day. `pickedIds` is the panel's
@@ -284,7 +290,8 @@ export function EntriesDateGroups({
       onDeleteEntry,
       onFinishEntryEdit,
       onCancelEntryEdit,
-      tripEventRow: renderTripEventRow?.(entry) ?? null
+      tripEventRow: renderTripEventRow?.(entry) ?? null,
+      repeatsRow: renderRepeatsRow?.(entry) ?? null
     };
   }
 
@@ -338,6 +345,8 @@ export function EntriesDateGroups({
                   onCategoryAppearanceChange={changeCategoryAppearance}
                   editor={isEditing && renderInlineEditor ? buildEditor(entry.ledgerEntry ?? entry) : null}
                   tripChip={getTripChip?.(entry) ?? null}
+                  repeatSeries={getRepeatSeries?.(entry) ?? null}
+                  onOpenRepeat={onOpenRepeat}
                   onOpenTripPicker={onOpenTripPicker ? openTripPicker : undefined}
                   onAcceptTripSuggestion={onAcceptTripSuggestion ? acceptTripSuggestion : undefined}
                   isPicking={isPicking}
@@ -452,6 +461,8 @@ function EntryRow({
   tripChip = null,
   onOpenTripPicker = undefined,
   onAcceptTripSuggestion = undefined,
+  repeatSeries = null,
+  onOpenRepeat = undefined,
   isPicking = false,
   isPicked = false,
   onPickRow = undefined
@@ -664,6 +675,20 @@ function EntryRow({
                   <span>{tripChip.name}</span>
                 </button>
               ) : null}
+              {repeatSeries ? (
+                // Repeats: a quiet mark with no words (its name is for a
+                // screen reader); it opens the details sheet.
+                <button
+                  type="button"
+                  className="entry-chip entry-chip-repeat"
+                  data-repeat={repeatSeries.key}
+                  title={repeatsMessages.mark(repeatSeries.name)}
+                  aria-label={repeatsMessages.mark(repeatSeries.name)}
+                  onClick={() => onOpenRepeat?.(entry)}
+                >
+                  <Repeat size={12} aria-hidden="true" />
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -770,7 +795,8 @@ function EntryInlineEditorFields({ entry, viewId, categories, bankState, linkedS
     onDeleteEntry,
     onFinishEntryEdit,
     onCancelEntryEdit,
-    tripEventRow
+    tripEventRow,
+    repeatsRow
   } = editor;
   const editableAmountMinor = entryService.getTotalAmountMinor(entry);
   const deleteEntryButton = (
@@ -816,6 +842,7 @@ function EntryInlineEditorFields({ entry, viewId, categories, bankState, linkedS
         }}
         amountAction={<TotalsVisibilityToggle className="totals-visibility-toggle--form" />}
         tripEventRow={tripEventRow}
+        repeatsRow={repeatsRow}
         splitsRow={linkedSplitExpenseId || entry.entryType === "expense" ? (
           <EntrySplitsRow
             isLinked={Boolean(linkedSplitExpenseId)}

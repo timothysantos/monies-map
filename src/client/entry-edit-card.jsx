@@ -71,6 +71,9 @@ export function EntryEditCard({
   // "Trip or event" (DOMAIN.md "Trip or Event"): the row the caller builds,
   // or null.
   tripEventRow = null,
+  // "Repeats" (DOMAIN.md "Repeating Charge", "said by hand"): the row the
+  // caller builds for an expense, or null.
+  repeatsRow = null,
   transferTools = null,
   // "What is this for?" on a transfer to someone in the household
   // (entry-transfer-purpose-row.jsx), or null.
@@ -430,6 +433,7 @@ export function EntryEditCard({
       <DetailRows label={copy.editCard.detailsLabel} className="entry-edit-rows">
         {categoryRowWithQuickSave}
         {tripEventRow}
+        {repeatsRow}
         {ownerRow}
         {splitsRow}
         {transferRow}
