@@ -1192,10 +1192,12 @@ export async function deleteEntryRecord(
   db: D1Database,
   input: {
     entryId: string;
-    // Ask's Undo of an entry it just saved: the split that save made goes
-    // in the same batch, so nobody is left owing for it. Without it (the
-    // Entries page) a split recorded on Splits keeps its own life and only
-    // loses its link to the entry.
+    // The entry's split goes in the same batch, so nobody is left owing for
+    // it: Ask's Undo of an entry it just saved, and the Entries delete
+    // dialog's "Remove from both". A settled split is refused as a whole
+    // (buildLinkedSplitArchiveStatements). Without it ("Keep it in Splits")
+    // a split recorded on Splits keeps its own life and only loses its link
+    // to the entry.
     withLinkedSplit?: boolean;
   },
   // Writes that belong to this delete and must land with it or not at all
