@@ -740,6 +740,22 @@ Canonical terms:
   recorded charges each matched. Information only: never a budget, never a
   change to the planned amount. A person view counts their share. Worded
   "All of this repeats" when it equals the line's planned amount to the cent.
+- Moving the old subscription categories (stage 3, owner decision,
+  2026-12-02): the monthly and yearly subscription categories named a
+  rhythm, which Repeats now says, so they are retired. New installs have
+  "Apps and software" instead and file each charge where its money is for
+  (streaming in Entertainment, a sermon subscription in Church, bike share
+  in Public Transport, Amazon Prime in Shopping, apps and cloud services in
+  Apps and software). A household that still has either sees a proposal in
+  Settings > Categories: payee by payee where each charge would go (a
+  payee with no home goes to Apps and software), changeable, and what
+  happens to the plan (a matched line follows its charges; any other line
+  follows how its month's charges move; a month with a line and no charges
+  goes to Apps and software). Nothing moves until the person confirms; then
+  everything moves at once and both categories are removed. Month totals do
+  not change, only which category money is in. A statement-certified or
+  imported entry keeps its bank facts (its category is not one). It cannot
+  be undone in one tap; each entry's category can still be changed by hand.
 - `choice` (`repeating_charge_choices`, one per series key, the whole
   household's, owner decision D3): `kept` ("Keep it on the list": stays
   even when a month is missed, and counts from two in a row; a kept bill may

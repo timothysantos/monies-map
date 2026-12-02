@@ -3893,6 +3893,22 @@ statement balance, enter the positive amount owed as printed by the bank.
 ([Default categories](#default-categories)). You can also change a category's
 icon and colour by selecting its icon on Summary.
 
+**Moving out of the old subscription categories.** A category says what the
+money is for; **Repeats** says how often it comes. So the two old
+subscription categories, one for monthly and one for yearly charges, are no
+longer used, and new households start with **Apps and software** instead. If
+yours still has them, **Settings → Categories** lists, shop by shop, where
+their entries would go (Netflix and Spotify to Entertainment, bike share to
+Public Transport, Amazon Prime to Shopping, apps and cloud storage to Apps
+and software) and how many entries each has. Tap a shop to choose another
+category. **Your plan in N months** shows each month's planned amounts now
+and after: a plan line matched to a charge moves with it, and other lines
+split the way that month's charges move, so each month's total stays the
+same. Nothing changes until you choose **Move N entries** and confirm. The
+entries, their plan lines and matching rules then move together and the two
+old categories are removed. This can't be undone in one tap, but you can
+still change any entry's category by hand.
+
 **Category matching** rules categorise imported rows before you commit:
 
 1. Open **Settings → Category matching**.

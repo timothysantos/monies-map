@@ -88,6 +88,17 @@ replaces the kept status. Nothing else on Settings refreshes. Design and
 flow details: design.md "Claude credit notice", `docs/flows/ask-flow.md`
 "Claude credits".
 
+Moving the two old subscription categories (design.md "Moving the old
+subscription categories"): only while the reference data's categories hold
+either one, Categories renders the lazy `retired-categories-panel.jsx`,
+which reads `GET /api/categories/retired-move` when it mounts (the section
+is open) and computes the plan preview locally with the same pure
+`planRetiredMove` the server uses. Confirm posts `{ token, destinations }`
+to the same path; a stale proposal (409) reloads the list with the reason,
+any other failure leaves everything as it was. Success refreshes with the
+`retired_categories_moved` plan (reference data, entries, imports, month,
+splits, summary); the panel stays mounted for the visit to show "Moved …".
+
 Reference-data settings changes may also refresh:
 
 - `entries`

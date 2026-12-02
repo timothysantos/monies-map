@@ -3478,6 +3478,29 @@ name. Migration: export production D1 first, then
 `npm run db:migrate:remote` and `npm run db:migrate:demo` before deploying
 (both tables are `CREATE TABLE IF NOT EXISTS`; a reader tolerates either
 missing, but a mark cannot be saved until `repeating_charge_marks` exists).
+
+Retiring the two subscription categories (stage 3, design.md "Moving the old
+subscription categories"): new installs and both demo households have
+"Apps and software" (`cat-apps-software`) and file each subscription where
+its money is for (`category-match-defaults.ts`, `inferCategory` in
+`src/lib/statement-import/shared.ts`, `category-everyday-words.ts`). No
+schema change and no migration: the cold-start seed adds Apps and software
+to an existing household (only when missing) and never moves anything. A
+household that still has either old category gets a proposal from `GET
+/api/categories/retired-move` and moves with `POST` (`{ token,
+destinations }`; 409 when the proposal is stale) through
+`moveRetiredCategories` in `app-repository-retired-categories.ts`: one
+batch, a guard first, then entries, Splits records, transfer purposes and
+saved categories, plan lines (split by `planRetiredMove`), rules, Ask
+habits, hints, old budgets, rule suggestions, the two categories, an audit
+event (`retired_categories_moved`) and month refresh markers.
+`tests/atomic-writes-retired-categories.test.mjs` fails each kind of write
+in turn and checks month totals before and after to the cent; the old names
+are in `retired-names.ts`, allowed only in
+`retired-subscription-categories.ts` (`RETIRED_NAME_SOURCES`). For
+screenshots and browser tests `tests/support/retired-categories-seed.mjs`
+builds the "before" household (both old categories, charges, plan lines, a
+rule).
 Tests: `tests/repeating-charges-rules.test.mjs` and
 `tests/repeating-charges-periods.test.mjs` (the rules and their negatives,
 with near-real lines for the yearly false hits and true yearly charges),

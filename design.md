@@ -2295,6 +2295,57 @@ how it behaves").
   the muted ink, no words, with a finger-sized target and the name "Netflix
   repeats: details".
 
+### Moving the old subscription categories
+
+Stage 3 of "Category says what the money is for. Repeating says how it
+behaves. Only categories get a budget." (owner decision, 2026-12-02;
+DOMAIN.md "Repeating Charge", "Moving the old subscription categories").
+New installs and the demo households have no monthly or yearly
+subscription category: "Apps and software" (`cat-apps-software`, the old
+monthly one's colour `#E96A7A`, the `receipt` icon) and the real homes in
+`category-match-defaults.ts` take their charges. The cold-start seed adds
+Apps and software to an existing household like any missing default; it
+never moves anything.
+
+A household that still has either old category (production) sees a panel at
+the top of Settings > Categories, and nothing moves until it confirms:
+
+- Code: `retired-categories-panel.jsx` is a lazy chunk the Settings route
+  imports only while either old category is in the household's categories
+  (and keeps for the visit, so its "Moved" line stays); its copy is
+  `copy/retired-categories-copy.js`, which never names the old categories:
+  their names come from the household's own data. The arithmetic is
+  `src/domain/retired-subscription-categories.ts` (pure: `guessHome`,
+  `planRetiredMove`, `splitByWeights`, `moveFingerprint`), shared by the
+  panel's preview and the server's write. Reads and the write are
+  `app-repository-retired-categories.ts` behind `GET`/`POST
+  /api/categories/retired-move` (`src/server/retired-categories-route.ts`).
+- Look: the sky attention panel of "Past entries your rules now match" (the
+  same `settings-attention-panel`, head, chip and hint), a paper block of
+  one row per payee ("Netflix Com · 3 entries", value the destination) that
+  opens the one category list (`PickerRow` with `categoryPick`), a folded
+  "Your plan in N months" (`MoreDetails`) listing each month's Now and After
+  planned amounts by category, and a quiet "Move N entries" that opens a
+  neutral confirm sheet (`SheetDialog`, `ConfirmLead`). After the move the
+  panel is one line: "Moved N entries. … are gone."
+- Rules: a payee's suggestion is its home by name (`guessHome`), else Apps
+  and software. A plan line matched to charges follows them whole, to where
+  most of their money goes; any other line splits by how its month's
+  charges move (the line's person's own, else the household's), to the
+  cent; a month with a line and no charges goes to Apps and software. Money
+  is plain ink (`money()`, hidden with the totals), never toned.
+- Confirm: the server re-reads, refuses a stale proposal (409, nothing
+  written: the fingerprint of every entry in the old categories and every
+  plan line, plus a guard statement in the batch), then one batch moves
+  entries, Splits records, transfer purposes, transfer links' saved
+  category, plan lines (a split line keeps its id for the first part, the
+  rest are copies with their shares), matching rules, Ask habits (the table
+  may be missing), plan matching hints, old monthly budgets, drops rule
+  suggestions, removes both categories, and writes an audit event and month
+  refresh markers. There is no Undo: the confirm sheet says it cannot be
+  undone in one tap and that any entry's category can still be changed by
+  hand. Card reward rules that name a category by name are not changed.
+
 ## Arrange Summary
 
 Each person can move and hide the cards under the top summary (owner
@@ -3650,8 +3701,8 @@ owner cues draw on the same colours.
 | Salary | #22B573 | #758C4D | avocado | 3.62 | 3.69 | 5.84 |
 | Extra Income | #D5A24B | #B48639 | harvest gold | 3.17 | 3.41 | 5.29 |
 | Other - Income | #B8875D | #A98466 | tan | 3.29 | 3.49 | 5.42 |
-| Subscriptions MO | #E96A7A | #B97680 | mauve | 3.41 | 3.54 | 5.57 |
-| Subscriptions YR | #F08FA0 | #9F667B | mauve | 4.36 | 4.03 | 6.60 |
+| Apps and software (the retired monthly subscription category's colour) | #E96A7A | #B97680 | mauve | 3.41 | 3.54 | 5.57 |
+| (the retired yearly subscription category; kept for a household that still has it) | #F08FA0 | #9F667B | mauve | 4.36 | 4.03 | 6.60 |
 | Food & Drinks | #F7A21B | #C67D3F | burnt orange | 3.17 | 3.39 | 5.29 |
 | Healthcare | #D4B35D | #A58F45 | mustard | 3.07 | 3.37 | 5.17 |
 | Family & Personal | #4F8FD6 | #46788E | dusty teal | 4.68 | 4.24 | 7.03 |
