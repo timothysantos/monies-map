@@ -54,6 +54,9 @@ export const REPEATING_RULES = Object.freeze({
   yearlyGapMaxMonths: 13,
   yearlyMinRun: 2,
   yearlyDayToleranceDays: 5,
+  // Two or three yearly charges may differ by a price rise, never by more
+  // than this share of the middle amount (two shop visits a year apart do).
+  yearlyStepRatio: 0.25,
   // A payee charged several times a month (an app store, a ride app): the
   // same amount on about the same day, one a month, 3 or more months in a row
   // is its own series. "About the same day": within this many days.
@@ -278,8 +281,10 @@ export function withinFixed(amount: number, base: number, foreign: boolean) {
 
 // One amount, or one step to a new amount (a price change): the charges
 // split into stretches that each stay near their first amount, at most 3,
-// and any stretch between the first and the last has 2 or more.
-function isFixedAmount(charges: Array<RepeatingCharge & { isForeign: boolean }>) {
+// and any stretch between the first and the last has 2 or more. A step is
+// believed only beside 3 or more charges that held an amount: two shop
+// visits at two prices, or three at three, are not a price change.
+function isFixedAmount(charges: Array<RepeatingCharge & { isForeign: boolean }>, period: RepeatingPeriod) {
   const stretches: number[] = [];
   let base = charges[0].amountMinor;
   let length = 0;
@@ -293,7 +298,14 @@ function isFixedAmount(charges: Array<RepeatingCharge & { isForeign: boolean }>)
     }
   }
   stretches.push(length);
-  return stretches.length <= 3 && stretches.slice(1, -1).every((count) => count >= 2);
+  const held = stretches.filter((count) => count >= 2).reduce((sum, count) => sum + count, 0);
+  return stretches.length <= 3 && stretches.slice(1, -1).every((count) => count >= 2)
+    && (stretches.length === 1 || held >= REPEATING_RULES.monthlyMinRun || (period === "yearly" && isNearOneAmount(charges)));
+}
+
+function isNearOneAmount(charges: RepeatingCharge[]) {
+  const middle = median(charges.map((charge) => charge.amountMinor));
+  return charges.every((charge) => Math.abs(charge.amountMinor - middle) <= middle * REPEATING_RULES.yearlyStepRatio);
 }
 
 function isVaryingAmount(charges: RepeatingCharge[]) {
@@ -387,7 +399,7 @@ function buildSeries(
 ): Built | null {
   const { period, run, choice, handMark } = found;
   const kept = choice?.choice === "kept" || Boolean(handMark);
-  const fixed = isFixedAmount(run);
+  const fixed = isFixedAmount(run, period);
   const varies = !fixed && isVaryingAmount(run);
   if (!fixed && !varies && !handMark) {
     return null;
@@ -395,6 +407,11 @@ function buildSeries(
   // An amount that changes counts only in Bills or Insurance, or once kept;
   // anywhere else, charged once a month, it "might repeat".
   const varyingWeak = !fixed && !kept && !REPEATING_RULES.varyingCategories.includes(run.at(-1)!.categoryName);
+  // And only with 3 or more monthly charges behind it: two charges at two
+  // amounts, a month or a year apart, are two visits to a shop.
+  if (varyingWeak && (period === "yearly" || run.length < REPEATING_RULES.monthlyMinRun)) {
+    return null;
+  }
   const latest = run[run.length - 1];
   const lastThree = run.slice(-3);
   const usualDay = median(lastThree.map((charge) => Number(charge.date.slice(8, 10))));
@@ -567,18 +584,32 @@ function findSameAmount(all: Charge[], key: string, choices: Record<string, Repe
   }
   const found: Found[] = [];
   for (const group of groups) {
-    // Two of one amount in one month: not one charge a month.
-    const months = new Set(group.map((charge) => charge.month));
-    if (months.size !== group.length) {
-      continue;
-    }
-    const run = latestRun(group, (previous, next) => (
-      monthsBetween(previous.month, next.month) === 1
-      && onTheSameDay(previous, next, 1, REPEATING_RULES.sameAmountDayToleranceDays)
-    ));
-    if (run.length >= REPEATING_RULES.sameAmountMinRun) {
-      const amountTag = run[0].amountMinor;
-      found.push({ period: "monthly", run, amountTag, choice: choices[`${key}|monthly|${amountTag}`] });
+    // Back from the newest charge that has a run behind it: each month the
+    // one charge on about the same day. A stray charge at the same amount
+    // (a ride, a top-up) is stepped over, never part of the run.
+    for (let end = group.length - 1; end >= REPEATING_RULES.sameAmountMinRun - 1; end -= 1) {
+      const run = [group[end]];
+      for (;;) {
+        const next = run[0];
+        const before = group.filter((charge) => (
+          monthsBetween(charge.month, next.month) === 1
+          && onTheSameDay(charge, next, 1, REPEATING_RULES.sameAmountDayToleranceDays)
+        ));
+        if (before.length !== 1) {
+          break;
+        }
+        run.unshift(before[0]);
+      }
+      // Two of one amount from the same account in one of its months: not
+      // one charge a month (a grocer's usual basket, twice).
+      const inRun = new Set(run.map((charge) => charge.ids[0]));
+      const doubled = group.some((charge) => !inRun.has(charge.ids[0])
+        && run.some((one) => one.month === charge.month && one.accountId === charge.accountId));
+      if (run.length >= REPEATING_RULES.sameAmountMinRun && !doubled) {
+        const amountTag = run[0].amountMinor;
+        found.push({ period: "monthly", run, amountTag, choice: choices[`${key}|monthly|${amountTag}`] });
+        break;
+      }
     }
   }
   return found;
@@ -646,6 +677,68 @@ function detectPayee(key: string, all: Charge[], monthlyStart: string, choices: 
   return [monthly ?? spaced].filter((item): item is Found => Boolean(item));
 }
 
+// A bank that rewords a payee part way through ("www.anywheel." becomes
+// "www.anywheel.sg", a PayNow line moves its words around) would otherwise
+// leave one stopped charge and one new one. Two wordings are one payee when
+// the keys are alike (one is the start of the other with the spaces out, or
+// one's words are all in the other) and a charge under one is followed about
+// a month later, from the same account at the same amount, by a charge under
+// the other. A payee the household chose or marked for stays as it is. The
+// joined payee takes the newest wording's key.
+function joinRewordedPayees(byPayee: Map<string, Charge[]>, settled: (key: string) => boolean) {
+  const facts = [...byPayee.keys()].filter((key) => !settled(key)).map((key) => {
+    const words = key.split(" ").filter(Boolean);
+    return { key, squashed: words.join(""), words: new Set(words), singles: expand(byPayee.get(key)!) };
+  });
+  const buckets = new Map<string, typeof facts>();
+  for (const fact of facts) {
+    const bucket = fact.squashed.slice(0, 8);
+    buckets.set(bucket, [...(buckets.get(bucket) ?? []), fact]);
+  }
+  const alike = (left: typeof facts[number], right: typeof facts[number]) => {
+    const [short, long] = left.squashed.length <= right.squashed.length ? [left, right] : [right, left];
+    if (short.squashed.length >= 8 && long.squashed.startsWith(short.squashed)) {
+      return true;
+    }
+    const [few, many] = left.words.size <= right.words.size ? [left, right] : [right, left];
+    return few.words.size >= 3 && [...few.words].every((word) => many.words.has(word));
+  };
+  const follows = (left: Charge[], right: Charge[]) => left.some((one) => right.some((other) => {
+    const gap = Math.abs(daysBetween(one.date, other.date));
+    return one.accountId === other.accountId
+      && gap >= REPEATING_RULES.monthlyGapMinDays && gap <= REPEATING_RULES.monthlyGapMaxDays
+      && withinFixed(other.amountMinor, one.amountMinor, one.isForeign || other.isForeign);
+  }));
+  const parent = new Map<string, string>();
+  const root = (key: string): string => {
+    const up = parent.get(key);
+    return up && up !== key ? root(up) : key;
+  };
+  for (const bucket of buckets.values()) {
+    for (let left = 0; left < bucket.length; left += 1) {
+      for (let right = left + 1; right < bucket.length; right += 1) {
+        if (root(bucket[left].key) !== root(bucket[right].key) && alike(bucket[left], bucket[right]) && follows(bucket[left].singles, bucket[right].singles)) {
+          parent.set(root(bucket[left].key), root(bucket[right].key));
+        }
+      }
+    }
+  }
+  if (!parent.size) {
+    return byPayee;
+  }
+  const groups = new Map<string, string[]>();
+  for (const key of byPayee.keys()) {
+    groups.set(root(key), [...(groups.get(root(key)) ?? []), key]);
+  }
+  const joined = new Map<string, Charge[]>();
+  const newest = (key: string) => byPayee.get(key)!.reduce((latest, charge) => (charge.date > latest ? charge.date : latest), "");
+  for (const keys of groups.values()) {
+    const key = keys.reduce((best, next) => (newest(next) > newest(best) ? next : best));
+    joined.set(key, keys.flatMap((one) => byPayee.get(one)!));
+  }
+  return joined;
+}
+
 export function findRepeatingCharges(input: RepeatingChargesInput): RepeatingChargesResult {
   const thisMonth = input.today.slice(0, 7);
   const focusMonth = addMonths(thisMonth, -1);
@@ -693,10 +786,13 @@ export function findRepeatingCharges(input: RepeatingChargesInput): RepeatingCha
     marksByPayee.set(mark.payeeKey, [...(marksByPayee.get(mark.payeeKey) ?? []), mark]);
   }
 
+  const choiceKeys = Object.keys(choices);
+  const payees = joinRewordedPayees(byPayee, (key) => marksByPayee.has(key) || choiceKeys.some((choice) => choice.startsWith(`${key}|`)));
+
   const series: RepeatingSeries[] = [];
   const mightRepeat: RepeatingSeries[] = [];
   const takenOff: RepeatingSeries[] = [];
-  for (const [key, all] of byPayee) {
+  for (const [key, all] of payees) {
     all.sort((left, right) => left.date.localeCompare(right.date) || left.ids[0].localeCompare(right.ids[0]));
     const found: Found[] = [];
     // Said by hand first: it beats the rules. A whole-payee mark leaves the

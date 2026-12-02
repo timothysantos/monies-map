@@ -1,0 +1,163 @@
+// Shapes the repeating charge rules met on a real household's ledger
+// (2026-12-03, sanitized): shops visited a year apart, amounts that only
+// look like one price change, and a payee whose bank wording changes part
+// way through. Statement lines keep their real structure.
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { findRepeatingCharges } from "../src/domain/repeating-charges.ts";
+
+const TODAY = "2026-12-03";
+let counter = 0;
+const charge = (date, description, amountMinor, extra = {}) => ({
+  id: `r${(counter += 1)}`, date, description, amountMinor,
+  accountId: extra.accountId ?? "citi", categoryName: extra.categoryName ?? "Shopping", isForeign: extra.isForeign ?? false
+});
+function rowsOf(charges) {
+  const groups = new Map();
+  for (const item of charges) {
+    const key = `${item.description}|${item.accountId}|${item.date.slice(0, 7)}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()].map((list) => {
+    list.sort((left, right) => left.date.localeCompare(right.date));
+    return {
+      ids: list.map((item) => item.id).sort(), date: list[0].date, description: list[0].description,
+      amountMinor: list.reduce((sum, item) => sum + item.amountMinor, 0), accountId: list[0].accountId,
+      categoryName: list[0].categoryName, entryType: "expense", isForeign: list.some((item) => item.isForeign),
+      ...(list.length > 1 ? { parts: list.map((item) => ({ id: item.id, date: item.date, amountMinor: item.amountMinor })) } : {})
+    };
+  });
+}
+const reach = { citi: "2026-12-02", uob: "2026-12-02", uobcard: "2026-12-02", ocbc: "2026-12-02" };
+const find = (charges, extra = {}) => findRepeatingCharges({ today: TODAY, rows: rowsOf(charges), accountLatestDate: reach, ...extra });
+const names = (list) => list.map((series) => `${series.name} ${series.period} ${series.runLength}`);
+
+test("two visits to a shop a year apart at different amounts are not a yearly charge, listed or might", () => {
+  const result = find([
+    charge("2025-11-22", "AMAZE* LAWSON", 153, { categoryName: "Travel" }),
+    charge("2026-11-21", "AMAZE* LAWSON", 2_078, { categoryName: "Travel" }),
+    charge("2025-10-29", "CASIOSINGAPORE", 9_500),
+    charge("2026-10-28", "CASIOSINGAPORE", 19_900),
+    charge("2025-06-30", "NTUC FP-BUKIT HO SWEE SINGAPORE", 479, { categoryName: "Groceries", accountId: "uobcard" }),
+    charge("2026-06-30", "NTUC FP-BUKIT HO SWEE SINGAPORE", 95, { categoryName: "Groceries", accountId: "uobcard" })
+  ]);
+  assert.deepEqual(names(result.series), []);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
+test("the guard: a premium at one amount on the same day a year apart is still listed as yearly", () => {
+  const result = find([
+    charge("2025-04-28", "Inward DR - GIRO INSU SINGAPORE LIFE LTD", 304_810, { categoryName: "Insurance", accountId: "uob" }),
+    charge("2026-04-27", "Inward DR - GIRO INSU SINGAPORE LIFE LTD", 304_810, { categoryName: "Insurance", accountId: "uob" })
+  ]);
+  assert.deepEqual(result.series.map((series) => [series.period, series.runLength, series.latest.amountMinor]), [["yearly", 2, 304_810]]);
+});
+
+test("two charges a month apart might repeat only at one amount", () => {
+  const result = find([
+    charge("2026-10-19", "GUARDIAN GREAT WORLD SINGAPORE", 460, { categoryName: "Groceries" }),
+    charge("2026-11-19", "GUARDIAN GREAT WORLD SINGAPORE", 950, { categoryName: "Groceries" }),
+    charge("2026-10-22", "GOMO BY SINGTEL SINGAPORE", 1_099, { categoryName: "Bills" }),
+    charge("2026-11-22", "GOMO BY SINGTEL SINGAPORE", 1_099, { categoryName: "Bills" })
+  ]);
+  assert.deepEqual(names(result.series), []);
+  assert.deepEqual(names(result.mightRepeat), ["Gomo By monthly 2"]);
+});
+
+test("three visits a month apart at three amounts are not one charge with a price change", () => {
+  const result = find([
+    charge("2026-09-21", "AU VALLEY POINT SINGAPORE", 580, { categoryName: "Other" }),
+    charge("2026-10-21", "AU VALLEY POINT SINGAPORE", 651, { categoryName: "Other" }),
+    charge("2026-11-21", "AU VALLEY POINT SINGAPORE", 686, { categoryName: "Other" })
+  ]);
+  assert.deepEqual(names(result.series), []);
+});
+
+test("the guard: a price that rose after three months at one amount is still one listed charge", () => {
+  const result = find([
+    charge("2026-08-07", "SPOTIFY STOCKHOLM SE", 1_598),
+    charge("2026-09-07", "SPOTIFY STOCKHOLM SE", 1_598),
+    charge("2026-10-07", "SPOTIFY STOCKHOLM SE", 1_598),
+    charge("2026-11-07", "SPOTIFY STOCKHOLM SE", 1_798)
+  ]);
+  assert.deepEqual(names(result.series), ["Spotify Stockholm monthly 4"]);
+  assert.equal(result.series[0].wentUp?.toMinor, 1_798);
+});
+
+test("a payee whose bank wording changed is one charge, not a stopped one and a new one", () => {
+  const cloudflare = [
+    charge("2026-08-22", "CLOUDFLARESANFRANCISCOUS", 438, { isForeign: true, categoryName: "Other" }),
+    charge("2026-09-11", "CLOUDFLARESANFRANCISCOUS", 713, { isForeign: true, categoryName: "Other" }),
+    charge("2026-10-11", "CLOUDFLARESANFRANCISCOUS", 721, { isForeign: true, categoryName: "Other" }),
+    charge("2026-11-11", "CLOUDFLARE SAN FRANCISCOUS XXXX-XXXX-XXXX- USD 5.45 USD 5.45", 721, { isForeign: true, categoryName: "Other" })
+  ];
+  const result = find(cloudflare);
+  assert.deepEqual(result.series.map((series) => [series.period, series.runLength, series.status, series.latest.date]), [["monthly", 3, "active", "2026-11-11"]]);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
+test("four wordings of one bike pass, with odd rides between, are one listed charge at its amount", () => {
+  const pass = (date, description, extra) => charge(date, description, 990, { categoryName: "Public Transport", ...extra });
+  const result = find([
+    pass("2026-01-27", "www.anywheel."), pass("2026-02-26", "www.anywheel."),
+    pass("2026-03-28", "www.anywheel.sg XXXX-XXXX-XXXX-1479"),
+    pass("2026-04-27", "www.anywheel."), pass("2026-05-27", "www.anywheel."), pass("2026-06-26", "www.anywheel."),
+    charge("2026-07-04", "www.anywheel.sg Singapore", 1_000, { accountId: "uobcard", categoryName: "Public Transport" }),
+    charge("2026-07-08", "www.anywheel.sg Singapore", 1_000, { accountId: "uobcard", categoryName: "Public Transport" }),
+    pass("2026-07-26", "www.anywheel."),
+    pass("2026-08-25", "www.anywheel.sg"), pass("2026-09-24", "www.anywheel.sg"),
+    charge("2026-10-14", "www.anywheel.sg", 140, { categoryName: "Public Transport" }),
+    pass("2026-10-24", "www.anywheel.sg"),
+    charge("2026-11-03", "www.anywheel.sg", 200, { categoryName: "Public Transport" }),
+    pass("2026-11-23", "www.anywheel.sg XXXX-XXXX-XXXX-1479")
+  ]);
+  assert.equal(result.series.length, 1, names(result.series).join(" | "));
+  const [series] = result.series;
+  assert.deepEqual([series.period, series.status, series.latest.date, series.latest.amountMinor], ["monthly", "active", "2026-11-23", 990]);
+  assert.ok(series.runLength >= 5, `run ${series.runLength}`);
+  assert.ok(series.charges.every((item) => item.amountMinor === 990));
+});
+
+test("a monthly gift keeps going through three wordings; another person's gift to the same payee stays apart", () => {
+  const tim = (date, description, amount = 76_200) => charge(date, description, amount, { accountId: "uob", categoryName: "Church" });
+  const result = find([
+    tim("2026-06-02", "PAYNOW-FAST PIB2605040206333250 NEW CREATION CHURCH OTHR 81255873 Tim Santos"),
+    tim("2026-07-01", "PAYNOW-FAST PIB2605040206340241 NEW CREATION CHURCH OTHR 81255873 Tim Santos"),
+    tim("2026-08-01", "PAYNOW-FAST PIB2605040206344587 NEW CREATION CHURCH OTHR 81255873 Tim Santos"),
+    tim("2026-08-03", "PAYNOW-FAST PIB2608030206344999 NEW CREATION CHURCH OTHR 90991884 Joyce Li", 100_000),
+    tim("2026-09-01", "PAYNOW-FAST PIB2605040206405550 NEW CREATION CHURCH OTHR 81255873"),
+    tim("2026-10-01", "PAYNOW-FAST PIB2605040206405552 NEW CREATION CHURCH OTHR 81255873"),
+    tim("2026-10-12", "PAYNOW-FAST PIB2610120206405999 NEW CREATION CHURCH OTHR Transfer - UEN", 100_000),
+    tim("2026-11-02", "PAYNOW-FAST OTHR 81255873 PIB2605040206405553 NEW CREATION CHURCH"),
+    tim("2026-11-10", "PAYNOW-FAST OTHR 90991884 Joyce Li PIB2611082536723494 NEW CREATION CHURCH", 100_000),
+    tim("2026-12-01", "PAYNOW-FAST OTHR 81255873 PIB2605040206405555 NEW CREATION CHURCH")
+  ]);
+  assert.equal(result.series.length, 1, names(result.series).join(" | "));
+  const [series] = result.series;
+  assert.deepEqual([series.status, series.runLength, series.latest.date], ["active", 7, "2026-12-01"]);
+  assert.ok(series.charges.every((item) => item.amountMinor === 76_200));
+});
+
+test("the guard: like-named payees on another account or at another amount are not joined", () => {
+  const result = find([
+    charge("2026-06-05", "NETFLIX.COM", 1_598), charge("2026-07-05", "NETFLIX.COM", 1_598), charge("2026-08-05", "NETFLIX.COM", 1_598),
+    // Another card, a month on: someone else's plan.
+    charge("2026-09-05", "NETFLIX.COM SINGAPORE", 1_598, { accountId: "ocbc" }),
+    charge("2026-10-05", "NETFLIX.COM SINGAPORE", 1_598, { accountId: "ocbc" }),
+    // The same card at twice the amount.
+    charge("2026-09-06", "NETFLIX.COM LOS GATOS", 3_198), charge("2026-10-06", "NETFLIX.COM LOS GATOS", 3_198)
+  ]);
+  assert.ok(result.series.every((series) => series.runLength === 3), names(result.series).join(" | "));
+  assert.ok(![...result.series, ...result.mightRepeat].some((series) => series.runLength > 3));
+});
+
+test("a payee the household already chose for is never joined to another wording", () => {
+  const rows = [
+    charge("2026-08-25", "www.anywheel.", 990), charge("2026-09-24", "www.anywheel.", 990), charge("2026-10-24", "www.anywheel.", 990),
+    charge("2026-11-23", "www.anywheel.sg", 990)
+  ];
+  const result = find(rows, { choices: { "WWW ANYWHEEL|monthly": { choice: "not_repeating" } } });
+  assert.deepEqual(names(result.takenOff), ["Www Anywheel monthly 3"]);
+  assert.deepEqual(names(result.series), []);
+});

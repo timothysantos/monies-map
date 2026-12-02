@@ -696,6 +696,19 @@ Canonical terms:
   to double its middle amount. It is counted only in Bills or Insurance or
   once kept; anywhere else (a usage bill such as Cloudflare, charged in
   another currency) it "might repeat".
+- `price step` (added 2026-12-03, from a real ledger): a change of amount is
+  believed only beside 3 or more charges that held one amount. Two charges at
+  two amounts, or three at three, are visits to a shop, not a price change:
+  not listed, and not "might repeat" outside Bills and Insurance. A yearly
+  pair or three may still differ by up to 25% of the middle amount (a price
+  rise, an anniversary dinner).
+- `reworded payee`: when a bank changes a payee's wording part way through
+  ("www.anywheel." to "www.anywheel.sg", a PayNow line with its words moved),
+  the two wordings are one payee if the keys are alike (one starts the other
+  with the spaces out, or one's words are all in the other) and a charge
+  under one is followed 25 to 35 days later, from the same account at the
+  same amount, by a charge under the other. The series takes the newest
+  wording's key. A payee with a choice or a hand mark is never joined.
 - `might repeat`: two months in a row that pass every other test, a yearly
   pair without the same day, or an amount that changes outside Bills and
   Insurance. Listed apart and never counted until kept.
