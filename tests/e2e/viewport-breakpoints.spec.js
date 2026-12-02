@@ -114,8 +114,12 @@ test.describe("layout breakpoint switching", () => {
 
     const expectDesktopEntries = async () => {
       await expect(filterStack).toBeVisible();
-      await entryRows.first().click();
-      await expect(inlineEditor.first()).toBeVisible();
+      // Right after the page loads a background refresh can redraw the rows
+      // under the first click; press again until the editor opens.
+      await expect(async () => {
+        if (!(await inlineEditor.count())) await entryRows.first().click();
+        await expect(inlineEditor.first()).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
       await expect(editSheet).toHaveCount(0);
       await page.getByRole("button", { name: "Cancel editing entry" }).click();
       await expect(inlineEditor).toHaveCount(0);

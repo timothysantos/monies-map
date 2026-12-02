@@ -138,6 +138,17 @@ async function openEntryEditor(page, screen, entryId) {
   return screen.phone ? page.locator('.entry-mobile-sheet[aria-label="Edit entry"]') : page;
 }
 
+// Right after the page loads a background refresh can redraw the editor under
+// the first press; press again until the confirmation opens.
+async function openDeleteConfirm(page, screen, editor) {
+  const confirm = page.getByRole("dialog", { name: "Delete entry?" });
+  await expect(async () => {
+    if (!(await confirm.count())) await press(screen, editor.getByRole("button", { name: "Delete entry" }).first());
+    await expect(confirm).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  return confirm;
+}
+
 async function openTransferDetails(page, screen, outId) {
   const editor = await openEntryEditor(page, screen, outId);
   await press(screen, editor.getByRole("button", { name: /Manage transfer/ }).first());
@@ -256,9 +267,7 @@ const OTHER_PLACES = [
     async run(page, screen) {
       const entryId = await createExpense(page);
       const editor = await openEntryEditor(page, screen, entryId);
-      await press(screen, editor.getByRole("button", { name: "Delete entry" }).first());
-      const confirm = page.getByRole("dialog", { name: "Delete entry?" });
-      await expect(confirm).toBeVisible();
+      const confirm = await openDeleteConfirm(page, screen, editor);
       await press(screen, confirm.getByRole("button", { name: "Cancel" }));
       await expect(confirm).toHaveCount(0);
       await closeEntryEditor(page, screen);
@@ -271,9 +280,7 @@ const OTHER_PLACES = [
     async run(page, screen) {
       const entryId = await createExpense(page);
       const editor = await openEntryEditor(page, screen, entryId);
-      await press(screen, editor.getByRole("button", { name: "Delete entry" }).first());
-      const confirm = page.getByRole("dialog", { name: "Delete entry?" });
-      await expect(confirm).toBeVisible();
+      const confirm = await openDeleteConfirm(page, screen, editor);
       await press(screen, confirm.getByRole("button", { name: "Delete entry" }).last());
       await expect(confirm).toHaveCount(0);
     }

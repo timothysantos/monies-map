@@ -286,12 +286,15 @@ html[data-money-privacy="hidden"] .summary-lead-group .summary-lead-plan.money-p
 }
 
 /* The radio itself is invisible and covers the label and 9 px above and
-   below it: the 44 px target. */
+   below it: the 44 px target. The minimums hold it at 44 px where a font
+   sets the label a little smaller. */
 .lead-view-switch input {
   position: absolute;
   inset: -9px -1px;
   width: auto;
   height: auto;
+  min-width: 44px;
+  min-height: 44px;
   margin: 0;
   opacity: 0;
   cursor: pointer;

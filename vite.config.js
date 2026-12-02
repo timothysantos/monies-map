@@ -57,8 +57,19 @@ export function minifyPublicStylesheet() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react(), minifyPublicStylesheet()],
+  // React Router's package exports always resolve to its development build,
+  // which only drops its dev warnings at runtime. The build uses its own
+  // production build instead: smaller on the first screen, same behaviour.
+  resolve: command === "build"
+    ? {
+        alias: [
+          { find: /^react-router$/, replacement: path.resolve("node_modules/react-router/dist/production/index.mjs") },
+          { find: /^react-router\/dom$/, replacement: path.resolve("node_modules/react-router/dist/production/dom-export.mjs") }
+        ]
+      }
+    : undefined,
   server: {
     host: "127.0.0.1",
     port: 5173,
@@ -70,4 +81,4 @@ export default defineConfig({
     outDir: "dist",
     manifest: true
   }
-});
+}));

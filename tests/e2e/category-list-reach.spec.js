@@ -184,6 +184,8 @@ async function scrollListToEnd(page, screen, scroller) {
     expect(turn, "the list reaches its end within 60 swipes").toBeLessThan(60);
     if (cdp) {
       await cdp.send("Input.synthesizeScrollGesture", { x, y: startY, yDistance: -distance, gestureSourceType: "touch", speed: 1600 });
+      // Linux Chromium settles a touch scroll a moment after the gesture returns.
+      await expect.poll(async () => (await position()).top, { message: "each swipe moves the list" }).toBeGreaterThan(before.top);
     } else {
       await page.mouse.move(x, Math.round(box.y + box.height / 2));
       await page.mouse.wheel(0, 120);

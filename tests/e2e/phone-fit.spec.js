@@ -6,6 +6,12 @@ import { STRESS, addBareTaps, addWaitingTaps, seedStressHousehold } from "./fit-
 import { postJson } from "./helpers.js";
 import { LADYS_CARD, writeStatementPdf } from "./uob-wrong-card-statement.js";
 
+// Pixel-exact text fits are checked with the Mac's fonts (the app's iPhone
+// and Mac users; `npm run verify` runs on a Mac). Linux CI sets the same text
+// in a different face, a few pixels wider or narrower, so these checks only
+// run on a Mac.
+const MAC_FONTS = process.platform === "darwin";
+
 const RECEIPT_FIXTURE = path.resolve("tests/fixtures/ask/sample-receipt.png");
 
 // Phone fit (docs/code-spec.md "Phone fit check"): Ask and Entries states
@@ -204,6 +210,7 @@ test.describe("phone fit", () => {
   });
 
   test("Entries: the edit sheet of a rupiah card payment fits, keyboard up and down", async ({ page }) => {
+    test.skip(!MAC_FONTS, "pixel-exact fit with the Mac's fonts");
     await page.goto(`/entries?view=household&month=${STRESS.month}`);
     const row = page.locator(".entry-row").filter({ hasText: "IDR" }).first();
     await expect(row).toBeVisible({ timeout: 60_000 });
