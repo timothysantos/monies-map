@@ -157,7 +157,7 @@ for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) 
       await expect(lines("Not Out Test Card")).toHaveText([expected.notOut]);
       await expect(row("Not Out Test Card").locator(".lsd-chip")).toHaveCount(0);
     }
-    await expect(check.locator(".import-account-check-statements")).not.toContainText("$");
+    expect((await check.locator(".import-account-check-statements").allInnerTexts()).join("\n")).not.toContain("$");
     if (size.width < 760) {
       await expectFits(page, { root: ".import-account-check" });
     }
