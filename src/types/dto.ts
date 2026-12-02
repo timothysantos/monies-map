@@ -837,6 +837,16 @@ export interface ImportPreviewRowDto {
   // An investment statement's contribution or withdrawal: the bank entry it
   // is the other side of. The commit links the two as one transfer.
   transferMatch?: ImportTransferMatchDto;
+  // A payment the person said what it is before ("Who you pay", DOMAIN.md
+  // "Payee Rule"): the row is filed that way and says "as before".
+  filedAsBefore?: ImportFiledAsBeforeDto;
+}
+
+export interface ImportFiledAsBeforeDto {
+  name: string;
+  answer: "spending" | "investing" | "own_account";
+  entryType: EntryType;
+  categoryName: string;
 }
 
 // An entry an earlier activity export created that this one, covering its

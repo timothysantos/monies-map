@@ -62,7 +62,10 @@ export function buildRawImportRowFromPreviewRow(row) {
     note: row.note ?? "",
     type: row.entryType,
     ...(row.reconciliationTargetTransactionId ? { previewReconciliationTargetTransactionId: row.reconciliationTargetTransactionId } : {}),
-    ...(row.commitStatusExplicit && row.commitStatus ? { commitStatus: row.commitStatus } : {})
+    ...(row.commitStatusExplicit && row.commitStatus ? { commitStatus: row.commitStatus } : {}),
+    // "Who you pay": the server keeps the "as before" cue while the row is
+    // still filed that way (import-payee-rules.ts).
+    ...(row.filedAsBefore ? { filedAsBefore: "1" } : {})
   };
 }
 
