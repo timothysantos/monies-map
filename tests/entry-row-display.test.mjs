@@ -68,12 +68,23 @@ const transferOut = {
   ownerName: "Tim"
 };
 
-test("a matched transfer row is the quiet kind and names the other wallet; an unmatched one is not", () => {
+const unmatchedDetail = () => buildEntryRowDisplay(transferOut, "person-tim", false).transferDetail;
+
+test("a matched transfer row is the quiet kind and names both wallets; an unmatched one is not", () => {
   const matched = buildEntryRowDisplay({ ...transferOut, linkedTransfer: { accountName: "POSB Joint Account" } }, "person-tim", false);
   assert.equal(matched.transferLabel, "Matched transfer out");
   assert.equal(matched.isTransferMatched, true);
-  assert.equal(matched.transferDetail, "To POSB Joint Account");
-  assert.equal(matched.accountDetail, "OCBC 360 Account - Tim");
+  assert.equal(matched.transferDetail, "OCBC 360 Account to POSB Joint Account");
+  assert.equal(matched.accountDetail, "Tim");
+
+  // The other half of the pair reads the same way round: where the money left, then where it landed.
+  const matchedIn = buildEntryRowDisplay({ ...transferOut, accountName: "POSB Joint Account", transferDirection: "in", linkedTransfer: { accountName: "OCBC 360 Account" } }, "person-tim", false);
+  assert.equal(matchedIn.transferDetail, "OCBC 360 Account to POSB Joint Account");
+
+  // With one wallet's name unknown the row keeps the one it has.
+  const noOwnName = buildEntryRowDisplay({ ...transferOut, accountName: "", linkedTransfer: { accountName: "POSB Joint Account" } }, "person-tim", false);
+  assert.equal(noOwnName.transferDetail, "To POSB Joint Account");
+  assert.equal(unmatchedDetail(), "OCBC 360 Account");
 
   const unmatched = buildEntryRowDisplay(transferOut, "person-tim", false);
   assert.equal(unmatched.transferLabel, "Transfer out");
