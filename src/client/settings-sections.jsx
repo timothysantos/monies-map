@@ -498,10 +498,13 @@ export function SettingsCategoriesSection({
   onToggle,
   onCreateCategory,
   onEditCategory,
-  onDeleteCategory
+  onDeleteCategory,
+  // Moving the two old subscription categories, while a household has them.
+  notice = null
 }) {
   return (
     <SettingsSection title={settingsMessages.categoriesTitle} value={summary?.text} isOpen={isOpen} onToggle={onToggle}>
+      {notice}
       <DetailRows>
         {categories.map((category) => (
           <SplitRow

@@ -65,6 +65,11 @@ const CATEGORY_RULE_BACKFILL_PLAN = Object.freeze({
   invalidateImports: true
 });
 
+const RETIRED_CATEGORIES_PLAN = Object.freeze({
+  ...REFERENCE_DATA_PLAN,
+  invalidateImports: true
+});
+
 // A statement correction moves or removes ledger entries, and an import
 // whose entry covers a removed copy can no longer be rolled back.
 const STATEMENT_CORRECTION_PLAN = Object.freeze({
@@ -93,6 +98,12 @@ export function buildSettingsRefreshPlan(kind) {
 
   if (kind === "category_rule_applied_to_past") {
     return CATEGORY_RULE_BACKFILL_PLAN;
+  }
+
+  // Moving the two old subscription categories changes the category list,
+  // entries, plan lines and rules at once.
+  if (kind === "retired_categories_moved") {
+    return RETIRED_CATEGORIES_PLAN;
   }
 
   if (

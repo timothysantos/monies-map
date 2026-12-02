@@ -1,6 +1,6 @@
 // First, so these rules load before the stylesheets the modules below import.
 import "./settings-route.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, LogOut } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -94,6 +94,11 @@ import { inspectCsv } from "../lib/csv";
 import { getCurrentMonthKey } from "../lib/month";
 import { parseStatementText } from "../lib/statement-import";
 import { useRouteWorkReport } from "./use-route-work-status";
+import { isRetiredSubscriptionCategory } from "../domain/retired-subscription-categories";
+
+// Moving the two old subscription categories: its own chunk, loaded only for
+// a household that still has either (retired-categories-panel.jsx).
+const RetiredCategoriesPanel = lazy(() => import("./retired-categories-panel"));
 
 const { format: formatService, imports: importService } = moniesClient;
 
@@ -214,6 +219,11 @@ export function SettingsPanel({
   const visibleAccounts = useMemo(() => getVisibleSettingsAccounts(accounts, viewId), [accounts, viewId]);
   const visibleCategories = useMemo(() => getVisibleSettingsCategories(categories), [categories]);
   const categoryOptions = useMemo(() => categories.map((category) => category.name), [categories]);
+  // Shown while either old subscription category is left, and kept for the
+  // rest of the visit once shown, so its "Moved" line stays after the move.
+  const hasRetiredCategories = categories.some((category) => isRetiredSubscriptionCategory(category.name));
+  const retiredPanelShown = useRef(false);
+  if (hasRetiredCategories) retiredPanelShown.current = true;
   const recentActivityGroups = useMemo(
     () => groupSettingsAuditEventsByDate(safeSettingsPage.recentAuditEvents),
     [safeSettingsPage.recentAuditEvents]
@@ -1475,6 +1485,14 @@ export function SettingsPanel({
           onCreateCategory={openCreateCategoryDialog}
           onEditCategory={openEditCategoryDialog}
           onDeleteCategory={handleDeleteCategory}
+          notice={retiredPanelShown.current ? (
+            <Suspense fallback={null}>
+              <RetiredCategoriesPanel
+                categories={categories}
+                onMoved={() => onRefresh(buildSettingsRefreshPlan("retired_categories_moved"))}
+              />
+            </Suspense>
+          ) : null}
         />
       </GuardedSettingsSection>
 

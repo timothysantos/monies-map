@@ -741,6 +741,36 @@
   color: var(--muted);
 }
 
+/* Moving the two old subscription categories (retired-categories-panel.jsx):
+   the payee rows and the plan sit on paper inside the sky panel, like the
+   suggestion rows; a month is its name, then Now and After lines. */
+.settings-section-body .settings-retired-move-panel .lsd-rows {
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--text);
+}
+
+.settings-retired-move-months {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-retired-move-months li {
+  display: grid;
+  gap: 2px;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.settings-retired-move-when {
+  display: inline-block;
+  min-width: 3.2em;
+  color: var(--muted);
+}
+
 /* Rule groups: one row per category, folded until opened. */
 .settings-section-body .settings-rule-list {
   display: grid;

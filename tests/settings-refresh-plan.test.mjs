@@ -206,3 +206,15 @@ test("settings refresh description keeps route invalidation ownership in the sli
 test("unknown settings refresh plans fail fast", () => {
   assert.throws(() => buildSettingsRefreshPlan("unknown_kind"), /Unknown settings refresh plan/);
 });
+
+test("moving the old subscription categories refreshes the categories and every page that shows them", () => {
+  assert.deepEqual(buildSettingsRefreshPlan("retired_categories_moved"), {
+    refreshShell: false,
+    refreshReferenceData: true,
+    invalidateEntries: true,
+    invalidateImports: true,
+    invalidateMonth: true,
+    invalidateSplits: true,
+    invalidateSummary: true
+  });
+});
