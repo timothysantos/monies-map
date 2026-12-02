@@ -151,6 +151,7 @@ import { forgetEntryHabitConfirmations, learnCategoryHabit, learnCategoryHabitFo
 import { aiVisitorKey } from "./domain/ai-assistance";
 import { handleViewerPreferencesRoute, isViewerPreferencesPath } from "./server/viewer-preferences-route";
 import { handleTripEventsRoute, isTripEventsPath } from "./server/trip-events-route";
+import { handleRetiredCategoriesRoute, RETIRED_MOVE_PATH } from "./server/retired-categories-route";
 import { handleCashEntryRoute, handleShortcutCashRoute, isCashEntryPath, SHORTCUT_CASH_PATH } from "./server/cash-entry-route";
 import { handleUsuallySharedRoute, isUsuallySharedPath } from "./server/usually-shared-route";
 import { followSplitGroupTripEvent } from "./domain/app-repository-trip-events";
@@ -762,6 +763,11 @@ export default {
     // (src/server/cash-entry-route.ts).
     if (isCashEntryPath(url.pathname)) {
       return (await handleCashEntryRoute(request, env, url)) ?? new Response(null, { status: 404 });
+    }
+
+    // Moving the two old subscription categories (src/server/retired-categories-route.ts).
+    if (url.pathname === RETIRED_MOVE_PATH) {
+      return handleRetiredCategoriesRoute(request, env);
     }
 
     // Trips and events (src/server/trip-events-route.ts).
