@@ -23,7 +23,7 @@ test("a split expense added through the dialog is listed with its shares and per
   const dialog = await openAddExpenseDialog(page);
 
   // A new expense starts in the open group, paid by the viewing person.
-  await expect(dialog.getByLabel("Group")).toHaveValue("split-group-none");
+  await expect(dialog.getByLabel("Group", { exact: true })).toHaveValue("split-group-none");
   await expect(dialog.getByLabel("Currency")).toHaveValue("SGD");
   await expect(dialog.getByLabel("Paid by", { exact: true })).toHaveValue("Tim");
 

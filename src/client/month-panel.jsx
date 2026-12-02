@@ -331,8 +331,14 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
   });
   // The card reads the view and scope the way Summary's does.
   const changedView = useMemo(() => ({ id: view.id, selectedScope: view.monthPage.selectedScope }), [view.id, view.monthPage.selectedScope]);
+  // Cards appear once the page is usable. An open sheet makes it not usable
+  // (optional work waits), but a card already on the page stays: taking it
+  // away would shift the page under the sheet. A new month starts over.
+  const cardsShownFor = useRef("");
+  if (cardsUsable) cardsShownFor.current = view.monthPage.month;
+  const cardsShown = cardsShownFor.current === view.monthPage.month;
   // The wrap-up: never for a month with no entries or one still under way.
-  const showWrapUp = Boolean(cardsUsable && fetchRequiredQuery)
+  const showWrapUp = Boolean(cardsShown && fetchRequiredQuery)
     && (view.monthPage.entries?.length ?? 0) > 0
     && monthWrapUpIsOpen(view.monthPage.month, checkInClock.today);
   const showChanged = isPaceMonth || changedSeeAllMonth === view.monthPage.month;
@@ -1796,7 +1802,7 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
       {/* What changed this month: the month in progress only, the Summary
           card as it is (an empty slot takes no room). */}
       <div className="summary-card-slot" data-month-card="changed" ref={changedSlotRef}>
-      {showChanged && cardsUsable && fetchRequiredQuery ? (
+      {showChanged && cardsShown && fetchRequiredQuery ? (
         <Suspense fallback={null}>
           <SummaryChangedSection view={changedView} enabled={cardsUsable} fetchRequiredQuery={fetchRequiredQuery} month={isPaceMonth ? "" : view.monthPage.month} />
         </Suspense>

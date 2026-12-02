@@ -175,7 +175,9 @@ async function scrollListToEnd(page, screen, scroller) {
   const position = () => scroller.evaluate((element) => ({ top: element.scrollTop, atEnd: element.scrollTop + element.clientHeight >= element.scrollHeight - 1 }));
   const box = await scroller.boundingBox();
   const x = Math.round(box.x + box.width / 2);
-  const cdp = screen.phone ? await page.context().newCDPSession(page) : null;
+  // Touch swipes on a Mac. Linux CI's Chromium does not scroll a list for a
+  // synthesized touch gesture, so there the phone list turns by the wheel.
+  const cdp = screen.phone && process.platform === "darwin" ? await page.context().newCDPSession(page) : null;
   const startY = Math.round(Math.min(box.y + box.height, page.viewportSize().height) - 30);
   const distance = Math.round(Math.max(100, startY - Math.max(box.y, 0) - 60));
   let before = await position();

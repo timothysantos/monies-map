@@ -422,6 +422,159 @@
   font-weight: 600;
 }
 
+/* A phone: the entries are why the person came, so the top is compact and
+   the first rows show on the first screen. The lead is one tight card, the
+   four pills are one-line chips (label left, figure right) in a 2 x 2 grid,
+   and the Detail rows keep a 44 px tap target. Same figures, same menus. */
+@media (max-width: 760px) {
+  .entries-totals {
+    gap: 6px;
+    margin: 2px 0 8px;
+  }
+
+  .entries-totals-lead {
+    gap: 6px;
+    padding: 12px 16px;
+    border-radius: 18px;
+  }
+
+  .entries-totals-lead .lsd-figure .lsd-amount {
+    font-size: 1.6rem;
+  }
+
+  .entries-totals-lead .lsd-amount-aside {
+    font-size: 0.82rem;
+  }
+
+  .entries-totals-pills {
+    gap: 6px;
+  }
+
+  .entries-totals-pill {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+  }
+
+  .entries-totals-label {
+    font-size: 0.74rem;
+  }
+
+  .entries-totals-pill strong {
+    justify-self: end;
+    font-size: 0.94rem;
+  }
+
+  .entries-totals-secondary {
+    grid-column: 1 / -1;
+    justify-self: end;
+    font-size: 0.7rem;
+  }
+
+  /* The two Detail rows share one strip: each a half, its name small over
+     its value, a hairline between. */
+  .entries-totals-rows:has(> .lsd-row + .lsd-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .entries-totals-rows .lsd-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 1px;
+    min-height: 48px;
+    padding: 7px 12px;
+    border-bottom: 0;
+  }
+
+  .entries-totals-rows .lsd-row + .lsd-row {
+    border-left: 1px solid var(--line);
+  }
+
+  .entries-totals-rows .lsd-row-label {
+    grid-column: 1;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    max-width: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .entries-totals-rows .lsd-row-value {
+    display: contents;
+  }
+
+  .entries-totals-rows .lsd-row-text {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .entries-totals-rows .lsd-row-text:empty::before {
+    content: "\2014";
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .entries-totals-rows .lsd-row-chevron {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    color: var(--muted);
+  }
+}
+
+/* A little warmth on the top, from the theme's own accent so every colour
+   preset and both modes carry it: the lead gets a soft accent glow in its
+   corner, and each pill a slim edge in its money colour (the accent where
+   the money has no direction). */
+.entries-totals-lead {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(var(--accent-strong-rgb) / 0.12), transparent 55%),
+    linear-gradient(160deg, rgb(var(--accent-strong-rgb) / 0.05), transparent 70%),
+    var(--card);
+}
+
+.entries-totals-pill {
+  position: relative;
+  overflow: hidden;
+}
+
+.entries-totals-pill::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--money-ink, rgb(var(--accent-strong-rgb) / 0.45));
+  opacity: 0.7;
+}
+
+.entries-totals-pill[role="button"] {
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.entries-totals-pill[role="button"]:active {
+  transform: scale(0.98);
+}
+
 /* The wide filter bar: the Search label sits over its field like the
    other filters' labels (beside it, it took 60 px and left "Me" at 1,024
    px), and the search gets the widest column. Narrow desktops (961 to

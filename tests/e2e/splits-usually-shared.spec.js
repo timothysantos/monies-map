@@ -44,9 +44,14 @@ async function seed(page, { shared = 3, recent = 2 } = {}) {
 }
 
 async function openSplits(page) {
-  const ready = page.waitForResponse((response) => response.url().includes("/api/splits-usually-shared") || response.url().includes("/api/splits/usually-shared"), { timeout: 60_000 });
   await page.goto("/splits?view=person-tim");
-  await ready;
+  await expect(page.locator("article.panel-splits")).toBeVisible({ timeout: 60_000 });
+  // With split matches waiting, the section sits inside the folded
+  // "Things to check" line; open it so the section is on the page.
+  const checks = page.locator("details.split-checks");
+  if (await checks.count()) {
+    if (!(await checks.evaluate((node) => node.open))) await checks.locator("summary").click();
+  }
 }
 
 test("a shop usually shared is listed, ticks choose the entries, Add puts them on Splits and Undo takes them back", async ({ page }) => {

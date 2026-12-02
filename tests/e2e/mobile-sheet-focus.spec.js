@@ -346,6 +346,20 @@ for (const tablet of PORTRAIT_TABLETS) {
     test("the add planned item sheet opens on screen and saves from its own Save button", async ({ page }) => {
       const sheet = page.locator('.entry-mobile-sheet[aria-label="+ Add bill or dated payment"]');
       const opener = page.getByRole("button", { name: "+ Add bill or dated payment" });
+      // The Month cards and the import banner can land after the page loads
+      // and push it down. Wait for the page's reads to finish, the banner's
+      // kept room to be filled or given back, and the page's height to hold,
+      // before reading where it is scrolled.
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => page.evaluate(() => {
+        const slot = document.querySelector(".import-banner-slot");
+        return !slot || !slot.style.minHeight || slot.childElementCount > 0;
+      }), { timeout: 15_000 }).toBe(true);
+      await expect.poll(async () => {
+        const first = await page.evaluate(() => document.documentElement.scrollHeight);
+        await page.waitForTimeout(500);
+        return first === (await page.evaluate(() => document.documentElement.scrollHeight));
+      }, { timeout: 15_000 }).toBe(true);
       await opener.scrollIntoViewIfNeeded();
       const scrollBefore = await page.evaluate(() => window.scrollY);
       await (tablet.touch ? opener.tap() : opener.click());
@@ -417,8 +431,12 @@ for (const tablet of PORTRAIT_TABLETS) {
       await gotoPageAfterApi(page, "/entries?view=person-tim&month=2026-05", "/api/entries-page", () => entryRows.first());
       await expect(page.locator(".entries-filter-stack")).toBeVisible();
 
-      await entryRows.first().click();
-      await expect(page.locator(".entry-edit-card").first()).toBeVisible();
+      // Right after the page loads a background refresh can redraw the rows
+      // under the first click; press again until the editor opens.
+      await expect(async () => {
+        if (!(await page.locator(".entry-edit-card").count())) await entryRows.first().click();
+        await expect(page.locator(".entry-edit-card").first()).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
       await expect(page.locator(".entry-mobile-sheet")).toHaveCount(0);
       await page.getByRole("button", { name: "Cancel editing entry" }).click();
       await expect(page.locator(".entry-edit-card")).toHaveCount(0);

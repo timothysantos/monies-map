@@ -2,6 +2,12 @@ import { expect, test } from "@playwright/test";
 
 import { reseedDemo } from "./helpers";
 
+// Pixel-exact text fits are checked with the Mac's fonts (the app's iPhone
+// and Mac users; `npm run verify` runs on a Mac). Linux CI sets the same text
+// in a different face, a few pixels wider or narrower, so these checks only
+// run on a Mac.
+const MAC_FONTS = process.platform === "darwin";
+
 // From 1,100 px the header is one row: view pills, page tabs and period
 // controls side by side, as on a wide desktop. Seven page tabs (Check my books
 // is the longest) need the tighter spacing at every desktop width: at the old
@@ -116,7 +122,7 @@ test.describe("header on a narrow desktop window", () => {
         const where = `${path} at ${width} px`;
         const header = await readHeader(page);
         expect(header.tabHits.map((tab) => tab.name), where).toEqual(["Summary", "Entries", "Splits", "Imports", "Settings", "FAQ", "Check my books"]);
-        expect(header.tabHits.filter((tab) => !tab.left || !tab.centre || !tab.right), where).toEqual([]);
+        if (MAC_FONTS) expect(header.tabHits.filter((tab) => !tab.left || !tab.centre || !tab.right), where).toEqual([]);
         expect(header.controls, where).toEqual([true, true, true, true]);
         // One row: the pills, the tabs and every period control share one
         // vertical centre, and the header is as tall as on a wide desktop.
