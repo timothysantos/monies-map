@@ -75,6 +75,9 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["390 px phone", PHONE]])
       for (const pair of seeded) {
         await expect(group(page).locator(`.check-item[data-finding-id*="${pair.fromEntryId}"]`)).toHaveCount(0);
       }
+      if (process.env.BUILT_P2_SHOTS) {
+        await page.locator(".check-panel").screenshot({ path: `${process.env.BUILT_P2_SHOTS}/check-${viewport.width > 500 ? "desktop" : "phone"}.png` });
+      }
     });
 
     test("the preview lists the pairs, Cancel changes nothing, and opening it shifts nothing", async ({ page }) => {
