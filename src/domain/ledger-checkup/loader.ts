@@ -322,6 +322,10 @@ export const UNMATCHED_TRANSFERS_SQL = `
   ORDER BY u.transaction_date DESC, u.id, c.transaction_date, c.id
   LIMIT ${TRANSFER_LIMIT * 8}`;
 
+// Payee rules (payee-rules.ts) that say a payment is a move to another card
+// or account of the household's: the unmatched-transfer check skips those.
+export const OWN_MOVE_RULES_SQL = "SELECT account_id, match_key FROM payee_rules WHERE household_id = ? AND answer = 'own_account' LIMIT 500";
+
 export const STALE_ESTIMATES_SQL = `
   SELECT t.id, t.account_id, t.transaction_date, t.description, t.amount_minor, t.currency, t.original_amount_minor, t.original_currency, t.owner_person_id
   FROM transactions AS t
@@ -857,13 +861,19 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   if (otherEntries.length) {
     add("categories", db.prepare("SELECT name FROM categories WHERE household_id = ?").bind(household));
   }
-  const [phaseTwoResults, rules, habits, sentLookRows] = await Promise.all([
+  const [phaseTwoResults, rules, habits, sentLookRows, ownMoveRows] = await Promise.all([
     phaseTwo.length ? db.batch(phaseTwo) : Promise.resolve([]),
     otherEntries.length ? loadCategoryMatchRules(db).catch(() => []) : Promise.resolve([]),
     otherEntries.length ? loadAskHabits(db).catch(() => ({ available: false, habits: [] })) : Promise.resolve({ available: false, habits: [] }),
     // Beside round trip 2, not after it; the intake's table may not exist.
-    db.prepare(SENT_PURCHASE_LOOKS_SQL).bind(household).all<Row>().then((result) => result.results).catch(() => [] as Row[])
+    db.prepare(SENT_PURCHASE_LOOKS_SQL).bind(household).all<Row>().then((result) => result.results).catch(() => [] as Row[]),
+    // "Who you pay" moves to the household's own cards or accounts; the
+    // table may not exist.
+    transferFacts.transfers.length
+      ? db.prepare(OWN_MOVE_RULES_SQL).bind(household).all<Row>().then((result) => result.results).catch(() => [] as Row[])
+      : Promise.resolve([] as Row[])
   ]);
+  transferFacts.rememberedOwnMoves = ownMoveRows.map((row) => ({ accountId: str(row.account_id), matchKey: str(row.match_key) }));
   const second = (name: string) => (name in slots ? rowsOf(phaseTwoResults[slots[name]]) : []);
 
   const lagsByAccount = new Map<string, number[]>();

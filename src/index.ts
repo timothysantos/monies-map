@@ -29,6 +29,7 @@ import { CARD_REWARD_PATHS, handleCardRewardsRoute } from "./server/card-rewards
 import { buildLedgerCheckupDto, readLedgerCheckupView } from "./domain/pages/ledger-checkup";
 import { buildClearPairsPreviewDto } from "./domain/pages/ledger-checkup-clear-pairs";
 import { handleLedgerCheckupWrite, isLedgerCheckupWritePath, LEDGER_CHECKUP_CLEAR_PAIRS_PATH } from "./server/ledger-checkup-route";
+import { handlePayeeRulesRoute, isPayeeRulesPath } from "./server/payee-rules-route";
 import { handleSplitCorrectionRoute, isSplitCorrectionPath } from "./server/split-corrections-route";
 import { buildMonthPageDto } from "./domain/pages/month-page";
 import { buildSettingsPageDto } from "./domain/pages/settings-page";
@@ -686,6 +687,12 @@ export default {
 
     if (isLedgerCheckupWritePath(url.pathname)) {
       return handleLedgerCheckupWrite(request, url, env);
+    }
+
+    // "Say what this is" and "Who you pay": no AI, deterministic
+    // (src/server/payee-rules-route.ts).
+    if (isPayeeRulesPath(url.pathname)) {
+      return handlePayeeRulesRoute(request, url, env);
     }
 
     // Split Correction (DOMAIN.md): fix a mistake inside a settled period

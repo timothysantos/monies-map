@@ -797,6 +797,29 @@ CREATE TABLE IF NOT EXISTS ask_habits (
   FOREIGN KEY (household_id) REFERENCES households(id)
 );
 
+-- Payee rules (DOMAIN.md "Payee Rule"; on screen "Who you pay"): what the
+-- person said payments from one account with the same bank words are, so a
+-- later import files them the same way. `match_key` is the bank words with
+-- numbers removed (payee-rules.ts), `bank_words` the line the person saw.
+-- Additive: every reader tolerates the table missing (the feature is simply
+-- off), so this ships before the code.
+CREATE TABLE IF NOT EXISTS payee_rules (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  match_key TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  bank_words TEXT NOT NULL,
+  answer TEXT NOT NULL CHECK (answer IN ('spending', 'investing', 'own_account')),
+  category_id TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (household_id, account_id, match_key),
+  FOREIGN KEY (household_id) REFERENCES households(id),
+  FOREIGN KEY (account_id) REFERENCES accounts(id),
+  FOREIGN KEY (category_id) REFERENCES categories(id)
+);
+
 -- Trips and events (DOMAIN.md "Trip or Event"): a named set of entries such
 -- as "Seoul trip" or "Mum's 70th", across categories, people and months.
 -- Not the same as a split group (who owes whom). Dates and currency only

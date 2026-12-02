@@ -334,6 +334,8 @@ export async function clearDemoData(db: D1Database) {
   // additive, so an older database without it has nothing to clear.
   await db.prepare("DELETE FROM app_settings WHERE key = ?").bind(ASK_HANDLES_SAFE_SETTING_KEY).run();
   await db.prepare("DELETE FROM ask_habits").run().catch(() => undefined);
+  // Who you pay (additive, so maybe missing) names accounts and categories.
+  await db.prepare("DELETE FROM payee_rules").run().catch(() => undefined);
   // Trips and events (additive tables, so maybe missing) go with the entries.
   await db.prepare("DELETE FROM trip_event_entries").run().catch(() => undefined);
   await db.prepare("DELETE FROM trip_events").run().catch(() => undefined);
