@@ -791,8 +791,8 @@ export function EntriesPanel({
     cancelEntryEdit();
   }
 
-  async function finishEntryEditAndClearLink(patch) {
-    const saved = await finishEntryEdit(patch);
+  async function finishEntryEditAndClearLink(patch, options) {
+    const saved = await finishEntryEdit(patch, options);
     if (saved) {
       clearEditingEntrySearchParam();
     }
@@ -910,7 +910,10 @@ export function EntriesPanel({
     setIsSyncingEntryCategory(true);
     setEntryCategorySyncPrompt((current) => current ? { ...current, error: "" } : current);
     try {
-      const saved = await finishEntryEditAndClearLink();
+      // The server carries a new category over to a split that still has
+      // the old one; "Save only this" is the person's explicit choice and
+      // wins, so the split keeps its category.
+      const saved = await finishEntryEditAndClearLink(undefined, { keepLinkedSplitCategory: !updateLinked });
       if (!saved) {
         return;
       }

@@ -197,7 +197,7 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
     });
   }
 
-  async function persistExistingEntry(entryId, { closeEditor = undefined, patch = undefined, previousEntry = undefined } = {}) {
+  async function persistExistingEntry(entryId, { closeEditor = undefined, patch = undefined, previousEntry = undefined, keepLinkedSplitCategory = false } = {}) {
     if (!entryId) {
       return { ok: false };
     }
@@ -225,7 +225,10 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
         },
         body: JSON.stringify({
           entryId: currentEntry.id,
-          ...buildPersistedEntryPayload(currentEntry, primarySplit)
+          ...buildPersistedEntryPayload(currentEntry, primarySplit),
+          // "Save only this" in the connected split category question: the
+          // split keeps its category, which would otherwise follow.
+          ...(keepLinkedSplitCategory ? { keepLinkedSplitCategory: true } : {})
         })
       });
       const data = await response.json().catch(() => ({}));
@@ -442,8 +445,8 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
     setEntries((current) => current.map((entry) => (entry.id === saved.id ? { ...saved, ...draft } : entry)));
   }
 
-  async function finishEntryEdit(patch) {
-    const result = await persistExistingEntry(editingEntryId, { closeEditor: true, patch });
+  async function finishEntryEdit(patch, { keepLinkedSplitCategory = false } = {}) {
+    const result = await persistExistingEntry(editingEntryId, { closeEditor: true, patch, keepLinkedSplitCategory });
     return result.ok;
   }
 
