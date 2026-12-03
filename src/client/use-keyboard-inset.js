@@ -7,24 +7,39 @@ import { useEffect } from "react";
 // it (public/styles.css, "Mobile sheet"), then scrolls the focused field
 // back into view inside its own scroll area. Smaller gaps (the toolbar
 // collapsing) and a pinch zoom are not a keyboard.
+//
+// A real iPhone also shrinks window.innerHeight with the keyboard and
+// scrolls the page to bring the field up, so the layout height comes from
+// documentElement.clientHeight, and whether the keyboard is up is told by
+// how much the visual viewport shrank, never by where Safari scrolled it
+// (tests/keyboard-inset.test.mjs, "a real iPhone keyboard").
 const MIN_KEYBOARD_HEIGHT = 120;
 
-export function keyboardInsetFor({ layoutHeight, viewportHeight, viewportOffsetTop, scale }) {
-  if (scale > 1.01) {
+function keyboardIsUp({ layoutHeight, viewportHeight, scale }) {
+  return scale <= 1.01 && layoutHeight - viewportHeight >= MIN_KEYBOARD_HEIGHT;
+}
+
+export function keyboardInsetFor(viewport) {
+  if (!keyboardIsUp(viewport)) {
     return 0;
   }
-  const covered = Math.round(layoutHeight - viewportHeight - viewportOffsetTop);
-  return covered >= MIN_KEYBOARD_HEIGHT ? covered : 0;
+  return Math.max(0, Math.round(viewport.layoutHeight - viewport.viewportHeight - viewport.viewportOffsetTop));
 }
 
 /**
- * The inset plus the height the keyboard leaves visible (0 with no keyboard).
- * A sheet that must not follow its content (the category list) sizes itself
- * to the visible height, anchored to the top of the visible area.
+ * Whether the keyboard is up, the inset, and the height the keyboard leaves
+ * visible (0 with no keyboard). A sheet that must not follow its content (the
+ * category list, the Ask page) sizes itself to the visible height, anchored
+ * to the bottom of the visible area.
  */
 export function keyboardFrameFor(viewport) {
-  const inset = keyboardInsetFor(viewport);
-  return { inset, visibleHeight: inset > 0 ? Math.round(viewport.viewportHeight) : 0 };
+  const keyboard = keyboardIsUp(viewport);
+  return { keyboard, inset: keyboardInsetFor(viewport), visibleHeight: keyboard ? Math.round(viewport.viewportHeight) : 0 };
+}
+
+/** The layout viewport's height: innerHeight shrinks with an iPhone keyboard. */
+function layoutHeightOf(win) {
+  return win.document?.documentElement?.clientHeight || win.innerHeight;
 }
 
 /**
@@ -50,8 +65,8 @@ export function attachKeyboardInset(element, win = typeof window === "undefined"
   let frame = 0;
   const update = () => {
     frame = 0;
-    const { inset, visibleHeight } = keyboardFrameFor({
-      layoutHeight: win.innerHeight,
+    const { keyboard, inset, visibleHeight } = keyboardFrameFor({
+      layoutHeight: layoutHeightOf(win),
       viewportHeight: viewport.height,
       viewportOffsetTop: viewport.offsetTop,
       scale: viewport.scale ?? 1
@@ -62,14 +77,14 @@ export function attachKeyboardInset(element, win = typeof window === "undefined"
     lastInset = inset;
     lastVisible = visibleHeight;
     element.style.setProperty("--keyboard-inset", `${inset}px`);
-    if (inset > 0) {
+    if (keyboard) {
       element.style.setProperty("--keyboard-visible-height", `${visibleHeight}px`);
     } else {
       element.style.removeProperty("--keyboard-visible-height");
     }
-    element.toggleAttribute?.("data-keyboard", inset > 0);
+    element.toggleAttribute?.("data-keyboard", keyboard);
     const focused = win.document.activeElement;
-    if (scrollFocused && inset > 0 && focused instanceof win.HTMLElement && element.contains(focused)) {
+    if (scrollFocused && keyboard && focused instanceof win.HTMLElement && element.contains(focused)) {
       focused.scrollIntoView({ block: "nearest" });
     }
   };

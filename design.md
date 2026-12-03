@@ -1126,7 +1126,12 @@ Rules:
 - Keyboard: every bottom sheet with a bottom bar lifts itself above the
   phone keyboard (`use-keyboard-inset.js` sets `--keyboard-inset`; see
   "Mobile Sheet"), so the bar and the focused field stay in sight, and the
-  bar keeps the safe-area inset. Swipe down to close is supported only
+  bar keeps the safe-area inset. A real iPhone shrinks `innerHeight` with the
+  keyboard and scrolls the page to the field, so the keyboard is told by how
+  much the visual viewport shrank against `documentElement.clientHeight`,
+  never by where Safari scrolled it. The Ask page on a phone then fills
+  exactly the visible area, resting on the keyboard, and covers the tab
+  strip Safari's scroll leaves in sight. Swipe down to close is supported only
   through `sheet-swipe.jsx`, which closes an unchanged sheet and asks
   before discarding a changed one (see "Swipe down to close" under "Mobile
   Sheet").

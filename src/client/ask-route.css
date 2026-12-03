@@ -1241,8 +1241,8 @@ html[data-money-privacy="hidden"] .ask-card-amount-sign {
 /* A phone: Ask is a full page above the tab bar, with no header bar. The
    conversation scrolls; the chips and composer stay above the tabs. */
 @media (max-width: 760px) {
-  /* With the keyboard up (use-ask-keyboard-fit.js) the bottom edge sits on
-     the keyboard instead of the tabs, which the keyboard covers. */
+  /* With the keyboard up (use-ask-keyboard-fit.js) the page rests on the
+     keyboard instead of the tabs, which the keyboard covers. */
   .ask-page {
     position: fixed;
     inset: 0 0 max(calc(78px + env(safe-area-inset-bottom, 0px)), var(--keyboard-inset, 0px)) 0;
@@ -1269,7 +1269,18 @@ html[data-money-privacy="hidden"] .ask-card-amount-sign {
     display: none;
   }
 
+  /* The keyboard is up: the page fills exactly what it leaves visible,
+     resting on the keyboard, wherever Safari scrolled the page to (an
+     iPhone scrolls the whole page to bring the message box up, so a page
+     pinned to the layout's top and bottom would leave the box under the
+     keyboard's bar). Safari's scroll leaves the tab strip in sight above
+     the keyboard, so the page covers it while typing, as the Entries edit
+     sheet does. */
   .ask-page[data-keyboard] {
+    z-index: 51;
+    top: auto;
+    bottom: var(--keyboard-inset, 0px);
+    height: var(--keyboard-visible-height, 100dvh);
     padding-top: 8px;
   }
 

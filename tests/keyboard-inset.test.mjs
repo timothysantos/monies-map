@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import { attachKeyboardInset, keyboardInsetFor } from "../src/client/use-keyboard-inset.js";
+import { attachKeyboardInset, keyboardFrameFor, keyboardInsetFor } from "../src/client/use-keyboard-inset.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
@@ -28,6 +28,49 @@ test("no keyboard, a toolbar wobble or a pinch zoom never lifts the sheet", () =
   assert.equal(keyboardInsetFor({ layoutHeight: 664, viewportHeight: 300, viewportOffsetTop: 120, scale: 2 }), 0);
   // A visual viewport taller than the layout (overscroll) is not negative.
   assert.equal(keyboardInsetFor({ layoutHeight: 664, viewportHeight: 700, viewportOffsetTop: 0, scale: 1 }), 0);
+});
+
+// What a real iPhone reports (iOS 18 Simulator, iPhone 16 Pro, the Ask
+// message box focused): Safari shrinks window.innerHeight along with the
+// visual viewport and scrolls the page 262 px to bring the field up, while
+// the layout viewport (documentElement.clientHeight) keeps its 678 px. An
+// inset taken from innerHeight was always 0, so nothing ever lifted.
+test("a real iPhone keyboard: innerHeight shrinks too, the layout viewport does not", () => {
+  const { win, viewport, fire, runFrames } = fakeWindow({ innerHeight: 678 });
+  win.document.documentElement = { clientHeight: 678 };
+  const page = fakeElement(win);
+  const flags = [];
+  page.toggleAttribute = (name, on) => flags.push([name, on]);
+  attachKeyboardInset(page, win, { scrollFocused: false });
+
+  win.innerHeight = 416;
+  viewport.height = 410;
+  viewport.offsetTop = 262;
+  fire("resize");
+  runFrames();
+  // The visual viewport ends 6 px above the layout viewport's bottom.
+  assert.equal(page.style.get("--keyboard-inset"), "6px");
+  assert.equal(page.style.get("--keyboard-visible-height"), "410px");
+  assert.deepEqual(flags.at(-1), ["data-keyboard", true]);
+
+  win.innerHeight = 678;
+  viewport.height = 678;
+  viewport.offsetTop = 0;
+  fire("resize");
+  runFrames();
+  assert.equal(page.style.get("--keyboard-inset"), "0px");
+  assert.equal(page.style.get("--keyboard-visible-height"), undefined);
+  assert.deepEqual(flags.at(-1), ["data-keyboard", false]);
+});
+
+test("the keyboard is told by how much the visual viewport shrank, not where Safari scrolled it", () => {
+  // The page scrolled until the visual viewport nearly reaches the layout
+  // bottom: the keyboard is up, the inset is what is left below it.
+  assert.equal(keyboardInsetFor({ layoutHeight: 678, viewportHeight: 410, viewportOffsetTop: 262, scale: 1 }), 6);
+  assert.deepEqual(keyboardFrameFor({ layoutHeight: 678, viewportHeight: 410, viewportOffsetTop: 262, scale: 1 }), { keyboard: true, inset: 6, visibleHeight: 410 });
+  assert.deepEqual(keyboardFrameFor({ layoutHeight: 678, viewportHeight: 678, viewportOffsetTop: 0, scale: 1 }), { keyboard: false, inset: 0, visibleHeight: 0 });
+  // Scrolled past the bottom (iOS overscroll) is never a negative inset.
+  assert.equal(keyboardInsetFor({ layoutHeight: 678, viewportHeight: 410, viewportOffsetTop: 300, scale: 1 }), 0);
 });
 
 // A stand-in window: a visual viewport whose size the test sets, frames run
@@ -176,10 +219,10 @@ test("every bottom sheet with a bottom bar lifts itself above the keyboard", () 
 // search field and the list stay on screen however few rows match.
 test("the visible height is what the keyboard leaves, and only while it is up", async () => {
   const { keyboardFrameFor } = await import("../src/client/use-keyboard-inset.js");
-  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 328, viewportOffsetTop: 0, scale: 1 }), { inset: 336, visibleHeight: 328 });
-  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 327.6, viewportOffsetTop: 40, scale: 1 }), { inset: 296, visibleHeight: 328 });
-  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 664, viewportOffsetTop: 0, scale: 1 }), { inset: 0, visibleHeight: 0 });
-  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 300, viewportOffsetTop: 120, scale: 2 }), { inset: 0, visibleHeight: 0 });
+  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 328, viewportOffsetTop: 0, scale: 1 }), { keyboard: true, inset: 336, visibleHeight: 328 });
+  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 327.6, viewportOffsetTop: 40, scale: 1 }), { keyboard: true, inset: 296, visibleHeight: 328 });
+  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 664, viewportOffsetTop: 0, scale: 1 }), { keyboard: false, inset: 0, visibleHeight: 0 });
+  assert.deepEqual(keyboardFrameFor({ layoutHeight: 664, viewportHeight: 300, viewportOffsetTop: 120, scale: 2 }), { keyboard: false, inset: 0, visibleHeight: 0 });
 });
 
 test("an attached sheet publishes the visible height and a keyboard flag; the category sheet attaches without scrolling the focused field", () => {
