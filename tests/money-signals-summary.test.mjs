@@ -135,7 +135,7 @@ test("subscriptions and bills: the card's month total at its yearly and daily co
   assert.equal(signal.numbers.primaryMinor, 7_609);
   assert.deepEqual(facts(signal), [
     "Subscriptions and bills came to $76.09 in August. That's about $913 a year.",
-    "About $913 a year goes on subscriptions and bills. Are you still using all of them?",
+    "About $913 a year goes on subscriptions and bills. Is there one you no longer need?",
     "Your subscriptions and bills cost about $2.50 a day."
   ]);
   assert.equal(signal.phrasings[0].think, "Automatic payments are easy to stop noticing. Looking at each one's yearly cost makes it easier to judge.");

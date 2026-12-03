@@ -557,7 +557,7 @@ Subscriptions in the focus month (or the latest complete month), at their yearly
 Phrasings:
 
 - Subscriptions and bills came to {amount} in {month}. That's about {yearly} a year.
-- About {yearly} a year goes on subscriptions and bills. Are you still using all of them?
+- About {yearly} a year goes on subscriptions and bills. Is there one you no longer need?
   - Think lines for this phrasing, in turn:
     - Automatic payments are easy to stop noticing.
     - The ones used every week are easy to keep.

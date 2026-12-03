@@ -80,7 +80,7 @@ export const SUMMARY_COPY = {
     phrasings: [
       "Subscriptions and bills came to {amount} in {month}. That's about {yearly} a year.",
       {
-        fact: "About {yearly} a year goes on subscriptions and bills. Are you still using all of them?",
+        fact: "About {yearly} a year goes on subscriptions and bills. Is there one you no longer need?",
         think: [
           "Automatic payments are easy to stop noticing.",
           "The ones used every week are easy to keep.",
