@@ -30,8 +30,8 @@ const isLonger = (series) => series.period !== "monthly";
 
 export const subscriptionsCopy = {
   title: "Subscriptions and bills",
-  intro: "Charges that come back every month or every year, found in your entries.",
-  introPhone: "Charges that come back every month or year.",
+  intro: "Charges that keep coming back, found in your entries.",
+  introPhone: "Charges that keep coming back.",
   inMonth: (month) => `In ${monthName(month)}`,
   lastYear: "Last 12 months",
   all: (count) => `All ${count}`,
@@ -71,7 +71,7 @@ export const subscriptionsCopy = {
   hide: "Hide",
   seeAll: (count) => `See all ${count} ›`,
   // Choices (owner decision D3: the whole household sees them).
-  introChoices: "Charges that come back every month or every year, found in your entries. Tap one to keep it, rename it or take it off the list.",
+  introChoices: "Charges that keep coming back, found in your entries. Tap one to keep it, rename it or take it off the list.",
   openRow: (name) => `${name}: details and choices`,
   usually: "Usually",
   wentUpLabel: "Went up",
