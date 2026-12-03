@@ -67,6 +67,9 @@ export const REPEATING_RULES = Object.freeze({
   // is its own series. "About the same day": within this many days.
   sameAmountDayToleranceDays: 4,
   sameAmountMinRun: 3,
+  // Among other purchases near that price in the same months (a ride app's
+  // fares), three in a row is chance; the run must be longer.
+  sameAmountBusyMinRun: 4,
   // A fixed charge stays within $1 or 5% (10% when charged in another
   // currency) of its amount.
   fixedToleranceMinor: 100,
@@ -626,7 +629,10 @@ function findSameAmount(all: Charge[], key: string, choices: Record<string, Repe
         charge !== one && charge.accountId === one.accountId
         && (charge.amountMinor === one.amountMinor || Math.abs(daysBetween(charge.date, one.date)) <= REPEATING_RULES.sameAmountDayToleranceDays)
       )));
-      if (!doubled) {
+      // Near-priced purchases on other days beside the run: a membership
+      // inside a busy shop holds its price for longer than chance does.
+      const busy = run.some((one) => byMonth.get(one.month)!.some((charge) => charge !== one && charge.accountId === one.accountId));
+      if (!doubled && (!busy || run.length >= REPEATING_RULES.sameAmountBusyMinRun)) {
         const amountTag = run[0].amountMinor;
         found.push({ period: "monthly", run, amountTag, choice: choices[`${key}|monthly|${amountTag}`] });
         break;

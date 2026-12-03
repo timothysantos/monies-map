@@ -195,6 +195,26 @@ test("a ride app with dozens of rides is not a monthly charge when three fares f
   assert.deepEqual(names(result.mightRepeat), []);
 });
 
+test("a ride app is not a monthly charge when three fares at one price fall a month apart among near-priced rides", () => {
+  const uob = [
+    ["2025-11-02", 1_170], ["2025-11-15", 1_290], ["2025-11-19", 980], ["2025-12-04", 2_000], ["2025-12-05", 2_760],
+    ["2025-12-07", 1_660], ["2025-12-07", 1_070], ["2025-12-12", 940], ["2025-12-31", 1_930], ["2026-01-18", 2_220],
+    ["2026-01-18", 1_450], ["2026-02-01", 1_260], ["2026-02-20", 1_370], ["2026-02-20", 1_350], ["2026-02-20", 980],
+    ["2026-02-22", 1_360], ["2026-02-23", 1_620],
+    ["2026-04-04", 1_680], ["2026-04-05", 1_270], ["2026-04-10", 1_970], ["2026-04-12", 1_400], ["2026-04-18", 1_030],
+    ["2026-04-19", 1_110], ["2026-04-26", 1_540], ["2026-05-01", 1_120], ["2026-05-03", 1_250], ["2026-05-13", 1_400],
+    ["2026-05-23", 980], ["2026-06-06", 1_560], ["2026-06-09", 1_250], ["2026-06-09", 1_280], ["2026-06-15", 1_230],
+    ["2026-06-16", 1_400], ["2026-06-20", 1_170], ["2026-06-20", 970], ["2026-06-22", 740], ["2026-06-28", 810]
+  ].map(([date, amount]) => charge(date, "Gopay-Gojek SINGAPORE", amount, { categoryName: "Taxi", accountId: "uobcard" }));
+  const citi = [
+    ["2025-12-17", 1_080], ["2026-02-11", 1_410], ["2026-02-15", 1_430], ["2026-03-27", 870], ["2026-04-02", 1_090], ["2026-04-23", 970], ["2026-04-25", 1_220], ["2026-04-30", 1_020],
+    ["2026-05-26", 870], ["2026-05-28", 920], ["2026-05-28", 1_020], ["2026-05-29", 1_030], ["2026-06-01", 910], ["2026-07-03", 1_010]
+  ].map(([date, amount]) => charge(date, "Gopay-Gojek", amount, { categoryName: "Taxi", accountId: "citi" }));
+  const result = find([...uob, ...citi]);
+  assert.deepEqual(names(result.series), []);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
 test("two lunches a month apart at the same price do not 'might repeat' when the days differ or the stall is a regular stop", () => {
   const result = find([
     charge("2026-11-03", "PAYNOW-FAST OTHR curry PIB2611030000 TOXX MEX YIXX", 1_350, { ...FOOD, accountId: "uob" }),
