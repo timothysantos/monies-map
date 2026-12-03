@@ -702,6 +702,14 @@ Canonical terms:
   not listed, and not "might repeat" outside Bills and Insurance. A yearly
   pair or three may still differ by up to 25% of the middle amount (a price
   rise, an anniversary dinner).
+- `drop-in shop`: a payee the household pays at will (a café, a ride app, a
+  food stall). A monthly run the rules found there is not a repeating charge
+  when the payee was paid as often outside the run as inside it, from the
+  run's first charge on. Two charges a month apart also need the same day of
+  the month, give or take one, and beside them only other amounts count (the
+  same amount earlier is the same charge after a missed month). Never asked
+  of a series said by hand or kept, nor of 3 or more charges at one amount (a
+  membership inside a busy shop).
 - `reworded payee`: when a bank changes a payee's wording part way through
   ("www.anywheel." to "www.anywheel.sg", a PayNow line with its words moved),
   the two wordings are one payee if the keys are alike (one starts the other

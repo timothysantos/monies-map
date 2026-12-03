@@ -39,6 +39,8 @@ export const REPEATING_RULES = Object.freeze({
   monthlyMinRun: 3,
   // Two in a row that pass every other test "might repeat".
   mightRepeatRun: 2,
+  // Those two fall on the same day of the month, give or take this many.
+  mightRepeatDayToleranceDays: 1,
   // A kept series may miss a month without leaving the list.
   keptGapMaxDays: 70,
   // Every 3 or every 6 months: 3 or more charges that far apart, each within
@@ -789,6 +791,34 @@ function joinRewordedPayees(byPayee: Map<string, Charge[]>, settled: (key: strin
   return joined;
 }
 
+// A shop the household drops into, not a charge that repeats: the rules
+// found a run, but the payee was paid as often outside it. Never asked of a
+// series said by hand or kept, nor of 3 or more charges at one amount (a
+// membership inside a busy shop). Two charges a month apart also need about
+// the same day of the month, as a new subscription has.
+function isDropIn(item: Found, all: Charge[], monthlyStart: string): boolean {
+  if (item.handMark || item.choice?.choice === "kept" || item.period !== "monthly") {
+    return false;
+  }
+  const run = item.run;
+  const short = run.length < REPEATING_RULES.monthlyMinRun;
+  if (short && run.length === 2 && !onTheSameDay(run[0], run[1], 1, REPEATING_RULES.mightRepeatDayToleranceDays)) {
+    return true;
+  }
+  const last = run[run.length - 1];
+  const oneAmount = run.every((charge) => withinFixed(charge.amountMinor, last.amountMinor, charge.isForeign || last.isForeign));
+  if (oneAmount && !short) {
+    return false;
+  }
+  const inRun = new Set(run.flatMap((charge) => charge.ids));
+  const from = short ? `${monthlyStart}-01` : run[0].date;
+  // Beside a short run only other amounts count: the same amount earlier is
+  // the same charge after a missed month.
+  const others = expand(all).filter((charge) => charge.date >= from && !charge.ids.some((id) => inRun.has(id))
+    && !(short && withinFixed(charge.amountMinor, last.amountMinor, charge.isForeign || last.isForeign))).length;
+  return others >= run.length;
+}
+
 export function findRepeatingCharges(input: RepeatingChargesInput): RepeatingChargesResult {
   const thisMonth = input.today.slice(0, 7);
   const focusMonth = addMonths(thisMonth, -1);
@@ -875,6 +905,9 @@ export function findRepeatingCharges(input: RepeatingChargesInput): RepeatingCha
     }
 
     for (const item of found) {
+      if (isDropIn(item, all, monthlyStart)) {
+        continue;
+      }
       const built = buildSeries(key, item, input, windows);
       if (!built) {
         continue;

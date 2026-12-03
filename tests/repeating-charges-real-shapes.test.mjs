@@ -161,3 +161,68 @@ test("a payee the household already chose for is never joined to another wording
   assert.deepEqual(names(result.takenOff), ["Www Anywheel monthly 3"]);
   assert.deepEqual(names(result.series), []);
 });
+
+// A shop the household drops into (2026-12-03, second pass on the live list).
+const FOOD = { categoryName: "Food & Drinks" };
+test("a café visited on three cards is not a monthly charge because three of its visits fall a month apart", () => {
+  const result = find([
+    charge("2026-07-12", "AU-VALLEY POINT SINGAPORE", 830, { ...FOOD, accountId: "uobcard" }),
+    charge("2026-07-20", "AU-VALLEY POINT SINGAPORE", 651, { ...FOOD, accountId: "citi" }),
+    charge("2026-08-20", "AU-VALLEY POINT SINGAPORE", 940, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-08-22", "AU-VALLEY POINT SINGAPORE", 580, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-09-13", "AU-VALLEY POINT SINGAPORE", 336, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-09-13", "AU-VALLEY POINT SINGAPORE", 546, { ...FOOD, accountId: "uobcard" }),
+    charge("2026-09-16", "AU-VALLEY POINT SINGAPORE", 2_010, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-09-21", "AU-VALLEY POINT SINGAPORE", 686, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-11-10", "AU-VALLEY POINT SINGAPORE", 360, { ...FOOD, accountId: "uobcard" }),
+    charge("2026-11-17", "AU-VALLEY POINT SINGAPORE SG", 360, { ...FOOD, accountId: "uobcard" })
+  ]);
+  assert.deepEqual(names(result.series), []);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
+test("a ride app with dozens of rides is not a monthly charge when three fares fall a month apart", () => {
+  const rides = [
+    ["2026-04-02", 1_181], ["2026-04-04", 1_885], ["2026-04-09", 1_100], ["2026-04-09", 1_008], ["2026-04-11", 1_059],
+    ["2026-04-19", 1_385], ["2026-04-23", 1_824], ["2026-04-30", 1_334], ["2026-05-01", 1_385], ["2026-05-06", 1_079],
+    ["2026-05-10", 1_293], ["2026-05-16", 1_650], ["2026-05-23", 1_079], ["2026-05-24", 1_171], ["2026-06-06", 967],
+    ["2026-06-29", 1_038], ["2026-07-01", 1_273], ["2026-07-01", 1_059], ["2026-08-15", 1_079], ["2026-08-15", 1_161],
+    ["2026-08-25", 1_426], ["2026-09-30", 1_324], ["2026-10-20", 998], ["2026-11-16", 1_038]
+  ].map(([date, amount], index) => charge(date, `WWW.TADA.G* N019D${index}B95E SINGAPORE`, amount, { categoryName: "Public Transport", accountId: "uobcard" }));
+  const result = find(rides);
+  assert.deepEqual(names(result.series), []);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
+test("two lunches a month apart at the same price do not 'might repeat' when the days differ or the stall is a regular stop", () => {
+  const result = find([
+    charge("2026-11-03", "PAYNOW-FAST OTHR curry PIB2611030000 TOXX MEX YIXX", 1_350, { ...FOOD, accountId: "uob" }),
+    charge("2026-12-01", "PAYNOW-FAST OTHR curry PIB2612010000 TOXX MEX YIXX", 1_350, { ...FOOD, accountId: "uob" }),
+    charge("2025-12-18", "SWEET SPRINKLES PTE LT SINGAPORE", 1_350, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-01-17", "SWEET SPRINKLES PTE LT SINGAPORE", 1_250, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-04-28", "SWEET SPRINKLES PTE LT SINGAPORE", 1_350, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-05-05", "SWEET SPRINKLES PTE LT SINGAPORE", 1_350, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-08-14", "SWEET SPRINKLES PTE LT SINGAPORE", 2_130, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-11-03", "SWEET SPRINKLES PTE LT SINGAPORE", 1_300, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-12-01", "SWEET SPRINKLES PTE LT SINGAPORE", 1_300, { ...FOOD, accountId: "ocbc" }),
+    charge("2026-10-08", "PAYNOW-FAST FUN TEA PTE. LTD. MBK", 250, { ...FOOD, accountId: "uob" }),
+    charge("2026-10-12", "PAYNOW-FAST FUN TEA PTE. LTD. MBK", 250, { ...FOOD, accountId: "uob" }),
+    charge("2026-11-16", "PAYNOW-FAST FUN TEA PTE. LTD. MBK", 250, { ...FOOD, accountId: "uob" })
+  ]);
+  assert.deepEqual(names(result.series), []);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
+test("the guards: a membership on the same day each month inside a busy shop stays listed, and a new plan two months in still might repeat", () => {
+  const shop = { categoryName: "Shopping", accountId: "ocbc" };
+  const result = find([
+    charge("2026-06-26", "SHOPEE SG MP", 399, shop), charge("2026-07-25", "SHOPEE SG MP", 399, shop),
+    charge("2026-08-25", "SHOPEE SG MP", 399, shop), charge("2026-08-25", "SHOPEE SG MP", 4_433, shop),
+    charge("2026-09-21", "SHOPEE SG MP", 2_928, shop), charge("2026-09-25", "SHOPEE SG MP", 399, shop),
+    charge("2026-10-14", "SHOPEE SG MP", 4_579, shop),
+    charge("2026-10-22", "GOMO BY SINGTEL SINGAPORE", 1_099, { categoryName: "Bills", accountId: "citi" }),
+    charge("2026-11-21", "GOMO BY SINGTEL SINGAPORE", 1_099, { categoryName: "Bills", accountId: "citi" })
+  ]);
+  assert.deepEqual(result.series.map((series) => [series.runLength, series.latest.amountMinor]), [[4, 399]]);
+  assert.deepEqual(result.mightRepeat.map((series) => [series.runLength, series.latest.amountMinor]), [[2, 1_099]]);
+});
