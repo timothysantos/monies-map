@@ -717,6 +717,13 @@ Canonical terms:
   under one is followed 25 to 35 days later, from the same account at the
   same amount, by a charge under the other. The series takes the newest
   wording's key. A payee with a choice or a hand mark is never joined.
+- `moved charge`: a charge that moved to another card, or was renamed past
+  the reworded payee test ("shopee singapore mp" on one card, "shopee sg mp"
+  on the next). Two wordings that share their first word (never a payment
+  word such as PayNow) are one payee when one's last charge at an amount,
+  which it also charged the month before, is followed the very next month,
+  on the same day give or take one, by the other's first charge at exactly
+  that amount. Two plans that both keep charging are never joined.
 - `might repeat`: two months in a row that pass every other test, a yearly
   pair without the same day, or an amount that changes outside Bills and
   Insurance. Listed apart and never counted until kept.

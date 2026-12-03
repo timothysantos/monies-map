@@ -142,14 +142,15 @@ test("a monthly gift keeps going through three wordings; another person's gift t
 test("the guard: like-named payees on another account or at another amount are not joined", () => {
   const result = find([
     charge("2026-06-05", "NETFLIX.COM", 1_598), charge("2026-07-05", "NETFLIX.COM", 1_598), charge("2026-08-05", "NETFLIX.COM", 1_598),
-    // Another card, a month on: someone else's plan.
+    charge("2026-09-05", "NETFLIX.COM", 1_598), charge("2026-10-05", "NETFLIX.COM", 1_598), charge("2026-11-05", "NETFLIX.COM", 1_598),
+    // Another card while the first keeps charging: someone else's plan.
     charge("2026-09-05", "NETFLIX.COM SINGAPORE", 1_598, { accountId: "ocbc" }),
     charge("2026-10-05", "NETFLIX.COM SINGAPORE", 1_598, { accountId: "ocbc" }),
     // The same card at twice the amount.
     charge("2026-09-06", "NETFLIX.COM LOS GATOS", 3_198), charge("2026-10-06", "NETFLIX.COM LOS GATOS", 3_198)
   ]);
-  assert.ok(result.series.every((series) => series.runLength === 3), names(result.series).join(" | "));
-  assert.ok(![...result.series, ...result.mightRepeat].some((series) => series.runLength > 3));
+  assert.deepEqual(result.series.map((series) => series.runLength), [6], names(result.series).join(" | "));
+  assert.ok(!result.mightRepeat.some((series) => series.runLength > 2));
 });
 
 test("a payee the household already chose for is never joined to another wording", () => {
@@ -225,4 +226,59 @@ test("the guards: a membership on the same day each month inside a busy shop sta
   ]);
   assert.deepEqual(result.series.map((series) => [series.runLength, series.latest.amountMinor]), [[4, 399]]);
   assert.deepEqual(result.mightRepeat.map((series) => [series.runLength, series.latest.amountMinor]), [[2, 1_099]]);
+});
+
+// Real shape: one $3.99 membership on the 25th. It moved from one card to
+// another in June and the bank reworded it twice after that.
+const membership = () => {
+  const old = { categoryName: "Shopping", accountId: "uobcard" };
+  const now = { categoryName: "Shopping", accountId: "ocbc" };
+  return [
+    charge("2025-12-25", "SHOPEE SINGAPORE MP SINGAPORE", 399, old), charge("2026-01-25", "SHOPEE SINGAPORE MP SINGAPORE", 399, old),
+    charge("2026-02-25", "SHOPEE SINGAPORE MP SINGAPORE", 399, old), charge("2026-03-25", "SHOPEE SINGAPORE MP SINGAPORE", 399, old),
+    charge("2026-03-02", "SHOPEE SINGAPORE MP SINGAPORE", 2_150, old),
+    // Shopping from the same shop on the membership's own day, and one
+    // purchase within a dollar of its price earlier in a month.
+    charge("2026-01-25", "SHOPEE SINGAPORE MP SINGAPORE", 6_153, old), charge("2026-03-25", "SHOPEE SINGAPORE MP SINGAPORE", 4_790, old),
+    charge("2026-04-25", "SHOPEE SINGAPORE MP SINGAPORE", 16_670, old), charge("2026-05-20", "SHOPEE SINGAPORE MP SINGAPORE", 369, old),
+    charge("2026-05-28", "SHOPEE SINGAPORE MP SINGAPORE", 6_366, old), charge("2026-06-01", "SHOPEE SINGAPORE MP SINGAPORE", 1_605, old),
+    charge("2026-04-25", "SHOPEE SINGAPORE MP SINGAPORE", 399, old), charge("2026-05-25", "SHOPEE SINGAPORE MP SINGAPORE", 399, old),
+    charge("2026-06-26", "SHOPEE SG MP", 399, now), charge("2026-07-25", "SHOPEE SG MP", 399, now),
+    charge("2026-08-25", "SHOPEE SG MP", 399, now), charge("2026-08-25", "SHOPEE SG MP", 4_433, now),
+    charge("2026-09-21", "SHOPEE SG MP", 2_928, now), charge("2026-09-25", "SHOPEE SG MP", 399, now),
+    charge("2026-10-14", "SHOPEE SG MP", 4_579, now),
+    charge("2026-10-25", "SHOPEE SG SHOPEEVIP", 399, now), charge("2026-11-25", "SHOPEE SG SHOPEEVIPSINGAPORE", 399, now)
+  ];
+};
+
+test("a charge that moved to another card and was reworded is one listed charge, not a stopped one, a late one and a new one", () => {
+  const result = find(membership());
+  assert.deepEqual(result.series.map((series) => [series.runLength, series.latest.amountMinor, series.latest.date, series.status]), [[12, 399, "2026-11-25", "active"]]);
+  assert.deepEqual(names(result.mightRepeat), []);
+});
+
+test("the guards: another card's charge is not joined on another day, at another price, after a gap, or under a payment word", () => {
+  const old = { categoryName: "Shopping", accountId: "uobcard" };
+  const now = { categoryName: "Shopping", accountId: "ocbc" };
+  const first = (description = "SHOPEE SINGAPORE MP SINGAPORE") => ["2026-03-25", "2026-04-25", "2026-05-25"].map((date) => charge(date, description, 399, old));
+  const second = (dates, amount, description = "SHOPEE SG MP") => dates.map((date) => charge(date, description, amount, now));
+  const lengths = (charges) => find(charges).series.map((series) => series.runLength).sort();
+  // The guard itself: these two are joined.
+  assert.deepEqual(lengths([...first(), ...second(["2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25"], 399)]), [9]);
+  // Another day of the month.
+  assert.deepEqual(lengths([...first(), ...second(["2026-06-12", "2026-07-12", "2026-08-12", "2026-09-12", "2026-10-12", "2026-11-12"], 399)]), [3, 6]);
+  // Another price.
+  assert.deepEqual(lengths([...first(), ...second(["2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25"], 599)]), [3, 6]);
+  // A month with no charge between them.
+  assert.deepEqual(lengths([...first(), ...second(["2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25"], 399)]), [3, 5]);
+  // Both still charging: two memberships, not one that moved.
+  assert.deepEqual(lengths([
+    ...["2026-03-25", "2026-04-25", "2026-05-25", "2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25"].map((date) => charge(date, "SHOPEE SINGAPORE MP SINGAPORE", 399, old)),
+    ...second(["2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25"], 399)
+  ]), [6, 9]);
+  // Two people paid by PayNow share only the payment word.
+  assert.deepEqual(lengths([
+    ...first("PAYNOW-FAST TAN AH KOW OTHR"),
+    ...second(["2026-06-25", "2026-07-25", "2026-08-25", "2026-09-25", "2026-10-25", "2026-11-25"], 399, "PAYNOW-FAST LIM BEE HOON OTHR")
+  ]), [3, 6]);
 });

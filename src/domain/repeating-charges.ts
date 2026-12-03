@@ -41,6 +41,9 @@ export const REPEATING_RULES = Object.freeze({
   mightRepeatRun: 2,
   // Those two fall on the same day of the month, give or take this many.
   mightRepeatDayToleranceDays: 1,
+  // A charge that moved to another card or wording lands on the same day of
+  // the next month, give or take this many.
+  movedDayToleranceDays: 1,
   // A kept series may miss a month without leaving the list.
   keptGapMaxDays: 70,
   // Every 3 or every 6 months: 3 or more charges that far apart, each within
@@ -617,8 +620,12 @@ function findSameAmount(all: Charge[], key: string, choices: Record<string, Repe
         continue;
       }
       // Two of one amount from the same account in one of its months: not
-      // one charge a month (a grocer's usual basket, twice).
-      const doubled = run.some((one) => byMonth.get(one.month)!.some((charge) => charge !== one && charge.accountId === one.accountId));
+      // one charge a month (a grocer's usual basket, twice). A purchase a
+      // few cents off on another day is only shopping at the same shop.
+      const doubled = run.some((one) => byMonth.get(one.month)!.some((charge) => (
+        charge !== one && charge.accountId === one.accountId
+        && (charge.amountMinor === one.amountMinor || Math.abs(daysBetween(charge.date, one.date)) <= REPEATING_RULES.sameAmountDayToleranceDays)
+      )));
       if (!doubled) {
         const amountTag = run[0].amountMinor;
         found.push({ period: "monthly", run, amountTag, choice: choices[`${key}|monthly|${amountTag}`] });
@@ -690,6 +697,9 @@ function detectPayee(key: string, all: Charge[], monthlyStart: string, choices: 
   }
   return [monthly ?? spaced].filter((item): item is Found => Boolean(item));
 }
+
+// How the money was sent, not who it went to: never a shared name.
+const PAYMENT_WORDS = new Set(["PAYNOW", "PAYPAL", "GIRO", "FAST", "NETS", "TRANSFER", "PAYMENT", "BILL", "GRAB", "GOOGLE", "APPLE", "AMAZON"]);
 
 // A bank that rewords a payee part way through ("www.anywheel." becomes
 // "www.anywheel.sg", a PayNow line moves its words around) would otherwise
@@ -772,6 +782,50 @@ function joinRewordedPayees(byPayee: Map<string, Charge[]>, settled: (key: strin
         if (many !== few && many.words.length >= few.words.length && few.words.every((word) => many.wordSet.has(word))) {
           join(few, many);
         }
+      }
+    }
+  }
+  // A charge that moved to another card, or that the bank renamed past the
+  // tests above ("shopee singapore mp" on one card, "shopee sg mp" on the
+  // next): the wordings share only their first word, so the charge itself has
+  // to hand over. One wording's last charge at an amount, which it had also
+  // charged the month before, is followed the very next month on the same
+  // day by the other wording's first charge at that exact amount. A payment
+  // word is nobody's name, so it never counts as a shared first word.
+  const starts = new Map<string, Array<{ fact: Fact; charge: Charge }>>();
+  const ends: Array<{ fact: Fact; first: string; charge: Charge }> = [];
+  for (const fact of facts) {
+    const first = fact.words[0] ?? "";
+    if (first.length < 4 || PAYMENT_WORDS.has(first.toUpperCase()) || /^\d+$/.test(first)) {
+      continue;
+    }
+    const byAmount = new Map<number, Charge[]>();
+    for (const charge of singlesOf(fact)) {
+      if (charge.multiple) {
+        continue;
+      }
+      const list = byAmount.get(charge.amountMinor);
+      if (list) {
+        list.push(charge);
+      } else {
+        byAmount.set(charge.amountMinor, [charge]);
+      }
+    }
+    for (const [amount, list] of byAmount) {
+      list.sort((left, right) => left.date.localeCompare(right.date));
+      const start = `${first}|${amount}|${list[0].month}`;
+      starts.set(start, [...(starts.get(start) ?? []), { fact, charge: list[0] }]);
+      const last = list[list.length - 1];
+      if (list.length >= 2 && onTheSameDay(list[list.length - 2], last, 1, REPEATING_RULES.movedDayToleranceDays)) {
+        ends.push({ fact, first, charge: last });
+      }
+    }
+  }
+  for (const end of ends) {
+    for (const start of starts.get(`${end.first}|${end.charge.amountMinor}|${addMonths(end.charge.month, 1)}`) ?? []) {
+      if (start.fact !== end.fact && root(start.fact.key) !== root(end.fact.key)
+        && onTheSameDay(end.charge, start.charge, 1, REPEATING_RULES.movedDayToleranceDays)) {
+        parent.set(root(end.fact.key), root(start.fact.key));
       }
     }
   }
