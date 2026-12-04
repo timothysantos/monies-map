@@ -959,6 +959,13 @@ button.split-activity-card:hover {
   font: inherit;
 }
 
+/* 16px on a phone: a smaller text box makes iPhone zoom the page on focus. */
+@media (max-width: 760px) {
+  .split-correction-field input {
+    font-size: 1rem;
+  }
+}
+
 .split-correction-check {
   display: flex;
   align-items: flex-start;

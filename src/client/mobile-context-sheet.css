@@ -139,7 +139,9 @@
     background: transparent;
     box-shadow: none;
     color: var(--text);
-    font-size: 0.92rem;
+    /* 16px: a smaller text box makes iPhone zoom the page on focus, and the
+       zoom stays after the sheet closes. */
+    font-size: 1rem;
     text-align: right;
   }
 

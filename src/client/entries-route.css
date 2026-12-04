@@ -219,6 +219,13 @@
   font-size: 0.84rem;
 }
 
+/* 16px on a phone: a smaller text box makes iPhone zoom the page on focus. */
+@media (max-width: 760px) {
+  .entry-link-copy-field {
+    font-size: 1rem;
+  }
+}
+
 .entry-mobile-sheet-confirm-actions.is-split-share {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

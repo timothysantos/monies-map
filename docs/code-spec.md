@@ -452,7 +452,10 @@ not presence:
   that no scroll moves clear, a phone target a finger reaches across less
   than 40 px, a chooser (a list in a sheet, dialog, menu or listbox)
   showing fewer than 2.5 of its rows, any other scroll box squashed under
-  48 px, and anything
+  48 px, a phone text box with text under 16px (iPhone zooms the page in
+  on focus and stays zoomed, cutting off the next sheet and turning off
+  the keyboard lift; Chromium never zooms, so only this rule sees it), and
+  anything
   in `mustSee` (the focused field, Send or Save, the latest reply) out of
   sight. Ignores are CSS selectors passed explicitly, each with its reason
   beside it.

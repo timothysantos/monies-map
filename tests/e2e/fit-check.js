@@ -5,6 +5,7 @@ import { expect } from "@playwright/test";
 // control appears; this checks that what is on screen fits it. It fails when
 //
 // - the page scrolls sideways;
+// - on a phone, a text box has text under 16px (iPhone zooms the page in);
 // - visible text or a control is cut off by its container or the screen,
 //   with no scroll that brings it into view (deliberate one-line ellipsis
 //   truncation is allowed), or squeezed into a column a few letters wide;
@@ -190,6 +191,22 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     seen.add(key);
     problems.push(text);
   };
+
+  // 1b. A phone text box under 16px: iPhone zooms the page in when it gets
+  // focus and does not zoom back out, which cuts off the next sheet and turns
+  // off the keyboard lift (use-keyboard-inset.js reads a zoomed page as no
+  // keyboard). Chromium never zooms, so only this check sees it.
+  if (phone) {
+    const typingTypes = /^(text|search|email|tel|url|number|password|date|datetime-local|month|time|week)$/;
+    for (const element of interactive) {
+      const typing = element.tagName === "TEXTAREA" || element.tagName === "SELECT" || element.isContentEditable
+        || (element.tagName === "INPUT" && typingTypes.test(element.type || "text"));
+      const size = parseFloat(getComputedStyle(element).fontSize);
+      if (typing && size < 15.5) {
+        report(element, `zooms on focus: ${describe(element)} has ${size.toFixed(1)}px text (iPhone zooms the page under 16px)`);
+      }
+    }
+  }
 
   // 2. Cut off by a container or the screen.
   for (const element of new Set([...interactive, ...textLeaves])) {
