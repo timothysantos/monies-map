@@ -63,6 +63,45 @@ test("a real iPhone keyboard: innerHeight shrinks too, the layout viewport does 
   assert.deepEqual(flags.at(-1), ["data-keyboard", false]);
 });
 
+// Read off an iPhone SE simulator (iOS 18): after a scroll Safari collapses
+// its address bar and places fixed elements in a 625 px box, while
+// documentElement.clientHeight stays at the 547 px of the toolbars-shown
+// page. Measured against 547, every bottom sheet sat 78 px under the keyboard.
+test("a collapsed Safari address bar: the layout height is the box fixed elements sit in, measured", () => {
+  const { win, viewport, fire, runFrames } = fakeWindow({ innerHeight: 547 });
+  const probes = [];
+  win.document = {
+    documentElement: { clientHeight: 547 },
+    body: { appendChild: (node) => { node.isConnected = true; probes.push(node); } },
+    createElement: () => ({ style: {}, dataset: {}, setAttribute() {}, isConnected: false, offsetHeight: 625 })
+  };
+  const sheet = fakeElement(win);
+  attachKeyboardInset(sheet, win, { scrollFocused: false });
+  assert.equal(probes.length, 1, "one invisible fixed probe measures the box");
+  assert.match(probes[0].style.cssText, /position:fixed/);
+
+  viewport.height = 321;
+  viewport.offsetTop = 52;
+  fire("resize");
+  runFrames();
+  // 625 - 321 - 52: the sheet's bottom lands on the keyboard's top edge.
+  assert.equal(sheet.style.get("--keyboard-inset"), "252px");
+  assert.equal(sheet.style.get("--keyboard-visible-height"), "321px");
+});
+
+test("negative: with no document to measure in, the taller of innerHeight and clientHeight is the layout height", () => {
+  const { win, viewport, fire, runFrames } = fakeWindow({ innerHeight: 625 });
+  win.document.documentElement = { clientHeight: 547 };
+  const sheet = fakeElement(win);
+  attachKeyboardInset(sheet, win, { scrollFocused: false });
+  viewport.height = 321;
+  viewport.offsetTop = 128;
+  fire("resize");
+  runFrames();
+  // Not 547 - 321 - 128 = 98 (78 px too low, under the keyboard).
+  assert.equal(sheet.style.get("--keyboard-inset"), "176px");
+});
+
 test("the keyboard is told by how much the visual viewport shrank, not where Safari scrolled it", () => {
   // The page scrolled until the visual viewport nearly reaches the layout
   // bottom: the keyboard is up, the inset is what is left below it.
@@ -210,7 +249,10 @@ test("every bottom sheet with a bottom bar lifts itself above the keyboard", () 
   for (const selector of [".entry-composer.entry-mobile-sheet {", ".note-dialog-content.split-dialog-content {"]) {
     const rule = styles.slice(styles.indexOf(selector), styles.indexOf("}", styles.indexOf(selector)));
     assert.match(rule, /bottom: var\(--keyboard-inset, 0px\)/, selector);
-    assert.match(rule, /max-height: calc\([^;]*- var\(--keyboard-inset, 0px\)\)/, selector);
+    assert.match(rule, /max-height: min\(calc\([^;]*- var\(--keyboard-inset, 0px\)\)/, selector);
+    // Never taller than the area above the keyboard: a real iPhone also
+    // scrolls the page, so the inset alone leaves the title and bar out of sight.
+    assert.match(rule, /max-height: [^;]*calc\(var\(--keyboard-visible-height, 100dvh\) - 12px\)\)/, selector);
   }
 });
 

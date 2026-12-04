@@ -8,10 +8,14 @@ import { useEffect } from "react";
 // back into view inside its own scroll area. Smaller gaps (the toolbar
 // collapsing) and a pinch zoom are not a keyboard.
 //
-// A real iPhone also shrinks window.innerHeight with the keyboard and
-// scrolls the page to bring the field up, so the layout height comes from
-// documentElement.clientHeight, and whether the keyboard is up is told by
-// how much the visual viewport shrank, never by where Safari scrolled it
+// The layout height is the height of the box fixed elements are placed in,
+// measured with an invisible fixed probe. Neither window size gives it on a
+// real iPhone: innerHeight shrinks with the keyboard in some states, and
+// documentElement.clientHeight stays at the small (toolbars shown) height
+// after Safari collapses its address bar, when fixed elements are placed in
+// the taller box (an SE read 547 against 625, and every sheet sat 78 px
+// under the keyboard). Whether the keyboard is up is told by how much the
+// visual viewport shrank against it, never by where Safari scrolled it
 // (tests/keyboard-inset.test.mjs, "a real iPhone keyboard").
 const MIN_KEYBOARD_HEIGHT = 120;
 
@@ -37,9 +41,33 @@ export function keyboardFrameFor(viewport) {
   return { keyboard, inset: keyboardInsetFor(viewport), visibleHeight: keyboard ? Math.round(viewport.viewportHeight) : 0 };
 }
 
-/** The layout viewport's height: innerHeight shrinks with an iPhone keyboard. */
+const fixedProbes = new WeakMap();
+
+/** The height of the box fixed elements are placed in (see the top of this file). */
 function layoutHeightOf(win) {
-  return win.document?.documentElement?.clientHeight || win.innerHeight;
+  const doc = win.document;
+  const probed = fixedBoxHeight(doc);
+  if (probed > 0) {
+    return probed;
+  }
+  // No document to measure in (a stand-in window): the larger of the two.
+  return Math.max(doc?.documentElement?.clientHeight || 0, win.innerHeight || 0);
+}
+
+function fixedBoxHeight(doc) {
+  if (!doc?.body || typeof doc.createElement !== "function") {
+    return 0;
+  }
+  let probe = fixedProbes.get(doc);
+  if (!probe || !probe.isConnected) {
+    probe = doc.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.dataset.keyboardProbe = "";
+    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:100%;visibility:hidden;pointer-events:none";
+    doc.body.appendChild(probe);
+    fixedProbes.set(doc, probe);
+  }
+  return probe.offsetHeight || 0;
 }
 
 /**

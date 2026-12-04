@@ -3,7 +3,7 @@
 
 .mobile-select-dialog.is-picker-sheet {
   --bottom-actions-bleed: 16px;
-  max-height: min(82dvh, calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px)));
+  max-height: min(82dvh, calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px)), calc(var(--keyboard-visible-height, 100dvh) - 12px));
 }
 
 /* The list keeps a little air under its last option, above the bar. */

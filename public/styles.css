@@ -7131,7 +7131,11 @@ th {
     left: 0;
     right: 0;
     width: 100%;
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px));
+    /* With the keyboard up, never taller than the area above it: a real iPhone
+       also scrolls the page, so 100dvh less the inset can be taller than what
+       is in sight, and the title and bar would leave the screen
+       (use-keyboard-inset.js sets --keyboard-visible-height). */
+    max-height: min(calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px)), calc(var(--keyboard-visible-height, 100dvh) - 12px));
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
@@ -7192,7 +7196,11 @@ th {
   flex-direction: column;
   width: 100%;
   min-height: 0;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px));
+  /* With the keyboard up, never taller than the area above it: a real iPhone
+     also scrolls the page, so 100dvh less the inset can be taller than what
+     is in sight, and the title and bar would leave the screen
+     (use-keyboard-inset.js sets --keyboard-visible-height). */
+  max-height: min(calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px)), calc(var(--keyboard-visible-height, 100dvh) - 12px));
   margin: 0;
   padding: 18px 16px 0;
   border: 1px solid rgb(var(--accent-strong-rgb) / 0.14);

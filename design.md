@@ -1127,11 +1127,21 @@ Rules:
   phone keyboard (`use-keyboard-inset.js` sets `--keyboard-inset`; see
   "Mobile Sheet"), so the bar and the focused field stay in sight, and the
   bar keeps the safe-area inset. A real iPhone shrinks `innerHeight` with the
-  keyboard and scrolls the page to the field, so the keyboard is told by how
-  much the visual viewport shrank against `documentElement.clientHeight`,
-  never by where Safari scrolled it. The Ask page on a phone then fills
+  keyboard in some states, scrolls the page to the field, and after a scroll
+  collapses its address bar and places fixed elements in a taller box than
+  `documentElement.clientHeight` reports. So the layout height is measured
+  with an invisible fixed probe, the keyboard is told by how much the visual
+  viewport shrank against it (never by where Safari scrolled it), and a sheet
+  is never taller than `--keyboard-visible-height`. The Ask page on a phone then fills
   exactly the visible area, resting on the keyboard, and covers the tab
-  strip Safari's scroll leaves in sight. Swipe down to close is supported only
+  strip Safari's scroll leaves in sight. The quick pad does the same while
+  its words box (or any field in it) is typed in: it fills the visible area,
+  its middle scrolls, its title and buttons stay in sight. A phone text box
+  has text of at least 16px (smaller, and iPhone zooms the page in and keeps
+  it zoomed; the fit check fails on it). A field an editor focuses for the
+  person is focused during the opening tap (in the effect, or after
+  `flushSync`), never after a timer or frame: an iPhone opens its keyboard
+  only for a field focused during the tap. Swipe down to close is supported only
   through `sheet-swipe.jsx`, which closes an unchanged sheet and asks
   before discarding a changed one (see "Swipe down to close" under "Mobile
   Sheet").
