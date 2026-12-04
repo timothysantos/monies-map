@@ -28,6 +28,7 @@ import { cashPadCopy as copy } from "./copy/cash-pad-copy";
 import { addSavedEntryToSplits, rememberCashWallet, requestSplitSuggestion, undoSavedEntry, updateSavedEntryCategory } from "./ask-api";
 import { CategoryPickerHost } from "./category-picker-host";
 import { useMoneyPrivacy } from "./money-privacy";
+import { useKeyboardInset } from "./use-keyboard-inset";
 import { todayInAppTimeZone } from "./app-dates";
 import { QuickPadWords } from "./quick-pad-words";
 import "./cash-pad.css";
@@ -157,6 +158,11 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
   // Bumped when a payment reaches the server, so the Again chips follow.
   const [sentCount, setSentCount] = useState(0);
   const requestIdRef = useRef(newCashRequestId());
+  // The pad fills the area above the phone keyboard while the words box (or
+  // another field) is being typed in, so its title and buttons stay in sight
+  // and the middle scrolls (use-keyboard-inset.js, cash-pad.css).
+  const [padElement, setPadElement] = useState(/** @type {HTMLElement | null} */ (null));
+  useKeyboardInset(padElement);
 
   const activeCurrency = currency ?? defaults?.currency ?? "SGD";
   const zeroDecimal = isZeroDecimalCurrency(activeCurrency);
@@ -484,6 +490,7 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
       <Dialog.Portal>
         <Dialog.Overlay className="cash-pad-backdrop" />
         <Dialog.Content
+          ref={setPadElement}
           className={`cash-pad${details ? " is-details" : ""}`}
           aria-describedby="cash-pad-description"
           onKeyDown={onKeyDown}

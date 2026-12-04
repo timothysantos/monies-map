@@ -48,6 +48,22 @@
   }
 }
 
+/* Phone, keyboard up (use-keyboard-inset.js sets data-keyboard): the pad
+   fills the visible area above the keyboard, so the title, the field being
+   typed in (the middle scrolls it into view) and the buttons stay in sight.
+   Without this Safari scrolls the whole pad up, the title leaves the top and
+   the buttons sit under the keyboard bar. */
+@media (max-width: 760px) {
+  .cash-pad[data-keyboard] {
+    top: auto;
+    bottom: var(--keyboard-inset, 0px);
+    height: var(--keyboard-visible-height, 100dvh);
+    min-height: 0;
+    max-height: var(--keyboard-visible-height, 100dvh);
+    padding-bottom: 10px;
+  }
+}
+
 .cash-pad-head {
   flex: 0 0 auto;
   display: flex;
