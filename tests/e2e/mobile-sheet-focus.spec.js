@@ -249,6 +249,28 @@ test.describe("mobile sheet focus after a tap", { tag: "@webkit" }, () => {
     await expect(rowOpener).toBeFocused();
   });
 
+  // An iPhone opens its keyboard only for a field focused during the tap
+  // itself; one focused by a timer after the tap stays selected with no
+  // keyboard. So the amount must already have focus when the tap ends.
+  test("Record settlement focuses its amount before the opening tap ends, so a phone keyboard opens", async ({ page }) => {
+    await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
+    const settle = page.locator(".splits-lead").getByRole("button", { name: "Settle group" });
+    await expect(settle).toBeVisible({ timeout: 60_000 });
+    // The last thing a tap runs: a click listener on the window, added after the app's own.
+    await page.evaluate(() => {
+      window.addEventListener("click", () => {
+        const active = document.activeElement;
+        // @ts-ignore test hook
+        window.__focusAtTapEnd = active instanceof HTMLInputElement ? active.className : active?.tagName ?? "";
+      }, { once: true });
+    });
+    await settle.tap();
+    await expect(page.getByRole("dialog")).toContainText("Record payment for this group only");
+    // @ts-ignore test hook
+    expect(await page.evaluate(() => window.__focusAtTapEnd)).toContain("lsd-amount-input");
+    await expect(page.locator("input.lsd-amount-input")).toBeFocused();
+  });
+
   test("a sheet opened from a link, with no opener on the page, returns focus to the main landmark", async ({ page }) => {
     await gotoPageAfterApi(
       page,

@@ -83,6 +83,14 @@ export function SplitExpenseCard({ dialog, groupOptions, people, categoryOptions
     if (!autoFocusAmount || !hasDialog) {
       return undefined;
     }
+    // Now, in the tap that opened the card: React runs a tap's effects before
+    // the tap ends, and an iPhone opens its keyboard only for a field focused
+    // during the tap (a timer here left the amount selected with no keyboard).
+    // The dialog itself does not take focus (onOpenAutoFocus is prevented).
+    if (focusFieldUnlessEditing(amountInputRef.current, { select: true }) || amountInputRef.current?.isConnected) {
+      return undefined;
+    }
+    // Not in the page yet (still opening): once it is.
     const timeout = window.setTimeout(() => {
       focusFieldUnlessEditing(amountInputRef.current, { select: true });
     }, 80);

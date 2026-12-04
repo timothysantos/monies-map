@@ -1549,12 +1549,11 @@ function AskConversation({
     } else if (link.kind === "imports") {
       goTo("/imports");
     } else if (link.kind === "compose" && link.text) {
-      // Change my plan: the month in the message box, the caret before it.
-      setComposerText(link.text);
-      window.requestAnimationFrame(() => {
-        composerRef.current?.focus();
-        composerRef.current?.setSelectionRange?.(0, 0);
-      });
+      // Change my plan: the month in the message box, the caret before it,
+      // focused in the same tap so a phone's keyboard opens.
+      flushSync(() => setComposerText(link.text));
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange?.(0, 0);
     } else if (link.kind === "question" && link.text && link.request && !working) {
       void askFollowUpQuestion(link);
     }
@@ -1746,10 +1745,14 @@ function AskConversation({
     const item = findReceipt(store.read(conversationKey)?.receipts, receiptId);
     if (!item || working) return;
     dropReceiptPhoto(receiptId);
-    setReceipts((current) => openReceipt(current, receiptId));
-    setPending(null);
-    setCard(cardForReceipt({ ...item, read: null }, { many: true }));
-    window.requestAnimationFrame(() => descriptionRef.current?.focus());
+    // The card first, then its description focused in the same tap so a
+    // phone's keyboard opens.
+    flushSync(() => {
+      setReceipts((current) => openReceipt(current, receiptId));
+      setPending(null);
+      setCard(cardForReceipt({ ...item, read: null }, { many: true }));
+    });
+    descriptionRef.current?.focus();
   }
 
   // The queue moves on by itself at the start of a go and after Not now; a
@@ -2128,8 +2131,10 @@ function AskConversation({
     variant: (variant) => changeVariant(variant),
     swap: () => setCard((current) => swapTransferDirection(current)),
     addNote: () => {
-      setMoreOpen(true);
-      window.requestAnimationFrame(() => noteRef.current?.focus());
+      // The note field first, then focused in the same tap so a phone's
+      // keyboard opens.
+      flushSync(() => setMoreOpen(true));
+      noteRef.current?.focus();
     },
     differentWallet: () => setOpenPicker(card?.variant === "transfer" ? "from" : "wallet"),
     shareOn: () => changeShare({ on: true }),
