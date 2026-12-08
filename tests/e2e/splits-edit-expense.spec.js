@@ -244,8 +244,9 @@ test("a late amount autofocus never moves a note being typed in the split dialog
   const amountBefore = await amount.inputValue();
 
   await note.fill("split note");
-  const releasedTimers = await page.evaluate(() => window.__releaseShortTimers());
-  expect(releasedTimers).toBeGreaterThan(0);
+  // The amount is focused as the card opens (in the tap, for the iPhone
+  // keyboard); a fallback timer, if one is still waiting, must not move focus.
+  await page.evaluate(() => window.__releaseShortTimers());
   // Keep typing through the keyboard: a locator action would refocus Note and
   // hide a stolen focus.
   await page.keyboard.type(" copied to entry");
@@ -263,7 +264,7 @@ test("a late amount autofocus never moves a note being typed in the split dialog
   expect(updatedSplit).toMatchObject({ note: "split note copied to entry", totalAmountMinor: 2550 });
 });
 
-test("the split dialog still focuses the amount when nothing else was focused", async ({ page }) => {
+test("the split dialog focuses the amount as it opens, without waiting for a timer", async ({ page }) => {
   const month = "2026-04";
   await installShortTimerHold(page, "editing_split_expense=");
   await page.goto("/");
@@ -274,9 +275,9 @@ test("the split dialog still focuses the amount when nothing else was focused", 
   const editDialog = page.locator(".split-inline-editor-card");
   await expect(editDialog).toBeVisible();
   const amount = editDialog.getByRole("textbox", { name: /Expense total/ });
-  await expect(amount).not.toBeFocused();
-  const releasedTimers = await page.evaluate(() => window.__releaseShortTimers());
-  expect(releasedTimers).toBeGreaterThan(0);
+  // Short timers are still held, so the focus came with the opening itself.
+  await expect(amount).toBeFocused();
+  await page.evaluate(() => window.__releaseShortTimers());
   await expect(amount).toBeFocused();
 });
 
@@ -297,8 +298,7 @@ test("a late amount autofocus never moves a note being typed in the split card o
   const amountBefore = await amount.inputValue();
 
   await note.fill(typedNote.slice(0, 6));
-  const releasedTimers = await page.evaluate(() => window.__releaseShortTimers());
-  expect(releasedTimers).toBeGreaterThan(0);
+  await page.evaluate(() => window.__releaseShortTimers());
   await page.keyboard.type(typedNote.slice(6));
 
   await expect(note).toBeFocused();
