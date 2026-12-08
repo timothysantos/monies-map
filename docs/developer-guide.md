@@ -162,7 +162,18 @@ smoke bundle through the same runner on two stacks.
 
 `npm run test:e2e:webkit` runs the tests tagged `@webkit` in WebKit with an
 iPhone profile. It needs `npx playwright install webkit` once and is not part
-of `verify`.
+of `verify`. GitHub runs it every Monday on master (`.github/workflows/webkit.yml`,
+about 10 runner minutes) and on demand from the Actions tab; run it locally
+too before a release that changes phone layout, the keyboard or focus. It
+starts its own servers on 5173; to use other ones, set `E2E_BASE_URL`.
+
+The phone keyboard in the browser tests (`fakeKeyboard` in
+`tests/e2e/fit-check.js`) behaves as a real iPhone was measured to: it rises
+in several resize steps, `innerHeight` shrinks with it, and Safari scrolls the
+visible area down to the focused field. The fit check holds what must be seen
+to that visible area, and fails on a phone text box under 16px. Notch and
+home-indicator insets are set through the DevTools protocol
+(`Emulation.setSafeAreaInsetsOverride`, see `tests/e2e/safe-area.spec.js`).
 
 GitHub's checks run the same tests in headless Chromium on Linux, which
 differs from a Mac in two ways a test must allow for. Linux's default sans

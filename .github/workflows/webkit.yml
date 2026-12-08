@@ -1,0 +1,37 @@
+name: WebKit (iPhone)
+
+# The @webkit browser tests (`npm run test:e2e:webkit`, playwright.webkit.config.js)
+# in WebKit with an iPhone profile: tap focus, keyboard and sheet behaviour the
+# Chromium suite cannot show (a tapped button is not focused in Safari). Kept
+# out of Verify, which does not run on every push to save runner minutes
+# (owner decision, 2026-10-28): this runs once a week on master, about 10
+# runner minutes, and by hand (Actions tab > WebKit (iPhone) > Run workflow,
+# on any branch). Before a release that changes phone layout, the keyboard or
+# focus, run it locally too (docs/developer-guide.md, "Testing").
+on:
+  schedule:
+    # Mondays 02:00 UTC (10:00 in Singapore).
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: webkit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  webkit:
+    name: webkit iphone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-deps
+      - name: Install WebKit
+        run: npx playwright install --with-deps webkit
+      - run: npm run test:e2e:webkit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: webkit-report
+          path: playwright-report
+          retention-days: 7
