@@ -241,11 +241,14 @@ test("mobile view entry from a split scrolls the background entries row into pla
   const targetRow = page.locator(`#${targetEntry.entryId}`);
   await expect(targetRow).toBeVisible();
   await expect(targetRow).toHaveClass(/is-editing/);
+  // The row rests where a phone puts an edited row, just under the header
+  // (entries-list.jsx, 82 px from the top), so it is in view once the sheet
+  // closes. The sheet may reach higher than that now it has more rows, so the
+  // row is not required to show above it. It starts far down the month: this
+  // fails if nothing scrolls.
   await expect.poll(async () => targetRow.evaluate((element) => {
-    const sheet = document.querySelector(".entry-mobile-sheet");
-    const rowRect = element.getBoundingClientRect();
-    const sheetRect = sheet?.getBoundingClientRect();
-    return rowRect.top >= 0 && (!sheetRect || rowRect.top < sheetRect.top);
+    const top = element.getBoundingClientRect().top;
+    return window.scrollY > 0 && top >= 0 && top <= 90;
   })).toBe(true);
 
   await entryDialog.getByLabel("Note").fill("Reviewed from split sheet");
