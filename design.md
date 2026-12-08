@@ -1147,7 +1147,17 @@ Rules:
   it zoomed; the fit check fails on it). A field an editor focuses for the
   person is focused during the opening tap (in the effect, or after
   `flushSync`), never after a timer or frame: an iPhone opens its keyboard
-  only for a field focused during the tap. Swipe down to close is supported only
+  only for a field focused during the tap.
+- Safe areas: `index.html` asks for the whole screen (`viewport-fit=cover`),
+  so a notched iPhone reports real `env(safe-area-inset-*)` values. Every
+  bottom bar, floating button and sheet bar is "its own gap + the bottom
+  inset", which keeps it above the home indicator (34 px on a Face ID phone
+  in the home-screen app, or in Safari once its bar hides). On its side the
+  page pads by the left and right insets, and the floating +, the Ask field
+  and the docked Ask move in by them, so nothing sits under the notch. With
+  no insets (a desktop, an older iPhone) every inset is 0 and nothing moves.
+  `tests/e2e/safe-area.spec.js` sets an iPhone's insets in Chromium.
+- Swipe down to close is supported only
   through `sheet-swipe.jsx`, which closes an unchanged sheet and asks
   before discarding a changed one (see "Swipe down to close" under "Mobile
   Sheet").
