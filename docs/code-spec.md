@@ -436,7 +436,10 @@ not presence:
 - Sizes: 320x568, 375x667-110 (375x557: an in-app browser toolbar) and
   390x844, and for anything with a text field the same with the keyboard
   up (`fakeKeyboard` + `setKeyboard` in `tests/e2e/fit-check.js`: the
-  visual viewport shrinks by 260-336 px, as on iPhone Safari). The
+  visual viewport shrinks by 260-336 px in several resize steps,
+  `innerHeight` with it, and the visible area scrolls down to the focused
+  field when it would be covered, as measured on an iPhone; what must be
+  seen is held to that visible area). The
   smallest (fit audit F11): 320x458 (an SE under a toolbar) and 288x429
   (375x557 at 130% text) with the keyboard up, for Ask, the Splits sheets
   and the category list (`SMALL_PHONES` in `tests/e2e/phone-fit.spec.js`).

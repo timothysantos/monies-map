@@ -22,35 +22,63 @@ import { expect } from "@playwright/test";
 //
 // It reads the topmost open modal dialog, or the page; page parts hidden
 // behind a full-screen fixed layer (the phone Ask page) are skipped. The phone
-// keyboard is emulated with `fakeKeyboard` + `setKeyboard` (a stand-in for
-// window.visualViewport, as iOS Safari shrinks only the visual viewport);
-// only `mustSee` is held to the area above it. `ignore` takes CSS selectors for
-// elements the check skips; keep it short and say why next to each one.
+// keyboard is emulated with `fakeKeyboard` + `setKeyboard`, which behave as a
+// real iPhone was measured to (an SE and a 16 on iOS 18): the keyboard rises
+// in several resize steps, window.innerHeight shrinks with the visual
+// viewport while the layout box fixed elements sit in does not, and when the
+// focused field would be covered Safari scrolls the visible area down by that
+// much (visualViewport.offsetTop) and sends a scroll event. The check holds
+// what must be seen to that moved visible area; only `mustSee` is held to it.
+// `ignore` takes CSS selectors for elements the check skips; keep it short
+// and say why next to each one.
 //
 // Limits: it reads boxes, not pixels (it cannot see low contrast, awkward
 // order or wasted space: take a screenshot and look), it samples one point
 // per element for covering, and it does not know which rows a state needs.
 
-/** Replaces window.visualViewport with a stand-in the test can shrink. */
+/** Replaces window.visualViewport (and innerHeight) with an iPhone-like keyboard the test raises. */
 export async function fakeKeyboard(page) {
   await page.addInitScript(() => {
     const target = new EventTarget();
-    const viewport = { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, pageTop: 0, pageLeft: 0 };
+    const innerDescriptor = Object.getOwnPropertyDescriptor(window, "innerHeight") ?? Object.getOwnPropertyDescriptor(Window.prototype, "innerHeight");
+    const fullHeight = () => innerDescriptor.get.call(window);
+    const viewport = { height: fullHeight(), width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, pageTop: 0, pageLeft: 0 };
     viewport.addEventListener = target.addEventListener.bind(target);
     viewport.removeEventListener = target.removeEventListener.bind(target);
     Object.defineProperty(window, "visualViewport", { configurable: true, get: () => viewport });
+    // A real iPhone shrinks innerHeight with the keyboard too.
+    // @ts-ignore test hook
+    Object.defineProperty(window, "innerHeight", { configurable: true, get: () => (window.__fitKeyboard ? viewport.height : fullHeight()) });
     // @ts-ignore test hook
     window.__fitKeyboard = 0;
     // @ts-ignore test hook
+    window.__fitLayoutHeight = fullHeight;
+    // @ts-ignore test hook
     window.__setKeyboard = (height) => {
+      const full = fullHeight();
+      // @ts-ignore test hook
+      const from = window.__fitKeyboard || 0;
       // @ts-ignore test hook
       window.__fitKeyboard = height;
-      viewport.height = window.innerHeight - height;
-      target.dispatchEvent(new Event("resize"));
+      // The keyboard slides: several resizes on the way, as on a phone.
+      for (const step of [1 / 3, 2 / 3, 1]) {
+        viewport.height = full - (from + (height - from) * step);
+        target.dispatchEvent(new Event("resize"));
+      }
+      // Safari scrolls the visible area just enough to show the focused
+      // field above the keyboard (measured before any sheet lifts itself).
+      let top = 0;
+      const focused = document.activeElement;
+      if (height && focused instanceof HTMLElement && focused !== document.body) {
+        top = Math.max(0, Math.min(height, Math.round(focused.getBoundingClientRect().bottom + 16 - (full - height))));
+      }
+      viewport.offsetTop = top;
+      viewport.pageTop = window.scrollY + top;
+      target.dispatchEvent(new Event("scroll"));
     };
     window.addEventListener("resize", () => {
       // @ts-ignore test hook
-      viewport.height = window.innerHeight - (window.__fitKeyboard || 0);
+      viewport.height = fullHeight() - (window.__fitKeyboard || 0);
       viewport.width = window.innerWidth;
       target.dispatchEvent(new Event("resize"));
     });
@@ -90,7 +118,12 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
   const problems = [];
   const width = window.innerWidth;
   const keyboard = Number(window.__fitKeyboard) || 0;
-  const visibleBottom = window.innerHeight - keyboard;
+  // The layout box (fixed elements sit in it), and the part of it in sight:
+  // with the keyboard up, the visual viewport, which Safari may have
+  // scrolled down (offsetTop). Boxes are in layout coordinates.
+  const layoutHeight = typeof window.__fitLayoutHeight === "function" ? window.__fitLayoutHeight() : window.innerHeight;
+  const visibleTop = keyboard ? Number(window.visualViewport?.offsetTop) || 0 : 0;
+  const visibleBottom = keyboard ? visibleTop + window.visualViewport.height : layoutHeight;
   const phone = width <= 760;
   const describe = (element) => {
     const tag = element.tagName.toLowerCase();
@@ -135,7 +168,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     return null;
   };
   const docScroller = document.scrollingElement;
-  const docRoomDown = docScroller.scrollHeight - window.innerHeight - window.scrollY;
+  const docRoomDown = docScroller.scrollHeight - layoutHeight - window.scrollY;
   const docRoomUp = window.scrollY;
   // The vertical room the element can still move, from the scrollers between it and its layer.
   const scrollRoom = (element) => {
@@ -158,7 +191,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     if (!isShown(element) || ignored(element) || element.closest("svg")) return false;
     return [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
   });
-  const inLayerView = (box) => box.bottom > 0 && box.top < visibleBottom;
+  const inLayerView = (box) => box.bottom > visibleTop && box.top < visibleBottom;
   // The part of an element its clipping ancestors let through (null: scrolled out of its box).
   const clippedBox = (element) => {
     const box = element.getBoundingClientRect();
@@ -176,8 +209,8 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     const layer = fixedLayer(cover);
     if (!layer || layer.contains(element)) return false;
     const box = layer.getBoundingClientRect();
-    const shown = Math.max(0, Math.min(box.bottom, visibleBottom) - Math.max(box.top, 0));
-    return box.width * shown >= 0.6 * width * visibleBottom;
+    const shown = Math.max(0, Math.min(box.bottom, visibleBottom) - Math.max(box.top, visibleTop));
+    return box.width * shown >= 0.6 * width * (visibleBottom - visibleTop);
   };
 
   // 1. Sideways page scroll.
@@ -254,8 +287,8 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     const room = scrollRoom(element);
     if (box.top < -1 && -box.top > room.up + 1) {
       report(element, `trapped above the screen: ${describe(element)}`);
-    } else if (box.bottom > window.innerHeight + 1 && box.bottom - window.innerHeight > room.down + 1) {
-      report(element, `trapped below the screen: ${describe(element)} (bottom ${Math.round(box.bottom)}, screen ${window.innerHeight})`);
+    } else if (box.bottom > layoutHeight + 1 && box.bottom - layoutHeight > room.down + 1) {
+      report(element, `trapped below the screen: ${describe(element)} (bottom ${Math.round(box.bottom)}, screen ${layoutHeight})`);
     }
   }
 
@@ -265,7 +298,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     if (!box) return null;
     const x = Math.min(Math.max(box.left + box.width / 2, 1), width - 1);
     const y = box.top + Math.min(box.height / 2, 12);
-    if (y < 0 || y > visibleBottom) return null;
+    if (y < visibleTop || y > visibleBottom) return null;
     const hit = document.elementFromPoint(x, y);
     if (!hit || element.contains(hit) || hit.contains(element)) return null;
     // A label or wrapper drawn over its own control is not a cover.
@@ -285,7 +318,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     const room = scrollRoom(element);
     const sameLayer = fixedLayer(element) === fixedLayer(cover) && fixedLayer(cover) && !scrollsYAncestorBetween(element, fixedLayer(cover));
     // A bar in the lower half of the screen is cleared by scrolling the content up past it, one in the upper half by scrolling it down.
-    const barBelow = coverBox.top + coverBox.height / 2 > visibleBottom / 2;
+    const barBelow = coverBox.top + coverBox.height / 2 > (visibleTop + visibleBottom) / 2;
     const clearable = !sameLayer && coverLayer !== null && (barBelow ? room.down >= box.bottom - coverBox.top : room.up >= coverBox.bottom - box.top);
     if (!clearable) {
       report(element, `covered: ${describe(element)} is under ${describe(cover)}`);
@@ -301,7 +334,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
   // 4. Two controls on top of each other.
   // Page controls hidden behind a full-screen layer are out of play.
   const behindBackdrop = (element, box) => {
-    const hit = document.elementFromPoint(Math.min(Math.max(box.left + box.width / 2, 1), width - 1), Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 1));
+    const hit = document.elementFromPoint(Math.min(Math.max(box.left + box.width / 2, 1), width - 1), Math.min(Math.max(box.top + box.height / 2, 1), layoutHeight - 1));
     return Boolean(hit && !element.contains(hit) && isBackdropFor(hit, element));
   };
   const boxes = interactive.map((element) => ({ element, box: clippedBox(element) })).filter(({ element, box }) => box && inLayerView(box) && !behindBackdrop(element, box));
@@ -327,7 +360,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
   // are exempt.
   if (phone) {
     const lands = (element, x, y) => {
-      if (x < 0 || x > width || y < 0 || y > visibleBottom) return false;
+      if (x < 0 || x > width || y < visibleTop || y > visibleBottom) return false;
       const hit = document.elementFromPoint(x, y);
       return Boolean(hit && (element.contains(hit) || hit.contains(element) && hit.matches("label")));
     };
@@ -340,7 +373,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
       if (element.matches('input[type="checkbox"], input[type="radio"]') && element.closest("label")) continue;
       // Half scrolled out of its box: measured when it is in full view.
       const full = element.getBoundingClientRect();
-      if (seenBox.height < full.height - 1 || seenBox.width < full.width - 1 || full.bottom > visibleBottom) continue;
+      if (seenBox.height < full.height - 1 || seenBox.width < full.width - 1 || full.bottom > visibleBottom || full.top < visibleTop) continue;
       if (element.closest("[data-fig]")) continue;
       if (element.matches("a") && getComputedStyle(element).display === "inline") continue;
       const box = element.getBoundingClientRect();
@@ -364,13 +397,13 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
     && (element.matches('[role="listbox"], [role="menu"]') || Boolean(element.closest('dialog, [role="dialog"], [aria-modal="true"], [role="listbox"], [role="menu"]')));
   for (const scroller of candidates.filter((element) => element !== document.body && isShown(element) && !ignored(element) && scrollsY(element) && !chooser(element))) {
     const box = scroller.getBoundingClientRect();
-    if (box.height < 48 && box.bottom > 0 && box.top < visibleBottom) {
+    if (box.height < 48 && box.bottom > visibleTop && box.top < visibleBottom) {
       report(scroller, `short scroll box: ${describe(scroller)} is ${Math.round(box.height)}px tall for ${scroller.scrollHeight}px of content`);
     }
   }
   for (const scroller of candidates.filter((element) => element !== document.body && isShown(element) && !ignored(element) && scrollsY(element) && chooser(element))) {
     const box = scroller.getBoundingClientRect();
-    const shown = Math.min(box.bottom, visibleBottom) - Math.max(box.top, 0);
+    const shown = Math.min(box.bottom, visibleBottom) - Math.max(box.top, visibleTop);
     let rows = [...scroller.children].filter(isShown);
     if (rows.length === 1) rows = [...rows[0].children].filter(isShown);
     const tops = [...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().top)))].sort((a, b) => a - b);
@@ -393,15 +426,15 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
       continue;
     }
     const box = element.getBoundingClientRect();
-    const allowed = Math.min(box.height, visibleBottom * 0.5);
+    const allowed = Math.min(box.height, (visibleBottom - visibleTop) * 0.5);
     // What its scroll boxes and the screen let through above the keyboard.
     const seen = clippedBox(element);
-    const inSight = seen ? Math.min(seen.bottom, visibleBottom) - Math.max(seen.top, 0) : 0;
+    const inSight = seen ? Math.min(seen.bottom, visibleBottom) - Math.max(seen.top, visibleTop) : 0;
     // The browser scrolls a focused field on the page (not in a fixed layer) into view, if the page has room.
     const room = scrollRoom(element);
-    const scrollable = !fixedLayer(element) && box.bottom - visibleBottom <= room.down && box.top >= -room.up;
+    const scrollable = !fixedLayer(element) && box.bottom - visibleBottom <= room.down && box.top >= visibleTop - room.up;
     if (inSight < allowed - 1 && !scrollable) {
-      problems.push(`must see: ${selector} (${describe(element)}) is ${Math.round(Math.max(0, inSight))}px in sight of ${Math.round(allowed)}px (top ${Math.round(box.top)}, visible to ${visibleBottom})`);
+      problems.push(`must see: ${selector} (${describe(element)}) is ${Math.round(Math.max(0, inSight))}px in sight of ${Math.round(allowed)}px (top ${Math.round(box.top)}, visible ${Math.round(visibleTop)} to ${Math.round(visibleBottom)})`);
     } else {
       const cover = coverOf(element);
       if (cover && !ignored(cover)) problems.push(`must see: ${selector} is under ${describe(cover)}`);

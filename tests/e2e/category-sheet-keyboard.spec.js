@@ -1,13 +1,15 @@
 import { devices, expect, test } from "@playwright/test";
 
+import { fakeKeyboard } from "./fit-check.js";
 import { categoryList, categorySearch, gotoPageAfterApi, postJson, reseedDemo } from "./helpers";
 
 // The category sheet on a phone with the keyboard up (design.md "Category
 // list", "Sheets and the keyboard"). Playwright cannot raise the iOS keyboard,
-// so an init script replaces window.visualViewport with a stand-in whose
-// height the test sets (what iOS Safari does: the layout viewport stays, the
-// visual viewport shrinks). The sheet must keep the same height whatever the
-// result count, with the search field and rows above the keyboard.
+// so the shared iPhone-like stand-in (fit-check.js `fakeKeyboard`) does: the
+// visual viewport shrinks, innerHeight with it, and Safari may scroll the
+// visible area down to the focused field. The sheet must keep the same height
+// whatever the result count, with the search field and rows in the visible
+// area above the keyboard.
 
 const MONTH = "2026-05";
 const { defaultBrowserType: _browser, ...iPhone13 } = devices["iPhone 13"];
@@ -18,20 +20,8 @@ const PHONES = [
   { height: 844, keyboard: 336 }
 ];
 
-async function fakeVisualViewport(page) {
-  await page.addInitScript(() => {
-    const target = new EventTarget();
-    const viewport = { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1, pageTop: 0, pageLeft: 0 };
-    viewport.addEventListener = target.addEventListener.bind(target);
-    viewport.removeEventListener = target.removeEventListener.bind(target);
-    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => viewport });
-    // @ts-ignore test hook
-    window.__setKeyboard = (height) => {
-      viewport.height = window.innerHeight - height;
-      target.dispatchEvent(new Event("resize"));
-    };
-  });
-}
+// The visible area above the keyboard, in page coordinates.
+const visibleArea = (page) => page.evaluate(() => ({ top: window.visualViewport.offsetTop, bottom: window.visualViewport.offsetTop + window.visualViewport.height }));
 
 async function openSheet(page) {
   const shop = `Zzyzx Studio ${Date.now()}`;
@@ -59,29 +49,30 @@ for (const phone of PHONES) {
     test.use({ ...iPhone13, viewport: { width: 375, height: phone.height } });
 
     test("with the keyboard up the sheet keeps one height from many to 0 results, with the search and rows above the keyboard", async ({ page }) => {
-      await fakeVisualViewport(page);
+      await fakeKeyboard(page);
       await openSheet(page);
       await categorySearch(page).tap();
       await page.evaluate((height) => window.__setKeyboard(height), phone.keyboard);
-      const keyboardTop = phone.height - phone.keyboard;
+      const visible = await visibleArea(page);
+      const keyboardTop = visible.bottom;
       const heights = [];
       for (const query of ["", "groc", "ho", "zzz"]) {
         await categorySearch(page).fill(query);
         const box = await sheetBox(page);
         heights.push(box.height);
         // The whole sheet sits in the visible area: top on screen, bottom on the keyboard.
-        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(visible.top - 1);
         expect(box.y + box.height).toBeLessThanOrEqual(keyboardTop + 2);
         const search = await categorySearch(page).boundingBox();
         expect(search.y).toBeGreaterThanOrEqual(box.y);
         expect(search.y + search.height).toBeLessThanOrEqual(keyboardTop);
         const header = await page.locator(".is-picker-sheet .mobile-select-head").boundingBox();
-        expect(header.y).toBeGreaterThanOrEqual(0);
+        expect(header.y).toBeGreaterThanOrEqual(visible.top - 1);
         if (query === "") {
           // At least four whole rows above the keyboard.
           const rows = await page
             .locator(".category-pick-row")
-            .evaluateAll((nodes, top) => nodes.filter((node) => { const r = node.getBoundingClientRect(); return r.top >= 0 && r.bottom <= top; }).length, keyboardTop);
+            .evaluateAll((nodes, area) => nodes.filter((node) => { const r = node.getBoundingClientRect(); return r.top >= area.top && r.bottom <= area.bottom; }).length, visible);
           expect(rows).toBeGreaterThanOrEqual(4);
         }
         if (query === "groc") {
@@ -102,7 +93,7 @@ for (const phone of PHONES) {
     });
 
     test("with the keyboard down the sheet has one height too, and returns to it after the keyboard closes", async ({ page }) => {
-      await fakeVisualViewport(page);
+      await fakeKeyboard(page);
       await openSheet(page);
       const heights = [(await sheetBox(page)).height];
       await categorySearch(page).tap();
