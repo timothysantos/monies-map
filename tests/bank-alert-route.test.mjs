@@ -51,12 +51,24 @@ const taps = (db) => rows(db, "SELECT request_id, status, completed_by, entry_id
 const entryCount = async (db) => (await rows(db, "SELECT COUNT(*) AS n FROM transactions"))[0].n;
 
 // Every row written or changed between two dumps, as text, with ids
-// (random UUIDs) taken out so only what the route chose to keep is checked.
+// (random UUIDs) and the clock times of the run taken out so only what the
+// route chose to keep is checked. A time such as 11:11:33.621Z holds "3.62",
+// the balance the Amaze test looks for, about once in a few hundred runs.
+const RANDOM_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const CLOCK_TIME = /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g;
+const withoutRunNoise = (text) => text.replace(RANDOM_ID, "<id>").replace(CLOCK_TIME, "<time>");
 function writtenSince(before, after) {
   const seen = new Set(Object.values(before).flat().map((row) => JSON.stringify(row)));
   const written = Object.values(after).flat().filter((row) => !seen.has(JSON.stringify(row)));
-  return JSON.stringify(written).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<id>");
+  return withoutRunNoise(JSON.stringify(written));
 }
+
+test("what was written is read without the run's ids and clock times, and keeps everything else", () => {
+  const row = JSON.stringify([{ id: "tap-0f8fad5b-d9cb-469f-a165-70867728950e", note: "SGD 3.62", tap_date: "2026-11-20", received_at: "2026-12-08T11:11:33.621Z", created_at: "2026-12-08 11:13:62" }]);
+  assert.equal(withoutRunNoise(row), JSON.stringify([{ id: "tap-<id>", note: "SGD 3.62", tap_date: "2026-11-20", received_at: "<time>", created_at: "<time>" }]));
+  // A time alone never looks like the balance; the balance itself still shows.
+  assert.equal(withoutRunNoise('"received_at":"2026-12-08T11:11:33.621Z"').includes("3.62"), false);
+});
 
 // Every console line the Worker writes while `run` runs.
 async function captureLogs(run) {
