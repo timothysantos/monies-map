@@ -217,9 +217,12 @@ test.describe("If this keeps up", () => {
 
 // The quiet note (owner decision, 2026-11-10): when the pace cannot show for a
 // reason the person can fix or wait out, one plain line under the chart says
-// why. Here the only account's last entry is the 24th of last month, more than
-// 10 days ago on every day from the 6th, so its statement is behind (on days
-// 1 to 5 the reason is the start of the month instead). The link opens Imports.
+// why. Here the only account is charged on the 1st to the 4th of each month,
+// so its usual gap is a day and it counts as behind after 10 days (pace.ts:
+// twice the usual gap, at least 10 and at most 21). Its last entry, the 4th
+// of last month, is at least 27 days ago on every day from the 6th, whatever
+// the date (on days 1 to 5 the reason is the start of the month instead).
+// The link opens Imports.
 // A small charge on a second card today keeps this month on the chart.
 test.describe("If this keeps up, quiet", () => {
   test.beforeEach(async ({ page }) => {
@@ -229,7 +232,7 @@ test.describe("If this keeps up, quiet", () => {
     });
     const shops = ["KOPI CORNER", "TOAST HOUSE", "NOODLE BAR", "RICE STALL"];
     for (let back = 3; back >= 1; back -= 1) {
-      for (const [index, day] of [3, 10, 17, 24].entries()) {
+      for (const [index, day] of [1, 2, 3, 4].entries()) {
         await expense(`${monthsAgo(back)}-${String(day).padStart(2, "0")}`, `${shops[index]} ${String.fromCharCode(65 + back)}`, 25_000);
       }
     }
