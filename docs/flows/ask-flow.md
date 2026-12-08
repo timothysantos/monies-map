@@ -466,6 +466,24 @@ Ask action follows these three rules, and every new Ask action must too.
    was a default or a guess); several different effects at the strongest
    basis are asked, with the readings as chips (two split groups for "settle
    up with Joyce", two categories for "subscriptions", two people for "J").
+   **Two wallets with one name** (a "UOB One" for each person; production,
+   2026-12-08). Ask tells them apart the way the wallet picker does, "UOB One
+   - Tim" (`walletLabel`), on every wallet chip and question option, and a
+   name said with its owner ("UOB One - Joyce", "Joyce's UOB One", in the
+   model's report or, when the model drops the owner, in the message itself)
+   is that wallet (`readWallet`), so a tapped chip never asks again. A bare
+   name on a new entry or the card being filled takes the wallet of the
+   person the entry is for (the owner or payer named, the card's owner, else
+   the person asking) and says so without chips ("Two wallets are called
+   "UOB One". I used UOB One - Tim."), so Save stays; the other one is on
+   the card's wallet row. With nobody to prefer (household view, no one
+   signed in), two of one person's, or a saved entry, nothing is assumed: the
+   wallet is left off or asked with the two labels. The rules' entry reader
+   does the same (`same_name_account` flag, `entry-draft.ts`). A wallet
+   question, or the note that the wallet was left off, carries
+   `about: "wallet"`; picking the wallet on the card answers it
+   (`pendingAfterCardChange`), so the card is the newest thing again and Save
+   shows.
 3. **Repair before asking.** When the checks refuse the model's action for a
    reason the model can fix (`ASK_REPAIRABLE_CODES`: a name, day, month, share
    or plan line they could not use), the route sends ONE repair turn

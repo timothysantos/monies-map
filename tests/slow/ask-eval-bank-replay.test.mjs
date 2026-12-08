@@ -73,7 +73,7 @@ test("the bank replayed through the Worker: each recorded answer ends as the ent
     firstPrompts.push(ai.calls[0] ?? "");
 
     const wanted = { ...entry, expect: { ...entry.expect, fields: { ...(entry.expect.fields ?? {}), ...(entry.unit?.fields ?? {}) } } };
-    const problems = checkExpectation(wanted, payload, dates, { entryId: seed.entryId });
+    const problems = checkExpectation(wanted, payload, dates, seed.extra);
     if (entry.unit?.calls !== undefined && ai.calls.length !== entry.unit.calls) problems.push(`${ai.calls.length} model calls, wanted ${entry.unit.calls}`);
     if (entry.unit?.repaired !== undefined && payload.repaired !== entry.unit.repaired) problems.push(`repaired ${payload.repaired}, wanted ${entry.unit.repaired}`);
     if (entry.unit?.repaired === undefined && payload.repaired !== undefined) problems.push(`unexpectedly repaired: ${payload.repaired}`);

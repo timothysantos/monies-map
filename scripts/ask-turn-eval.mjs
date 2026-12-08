@@ -145,7 +145,7 @@ try {
       const payload = await response.json();
       const used = Number((await db.prepare("SELECT SUM(used_units) AS used FROM ai_assist_daily_usage").first())?.used ?? 0);
       units += used;
-      const problems = checkExpectation(entry, payload, dates, { entryId: seed.entryId });
+      const problems = checkExpectation(entry, payload, dates, seed.extra);
       if (payload.repaired !== undefined) {
         repairs += 1;
         repairsFixed += payload.repaired ? 1 : 0;

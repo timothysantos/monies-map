@@ -190,8 +190,18 @@ export function parseEntrySentence(
     } else if (named.length === 1) {
       account = sentence(named[0]);
     } else if (named.length > 1) {
-      flags.push("ambiguous_account");
-      questions.push(accountQuestion("ambiguous", named, context.accounts));
+      // Two wallets called the same ("UOB One", one each): the one of the
+      // person the entry is for (the payer or owner named, else the
+      // viewer), marked as a default so the page can say which it took.
+      const forPerson = context.people.find((person) => person.name === (explicitOwner ?? context.viewerName));
+      const own = forPerson && sameName(named) ? named.filter((candidate) => candidate.ownerPersonId === forPerson.id) : [];
+      if (own.length === 1) {
+        account = fallback(own[0]);
+        flags.push("same_name_account");
+      } else {
+        flags.push("ambiguous_account");
+        questions.push(accountQuestion("ambiguous", named, context.accounts));
+      }
     } else {
       const preferredOwner = isShared || entryType.value === "income" ? explicitOwner : undefined;
       const chosen = defaultAccount({
@@ -723,9 +733,31 @@ function readAccountMentions(scanner: SentenceScanner, accounts: AccountDto[], p
     const bestMatches = candidates.filter((_, candidateIndex) => scores[candidateIndex] === best);
     // A tie with an active account goes to it ("DBS" is POSB Joint); a
     // better match on an inactive one ("DBS Altitude") names that card.
-    const winners = bestMatches.filter((account) => account.isActive);
+    let winners = bestMatches.filter((account) => account.isActive);
     for (let tokenIndex = first; tokenIndex <= last; tokenIndex += 1) {
       used.add(tokenIndex);
+    }
+    // Two wallets called the same, said with whose it is, as the wallet
+    // picker and Ask's chips write it ("UOB One - Joyce") or as a person
+    // would ("Joyce's UOB One"): that one, and the name goes with the
+    // wallet, not to the entry's owner or its description. A name merely
+    // beside it ("lunch with Joyce UOB One") is still a person.
+    if (winners.length > 1 && sameName(winners)) {
+      const ownedBy = (token: { word: string } | undefined) => (token ? winners.filter((account) => wordsOf(account.ownerLabel ?? "")[0] === token.word) : []);
+      const after = tokens[last + 1];
+      // "Joyce's": the name, then the "s" of its possessive.
+      let ownerAt = first - 1;
+      if (tokens[ownerAt]?.word === "s" && ownerAt > 0 && /^['’]$/.test(scanner.text.slice(tokens[ownerAt - 1].end, tokens[ownerAt].start))) ownerAt -= 1;
+      const before = tokens[ownerAt];
+      if (after && !used.has(last + 1) && ownedBy(after).length === 1 && /^\s*[-–—·•(]\s*$/.test(scanner.text.slice(tokens[last].end, after.start)) && scanner.isFree(tokens[last].end, after.end)) {
+        winners = ownedBy(after);
+        used.add(last + 1);
+        last += 1;
+      } else if (before && !used.has(ownerAt) && ownedBy(before).length === 1 && /^(?:['’]s|s['’])\s+$/.test(scanner.text.slice(before.end, tokens[first].start)) && scanner.isFree(before.start, tokens[first].start)) {
+        winners = ownedBy(before);
+        for (let tokenIndex = ownerAt; tokenIndex < first; tokenIndex += 1) used.add(tokenIndex);
+        first = ownerAt;
+      }
     }
 
     // The preposition before the account says its role and goes with it.
@@ -1044,6 +1076,11 @@ function paymentWayCandidates(priorityAccounts: AccountDto[], kind: PaymentWayKi
     .filter((account) => kind === "cash" || account.kind !== "credit_card");
   const wanted = kind === "cash" ? "cash" : "bank";
   return [...pool.filter((account) => account.kind === wanted), ...pool.filter((account) => account.kind !== wanted)];
+}
+
+// Whether these wallets all go by one name.
+function sameName(accounts: AccountDto[]) {
+  return new Set(accounts.map((account) => wordsOf(account.name).join(" "))).size === 1;
 }
 
 function orderByPriority(accounts: AccountDto[], priorityIds: string[]) {

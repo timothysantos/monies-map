@@ -183,7 +183,7 @@ const ASSUMPTION_MAX_CHIPS = 3;
 // What the app assumed while drafting (docs/flows/ask-flow.md, "Three
 // principles"): plain-words lines, each with up to 3 one-tap alternatives.
 // Anything malformed is dropped; the reply itself is unaffected.
-/** @returns {{ text: string, chips: string[] }[]} */
+/** @returns {{ text: string, chips: string[], about?: "wallet" }[]} */
 export function readAssumptions(value) {
   if (!Array.isArray(value)) return [];
   return value
@@ -193,7 +193,8 @@ export function readAssumptions(value) {
       text: item.text.trim(),
       chips: (Array.isArray(item.chips) ? item.chips : [])
         .filter((chip) => isText(chip) && chip.trim() && chip.length <= ASSUMPTION_CHIP_LIMIT)
-        .slice(0, ASSUMPTION_MAX_CHIPS)
+        .slice(0, ASSUMPTION_MAX_CHIPS),
+      ...(item.about === "wallet" ? { about: "wallet" } : {})
     }));
 }
 
@@ -248,7 +249,7 @@ function readReplyBody(reply) {
         : null;
     case "clarify":
       return isText(reply.question) && reply.question
-        ? { kind: "clarify", question: reply.question, options: (Array.isArray(reply.options) ? reply.options : []).filter((option) => isText(option) && option).slice(0, 4), ...(isText(reply.nickname) && /^\p{L}{1,24}$/u.test(reply.nickname) ? { nickname: reply.nickname } : {}) }
+        ? { kind: "clarify", question: reply.question, options: (Array.isArray(reply.options) ? reply.options : []).filter((option) => isText(option) && option).slice(0, 4), ...(isText(reply.nickname) && /^\p{L}{1,24}$/u.test(reply.nickname) ? { nickname: reply.nickname } : {}), ...(reply.about === "wallet" ? { about: "wallet" } : {}) }
         : null;
     case "note":
       return isText(reply.text) && reply.text ? { kind: "note", text: reply.text, ...(reply.autoDone === true ? { autoDone: true } : {}) } : null;

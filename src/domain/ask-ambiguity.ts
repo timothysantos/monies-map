@@ -68,19 +68,22 @@ export function decideReadings<T>(readings: readonly AskReading<T>[]): Ambiguity
 export interface AskAssumption {
   text: string;
   chips: string[];
+  // The wallet was left off: picking it on the card answers this.
+  about?: "wallet";
 }
 
 export const ASSUMPTION_TEXT_MAX = 200;
 export const ASSUMPTION_CHIP_MAX = 40;
 export const ASSUMPTION_MAX_CHIPS = 3;
 
-export function assumption(text: string, chips: readonly string[] = []): AskAssumption {
+export function assumption(text: string, chips: readonly string[] = [], about?: "wallet"): AskAssumption {
   return {
     text: text.replace(/\s+/g, " ").trim().slice(0, ASSUMPTION_TEXT_MAX),
     chips: chips
       .map((chip) => chip.replace(/\s+/g, " ").trim().slice(0, ASSUMPTION_CHIP_MAX))
       .filter((chip, index, all) => chip && all.indexOf(chip) === index)
-      .slice(0, ASSUMPTION_MAX_CHIPS)
+      .slice(0, ASSUMPTION_MAX_CHIPS),
+    ...(about ? { about } : {})
   };
 }
 

@@ -7,7 +7,7 @@
 // server completes": names, days, months, amounts and shares are read from
 // what the person said, a refused answer is repaired once, and what cannot
 // be repaired comes back as a question with chips. The Worker replay itself
-// (about 7 minutes: a seeded household and 242 real turns on local D1) is
+// (about 7 minutes: a seeded household and 248 real turns on local D1) is
 // tests/slow/ask-eval-bank-replay.test.mjs, run by `npm run test:ask-bank`.
 // The same bank runs
 // against the real model with `npm run eval:ask` (docs/flows/ask-flow.md,

@@ -21,7 +21,8 @@
 //   unit           unit-layer only: { repaired?: true|false, calls?: 1|2 }
 //
 // Placeholders in expected strings: {{today}} {{yesterday}} {{daysAgo:N}}
-// {{month}} {{month-N}} {{monthLabel}} {{monthLabel-N}} {{entryId}}.
+// {{month}} {{month-N}} {{monthLabel}} {{monthLabel-N}} {{entryId}}
+// {{twinTim}} {{twinJoyce}} (the two same-named wallets' ids).
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -160,9 +161,20 @@ export async function seedBankHousehold({ db, api, today }) {
     const saved = await api("/api/trip-events/save", { name });
     if (saved.status !== 200) throw new Error(`trip ${name}: ${JSON.stringify(saved.payload)}`);
   }
+  // Two wallets with one name, one each (production, 2026-12-08: a "UOB One"
+  // for each person). Made last and named apart from every other wallet, so
+  // no other message's reading changes.
+  const twins = {};
+  for (const [key, ownerPersonId] of [["twinTim", "person-tim"], ["twinJoyce", "person-joyce"]]) {
+    const made = await api("/api/accounts/create", { name: "Trust Card", institution: "Trust Bank", kind: "credit_card", ownerPersonId });
+    if (made.status !== 200) throw new Error(`same-named wallet seed: ${JSON.stringify(made.payload)}`);
+    twins[key] = made.payload.accountId;
+  }
   const group = await db.prepare("SELECT id FROM split_groups ORDER BY sort_order, group_name LIMIT 1").first();
   return {
     entryId,
+    // Placeholders a bank entry may use: {{entryId}}, {{twinTim}}, {{twinJoyce}}.
+    extra: { entryId, ...twins },
     groupId: group?.id ?? "",
     focus(name, month) {
       if (name === "saved") return { kind: "saved_entry", entryId };

@@ -36,6 +36,7 @@ import {
   editDistance,
   matchName,
   namesMentioned,
+  normaliseName,
   readAmountMinor as readAmountWords,
   readDayWord,
   readMonthWord,
@@ -500,7 +501,9 @@ export type AskTurnReplyBody =
   | { kind: "question"; text: string; viewId: string; scope: string; month: string }
   | { kind: "search"; filter: AskTurnFilter }
   | { kind: "open_page"; page: AskTurnPage; params: Record<string, string>; why?: string }
-  | { kind: "clarify"; question: string; options: string[]; error?: AskValidatorError }
+  // `about`: the question is which wallet, so the page can take the wallet
+  // picked on the card as its answer.
+  | { kind: "clarify"; question: string; options: string[]; error?: AskValidatorError; about?: "wallet" }
   | { kind: "note"; text: string }
   | { kind: "change"; change: AskChange }
   | { kind: "matches"; month: string; matches: AskMatch[] }
@@ -831,7 +834,21 @@ export function findPerson(value: unknown, context: AskTurnContext): AskTurnPers
   return match.kind === "match" ? context.people[match.index] : "unknown";
 }
 
-export function findWallet(value: unknown, context: AskTurnContext): AccountDto | null | "unknown" {
+// Two wallets with one name (a "UOB One" each) are told apart the way the
+// wallet picker does: "UOB One - Tim". Any other wallet keeps its own name.
+export function walletLabel(account: AccountDto, accounts: readonly AccountDto[]): string {
+  const name = normaliseName(account.name);
+  const shared = accounts.some((other) => other.id !== account.id && other.isActive && normaliseName(other.name) === name);
+  return shared && account.ownerLabel ? `${account.name} - ${account.ownerLabel}` : account.name;
+}
+
+// The wallet a name means. `assumedOver` is set when the name fits several
+// wallets called the same and this one was taken because it is `prefer`'s
+// own (decideReadings: a default, drafted and said); the others are what it
+// was taken over. Without `prefer`, only what the person said decides.
+export type WalletReading = { account: AccountDto; assumedOver?: AccountDto[] } | null | "unknown";
+
+export function readWallet(value: unknown, context: AskTurnContext, prefer: AskTurnPerson | null = null): WalletReading {
   const name = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (!name) return null;
   const active = context.entry.accounts.filter((account) => account.isActive);
@@ -844,7 +861,34 @@ export function findWallet(value: unknown, context: AskTurnContext): AccountDto 
     : active;
   const choices = candidates.length ? candidates : active;
   const match = matchName(name, choices.map((account) => account.name));
-  return match.kind === "match" ? choices[match.index] : "unknown";
+  if (match.kind === "match") return { account: choices[match.index] };
+  if (match.kind !== "ambiguous") return "unknown";
+  const tied = match.indexes.map((index) => choices[index]);
+  // Only wallets called the same thing are told apart by whose they are.
+  if (new Set(tied.map((account) => normaliseName(account.name))).size !== 1) return "unknown";
+  // Said with its owner ("UOB One - Joyce", "Joyce's UOB One"), by the model
+  // or, when the model dropped the owner, in the message itself (a tapped
+  // chip is the whole message).
+  const labels = tied.map((account) => walletLabel(account, active));
+  const said = matchName(name, labels);
+  if (said.kind === "match") return { account: tied[said.index] };
+  const text = ` ${normaliseName(context.text)} `;
+  const inText = tied.filter((account) => {
+    const owner = normaliseName(account.ownerLabel);
+    const wallet = normaliseName(account.name);
+    return Boolean(owner) && (text.includes(` ${wallet} ${owner} `) || text.includes(` ${owner} ${wallet} `));
+  });
+  if (inText.length === 1) return { account: inText[0] };
+  const own = prefer ? tied.filter((account) => account.ownerPersonId === prefer.id) : [];
+  if (own.length === 1) return { account: own[0], assumedOver: tied.filter((account) => account !== own[0]) };
+  return "unknown";
+}
+
+// For a saved entry, a settle-up or a payment way: only a wallet the person
+// named, never one taken on an assumption.
+export function findWallet(value: unknown, context: AskTurnContext): AccountDto | null | "unknown" {
+  const reading = readWallet(value, context);
+  return reading && reading !== "unknown" ? reading.account : reading;
 }
 
 export function findCategory(value: unknown, context: AskTurnContext): string | null | "unknown" {
@@ -939,13 +983,22 @@ function validateEntryDraft(action: AskTurnAction, context: AskTurnContext, grou
     fields.entryType = sourceAi(type);
     set.add("entryType");
   }
-  const wallet = findWallet(raw.wallet, context);
+  // Whose entry it is, for a wallet name two people's wallets share: the
+  // owner or payer the message names, else the person asking.
+  const namedOwner = [raw.owner, shared ? action.split?.payer : null].map((name) => findPerson(name, context)).find((person) => person && person !== "unknown");
+  const wallet = readWallet(raw.wallet, context, (namedOwner as AskTurnPerson | undefined) ?? currentPerson(context));
   if (wallet === "unknown") {
-    assumptions.push(assumption(COPY.assumed.noWallet(String(raw.wallet)), walletChips(context, String(raw.wallet), COPY.chips.onWallet)));
+    assumptions.push(assumption(COPY.assumed.noWallet(String(raw.wallet)), walletChips(context, String(raw.wallet), COPY.chips.onWallet), "wallet"));
   } else if (wallet) {
-    fields.accountId = sourceAi(wallet.id);
-    fields.accountName = sourceAi(wallet.name);
+    fields.accountId = sourceAi(wallet.account.id);
+    fields.accountName = sourceAi(wallet.account.name);
     set.add("accountId");
+    if (wallet.assumedOver) assumptions.push(sameNameAssumption(wallet.account, context));
+  } else if (base.flags.includes("same_name_account") && fields.accountId) {
+    // The model named no wallet; the rules' reading of the words took the
+    // person's own of two called the same.
+    const taken = context.entry.accounts.find((account) => account.id === fields.accountId?.value);
+    if (taken) assumptions.push(sameNameAssumption(taken, context));
   }
   const amount = groundedAmount(raw.amount, ground);
   if (amount.given && amount.minor !== null && !base.foreignAmount) {
@@ -1009,7 +1062,7 @@ function validateEntryDraft(action: AskTurnAction, context: AskTurnContext, grou
     fields.transferDirection = fields.transferDirection ?? { value: "out", source: "ai" };
     const toWallet = findWallet(raw.to_wallet, context);
     if (toWallet === "unknown") {
-      assumptions.push(assumption(COPY.assumed.noWallet(String(raw.to_wallet)), walletChips(context, String(raw.to_wallet), COPY.chips.toWallet)));
+      assumptions.push(assumption(COPY.assumed.noWallet(String(raw.to_wallet)), walletChips(context, String(raw.to_wallet), COPY.chips.toWallet), "wallet"));
     } else if (toWallet) {
       transferAccount = sourceAi({ accountId: toWallet.id, accountName: toWallet.name });
     }
@@ -1106,8 +1159,14 @@ export function withAssumptions(reply: AskTurnReply, assumptions: readonly AskAs
 // The wallets a question or an assumption offers: the ones the name fits
 // (or the nearest), as messages that move the draft onto that wallet.
 function walletChips(context: AskTurnContext, said: string, chip: (name: string) => string) {
-  const active = context.entry.accounts.filter((account) => account.isActive).map((account) => account.name);
-  return askableNames(said, active, 3).map((name) => chip(scrubName(name)));
+  return askableWallets(context, said, 3).map((name) => chip(scrubName(name)));
+}
+
+// "Two wallets are called "UOB One". I used UOB One - Tim.": no chips, so
+// the card stays the newest thing and Save shows; the other one is on the
+// card's wallet row.
+function sameNameAssumption(account: AccountDto, context: AskTurnContext): AskAssumption {
+  return assumption(COPY.assumed.sameNameWallet(scrubName(account.name), scrubName(walletLabel(account, context.entry.accounts))));
 }
 
 // A description the model tidied ("Starbucks coffee"), kept only when every
@@ -1146,15 +1205,18 @@ function validateDraftPatch(action: AskTurnAction, context: AskTurnContext, grou
   } else if (date.date) {
     patch.date = date.date;
   }
-  const wallet = findWallet(raw.wallet, context);
+  // A name two people's wallets share: the card owner's, else the asker's.
+  const draftOwner = context.focus?.kind === "draft" ? findPerson(raw.owner ?? context.focus.draft.ownerName, context) : null;
+  const wallet = readWallet(raw.wallet, context, draftOwner && draftOwner !== "unknown" ? draftOwner : currentPerson(context));
   if (wallet === "unknown") {
-    trouble(walletQuestion(context, String(raw.wallet)), assumption(COPY.assumed.noWallet(String(raw.wallet)), walletChips(context, String(raw.wallet), COPY.chips.onWallet)));
+    trouble(walletQuestion(context, String(raw.wallet)), assumption(COPY.assumed.noWallet(String(raw.wallet)), walletChips(context, String(raw.wallet), COPY.chips.onWallet), "wallet"));
   } else if (wallet) {
-    patch.accountId = wallet.id;
+    patch.accountId = wallet.account.id;
+    if (wallet.assumedOver) assumptions.push(sameNameAssumption(wallet.account, context));
   }
   const toWallet = findWallet(raw.to_wallet, context);
   if (toWallet === "unknown") {
-    trouble(walletQuestion(context, String(raw.to_wallet)), assumption(COPY.assumed.noWallet(String(raw.to_wallet)), walletChips(context, String(raw.to_wallet), COPY.chips.toWallet)));
+    trouble(walletQuestion(context, String(raw.to_wallet)), assumption(COPY.assumed.noWallet(String(raw.to_wallet)), walletChips(context, String(raw.to_wallet), COPY.chips.toWallet), "wallet"));
   } else if (toWallet) {
     patch.transferAccountId = toWallet.id;
   }
@@ -1797,8 +1859,8 @@ function groundedChip(value: unknown, ground: Ground): string | null {
 // ---- Questions the app asks back -----------------------------------------
 
 // A question back, with why it is asking (for the repair turn; never shown).
-export function askBack(error: AskValidatorError, question: string, options: string[] = []): AskTurnReply {
-  return { kind: "clarify", question, options, error };
+export function askBack(error: AskValidatorError, question: string, options: string[] = [], about?: "wallet"): AskTurnReply {
+  return { kind: "clarify", question, options, error, ...(about ? { about } : {}) };
 }
 
 export function personQuestion(context: AskTurnContext, question: string, field = "person", said = ""): AskTurnReply {
@@ -1808,14 +1870,34 @@ export function personQuestion(context: AskTurnContext, question: string, field 
   return askBack({ code: ambiguous ? "ambiguous_name" : "unknown_person", field, valid: names, ...(said ? { got: said.slice(0, 40) } : {}) }, `${question} ${COPY.peopleAre(names)}`, options);
 }
 
-export function walletQuestion(context: AskTurnContext, said = ""): AskTurnReply {
+// The active wallets, Default account priority first.
+function walletsInOrder(context: AskTurnContext) {
   const priority = context.entry.defaultAccountPriorityIds
     .map((id) => context.entry.accounts.find((account) => account.id === id && account.isActive))
     .filter((account): account is AccountDto => Boolean(account));
-  const active = [...priority, ...context.entry.accounts.filter((account) => account.isActive && !priority.includes(account))].map((account) => account.name);
+  return [...priority, ...context.entry.accounts.filter((account) => account.isActive && !priority.includes(account))];
+}
+
+// The wallets a question or an assumption offers for what was said, each by
+// a name that means one wallet only ("UOB One - Tim" for one of two).
+function askableWallets(context: AskTurnContext, said: string, count: number): string[] {
+  const wallets = walletsInOrder(context);
+  const names = wallets.map((account) => account.name);
+  const labels = wallets.map((account) => walletLabel(account, wallets));
+  const match = matchName(said, names);
+  const picked = match.kind === "ambiguous"
+    ? match.indexes.map((index) => labels[index])
+    : closestNames(said, names, count).map((name) => labels[names.indexOf(name)]);
+  return picked.filter((label, index, all) => all.indexOf(label) === index).slice(0, count);
+}
+
+export function walletQuestion(context: AskTurnContext, said = ""): AskTurnReply {
+  const wallets = walletsInOrder(context);
+  const active = wallets.map((account) => account.name);
+  const labels = wallets.map((account) => walletLabel(account, wallets));
   const ambiguous = said ? matchName(said, active).kind === "ambiguous" : false;
-  const options = said && (ambiguous || matchName(said, active).kind === "none") ? askableNames(said, active, MAX_CHIPS) : active.slice(0, MAX_CHIPS);
-  return askBack({ code: ambiguous ? "ambiguous_name" : "unknown_wallet", field: "wallet", valid: active.slice(0, 12).map(scrubName), ...(said ? { got: said.slice(0, 40) } : {}) }, COPY.walletQuestion, options);
+  const options = said && (ambiguous || matchName(said, active).kind === "none") ? askableWallets(context, said, MAX_CHIPS) : labels.slice(0, MAX_CHIPS);
+  return askBack({ code: ambiguous ? "ambiguous_name" : "unknown_wallet", field: "wallet", valid: labels.slice(0, 12).map(scrubName), ...(said ? { got: said.slice(0, 40) } : {}) }, COPY.walletQuestion, options, "wallet");
 }
 
 export function groupQuestion(context: AskTurnContext, said = "", code: "unknown_group" | "ambiguous_name" = "unknown_group"): AskTurnReply {
@@ -1948,6 +2030,7 @@ export const COPY = {
     evenSplit: "You didn't say how to split it, so I split it evenly.",
     readAsAmount: (number: number, money: string, name: string) => `I read ${number} as ${money} for ${scrubName(name)}, and the rest goes to the other person.`,
     readAsPercent: (number: number, name: string) => `I read ${number} as ${number}% for ${scrubName(name)}.`,
+    sameNameWallet: (name: string, used: string) => `Two wallets are called "${name}". I used ${used}.`,
     noWallet: (said: string) => `I couldn't find a wallet called "${scrubName(said)}", so I left the wallet out.`,
     noCategory: (said: string) => `There's no category called "${scrubName(said)}", so I left the category out.`,
     categoryOther: (name: string) => `I couldn't tell the category, so I used ${name}.`,

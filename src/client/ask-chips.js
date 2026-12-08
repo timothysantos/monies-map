@@ -80,12 +80,29 @@ export function describeQuestion(question, context) {
   return askCopy.questions[question.field] ?? "";
 }
 
+const sameWalletName = (left, right) => String(left ?? "").trim().toLowerCase() === String(right ?? "").trim().toLowerCase();
+
+// A question about the wallet ("Which wallet was it?", or the note that the
+// wallet was left off) is answered when the person picks the wallet on the
+// card: the question goes, and the card is the newest thing again, with
+// Save. Any other question, or any other field, stays as it is.
+export function pendingAfterCardChange(pending, patch) {
+  if (pending?.kind !== "turn-question" || pending.about !== "wallet") return pending ?? null;
+  return patch?.accountId || patch?.transferAccountId ? null : pending;
+}
+
 export function describeOption(option, question, context, today) {
   if (option.date) {
     return formatCardDate(option.date, today, { withYear: false });
   }
   if (option.accountId) {
-    return context.accounts?.find((account) => account.id === option.accountId)?.name ?? option.accountName ?? option.accountId;
+    const accounts = context.accounts ?? [];
+    const account = accounts.find((item) => item.id === option.accountId);
+    const name = account?.name ?? option.accountName ?? option.accountId;
+    // Two wallets with one name read as the wallet picker shows them
+    // ("UOB One - Tim"), so the two chips are not the same words.
+    const shared = account && accounts.some((other) => other.id !== account.id && other.isActive !== false && sameWalletName(other.name, account.name));
+    return shared && account.ownerLabel ? `${name} - ${account.ownerLabel}` : name;
   }
   if (typeof option.amountMinor === "number") {
     return moneyInOwnCurrency(option.amountMinor, option.currency ?? "SGD");

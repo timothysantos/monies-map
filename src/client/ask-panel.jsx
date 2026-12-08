@@ -71,7 +71,7 @@ import { buildEntriesFilterSearch } from "./entry-filter-params";
 import { formatFilterView } from "./copy/entry-filter-copy";
 import { onlyEntryOfAnswer, readCachedSplitGroups, useAskEntriesPage } from "./ask-data";
 import { AskCardRows, AskEntryCard, partnerName } from "./ask-entry-card";
-import { buildChipRow, findActiveItem, withReceiptChips } from "./ask-chips";
+import { buildChipRow, findActiveItem, pendingAfterCardChange, withReceiptChips } from "./ask-chips";
 import { findThreadFocus, rememberThreadChildren, scrollThreadToNews } from "./ask-thread-scroll";
 import { dropReceiptPhoto, fingerprintPhoto, hasReceiptPhoto, holdReceiptPhoto, requestReceiptMatch, runReceiptQueue } from "./ask-receipt-batch";
 import {
@@ -616,7 +616,17 @@ function AskConversation({
   // Leaving the page stops listening and drops a clip in progress.
   useEffect(() => () => voice.dispose(), [voice]);
 
-  const updateCard = useCallback((patch) => setCard((current) => (current ? setCardField(current, patch, context) : current)), [context, setCard]);
+  // A wallet picked on the card answers a pending wallet question, so Save
+  // comes back (pendingAfterCardChange): the card becomes the newest thing
+  // again, below the question's own messages.
+  const updateCard = useCallback((patch) => updateConversation((current) => {
+    if (!current.card) return current;
+    const next = { ...current, card: setCardField(current.card, patch, context) };
+    const pendingNow = pendingAfterCardChange(current.pending, patch);
+    return pendingNow === current.pending
+      ? next
+      : { ...next, pending: pendingNow, cardSlot: current.thread.filter((item) => item.kind !== "status").length };
+  }), [context, updateConversation]);
   const changeVariant = useCallback((variant) => setCard((current) => (current ? setCardVariant(current, variant, context) : current)), [context, setCard]);
   const changeShare = useCallback((share) => setCard((current) => (current ? setShare(current, share, context) : current)), [context, setCard]);
 
@@ -813,7 +823,9 @@ function AskConversation({
     const lines = assumptions.map((line) => line.text).join(" ");
     const chips = [...new Set(assumptions.flatMap((line) => line.chips))].slice(0, 4);
     if (chips.length) {
-      setPending({ kind: "turn-question", question: lines, options: chips });
+      // Only the wallet was left off: picking it on the card answers it.
+      const about = assumptions.filter((line) => line.chips.length).every((line) => line.about === "wallet") ? { about: "wallet" } : {};
+      setPending({ kind: "turn-question", question: lines, options: chips, ...about });
     } else {
       appendThread(threadItem("note", { text: lines, tone: "calm" }));
     }
@@ -883,7 +895,7 @@ function AskConversation({
     } else if (reply.kind === "clarify") {
       if (reply.options.length) {
         // Only a list is kept for the answer; a card in focus is read afresh.
-        setPending({ kind: "turn-question", question: reply.question, options: reply.options, nickname: reply.nickname ?? "", ...(focus?.kind === "entry_list" ? { focus } : {}) });
+        setPending({ kind: "turn-question", question: reply.question, options: reply.options, nickname: reply.nickname ?? "", ...(reply.about ? { about: reply.about } : {}), ...(focus?.kind === "entry_list" ? { focus } : {}) });
       } else {
         appendThread(threadItem("note", { text: reply.question }));
       }

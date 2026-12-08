@@ -1706,7 +1706,9 @@ export type EntryDraftFlag =
   | "foreign_currency"
   | "future_date"
   | "invalid_date"
-  | "ambiguous_account";
+  | "ambiguous_account"
+  // Two wallets share the name the person wrote; their own one was taken.
+  | "same_name_account";
 
 // One choice for a follow-up question. Only the keys the question needs are
 // set: a date, an account, an amount (with its currency when one was named),
