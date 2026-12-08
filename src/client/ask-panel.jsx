@@ -72,7 +72,7 @@ import { formatFilterView } from "./copy/entry-filter-copy";
 import { onlyEntryOfAnswer, readCachedSplitGroups, useAskEntriesPage } from "./ask-data";
 import { AskCardRows, AskEntryCard, partnerName } from "./ask-entry-card";
 import { buildChipRow, findActiveItem, pendingAfterCardChange, withReceiptChips } from "./ask-chips";
-import { findThreadFocus, rememberThreadChildren, scrollThreadToNews } from "./ask-thread-scroll";
+import { findThreadFocus, rememberThreadChildren, scrollThreadToNews, watchReadingBack } from "./ask-thread-scroll";
 import { dropReceiptPhoto, fingerprintPhoto, hasReceiptPhoto, holdReceiptPhoto, requestReceiptMatch, runReceiptQueue } from "./ask-receipt-batch";
 import {
   addReceiptPhotos,
@@ -538,6 +538,17 @@ function AskConversation({
   useLayoutEffect(() => {
     scrolledThreadRef.current.children ??= rememberThreadChildren(threadBoxRef.current);
   }, []);
+  // Scrolled up to read back: a reply that arrives then stays where it lands
+  // and the conversation does not move (design.md "Ask conversation scroll").
+  const readingBackRef = useRef(/** @type {ReturnType<typeof watchReadingBack> | null} */ (null));
+  useEffect(() => {
+    const watcher = watchReadingBack(threadBoxRef.current);
+    readingBackRef.current = watcher;
+    return () => {
+      watcher.detach();
+      readingBackRef.current = null;
+    };
+  }, []);
   useEffect(() => {
     const previous = scrolledThreadRef.current;
     const settled = thread.filter((item) => item.kind !== "status");
@@ -552,6 +563,12 @@ function AskConversation({
     scrolledThreadRef.current = { length: settled.length, status: card?.status ?? "", card, children: rememberThreadChildren(box) };
     const behavior = prefersReducedMotion() ? "auto" : "smooth";
     const newItems = settled.slice(previous.length);
+    const lastMine = [...newItems].reverse().find((item) => item.kind === "me");
+    if (lastMine) {
+      readingBackRef.current?.reset();
+    } else if (readingBackRef.current?.readingBack()) {
+      return;
+    }
     // A money answer or the check before it arrives after its question, and
     // is often taller than the screen: the question right above it (else
     // the card itself, after a check) goes to the top, so its lead shows.
@@ -563,7 +580,6 @@ function AskConversation({
       document.getElementById(asked ? asked.id : money.id)?.scrollIntoView?.({ block: "start", behavior });
       return;
     }
-    const lastMine = [...newItems].reverse().find((item) => item.kind === "me");
     if (lastMine) {
       document.getElementById(lastMine.id)?.scrollIntoView?.({ block: "start", behavior });
       return;

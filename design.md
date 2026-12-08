@@ -713,6 +713,12 @@ is higher up), so the amount is in view while Save is in reach. The box
 scrolls on a phone and in the dock; on a wide page the window does, with
 the same rule.
 
+Reading back: once the person scrolls the conversation up themselves (a
+touch, the wheel or a scroll key) to more than 160 px from its end, a reply
+that arrives leaves it where it is (`watchReadingBack`). Their own next
+message, or scrolling back near the end, clears it. The app's own scrolls
+never count as reading back.
+
 ### Ask with no connection
 
 A turn that never reached the server (`requestAskTurn` `network: true`)
