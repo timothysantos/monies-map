@@ -1513,7 +1513,7 @@ test.describe("import flow", () => {
     await page.getByRole("button", { name: "Confirm rollback" }).click();
     await expect(page.locator(".import-history-refreshing")).toHaveCount(0);
 
-    await page.getByRole("link", { name: "Entries" }).click();
+    await page.getByRole("navigation", { name: "Dashboard sections", exact: true }).getByRole("link", { name: "Entries" }).click();
     await expect(page.locator(`text=${importedRow.description}`)).toHaveCount(0);
 
     const afterEntries = await loadEntriesPage(page, { view: "person-tim", month });

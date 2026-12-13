@@ -2749,7 +2749,9 @@ export function App() {
               label: "Summary view controls",
               scopes: pageView.scopes ?? []
             }
-          : null
+          : ["imports", "check", "trip", "settings", "splits"].includes(renderedTabId)
+            ? { selectedKey: "direct_plus_shared", paramKey: "scope", label: `${renderedTabId} view controls`, scopes: [] }
+            : null
     : null;
   const selectedViewSupportsScope = selectedViewId !== "household";
   const mobileContextScopes = stickyScopeConfig?.scopes ?? [];
@@ -2777,7 +2779,7 @@ export function App() {
   // The Summary tab moves its range from the header and picks its month in
   // the bar (All months, or one month with arrows); Entries keeps the bar's
   // month arrows for its single month.
-  const showMobileMonthJump = showMobileContextSticky && isDetailMonthTab;
+  const showMobileMonthJump = showMobileContextSticky && isDetailMonthTab && renderedTabId !== "splits";
   const showMobileMonthChoice = showMobileContextSticky && isSummaryTab;
   const [floatingLeadView, setFloatingLeadView] = useLeadView();
 
@@ -2814,7 +2816,7 @@ export function App() {
   // watcher and the direction button load after the route paints
   // (scroll-direction-fab.js), so the first screen does not carry them.
   useEffect(() => {
-    if (!["summary", "month", "entries", "splits"].includes(renderedTabId)) {
+    if (!["summary", "month", "entries", "splits", "imports", "check", "trip", "settings"].includes(renderedTabId)) {
       setDesktopContextVisible(false);
       return undefined;
     }
@@ -3394,8 +3396,8 @@ export function App() {
 
       {/* The mobile sticky sheet mirrors the desktop chrome without forcing the user to scroll back to the top. */}
       {showMobileContextSticky ? (
-        <section className={`mobile-context-sticky-wrap${desktopContextVisible ? " is-desktop-visible" : ""}`} aria-label={stickyScopeConfig.label}>
-          {desktopContextVisible ? desktopFloatingTabs : null}
+        <section className={`mobile-context-sticky-wrap${desktopContextVisible ? " is-desktop-visible" : ""}${renderedTabId === "splits" ? " is-splits-view" : ""}`} aria-label={stickyScopeConfig.label}>
+          {desktopContextVisible && renderedTabId !== "splits" ? desktopFloatingTabs : null}
           <div className="mobile-context-sticky-bar" data-scope={stickyScopeConfig?.selectedKey}>
             <MobileContextStatus message={islandStatus} />
             {islandStacked ? (
@@ -3439,6 +3441,7 @@ export function App() {
                         viewLabel={pageView?.label ?? ""}
                         personChip={<ContextPersonChip label={pageView?.label ?? ""} isHousehold={selectedViewId === "household"} />}
                         people={appShell.household.people}
+                        allowHousehold={renderedTabId !== "splits"}
                         selectedViewId={selectedViewId}
                         scopeLabel={mobileContextScopeLabel}
                         scopeHint={mobileContextScopeHint}

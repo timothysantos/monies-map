@@ -32,6 +32,7 @@ function MobileContextSheetBody({
   viewLabel,
   personChip,
   people,
+  allowHousehold = true,
   selectedViewId,
   scopeLabel,
   scopeHint,
@@ -79,6 +80,7 @@ function MobileContextSheetBody({
                 type="button"
                 className="mobile-context-segment"
                 aria-pressed={selectedViewId === "household"}
+                disabled={!allowHousehold}
                 onClick={() => onViewChange("household")}
               >
                 {messages.views.household}

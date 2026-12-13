@@ -2023,7 +2023,8 @@ leave Ask.
   queue again. **Review** asks first if you changed the file in review.
 - **Check every account**: inside the **Import inbox**, one line for each
   bank account and card. In a person view, it shows that person’s accounts
-  and joint accounts; Household shows everyone’s. It shows the last day of the latest statement you
+  and joint accounts; Household shows everyone’s. The view control stays
+  on screen while you scroll, so you can check or change whose accounts you see. It shows the last day of the latest statement you
   saved, whether that statement matches your entries (**Matched**, or
   **Off by** an amount), and the date of the newest entry. When a statement
   is off and one entry you added by hand is exactly the difference, the line

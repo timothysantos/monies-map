@@ -215,3 +215,70 @@ test.describe("context and scroll shortcuts", () => {
     expect(overlaps(barBox, await button.boundingBox())).toBe(false);
   });
 });
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`Imports keeps the selected person in view at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await reseedDemo(page);
+    await page.goto('/imports?view=person-joyce');
+    await expect(page.getByRole('heading', { name: 'Import inbox', exact: true })).toBeVisible();
+    await scrollTo(page, 360);
+    const bar = page.locator('.mobile-context-sticky-wrap');
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('.mobile-context-person-chip')).toHaveText('Joyce');
+    await bar.locator('.mobile-context-trigger').click();
+    const dialog = page.getByRole('dialog', { name: 'View and scope' });
+    await dialog.getByRole('button', { name: 'Tim', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(bar.locator('.mobile-context-person-chip')).toHaveText('Tim');
+  });
+}
+
+for (const route of ['check', 'settings']) {
+  test(`${route} keeps the selected person in view on scroll`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 450 });
+    await reseedDemo(page);
+    await page.goto(`/${route}?view=person-joyce`);
+    await expect(page.locator('.control-bar')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(750);
+    await scrollTo(page, 300);
+    const bar = page.locator('.mobile-context-sticky-wrap.is-desktop-visible');
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('.mobile-context-person-chip')).toHaveText('Joyce');
+    await bar.locator('.mobile-context-trigger').click();
+    await expect(page.getByRole('dialog', { name: 'View and scope' })).toBeVisible();
+  });
+}
+
+for (const viewport of [{ width: 1280, height: 600 }, { width: 390, height: 600 }]) {
+  test(`Splits keeps the person visible without covering its group control at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await reseedDemo(page);
+    await page.goto('/splits?view=person-tim&month=2025-10');
+    await expect(page.locator('.splits-strip')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const bar = page.locator('.mobile-context-sticky-wrap.is-splits-view');
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('.mobile-context-person-chip')).toHaveText('Tim');
+    const group = page.locator(viewport.width < 761 ? '.splits-group-bar' : '.desktop-splits-floating-tabs');
+    await expect(group).toBeVisible();
+    expect(overlaps(await bar.boundingBox(), await group.boundingBox())).toBe(false);
+    await bar.locator('.mobile-context-trigger').click();
+    const dialog = page.getByRole('dialog', { name: 'View and scope' });
+    await expect(dialog.getByRole('button', { name: 'Household', exact: true })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Joyce', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(bar.locator('.mobile-context-person-chip')).toHaveText('Joyce');
+  });
+}
+
+test('a trip shows the selected person and opens the view control', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 450 });
+  await reseedDemo(page);
+  const { tripEvent } = await postJson(page, '/api/trip-events/save', { name: 'Scope trip', startDate: '2026-12-01', endDate: '2026-12-13', currency: 'SGD' });
+  await page.goto(`/trips/${tripEvent.id}?view=person-tim&month=2026-12`);
+  await expect(page.locator('[data-trip-page]')).toBeVisible();
+  await expect(page.locator('.mobile-context-sticky-wrap .mobile-context-person-chip')).toHaveText('Tim');
+  await page.locator('.mobile-context-trigger').click();
+  await expect(page.getByRole('dialog', { name: 'View and scope' })).toBeVisible();
+});

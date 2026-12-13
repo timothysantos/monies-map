@@ -9001,3 +9001,20 @@ body:has(> .entry-mobile-sheet) .scroll-direction-fab {
     bottom: 96px;
   }
 }
+
+/* Splits already has a group bar; keep the person switcher above it. */
+@media (max-width: 760px) {
+  .mobile-context-sticky-wrap.is-splits-view {
+    right: auto;
+    bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+    width: max-content;
+    max-width: calc(100vw - 24px);
+  }
+}
+@media (min-width: 761px) {
+  .mobile-context-sticky-wrap.is-desktop-visible.is-splits-view {
+    bottom: 93px;
+    width: max-content;
+    min-width: 0;
+  }
+}
