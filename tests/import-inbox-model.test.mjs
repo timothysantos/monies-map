@@ -236,3 +236,17 @@ test("an owner group takes the person's colour from Entries, the same in every b
   });
   assert.notEqual(getPersonColour("Tim"), getPersonColour("Joyce"));
 });
+
+test("account check messages follow the selected person and include joint accounts", async () => {
+  const { filterAccountChecksForView } = await import("../src/client/import-inbox-model.js");
+  const checks = ["tim", "joyce", "joint", "unknown"].map((accountId) => ({ accountId }));
+  const accounts = [
+    { id: "tim", ownerPersonId: "person-tim", isJoint: false },
+    { id: "joyce", ownerPersonId: "person-joyce", isJoint: false },
+    { id: "joint", isJoint: true }
+  ];
+  assert.deepEqual(filterAccountChecksForView(checks, accounts, "household"), checks);
+  assert.deepEqual(filterAccountChecksForView(checks, accounts, "person-tim").map((check) => check.accountId), ["tim", "joint"]);
+  assert.deepEqual(filterAccountChecksForView(checks, accounts, "person-joyce").map((check) => check.accountId), ["joyce", "joint"]);
+  assert.deepEqual(filterAccountChecksForView(checks, accounts, "person-other").map((check) => check.accountId), ["joint"]);
+});

@@ -1,3 +1,11 @@
+// Account checks follow the person selected on Imports. Joint accounts belong
+// in each person's view; unknown accounts stay visible only to the household.
+export function filterAccountChecksForView(checks = [], accounts = [], viewId = "household") {
+  if (!viewId || viewId === "household") return checks;
+  const visibleIds = new Set(accounts.filter((account) => account.isJoint || account.ownerPersonId === viewId).map((account) => account.id));
+  return checks.filter((check) => visibleIds.has(check.accountId));
+}
+
 // What the folded Import inbox says: how many required files are still
 // missing, overall and per bank, once the queued files the intake model
 // matched (`buildIntakeMatch`) are ticked off their checklist lines.

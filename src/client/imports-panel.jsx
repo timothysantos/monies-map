@@ -2669,6 +2669,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
           />
           <ImportInboxSection
             inbox={safeImportsPage.importInbox}
+            accounts={accounts}
+            viewId={viewId}
             intakeQueue={intakeQueue}
             defaultOpen={isInboxOpenByDefault({ queuedCount: intakeQueue.length, isFileInReview: Boolean(preview) || isMappingNeeded })}
             onSelectExpectedFile={handleSelectExpectedFile}

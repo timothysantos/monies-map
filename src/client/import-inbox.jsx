@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, Clock3, FileText, Landmark, ListChecks } fro
 
 import { describeIntakeCoverage, describeIntakeSource, orderIntakeQueue } from "./import-intake-model";
 import { describeWaitingFileArrival } from "./waiting-files-model";
-import { buildInboxChecklistProgress, groupInboxFilesByOwner } from "./import-inbox-model";
+import { buildInboxChecklistProgress, filterAccountChecksForView, groupInboxFilesByOwner } from "./import-inbox-model";
 import { getPersonColourVars } from "./person-colour";
 import { ImportAskFirst } from "./import-batch-bar";
 import { ImportAccountCheck } from "./import-account-check";
@@ -23,6 +23,8 @@ const { format: formatService } = moniesClient;
 export function ImportInboxSection({
   inbox,
   intakeQueue = [],
+  accounts = [],
+  viewId = "household",
   defaultOpen,
   onSelectExpectedFile,
   onRemoveEntry = undefined
@@ -107,7 +109,7 @@ export function ImportInboxSection({
             </div>
           )}
 
-          <ImportAccountCheck checks={inbox.accountChecks} onRemoveEntry={onRemoveEntry} />
+          <ImportAccountCheck checks={filterAccountChecksForView(inbox.accountChecks, accounts, viewId)} onRemoveEntry={onRemoveEntry} />
 
           {requiredSessions.length ? (
             <div className="import-inbox-sessions">

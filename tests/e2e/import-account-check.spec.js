@@ -130,3 +130,29 @@ test("Settings' statement history says Off by and names the entry in the same wo
   await history.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/import-clarity/settings-history-off.png", fullPage: false });
 });
+
+test("account check follows the person view and keeps joint accounts", async ({ page }) => {
+  await reseedDemo(page);
+  for (const [name, ownerPersonId, isJoint] of [
+    ["Scope Tim Card", "person-tim", false],
+    ["Scope Joyce Card", "person-joyce", false],
+    ["Scope Joint Card", "", true]
+  ]) {
+    await postJson(page, "/api/accounts/create", { name, institution: "UOB", kind: "credit_card", currency: "SGD", openingBalanceMinor: 0, ownerPersonId, isJoint });
+  }
+  for (const [view, shown, hidden] of [
+    ["household", ["Scope Tim Card", "Scope Joyce Card", "Scope Joint Card"], []],
+    ["person-tim", ["Scope Tim Card", "Scope Joint Card"], ["Scope Joyce Card"]],
+    ["person-joyce", ["Scope Joyce Card", "Scope Joint Card"], ["Scope Tim Card"]]
+  ]) {
+    await page.goto(`/imports?view=${view}`);
+    const inbox = page.locator(".import-inbox-section");
+    await expect(inbox).toBeVisible();
+    if (await inbox.locator(".import-inbox-fold-toggle").getAttribute("aria-expanded") !== "true") await inbox.locator(".import-inbox-fold-toggle").click();
+    const check = inbox.locator(".import-account-check");
+    await expect(check).toBeVisible();
+    if (await check.getAttribute("open") === null) await check.locator("summary").click();
+    for (const name of shown) await expect(check.locator(".import-account-check-row").filter({ hasText: name })).toBeVisible();
+    for (const name of hidden) await expect(check.locator(".import-account-check-row").filter({ hasText: name })).toHaveCount(0);
+  }
+});
