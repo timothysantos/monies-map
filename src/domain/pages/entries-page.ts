@@ -19,6 +19,16 @@ import {
 } from "../route-context";
 import { resolvePageLabel } from "../page-labels";
 import { loadWaitingTapsForView } from "../waiting-taps-projection";
+import { DEFAULT_HOUSEHOLD_ID } from "../app-repository-constants";
+
+async function loadSplitGroupsWithRecency(db: D1Database) {
+  const result = await db.prepare(`SELECT g.id, g.group_name, MAX(e.created_at) AS last_added_at
+    FROM split_groups AS g LEFT JOIN split_expenses AS e
+      ON e.household_id = g.household_id AND e.split_group_id = g.id AND e.deleted_at IS NULL
+    WHERE g.household_id = ? GROUP BY g.id ORDER BY g.sort_order, g.group_name`)
+    .bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; group_name: string; last_added_at: string | null }>();
+  return result.results.map((row) => ({ id: row.id, name: row.group_name, lastAddedAt: row.last_added_at ?? undefined }));
+}
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
 // The longest period Entries lists at once (MAX_ENTRY_RANGE_MONTHS in
@@ -75,7 +85,7 @@ export async function buildEntriesPageDto(
     rangeMonths.length
       ? loadEntriesForMonths(db, rangeMonths, { withTime: true })
       : loadEntries(db, effectiveSelectedMonth, { withTime: true }),
-    loadSplitGroups(db),
+    loadSplitGroupsWithRecency(db),
     loadTripEventRowFacts(db, rangeStart, rangeEnd, todayInAppTimeZone()),
     // Apple Pay taps waiting for their amount: the card at the top.
     loadWaitingTapsForView(db, resolvePageViewId(selectedViewId, household.people))
@@ -91,7 +101,8 @@ export async function buildEntriesPageDto(
       { id: "split-group-none", name: "Non-group expenses" },
       ...splitGroups.map((group) => ({
         id: group.id,
-        name: group.name
+        name: group.name,
+        lastAddedAt: group.lastAddedAt
       }))
     ],
     monthPage: {

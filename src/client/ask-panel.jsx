@@ -399,7 +399,7 @@ function AskConversation({
   const needsEntriesPage = isShortcut || (card?.variant === "expense" && card.status === "draft" && !splitGroupsFromCache);
   const entriesPage = useAskEntriesPage({ queryClient, fetchEntriesPage, viewId: view.id, month: entriesMonth, enabled: needsEntriesPage });
   const splitGroups = useMemo(
-    () => entriesPage.page?.splitGroups?.map((group) => ({ id: group.id, name: group.name })) ?? splitGroupsFromCache ?? [],
+    () => entriesPage.page?.splitGroups?.map((group) => ({ id: group.id, name: group.name, lastAddedAt: group.lastAddedAt })) ?? splitGroupsFromCache ?? [],
     [entriesPage.page, splitGroupsFromCache]
   );
   // "You usually split this with …": from the household's own split
@@ -505,7 +505,7 @@ function AskConversation({
 
   useEffect(() => {
     if (!splitGroupsFromCache && entriesPage.page?.splitGroups) {
-      setSplitGroupsFromCache(entriesPage.page.splitGroups.map((group) => ({ id: group.id, name: group.name })));
+      setSplitGroupsFromCache(entriesPage.page.splitGroups.map((group) => ({ id: group.id, name: group.name, lastAddedAt: group.lastAddedAt })));
     }
   }, [entriesPage.page, splitGroupsFromCache]);
 

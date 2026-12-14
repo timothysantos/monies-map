@@ -438,6 +438,7 @@ export interface EntriesPageDto {
   splitGroups: Array<{
     id: string;
     name: string;
+    lastAddedAt?: string;
   }>;
   monthPage: {
     month: string;

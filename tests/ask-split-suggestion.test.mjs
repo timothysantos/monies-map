@@ -182,11 +182,25 @@ test("the Apple Pay card: the suggestion replaces the plain Splits chips; Other 
   assert.equal(result.items[1].onClick(), "acceptSplitSuggestion");
 
   const declined = buildAskChips({ intent: shortcut, card: declineSplitSuggestion(apple), context, splitGroups, splitSuggestion: suggestion, actions });
-  assert.equal(declined.prompt, "Share it on Splits?");
-  assert.deepEqual(labels(declined), ["Open this entry", "Add to Non-group expenses", "Add to Home"]);
+  assert.equal(declined.prompt, "Where would you like to split this?");
+  assert.deepEqual(labels(declined), ["Open this entry", "Add to Home", "Split without a group"]);
 
   const inOther = cardFromSavedEntry({ ...appleEntry, categoryName: "Other" }, context);
   const other = buildAskChips({ intent: shortcut, card: inOther, context, splitGroups, splitSuggestion: suggestion, actions });
   assert.equal(other.prompt, "It landed in Other. Which category fits?");
   assert.equal(labels(other).includes("Not this time"), false);
+});
+
+test("saved entry split choices show recently used groups first and keep all choices", () => {
+  const apple = cardFromSavedEntry(appleEntry, context);
+  const groups = [
+    { id: "split-group-none", name: "Non-group expenses" },
+    { id: "old", name: "Older", lastAddedAt: "2026-10-01 10:00:00" },
+    { id: "new", name: "Recent", lastAddedAt: "2026-12-01 10:00:00" },
+    { id: "empty", name: "New group" },
+    { id: "middle", name: "Middle", lastAddedAt: "2026-11-01 10:00:00" }
+  ];
+  const result = buildAskChips({ intent: shortcut, card: apple, context, splitGroups: groups, actions });
+  assert.deepEqual(labels(result), ["Open this entry", "Add to Recent", "Add to Middle", "Add to Older", "Add to New group", "Split without a group"]);
+  assert.deepEqual(groups.map((group) => group.id), ["split-group-none", "old", "new", "empty", "middle"]);
 });

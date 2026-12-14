@@ -258,8 +258,12 @@ function savedChips({ intent, card, context, splitGroups, entries, splitSuggesti
       if (splitGroups.length === 1) {
         items.push({ key: "share", label: askCopy.chips.shareOnSplits, onClick: () => actions.shareSaved(splitGroups[0].id) });
       } else {
-        for (const group of splitGroups.slice(0, 3)) {
-          items.push({ key: `share-${group.id}`, label: askCopy.chips.addToGroup(group.name), onClick: () => actions.shareSaved(group.id) });
+        const groups = splitGroups.filter((group) => group.id !== "split-group-none")
+          .sort((a, b) => (b.lastAddedAt ?? "").localeCompare(a.lastAddedAt ?? ""));
+        const ungrouped = splitGroups.find((group) => group.id === "split-group-none");
+        if (ungrouped) groups.push(ungrouped);
+        for (const group of groups) {
+          items.push({ key: `share-${group.id}`, label: group.id === "split-group-none" ? askCopy.chips.splitWithoutGroup : askCopy.chips.addToGroup(group.name), onClick: () => actions.shareSaved(group.id) });
         }
       }
     }

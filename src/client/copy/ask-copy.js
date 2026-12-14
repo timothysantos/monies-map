@@ -108,6 +108,7 @@ export const askCopy = {
     undo: "Undo",
     shareOnSplits: "Share on Splits",
     addToGroup: (name) => `Add to ${name}`,
+    splitWithoutGroup: "Split without a group",
     // The split suggestion's two answers (ask-split-suggestion.js).
     halfEach: "Half each",
     suggestedSplit: (share, groupName) => `${share} in ${groupName}`,
@@ -496,7 +497,7 @@ export const askCopy = {
     ownerName: "Whose is it?",
     splitBasisPoints: "How was it split?",
     otherCategory: "It landed in Other. Which category fits?",
-    shareOnSplits: "Share it on Splits?",
+    shareOnSplits: "Where would you like to split this?",
     usualSplit: (name, groupName) => `You usually split this with ${name}. Add it to ${groupName}?`,
     // The card suggestion (ask-card-suggestion.js): past entries at this shop.
     usualCard: (merchant, cardName) => `Past ${merchant} entries were on ${cardName}. Was this on that card too?`,

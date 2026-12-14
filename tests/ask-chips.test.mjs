@@ -150,7 +150,7 @@ test("a Shortcut-saved entry in Other asks for a category, then offers Splits", 
     actions
   });
   assert.equal(result.prompt, "It landed in Other. Which category fits?");
-  assert.deepEqual(labels(result), ["Open this entry", "Food & Drinks", "Transport", "Shopping", "Choose category", "Add to Non-group expenses", "Add to Home"]);
+  assert.deepEqual(labels(result), ["Open this entry", "Food & Drinks", "Transport", "Shopping", "Choose category", "Add to Home", "Split without a group"]);
   assert.deepEqual(suggestCategories([], context.categories), ["Food & Drinks", "Shopping", "Transport"]);
 });
 

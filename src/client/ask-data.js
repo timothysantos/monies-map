@@ -87,11 +87,11 @@ export function onlyEntryOfAnswer(queryClient, filter, accounts = []) {
 
 // Split groups the card can share an expense to: from this view's Entries
 // page when it is here, else from any cached Entries or Splits page of the
-// view. Non-group expenses come first, as in the Entries composer.
+// view. Preserve recency when the Entries page provides it.
 export function readCachedSplitGroups(queryClient, viewId) {
   for (const [key, data] of queryClient.getQueriesData({ queryKey: ["entries-page"] })) {
     if (data?.splitGroups?.length && (key?.[1]?.view ?? "household") === viewId) {
-      return data.splitGroups.map((group) => ({ id: group.id, name: group.name }));
+      return data.splitGroups.map((group) => ({ id: group.id, name: group.name, lastAddedAt: group.lastAddedAt }));
     }
   }
   for (const [, data] of queryClient.getQueriesData({ queryKey: ["splits-page"] })) {

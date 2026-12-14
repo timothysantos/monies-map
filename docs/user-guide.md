@@ -3732,6 +3732,10 @@ without one, the notification says so and nothing is saved.
 
 ### Was this on that card?
 
+After an Apple Pay entry is saved, Ask can offer places to split it. Groups
+with the most recently added split appear first; **Split without a group**
+comes last. Choose a group to add the entry to Splits.
+
 When a new entry (from Apple Pay, or one you describe to Ask) is at a shop you
 have already paid several times in the last 12 months, and nearly all of those
 were on a different card, Ask asks one question, for example "Past Grab entries
