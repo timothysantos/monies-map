@@ -265,7 +265,11 @@ test("reconciliation dialog builder keeps checkpoint defaults explicit", () => {
       statementEndDate: "2026-05-31",
       statementBalance: "bank:12345",
       note: "checked",
-      history: [{ month: "2026-05" }]
+      history: [{ month: "2026-05" }],
+      // The statement's own terms (Edit checkpoint): none on this one.
+      minimumPayment: "",
+      paymentDue: "",
+      savedTerms: { minimumPaymentMinor: null, paymentDueDate: null }
     }
   );
 });
