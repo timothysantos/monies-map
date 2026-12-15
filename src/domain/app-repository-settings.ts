@@ -106,7 +106,13 @@ export function summarizeAccountLedger(rows: AccountLedgerRow[]) {
  * already read; given it, the two ledger reads are folded from it instead
  * (summarizeAccountLedger), with the same result.
  */
-export async function loadAccounts(db: D1Database, options: { ledgerRows?: AccountLedgerRow[] | Promise<AccountLedgerRow[]> } = {}): Promise<AccountDto[]> {
+export async function loadAccounts(db: D1Database, options: {
+  ledgerRows?: AccountLedgerRow[] | Promise<AccountLedgerRow[]>;
+  // Also total each account up to this day (YYYY-MM-DD) as
+  // `balanceOnDateMinor`, from the per-day fold already read (the Imports
+  // page's "Today, against your bank app" check).
+  balanceOn?: string;
+} = {}): Promise<AccountDto[]> {
   // The five reads below are independent and are sent together (awaited at
   // the end): each sequential D1 round trip is a network trip in production.
   const accountsRead = db
@@ -342,6 +348,17 @@ export async function loadAccounts(db: D1Database, options: { ledgerRows?: Accou
     }
   }
 
+  // The opening plus every day cleared up to `balanceOn`: the statement
+  // check's sum with today as its end date.
+  const balanceOnDateByAccountId = new Map<string, number>();
+  if (options.balanceOn) {
+    for (const row of clearedDayRows.results) {
+      if (row.cleared_date <= options.balanceOn) {
+        balanceOnDateByAccountId.set(row.account_id, (balanceOnDateByAccountId.get(row.account_id) ?? 0) + Number(row.net_minor ?? 0));
+      }
+    }
+  }
+
   for (const checkpoint of latestCheckpointRows.results) {
     checkpointLedgerNetByAccountId.set(
       checkpoint.account_id,
@@ -404,7 +421,10 @@ export async function loadAccounts(db: D1Database, options: { ledgerRows?: Accou
     currency: row.currency,
     isJoint: Boolean(row.is_joint),
     isActive: Boolean(row.is_active),
-    openingBalanceMinor: Number(row.opening_balance_minor ?? 0)
+    openingBalanceMinor: Number(row.opening_balance_minor ?? 0),
+    ...(options.balanceOn ? {
+      balanceOnDateMinor: (openingBalanceByAccountId.get(row.id) ?? 0) + (balanceOnDateByAccountId.get(row.id) ?? 0)
+    } : {})
   }));
 }
 

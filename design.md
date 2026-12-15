@@ -2946,6 +2946,15 @@ Rules:
   expected line; `countMissingStatements` for the heading). The chip is the
   shared `MetaChip` (butter for a gap, rose for overdue). It reads no
   amount, so hidden money changes nothing
+- the account check's columns are Account | Statement | Today, against your
+  bank app (`import-account-check.jsx`). Today's field is
+  `TodayBalanceCell` (`import-today-balance.jsx`): its figure lives in that
+  field's state only (compare only, DOMAIN.md "Today's Balance"), is read by
+  `compareTodayBalance` (`import-today-balance-model.js`, the app's
+  `parseMoneyInput`; anything that is not money shows nothing), and shows a
+  soft money-tone chip; with money hidden the field shows dots (inputmode
+  decimal) and its sums show as hidden money. On a phone the columns stack
+  and the field carries its column's heading
 - pasted rows and the import defaults sit behind "Paste rows or set
   defaults" (the defaults are Detail rows), opened when a plain CSV needs
   mapping; upload status and the AI consent stay beside the drop zone, and

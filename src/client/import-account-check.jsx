@@ -10,15 +10,18 @@ import { moneyToneClass } from "./money-tone-class";
 import { importMessages } from "./copy/en-SG-imports";
 import { statementDifferenceMessages } from "./copy/en-SG-statement-difference";
 import { messages } from "./copy/en-SG";
-import { formatDateOnly, formatMonthLabel } from "./formatters";
+import { formatMonthLabel } from "./formatters";
+import { TodayBalanceCell } from "./import-today-balance";
+import { statementDayLabel } from "./import-today-balance-model";
 import "./import-account-check.css";
 
-// One line per bank or card account: the latest statement saved, whether it
-// balances (and what explains it when it does not), how far the entries go
-// and which statements are missing (between saved ones, or since the latest)
+// One line per bank or card account: whether the latest statement saved
+// adds up (and what explains it when it does not), a field to compare
+// today's balance with the bank app (import-today-balance.jsx), and which
+// statements are missing (between saved ones, or since the latest)
 // or when the next is expected. Open while anything needs a look; one
 // summary line once every account balances.
-export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, today = todayInAppTimeZone() }) {
+export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, today = todayInAppTimeZone(), viewId = "household" }) {
   if (!checks.length) {
     return null;
   }
@@ -43,6 +46,11 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, tod
           {missingCount ? ` ${importMessages.accountCheckMissingTotal(missingCount)}` : null}
         </span>
       </summary>
+      <div className="import-account-check-head" aria-hidden="true">
+        <span>{importMessages.accountCheckColumnAccount}</span>
+        <span>{importMessages.accountCheckColumnStatement}</span>
+        <span>{importMessages.accountCheckColumnToday}</span>
+      </div>
       <ul className="import-account-check-list">
         {lines.map(({ check, line, schedule }) => (
           <li
@@ -54,21 +62,10 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, tod
             <strong className="import-account-check-name">
               {messages.common.triplet(check.accountName, check.ownerLabel)}
             </strong>
-            <span className="import-account-check-statement">
-              {check.latestStatementEndDate
-                ? importMessages.accountCheckStatementTo(formatDateOnly(check.latestStatementEndDate))
-                : check.latestStatementMonth
-                  ? importMessages.accountCheckStatementMonth(formatMonthLabel(check.latestStatementMonth))
-                  : importMessages.accountCheckNoStatement}
+            <span className={`import-account-check-statement ${line ? moneyToneClass(line.tone) : "is-none"}`}>
+              {describeStatementState(check, line, today)}
             </span>
-            <span className={`import-account-check-balance ${line ? moneyToneClass(line.tone) : ""}`}>
-              {line ? line.headline : importMessages.accountCheckNothingToCompare}
-            </span>
-            <span className="import-account-check-entries">
-              {check.latestEntryDate
-                ? importMessages.accountCheckEntriesTo(formatDateOnly(check.latestEntryDate))
-                : importMessages.accountCheckNoEntries}
-            </span>
+            <TodayBalanceCell check={check} today={today} viewId={viewId} />
             {schedule ? (
               <div className="import-account-check-statements">
                 {schedule.chip ? (
@@ -77,8 +74,9 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, tod
                 {schedule.lines.map(({ kind, text }) => <p key={text} className={`is-${kind}`}>{text}</p>)}
               </div>
             ) : null}
-            {line?.details.length || (!schedule && check.missingStatementMonths.length) ? (
+            {line?.isTimingOnly || line?.details.length || (!schedule && check.missingStatementMonths.length) ? (
               <div className="import-account-check-detail">
+                {line?.isTimingOnly ? <p>{line.headline}</p> : null}
                 {line?.details.map((detail) => <p key={detail}>{detail}</p>)}
                 {line?.removableEntry && onRemoveEntry ? (
                   <DeleteRowButton
@@ -100,6 +98,21 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, tod
           </li>
         ))}
       </ul>
+      <p className="import-account-check-footnote">{importMessages.todayBalanceFootnote}</p>
     </details>
   );
+}
+
+// The Statement column: "✓ Adds up to 12 Dec" (or its month when the saved
+// statement has no end date), "Off by $X", or "No statement yet".
+function describeStatementState(check, line, today) {
+  if (!line) {
+    return importMessages.accountCheckNoStatementYet;
+  }
+  if (line.tone !== "in") {
+    return line.headline;
+  }
+  return importMessages.accountCheckAddsUp(check.latestStatementEndDate
+    ? statementDayLabel(check.latestStatementEndDate, today)
+    : formatMonthLabel(check.latestStatementMonth));
 }

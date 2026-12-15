@@ -105,3 +105,27 @@ test("hiding money changes none of the lines: they carry no amount", () => {
     assert.doesNotMatch(text, /\$|\d+\.\d\d/);
   }
 });
+
+// Friction fix 4: Account | Statement | Today, against your bank app.
+test("each account says whether its statement adds up, apart from a field for today's balance", () => {
+  const off = check({ accountId: "off", accountName: "Off Card", balance: "off", deltaMinor: -750, latestStatementMonth: "2026-11", latestStatementEndDate: "2026-11-12", todayBalanceMinor: -2750 });
+  const old = check({ accountId: "old", accountName: "Old Account", kind: "bank", latestStatementMonth: "2025-12", latestStatementEndDate: "2025-12-31" });
+  const html = renderToStaticMarkup(h(ImportAccountCheck, { checks: [everyday, off, old, fresh], today: TODAY }));
+
+  assert.match(html, /<div class="import-account-check-head" aria-hidden="true"><span>Account<\/span><span>Statement<\/span><span>Today, against your bank app<\/span><\/div>/);
+  assert.match(rowOf(html, "Everyday Account"), /class="import-account-check-statement money-in">✓ Adds up to 30 Nov</);
+  assert.match(rowOf(html, "Off Card"), /class="import-account-check-statement money-short">Off by \$7.50</);
+  assert.match(rowOf(html, "Old Account"), />✓ Adds up to 31 Dec 2025</, "another year says its year");
+  assert.match(rowOf(html, "New Savings"), /class="import-account-check-statement is-none">No statement yet</);
+
+  // Every account, with a statement or not, has the field, empty, with its hint.
+  for (const name of ["Everyday Account", "Off Card", "Old Account", "New Savings"]) {
+    const row = rowOf(html, name);
+    assert.match(row, new RegExp(`<input class="import-today-balance-input" type="text" inputMode="decimal" autoComplete="off" placeholder="Type it" aria-label="${name}: what the bank app shows now" value=""/>`));
+    assert.match(row, /<span class="import-today-balance-hint">what the bank app shows now<\/span>/);
+    assert.doesNotMatch(row, /Matches|import-today-balance-chip|import-today-balance-why/, "nothing is compared before a figure is typed");
+  }
+  assert.match(html, /<p class="import-account-check-footnote">“Adds up” checks the statement period only. “Matches” checks today. Typing a figure changes none of your entries.<\/p>/);
+  // The old columns are gone.
+  assert.doesNotMatch(html, /Statement to |Entries up to |Nothing to compare yet/);
+});

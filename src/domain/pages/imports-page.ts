@@ -5,6 +5,7 @@ import {
   loadSplitMatchCandidates
 } from "../app-repository";
 import { listWaitingFiles } from "../app-repository-waiting-files";
+import { todayInAppTimeZone } from "../../lib/app-calendar";
 import { buildImportInbox } from "../import-inbox";
 import { attachStatementDifferences } from "../statement-difference-projection";
 import type { ImportsPageDto, WaitingFileDto } from "../../types/dto";
@@ -37,7 +38,9 @@ export async function buildImportsPageDto(db: D1Database): Promise<{ importsPage
     loadSplitMatchCandidates(db),
     // The account check names the cause of a latest statement that is off;
     // this reads nothing while every latest statement matches.
-    loadAccounts(db).then((loaded) => attachStatementDifferences(db, loaded, { latestOnly: true })),
+    // Each account's balance as of today (the household's day) rides on the
+    // per-day fold loadAccounts already reads: no extra read.
+    loadAccounts(db, { balanceOn: todayInAppTimeZone() }).then((loaded) => attachStatementDifferences(db, loaded, { latestOnly: true })),
     loadWaitingFileList(db)
   ]);
   const pendingSplitMatchCount = splitMatches.length;

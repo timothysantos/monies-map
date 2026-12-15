@@ -54,12 +54,6 @@ export const importMessages = {
   inboxStillMissing: (missingCount, requiredCount) => `Still missing: ${missingCount} of ${requiredCount}`,
   accountCheckTitle: "Check every account",
   accountCheckSummary: (balanced, total) => `${balanced} of ${total} balanced`,
-  accountCheckStatementTo: (date) => `Statement to ${date}`,
-  accountCheckStatementMonth: (month) => `${month} statement`,
-  accountCheckNoStatement: "No statement saved yet",
-  accountCheckNothingToCompare: "Nothing to compare yet",
-  accountCheckEntriesTo: (date) => `Entries up to ${date}`,
-  accountCheckNoEntries: "No entries yet",
   accountCheckMissing: (months) => `Still to bring in: ${listOf(months)} ${months.length === 1 ? "statement" : "statements"}.`,
   // Which statements are missing (dates only, never money). Months are
   // month names ("September"), dates a day and short month ("7 Dec").
@@ -76,6 +70,23 @@ export const importMessages = {
   accountCheckCameOut: (month, date) => `The ${month} one came out around ${date}`,
   accountCheckNotOutYet: (month, date) => `${month}'s statement is not out yet. Expected around ${date}`,
   accountCheckNextStatement: (date) => `Next statement around ${date}`,
+  // Friction fix 4: today's balance, separate from the statement. The
+  // account check's columns, the statement's state, and the figure a
+  // person types from their bank app (compared only, never saved).
+  accountCheckColumnAccount: "Account",
+  accountCheckColumnStatement: "Statement",
+  accountCheckColumnToday: "Today, against your bank app",
+  accountCheckAddsUp: (date) => `✓ Adds up to ${date}`,
+  accountCheckNoStatementYet: "No statement yet",
+  todayBalancePlaceholder: "Type it",
+  todayBalanceHint: "what the bank app shows now",
+  todayBalanceFieldLabel: (account) => `${account}: what the bank app shows now`,
+  todayBalanceMatches: "✓ Matches",
+  todayBalanceOffBy: (amount) => `Off by ${amount}`,
+  todayBalanceSince: (date, amount) => `Your entries since ${date} come to ${amount}. Something since then is missing or still pending.`,
+  todayBalanceSinceOpening: (amount) => `Your opening balance and entries come to ${amount}. Something is missing or still pending.`,
+  todayBalanceSeeEntries: (date) => `See entries since ${date}`,
+  todayBalanceFootnote: "“Adds up” checks the statement period only. “Matches” checks today. Typing a figure changes none of your entries.",
   inboxShow: "Show",
   inboxHide: "Hide",
   intakeParsing: (count) => `Reading ${countOf(count, "file")} in this browser. Original files are not stored.`,

@@ -35,6 +35,9 @@ export interface AccountDto {
   isJoint: boolean;
   isActive: boolean;
   balanceMinor?: number;
+  // Only when asked for (loadAccounts' balanceOn): the opening plus every
+  // entry cleared up to that day, in the app's sign (a card owed is minus).
+  balanceOnDateMinor?: number;
   latestTransactionDate?: string;
   latestImportAt?: string;
   unresolvedTransferCount?: number;
@@ -1571,6 +1574,10 @@ export interface ImportInboxAccountCheckDto {
   deltaMinor?: number;
   difference?: StatementDifferenceDto;
   latestEntryDate?: string;
+  // The opening plus every entry cleared up to today, in the app's sign (a
+  // card owed is minus), for "Today, against your bank app" (DOMAIN.md
+  // "Today's Balance"). The figure the person types is never sent back.
+  todayBalanceMinor?: number;
   // Statement months still to bring in, oldest first: those missing between
   // saved statements and those out since the latest (DOMAIN.md "Statement
   // Schedule"). Months are the statements' own `checkpoint_month`.
