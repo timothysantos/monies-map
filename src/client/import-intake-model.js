@@ -14,8 +14,8 @@ export function buildIntakeFingerprint({ parsed, sourceType, csvText = "" }) {
       rows: parsed.rows.map((row) => ({
         date: row.date ?? "",
         description: normalizeDescription(row.description ?? ""),
-        amount: Number(row.amountMinor ?? row.amount ?? 0),
-        accountName: row.accountName ?? row.statementAccountName ?? ""
+        amount: signedRowAmount(row),
+        accountName: row.account ?? row.accountName ?? row.statementAccountName ?? ""
       }))
     });
   }
@@ -24,6 +24,18 @@ export function buildIntakeFingerprint({ parsed, sourceType, csvText = "" }) {
     sourceType,
     csvText: csvText.trim().replace(/\s+/g, " ").slice(0, 12000)
   });
+}
+
+// Parsed rows carry money as `expense` / `income` decimals (and `amountMinor`
+// in some shapes); money in counts positive and money out negative, so two
+// files differing only in amounts or direction never read as the same file.
+function signedRowAmount(row) {
+  if (row.amountMinor != null) {
+    return Number(row.amountMinor);
+  }
+  const income = Number(row.income || 0);
+  const expense = Number(row.expense || row.amount || 0);
+  return Math.round((income - expense) * 100);
 }
 
 export function buildIntakeMatch({ parsed, sourceType, inbox }) {

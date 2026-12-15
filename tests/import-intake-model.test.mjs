@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  buildIntakeFingerprint,
   buildIntakeMatch,
   buildIntakeQueueItem,
   summarizeIntakeQueue
@@ -197,4 +198,19 @@ test("a plain CSV in the queue is counted against a queued statement through its
   // Without an account column the rows cannot be tied to a card.
   const noAccount = { ...csv, id: "no-account", csvText: "date,description,amount\n2026-04-21,OPENAI,-29.49\n" };
   assert.equal(describeIntakeCoverage(noAccount, [noAccount, statement]), undefined);
+});
+
+// A parsed row carries its money as `expense` / `income` decimals and its
+// wallet as `account` (src/lib/statement-import). Two different files with
+// the same dates and shops are not the same file: the amounts and accounts
+// tell them apart, and the same file dropped twice still matches itself.
+test("the intake fingerprint tells files apart by their parsed amounts and accounts", () => {
+  const row = (expense, account, income = "") => ({ date: "2026-12-06", description: "PELAGO", expense, income, account });
+  const file = (rows) => buildIntakeFingerprint({ sourceType: "csv", parsed: { parserKey: "uob_activity", rows, checkpoints: [] } });
+  const original = file([row("6.35", "UOB One Card"), row("50.00", "UOB One Card")]);
+  assert.equal(file([row("6.35", "UOB One Card"), row("50.00", "UOB One Card")]), original);
+  assert.notEqual(file([row("9.10", "UOB One Card"), row("50.00", "UOB One Card")]), original);
+  assert.notEqual(file([row("6.35", "UOB Lady's Card"), row("50.00", "UOB Lady's Card")]), original);
+  // Money in and money out of the same size are different rows.
+  assert.notEqual(file([row("", "UOB One Card", "6.35"), row("50.00", "UOB One Card")]), original);
 });
