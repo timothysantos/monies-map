@@ -2,6 +2,8 @@
    Loaded with the Imports route (import-account-check.jsx). */
 
 .import-account-check {
+  /* Account | Statement | Today, against your bank app. */
+  --account-check-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1.9fr);
   padding: 12px;
   border: 1px solid var(--card-border);
   border-radius: 8px;
@@ -31,7 +33,7 @@
 
 .import-account-check-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1.6fr) minmax(0, 1.1fr);
+  grid-template-columns: var(--account-check-columns);
   gap: 4px 14px;
   align-items: baseline;
   padding: 8px 0 8px 10px;
@@ -45,8 +47,8 @@
   border-top: 0;
 }
 
-.import-account-check-statement,
-.import-account-check-entries {
+/* No statement yet is quiet; Adds up and Off by carry their money tone. */
+.import-account-check-statement.is-none {
   color: var(--muted);
 }
 
@@ -102,5 +104,103 @@
     display: inline-flex;
     align-items: center;
     min-height: 40px;
+  }
+}
+
+/* Friction fix 4: today's balance, separate from the statement.
+   The column headings, the Today field with its chip, the sentence when it
+   is off, and the footnote. The statement's own state keeps its tone. */
+.import-account-check-head {
+  display: grid;
+  grid-template-columns: var(--account-check-columns);
+  gap: 4px 14px;
+  margin-top: 10px;
+  padding: 0 0 6px 13px;
+  border-bottom: 1px solid var(--card-border);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.import-account-check-head + .import-account-check-list {
+  margin-top: 0;
+}
+
+.import-today-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.import-today-balance-label {
+  display: none;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.import-today-balance-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-today-balance-input {
+  width: 7.5em;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-today-balance-chip {
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.import-today-balance-hint {
+  color: var(--muted);
+}
+
+.import-today-balance-why {
+  margin: 0;
+  color: var(--muted);
+}
+
+.import-account-check-footnote {
+  margin: 8px 0 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  /* The columns stack, so each field carries its column's heading. */
+  .import-account-check-head {
+    display: none;
+  }
+
+  .import-account-check-head + .import-account-check-list {
+    margin-top: 10px;
+  }
+
+  .import-today-balance-label {
+    display: block;
+  }
+
+  .import-today-balance-input {
+    min-height: 40px;
+    /* 16px keeps iPhone Safari from zooming into the field. */
+    font-size: 16px;
   }
 }

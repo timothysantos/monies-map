@@ -109,7 +109,7 @@ export function ImportInboxSection({
             </div>
           )}
 
-          <ImportAccountCheck checks={filterAccountChecksForView(inbox.accountChecks, accounts, viewId)} onRemoveEntry={onRemoveEntry} />
+          <ImportAccountCheck checks={filterAccountChecksForView(inbox.accountChecks, accounts, viewId)} onRemoveEntry={onRemoveEntry} viewId={viewId} />
 
           {requiredSessions.length ? (
             <div className="import-inbox-sessions">
