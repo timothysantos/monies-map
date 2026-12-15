@@ -65,6 +65,21 @@ import { loadPayeeRules } from "./app-repository-payee-rules";
 import { attachClearPairTransferMatches } from "./import-clear-pairs";
 import { buildImportPreviewInvestmentValues, isInvestmentValueCheckpoint } from "./import-investment-values";
 
+// The ledger read is the preview's largest (10k rows on a large household).
+// As arrays with one header row it is a fraction of the bytes of one object
+// per row, each repeating every column name, and decoding that reply was
+// most of the preview's CPU time.
+function rowsFromRaw<Row>(table: unknown[][]): Row[] {
+  const [columns = [], ...values] = table as [string[], ...unknown[][]];
+  return values.map((value) => {
+    const row: Record<string, unknown> = {};
+    for (let index = 0; index < columns.length; index += 1) {
+      row[columns[index]] = value[index];
+    }
+    return row as Row;
+  });
+}
+
 export async function buildImportPreview(
   db: D1Database,
   input: {
@@ -118,7 +133,8 @@ export async function buildImportPreview(
         AND (transactions.import_id IS NULL OR imports.status = 'completed')
     `)
     .bind(DEFAULT_HOUSEHOLD_ID)
-    .all<{
+    .raw({ columnNames: true })
+    .then((table) => rowsFromRaw<{
       import_id: string | null;
       source_type: "csv" | "pdf" | "manual";
       transaction_id: string;
@@ -140,13 +156,14 @@ export async function buildImportPreview(
       imported_at: string | null;
       normalized_hash: string | null;
       promotes_manual_entry: number;
-    }>();
-  const [accounts, categories, categoryMatchRules, existingTransactions] = await Promise.all([
-    loadAccounts(db, { ledgerRows: ledgerRead.then((read) => read.results) }),
+    }>(table));
+  const [accounts, categories, categoryMatchRules, ledgerResults] = await Promise.all([
+    loadAccounts(db, { ledgerRows: ledgerRead }),
     loadCategories(db),
     loadCategoryMatchRules(db),
     ledgerRead
   ]);
+  const existingTransactions = { results: ledgerResults };
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const accountsByName = groupAccountsByName(accounts);
   // A statement section whose name matches no account is matched by the
