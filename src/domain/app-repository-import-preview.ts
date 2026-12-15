@@ -25,6 +25,7 @@ import { formatForeignAmount } from "./foreign-currency";
 import { entryAddedByFromReference } from "./entry-source";
 import { findNoLongerListedEntries, loadUnlistedEstimates } from "./import-no-longer-listed-entries";
 import { findReplacementRows } from "./import-replacement-rows";
+import { findChargedAgainPairs, loadChargedAgainEntries } from "./import-charged-again";
 import { loadWrongCardEvidence, toWrongCardDuplicateDtos } from "./import-wrong-card-duplicates";
 import {
   diagnoseStatementMismatches,
@@ -94,6 +95,9 @@ export async function buildImportPreview(
     // Statement fixes the user approved. They are applied to the ledger this
     // preview sees, so the check shows the result; the commit writes them.
     statementFixes?: StatementFixDto[];
+    // Entries charged again at a different amount that the person chose to
+    // replace with the bank's charge: a statement's check leaves them out.
+    chargedAgainReplacedIds?: string[];
   }
 ): Promise<ImportPreviewDto> {
   // The whole counted ledger is read once: the matching below needs it, and
@@ -401,9 +405,23 @@ export async function buildImportPreview(
   });
   const visibleReconciliationRows = previewRows.filter((row) => row.reconciliationMatches?.length);
   const reconciliationCandidates = visibleReconciliationRows.flatMap((row) => row.reconciliationMatches ?? []).slice(0, 8);
+  // The person's entries the shop charged again at another amount. On a
+  // statement, the ones the person replaced with the bank's charge are left
+  // out of the balance the check works out, as the commit will remove them.
+  const chargedAgainPairs = findChargedAgainPairs({
+    previewRows,
+    ledgerRows,
+    periods: input.sourceType === "pdf" ? buildStatementPeriods(statementCheckpoints, accountsById, accountsByName) : undefined
+  });
+  const chargedAgainReplacedIds = new Set((input.chargedAgainReplacedIds ?? []).filter((id) => (
+    chargedAgainPairs.some((pair) => pair.entry.transaction_id === id)
+  )));
+  const checkedLedgerRows = input.sourceType === "pdf" && chargedAgainReplacedIds.size
+    ? ledgerRows.filter((row) => !chargedAgainReplacedIds.has(row.transaction_id))
+    : ledgerRows;
   const statementReconciliations = buildImportPreviewStatementReconciliations({
     accounts,
-    existingRows: ledgerRows,
+    existingRows: checkedLedgerRows,
     previewRows,
     sourceType: input.sourceType,
     statementCheckpoints: statementCheckpoints,
@@ -419,11 +437,19 @@ export async function buildImportPreview(
     statementCheckpoints: statementCheckpoints,
     statementReconciliations,
     previewRows,
-    ledgerRows,
+    ledgerRows: checkedLedgerRows,
     appliedFixes,
     rejectedFixes
   });
   const wrongCardDuplicates = toWrongCardDuplicateDtos(await loadWrongCardEvidence(db, { sourceType: input.sourceType, previewRows, accounts }));
+  // A wrong-card copy is offered there, never here as well; neither is an
+  // entry an export removes or a statement supersedes (those are the bank's
+  // own rows, never the person's).
+  const wrongCardIds = new Set(wrongCardDuplicates.map((item) => item.transactionId));
+  const chargedAgainEntries = await loadChargedAgainEntries(db, {
+    pairs: chargedAgainPairs.filter((pair) => !wrongCardIds.has(pair.entry.transaction_id)),
+    replacedIds: chargedAgainReplacedIds
+  });
   const exceptionSummary = buildImportPreviewExceptionSummary({
     unknownAccountCount: unknownAccounts.size,
     unknownCategoryCount: unknownCategories.size,
@@ -452,12 +478,31 @@ export async function buildImportPreview(
     exceptionSummary,
     ...(statementDiagnosis ? { statementDiagnosis } : {}),
     ...(statementAccountMatches.length ? { statementAccountMatches } : {}),
+    ...(chargedAgainEntries.length ? { chargedAgainEntries } : {}),
     ...(input.sourceType !== "pdf" ? {
       noLongerListedEntries: findNoLongerListedEntries({ sourceType: input.sourceType, previewRows, ledgerRows }),
       unlistedEstimates: await loadUnlistedEstimates(db, { sourceType: input.sourceType, previewRows, ledgerRows }),
       ...(wrongCardDuplicates.length ? { wrongCardDuplicates } : {})
     } : {})
   };
+}
+
+// Each statement card's period by account, for the charged-again check.
+function buildStatementPeriods(
+  checkpoints: StatementCheckpointDraftDto[],
+  accountsById: Map<string, AccountDto>,
+  accountsByName: ReturnType<typeof groupAccountsByName>
+) {
+  const periods = new Map<string, { first: string; last: string }>();
+  for (const checkpoint of checkpoints) {
+    const account = resolvePreviewAccount(accountsById, accountsByName, checkpoint.accountId, checkpoint.accountName);
+    const first = normalizeStatementDate(checkpoint.statementStartDate);
+    const last = normalizeStatementDate(checkpoint.statementEndDate) ?? getMonthEndDate(checkpoint.checkpointMonth);
+    if (account && first) {
+      periods.set(account.id, { first, last });
+    }
+  }
+  return periods;
 }
 
 async function matchStatementAccountsByCardLast4(db: D1Database, input: {

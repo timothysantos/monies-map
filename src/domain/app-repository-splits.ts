@@ -2791,6 +2791,9 @@ export async function buildSplitRelinkStatements(
     // A statement commit moving a superseded entry's split to its final row
     // speaks as a save of the linked entry; a rollback as itself.
     subject?: "linked entry" | "import rollback";
+    // The entry the same batch removes: a split still linked to it is free
+    // to move (a person's own entry has no import for rolledBackImportId).
+    freedFromEntryId?: string;
   }
 ) {
   if (!input.splitExpenseIds.length) return [];
@@ -2810,6 +2813,7 @@ export async function buildSplitRelinkStatements(
     || split.linked_transaction_id === input.entry.id
     || !split.linked_row_id
     || split.linked_import_id === input.rolledBackImportId
+    || (input.freedFromEntryId !== undefined && split.linked_transaction_id === input.freedFromEntryId)
   ));
   const entryCurrency = normalizeSplitCurrency(input.entry.currency);
   const homeAmountMinor = Math.abs(input.entry.amountMinor);

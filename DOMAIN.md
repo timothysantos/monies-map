@@ -4552,6 +4552,60 @@ Important distinctions:
   foreign-currency charge the export listed at an interim amount and the
   statement at its final one).
 
+### Charged Again
+
+An entry the person made (an Apple Pay tap, an Ask entry, one made by hand,
+a purchase sent from another app) that a bank file covers and does not list,
+while exactly one new row of the file is the same purchase at a different
+amount: the shop cancelled the first charge and charged again (a Babes N Tots
+tap of 48.20 on 3 Dec; the card lists BABES N TOTS at 52.70 on 4 Dec). Before
+this, the import added the row beside the entry and the purchase counted
+twice.
+
+Canonical term:
+- `charged again` (the review says "Charged again at a different amount")
+
+Code and storage:
+- `src/domain/import-charged-again.ts` (find, the preview's details, the
+  commit's removal, the rollback's restore); `src/client/import-charged-again.jsx`
+  and `import-charged-again-model.js` (`selectChargedAgainEntries` lists them
+  with the choice that will be committed)
+- `ImportPreviewDto.chargedAgainEntries` (`ImportChargedAgainEntryDto`,
+  present only when there is one), for activity exports and statements; the
+  preview takes `chargedAgainReplacedIds` (a statement's check leaves those
+  entries out of its balance) and the commit `chargedAgainReplacements`
+  (`{ transactionId, rowId }`)
+- `import_charged_again_entries` (one row per replaced entry: the whole
+  `transactions` row, its split and settle-up ids and its trip)
+- audit events `entry_replaced_by_bank_charge` (commit) and
+  `entry_restored_by_import_rollback` (rollback)
+
+Important distinctions:
+- The pairing is the replacement rule of a no longer listed entry
+  (`import-replacement-rows.ts`: same account and direction, at most 7 days
+  apart, the same shop, within a tenth of the amount, unique both ways,
+  weighed together with the export entries the bank could also have
+  dropped), at a different amount only: the same amount is an ordinary
+  match and pairs as before.
+- Only the person's own entry: provisional, no bank row yet (no import), not
+  a transfer, not a foreign currency estimate (those keep their unlisted
+  estimate path), with no plan link, settle-up check or transfer link the
+  replacement cannot carry, and not offered as a wrong-card Apple Pay
+  duplicate. A statement-confirmed entry is never offered.
+- The file covers the entry: its date is on or after the file's first row
+  for the account (a statement: its period's first day) and at least 3 days
+  before its last, so the entry's own charge had time to post.
+- The person chooses per entry. **Keep both** is the default (what an import
+  did before: nothing of the person's is removed unless they ask), and the
+  row imports as a new entry. **Use the bank's charge** removes the entry
+  in the commit's batch, after checking every fact again, and its split
+  (following the new amount), settle-ups, trip, category and note (when the
+  row has none) move to the row, as for a replaced export entry. A purchase
+  from another app follows it too. On a statement the pick re-runs the
+  check, which then balances without the entry.
+- Rolling the import back puts the entry back whole, with its split on its
+  own amount, its settle-ups and its trip.
+
 ### Wrong-Card Apple Pay Duplicate
 
 An Apple Pay entry (saved by the Shortcut) on a card whose own activity file

@@ -54,6 +54,7 @@ import { SplitSettlementLockedError } from "./split-settlement-lock";
 import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildEstimateReopen, buildNoLongerListedEntryRemoval, buildNoLongerListedEntryRestore, findLaterNoLongerListedChange } from "./import-no-longer-listed-entries";
 import { buildWrongCardDuplicateRemoval, buildWrongCardDuplicateRestore, hasLaterWrongCardRemovalCovering, type WrongCardRemovalRequest } from "./import-wrong-card-duplicates";
+import { buildChargedAgainRemoval, buildChargedAgainRestore, type ChargedAgainReplacementRequest } from "./import-charged-again";
 import {
   assertStatementFixesMatchCertification,
   buildStatementFixCleanupStatement,
@@ -115,7 +116,8 @@ type CertificateLedgerRow = {
 // when the statement row has none). Reads happen here, before the batch.
 async function buildReplacedEntryCarryStatements(
   db: D1Database,
-  replacements: Array<{ removedEntryId: string; removedImportId: string; survivorEntryId: string; row: ImportPreviewRowDto }>
+  // A person's own entry replaced by the bank's charge has no import.
+  replacements: Array<{ removedEntryId: string; removedImportId: string | null; survivorEntryId: string; row: ImportPreviewRowDto }>
 ) {
   const statements: D1PreparedStatement[] = [];
   for (const { removedEntryId, removedImportId, survivorEntryId, row } of replacements) {
@@ -136,8 +138,9 @@ async function buildReplacedEntryCarryStatements(
       statements.push(...await buildSplitRelinkStatements(db, {
         entry: { id: survivorEntryId, amountMinor: row.amountMinor, currency: "SGD", entryType: row.entryType },
         splitExpenseIds: splitExpenses.results.map((split) => split.id),
-        rolledBackImportId: removedImportId,
-        subject: "linked entry"
+        rolledBackImportId: removedImportId ?? "",
+        subject: "linked entry",
+        freedFromEntryId: removedEntryId
       }));
     } catch (error) {
       if (!(error instanceof SplitSettlementLockedError)) {
@@ -522,6 +525,9 @@ export async function commitImportBatch(
     // checks run again on the same facts.
     wrongCardDuplicates?: WrongCardRemovalRequest[];
     reviewedRows?: ImportPreviewRowDto[];
+    // Activity exports and statements: the person's own entries they chose
+    // to replace with the bank's charge (preview's chargedAgainEntries).
+    chargedAgainReplacements?: ChargedAgainReplacementRequest[];
     note?: string;
     // The waiting file the rows were read from (DOMAIN.md "Waiting File"),
     // already read by the caller: it is deleted in this commit's batch.
@@ -1049,6 +1055,22 @@ export async function commitImportBatch(
     (await buildIntakeFollowStatements(db, survivors)).forEach(write);
   }
 
+  // The person's own entries replaced by the bank's charge (charged again
+  // at a different amount): removed after the row's insert, and handed to
+  // the carry below with the removed export entries.
+  const chargedAgain = await buildChargedAgainRemoval(db, importId, {
+    requests: input.chargedAgainReplacements ?? [],
+    committedRows: input.rows,
+    sourceLabel: input.sourceLabel
+  });
+  chargedAgain.statements.forEach(write);
+  chargedAgain.months.forEach((month) => monthsToRecalculate.add(month));
+  for (const pair of chargedAgain.pairs) {
+    if (certificateLedgerRowsById.has(pair.removedEntryId)) {
+      pendingLedger.deletedIds.add(pair.removedEntryId);
+    }
+  }
+
   // An entry this import removes (one a statement supersedes, or one an
   // export no longer lists) that is the same purchase as a new row of this
   // file (the preview's replacedByRowId: a charge at its final amount) hands
@@ -1057,15 +1079,25 @@ export async function commitImportBatch(
   {
     const rowsById = new Map(input.rows.map((row) => [row.rowId, row]));
     const removedEntries = isOfficialStatementImport ? supersededLedgerRows : (input.noLongerListedEntries ?? []);
-    const replacements = removedEntries.flatMap((removed) => {
+    const replacements: Array<{ removedEntryId: string; removedImportId: string | null; survivorEntryId: string; row: ImportPreviewRowDto }> = removedEntries.flatMap((removed) => {
       const row = removed.replacedByRowId ? rowsById.get(removed.replacedByRowId) : undefined;
       const survivorEntryId = removed.replacedByRowId ? insertedTransactionIdByRowId.get(removed.replacedByRowId) : undefined;
       return row && survivorEntryId ? [{ removedEntryId: removed.transactionId, removedImportId: removed.importId, survivorEntryId, row }] : [];
     });
-    for (const statement of await buildReplacedEntryCarryStatements(db, replacements)) {
+    const chargedAgainReplacements = chargedAgain.pairs.flatMap((pair) => {
+      const survivorEntryId = insertedTransactionIdByRowId.get(pair.row.rowId);
+      return survivorEntryId ? [{ removedEntryId: pair.removedEntryId, removedImportId: null, survivorEntryId, row: pair.row }] : [];
+    });
+    if (chargedAgainReplacements.length !== chargedAgain.pairs.length) {
+      throw new Error("An entry you chose to replace with the bank's charge has changed since the preview. Refresh the import preview and try again.");
+    }
+    for (const statement of await buildReplacedEntryCarryStatements(db, [...replacements, ...chargedAgainReplacements])) {
       write(statement);
     }
-    (await buildTripEventCarryStatements(db, replacements)).forEach(write);
+    (await buildTripEventCarryStatements(db, [...replacements, ...chargedAgainReplacements])).forEach(write);
+    // A purchase another app sent for a replaced entry follows it to the
+    // bank's charge, after the removal, in this same batch.
+    (await buildIntakeFollowStatements(db, chargedAgainReplacements)).forEach(write);
   }
 
   for (const statement of await buildInvestmentValueSaveStatements(db, importId, investmentValueSaves)) {
@@ -1675,6 +1707,10 @@ export async function rollbackImportBatch(
   const noLongerListedRestore = await buildNoLongerListedEntryRestore(db, input.importId);
   const wrongCardRestore = await buildWrongCardDuplicateRestore(db, input.importId);
   const wrongCardIntakeFollowBack = await buildIntakeFollowBackStatements(db, wrongCardRestore.entryIds);
+  // The person's entries this import replaced with the bank's charge come
+  // back whole, with their split on their own amount.
+  const chargedAgainRestore = await buildChargedAgainRestore(db, input.importId);
+  const chargedAgainIntakeFollowBack = await buildIntakeFollowBackStatements(db, chargedAgainRestore.entryIds);
   // Bank entries this import paired with a statement row go back as they were;
   // a value it replaced is put back.
   const transferLinkRestore = await buildTransferLinkRollbackStatements(db, input.importId);
@@ -1718,6 +1754,7 @@ export async function rollbackImportBatch(
     ...supersededRestore.months,
     ...noLongerListedRestore.months,
     ...wrongCardRestore.months,
+    ...chargedAgainRestore.months,
     ...transferLinkRestore.months,
     ...promotedRestore.months,
     ...removedEntryMonths.results.flatMap((row) => [row.event_month, row.cleared_month])
@@ -1736,6 +1773,8 @@ export async function rollbackImportBatch(
     ...wrongCardRestore.statements,
     // A purchase another app sent that followed a restored copy goes back to it.
     ...wrongCardIntakeFollowBack,
+    ...chargedAgainRestore.statements,
+    ...chargedAgainIntakeFollowBack,
     ...transferLinkRestore.statements,
     ...investmentValueRestore,
     // Before the cleanup: a restored entry no longer carries this import's

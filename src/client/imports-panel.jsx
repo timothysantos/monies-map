@@ -91,6 +91,7 @@ import {
 import { useRouteWorkReport } from "./use-route-work-status";
 import { IMPORT_EXPLAIN_MAX_BYTES, fitStatementText, jsonBodyBytes } from "./input-limits";
 import { limitsCopy } from "./copy/limits-copy";
+import { chargedAgainReplacedIds, selectChargedAgainReplacements } from "./import-charged-again-model";
 
 const DEFAULT_SOURCE_LABEL = "Imported CSV";
 const DEFAULT_STATEMENT_IMPORT_META = { sourceType: "csv", parserKey: "generic_csv" };
@@ -236,6 +237,11 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // Apple Pay entries on the wrong card (preview.wrongCardDuplicates): the
   // ones the user confirmed removing and the ones they chose to keep.
   const [wrongCardChoices, setWrongCardChoices] = useState({ confirmed: [], kept: [] });
+  // Entries charged again at a different amount (preview.chargedAgainEntries):
+  // the person's pick per entry id; unpicked ones keep both. The ref is what
+  // a statement's preview request sends, so its check follows the picks.
+  const [chargedAgainChoices, setChargedAgainChoices] = useState({});
+  const chargedAgainChoicesRef = useRef({});
   // A statement's rows are read-only in its card sections; this opens the
   // full row editor.
   const [isEditingStatementRows, setIsEditingStatementRows] = useState(false);
@@ -1277,6 +1283,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         ownerName,
         statementCheckpoints: nextStatementCheckpoints,
         statementFixes: nextStatementFixes,
+        chargedAgainReplacedIds: chargedAgainReplacedIds(chargedAgainChoicesRef.current),
         diagnosticContext: {
           source: "import_preview",
           action: currentAction,
@@ -1485,6 +1492,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     const noLongerListedEntries = importPreviewModel.noLongerListedEntriesToRemove;
     const reopenedEstimates = importPreviewModel.reopenedEstimates;
     const wrongCardDuplicates = importPreviewModel.wrongCardDuplicatesToRemove;
+    const chargedAgainReplacements = selectChargedAgainReplacements(preview, chargedAgainChoices);
     if (!rowsToCommit.length && !statementCheckpoints.length && !noLongerListedEntries.length && !reopenedEstimates.length && !wrongCardDuplicates.length) {
       return;
     }
@@ -1507,6 +1515,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         noLongerListedEntries,
         reopenedEstimates,
         wrongCardDuplicates,
+        chargedAgainReplacements,
         reviewedRows: previewRows,
         rows: rowsToCommit,
         waitingFileId: intakeQueue.find((item) => item.id === activeIntakeItemId)?.waitingFile?.id,
@@ -1571,7 +1580,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       previewRows,
       statementReconciliations,
       isStatement: isStatementReview,
-      removedEntryCount: isStatementReview ? 0 : noLongerListedEntries.length + wrongCardDuplicates.length
+      removedEntryCount: isStatementReview ? 0 : noLongerListedEntries.length + wrongCardDuplicates.length + chargedAgainReplacements.length
     });
     const committedIntakeItemId = activeIntakeItemId;
     if (currentBatchFile) {
@@ -1738,6 +1747,25 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     setIsEditingStatementRows(false);
     setKeepsNoLongerListedEntries(false);
     setWrongCardChoices({ confirmed: [], kept: [] });
+    chargedAgainChoicesRef.current = {};
+    setChargedAgainChoices({});
+  }
+
+  // "Use the bank's charge" or "Keep both" on a charged-again entry. A
+  // statement's check is worked out again, as the pick changes its balance.
+  function chooseChargedAgain(transactionId, choice) {
+    const next = { ...chargedAgainChoicesRef.current, [transactionId]: choice };
+    chargedAgainChoicesRef.current = next;
+    setChargedAgainChoices(next);
+    if (statementImportMeta.sourceType === "pdf") {
+      return refreshPreviewFromRows({
+        rows: previewRowsRef.current.map(importService.buildRawRowFromPreviewRow),
+        nextStatementCheckpoints: statementCheckpointsRef.current,
+        activeMessage: importMessages.statementReconciliationRefreshing,
+        successMessage: importMessages.statementReconciliationRefreshed
+      });
+    }
+    return undefined;
   }
 
   // The user's answer on the wrong-card Apple Pay cards: confirm the
@@ -2843,6 +2871,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
             onConfirmWrongCard={trackReviewChange(confirmWrongCardRemoval)}
             onKeepWrongCard={trackReviewChange(keepWrongCardEntries)}
             onUndoWrongCard={trackReviewChange(undoWrongCardRemoval)}
+            chargedAgainChoices={chargedAgainChoices}
+            onChooseChargedAgain={trackReviewChange(chooseChargedAgain)}
           />
 
           {isStatementReview ? null : optionalAiChecks}
@@ -2875,9 +2905,10 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
               investmentValueCount={investmentValueCount}
               ledgerMatchedStatement={ledgerMatchedStatement}
               reconciledExistingRowCount={reconciledExistingRowCount}
-              removedEntryCount={statementImportMeta.sourceType === "pdf"
+              removedEntryCount={(statementImportMeta.sourceType === "pdf"
                 ? statementReconciliations.reduce((total, reconciliation) => total + countRemovedByStatement(reconciliation), 0)
-                : importPreviewModel.noLongerListedEntriesToRemove.length + importPreviewModel.wrongCardDuplicatesToRemove.length}
+                : importPreviewModel.noLongerListedEntriesToRemove.length + importPreviewModel.wrongCardDuplicatesToRemove.length)
+                + selectChargedAgainReplacements(preview, chargedAgainChoices).length}
               reopenedEstimateCount={importPreviewModel.reopenedEstimates.length}
               statementImportSourceType={statementImportMeta.sourceType}
               isCommitDisabled={isCommitDisabled}

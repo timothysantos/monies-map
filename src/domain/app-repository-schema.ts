@@ -621,6 +621,30 @@ async function ensureDemoSchemaOnce(rawDb: D1Database) {
     `)
     .run();
 
+  // The person's own entries an import replaced with the bank's charge
+  // (charged again at a different amount), saved whole for its rollback.
+  await db
+    .prepare(`
+      CREATE TABLE IF NOT EXISTS import_charged_again_entries (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL,
+        import_id TEXT NOT NULL,
+        transaction_id TEXT NOT NULL,
+        row_id TEXT NOT NULL,
+        entry_snapshot_json TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (household_id) REFERENCES households(id),
+        FOREIGN KEY (import_id) REFERENCES imports(id) ON DELETE CASCADE
+      )
+    `)
+    .run();
+  await db
+    .prepare(`
+      CREATE INDEX IF NOT EXISTS idx_import_charged_again_entries_import
+      ON import_charged_again_entries (household_id, import_id)
+    `)
+    .run();
+
   // Corrections applied from a Settings statement comparison after the
   // statement was saved, for their undo. A removed entry keeps its row here.
   await db
