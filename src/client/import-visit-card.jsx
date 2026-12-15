@@ -3,6 +3,7 @@ import { formatDateOnly, money } from "./formatters";
 import { useMoneyPrivacy } from "./money-privacy";
 import { moneyToneClass } from "./money-tone-class";
 import { APP_TIME_ZONE } from "./app-dates";
+import { shortMonthText } from "../lib/short-month";
 import "./import-bring-files.css";
 
 // Friction fix 2: after the last file of a visit with two or more saved,
@@ -91,5 +92,5 @@ function formatVisitTime(iso) {
     minute: "2-digit",
     hour12: true
   }).formatToParts(date).map((part) => [part.type, part.value]));
-  return `${parts.day} ${parts.month}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod ?? "").toLowerCase()}`;
+  return shortMonthText(`${parts.day} ${parts.month}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod ?? "").toLowerCase()}`);
 }

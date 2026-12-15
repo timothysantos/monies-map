@@ -6,6 +6,7 @@
 // statements that do not add up (from the records) and the after-import
 // check's items (import-after-check-model.js, listAfterImportItems).
 import { formatAccountSelectLabel } from "./account-display";
+import { addDaysToIsoDate } from "./app-dates";
 
 /**
  * What one commit saved, per account. `rows` are the rows it committed;
@@ -132,5 +133,9 @@ export function shouldShowVisitCard({ committedCount, hasNextFile }) {
 // "2026-02" -> "2026-02-28".
 function monthEnd(month = "") {
   const [year, monthNumber] = month.split("-").map(Number);
-  return year && monthNumber ? new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10) : "";
+  if (!year || !monthNumber) {
+    return "";
+  }
+  const next = monthNumber === 12 ? `${year + 1}-01-01` : `${year}-${String(monthNumber + 1).padStart(2, "0")}-01`;
+  return addDaysToIsoDate(next, -1);
 }
