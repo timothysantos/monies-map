@@ -407,6 +407,32 @@ Proved by `tests/payee-rules.test.mjs`, `tests/payee-rules-route.test.mjs`,
 `tests/check-guidance.test.mjs` and `tests/e2e/who-you-pay.spec.js` (desktop
 and 390px).
 
+## Not in any bank file
+
+Friction fix 3 (DOMAIN.md "Not In Any Bank File"). A Good to know group with
+one line under its heading (`checkCopy.unlisted.intro`). Each row
+(`check-unlisted-row.jsx`) shows its title (shop, amount, day), where it came
+from ("Apple Pay, on {card} · {category} · split with {name}"), then:
+
+- with a bank row candidate: the sky line "{Card}'s statement has $X at
+  {DESCRIPTION} on {day}.", **Move to {card}** (primary), **Move to another
+  card**, **This is fine**, and the note "Moving keeps its category, note and
+  split, and confirms it against {card}'s row.";
+- without one: "No other file lists $X near that day." (or "More than one
+  other file lists $X near that day."), **Move to another card**, **Remove**,
+  **This is fine**.
+
+**Move to {card}** posts `POST /api/ledger-checkup/move-entry` through
+`fixHere` (the row leaves at once, comes back if refused, and a refusal shows
+in the server's words); "Moved to {card}." with **Undo**
+(`POST /api/ledger-checkup/undo-move-entry`) stands where the row was, and
+focus goes to Undo. **Move to another card** is the entry's fix path (opens
+it in Entries with the return marker). **Remove** lazily loads
+`check-unlisted-remove.jsx`: the Entries delete question
+(`entry-delete-dialog.jsx`, with its split question) and
+`POST /api/entries/delete`. With money hidden the title and the lines carry
+no amount. No `data-fig`: Check my books figures are not openable.
+
 ## Persisted And Query Contract
 
 - Reads: `GET /api/ledger-checkup[?view=<id>][&dismissed=1]`, query key
