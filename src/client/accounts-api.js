@@ -66,6 +66,8 @@ export function saveAccountCheckpoint({
   statementStartDate,
   statementEndDate,
   statementBalanceMinor,
+  minimumPaymentMinor = undefined,
+  paymentDueDate = undefined,
   note
 }) {
   return postJson(
@@ -76,9 +78,21 @@ export function saveAccountCheckpoint({
       statementStartDate: statementStartDate || null,
       statementEndDate: statementEndDate || null,
       statementBalanceMinor,
+      // Left out keeps the saved value; null saves no value.
+      ...(minimumPaymentMinor === undefined ? {} : { minimumPaymentMinor }),
+      ...(paymentDueDate === undefined ? {} : { paymentDueDate }),
       note
     },
     "Checkpoint save failed."
+  );
+}
+
+// Undo of a checkpoint save: `previous` is what the save answered.
+export function restoreAccountCheckpoint({ accountId, checkpointMonth, previous }) {
+  return postJson(
+    "/api/accounts/checkpoints/restore",
+    { accountId, checkpointMonth, previous: previous ?? null },
+    "Checkpoint undo failed."
   );
 }
 
