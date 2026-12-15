@@ -858,7 +858,7 @@ test("runner: the registry runs every kind once over empty facts without a findi
   assert.deepEqual(report.unavailableKinds, []);
   const declared = CHECKUP_DETECTORS.flatMap((detector) => detector.kinds);
   assert.equal(new Set(declared).size, declared.length, "no kind has two owners");
-  assert.equal(declared.length, 16);
+  assert.equal(declared.length, 17);
   assert.equal(compareFindings(sample("a"), sample("a")), 0);
 });
 

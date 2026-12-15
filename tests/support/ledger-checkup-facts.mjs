@@ -38,6 +38,7 @@ export function emptyFacts(overrides = {}) {
     plan: { rows: [], candidates: [] },
     hygiene: { otherEntries: [], oddEntries: [], categoryNames: [], rules: [], habits: [] },
     sentPurchases: { looks: [] },
+    unlisted: { entries: [], periods: [], nearby: [] },
     incomplete: [],
     ...overrides
   };

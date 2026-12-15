@@ -47,6 +47,7 @@ import {
 import { STATEMENT_CHAIN_LENGTH, accountsNeedingMismatchCause, type LaterEntriesFact } from "./statements";
 import type { EstimateFact } from "./stale-estimates";
 import type { SentPurchaseLookFact } from "./sent-purchases";
+import { UNLISTED_CANDIDATE_DAYS, UNLISTED_POSTING_DAYS, type UnlistedEntryFact, type UnlistedEntrySource, type UnlistedNearbyRow } from "./unlisted-entries";
 import type { PlanCandidateFact, PlanRowFact } from "./plan-problems";
 import { planMonths } from "./plan-problems";
 import type { TransferCandidateFact, TransferFact, UnmatchedTransferFacts } from "./unmatched-transfers";
@@ -344,6 +345,84 @@ export const STALE_ESTIMATES_SQL = `
     AND NOT ${ledgerLinkExists("t.id")}
   ORDER BY t.transaction_date DESC, t.id
   LIMIT ${SMALL_LIMIT + 1}`;
+
+// Entries a person or one of their tools made (no import; Apple Pay, Ask, a
+// purchase another app sent, or by hand), still provisional, not transfers,
+// on an account with a saved statement whose period holds the day (the
+// detector checks the posting days too). Newest first from the household's
+// date index; the split's people come from the one live split on the entry.
+export const UNLISTED_SOURCE_SQL = `(t.external_reference IS NULL OR t.external_reference LIKE 'shortcut:_%' OR t.external_reference LIKE 'ask:_%'
+    OR t.external_reference LIKE 'receipt:_%' OR t.external_reference LIKE 'receipt-checked:_%')`;
+const CHECKPOINT_END = (alias: string) => `COALESCE(${alias}.statement_end_date, date(${alias}.checkpoint_month || '-01', '+1 month', '-1 day'))`;
+export const UNLISTED_ENTRIES_SQL = `
+  SELECT t.id, t.account_id, t.transaction_date, t.description, t.amount_minor, t.currency, t.entry_type, t.external_reference,
+    t.owner_person_id, c.name AS category_name,
+    (SELECT group_concat(s.person_id) FROM split_expenses AS se INNER JOIN split_expense_shares AS s ON s.split_expense_id = se.id
+      WHERE se.linked_transaction_id = t.id AND se.deleted_at IS NULL) AS split_people
+  FROM transactions AS t
+  LEFT JOIN categories AS c ON c.id = t.category_id
+  WHERE t.household_id = ? AND t.transaction_date BETWEEN ? AND ?
+    AND t.import_id IS NULL AND t.bank_certification_status = 'provisional'
+    AND t.entry_type IN ('expense', 'income') AND t.transfer_group_id IS NULL AND t.amount_minor > 0
+    AND ${UNLISTED_SOURCE_SQL}
+    AND EXISTS (
+      SELECT 1 FROM account_balance_checkpoints AS cp
+      WHERE cp.household_id = t.household_id AND cp.account_id = t.account_id
+        AND ${CHECKPOINT_END("cp")} >= t.transaction_date
+        AND COALESCE(cp.statement_start_date, date(${CHECKPOINT_END("cp")}, '-1 month')) <= t.transaction_date
+        AND EXISTS (
+          SELECT 1 FROM statement_reconciliation_certificates AS cert
+          INNER JOIN imports AS i ON i.id = cert.import_id AND i.status = 'completed'
+          WHERE cert.household_id = cp.household_id AND cert.account_id = cp.account_id AND cert.checkpoint_month = cp.checkpoint_month))
+  ORDER BY t.transaction_date DESC, t.id
+  LIMIT ${SMALL_LIMIT + 1}`;
+
+function unlistedSource(reference: string | null): UnlistedEntrySource {
+  if (!reference) return "by_hand";
+  if (reference.startsWith("shortcut:")) return "apple_pay";
+  if (reference.startsWith("ask:")) return "ask";
+  return "another_app";
+}
+
+export function toUnlistedEntryFact(row: Row): UnlistedEntryFact {
+  return {
+    id: str(row.id),
+    accountId: str(row.account_id),
+    date: str(row.transaction_date),
+    description: str(row.description),
+    amountMinor: num(row.amount_minor),
+    currency: str(row.currency) || "SGD",
+    entryType: str(row.entry_type) as UnlistedEntryFact["entryType"],
+    source: unlistedSource(nullable(row.external_reference)),
+    ownerPersonId: nullable(row.owner_person_id),
+    categoryName: nullable(row.category_name),
+    splitPersonIds: Array.from(new Set(str(row.split_people).split(",").filter(Boolean)))
+  };
+}
+
+export function toUnlistedNearbyRow(row: NearbyRow): UnlistedNearbyRow {
+  const ledger = toLedgerFact(row);
+  return {
+    id: ledger.id,
+    accountId: ledger.accountId,
+    date: ledger.date,
+    description: ledger.description,
+    amountMinor: ledger.amountMinor,
+    currency: ledger.currency,
+    entryType: ledger.entryType,
+    transferGroupId: ledger.transferGroupId,
+    isBankRow: ledger.isBankRow,
+    isPaired: ledger.isPaired,
+    isOpenProvisional: row.import_id === null && row.bank_certification_status === "provisional"
+  };
+}
+
+// The days around the entries the bank rows (and the open entries that could
+// claim them) are looked for in.
+export function unlistedNearbyWindow(dates: string[]) {
+  const sorted = [...dates].sort();
+  return { from: addDays(sorted[0], -2 * UNLISTED_CANDIDATE_DAYS), to: addDays(sorted[sorted.length - 1], 2 * UNLISTED_CANDIDATE_DAYS) };
+}
 
 export const STATEMENTS_SQL = `
   SELECT c.account_id, c.checkpoint_month, c.statement_start_date, c.statement_end_date, c.statement_balance_minor,
@@ -734,7 +813,7 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   const [
     accountRows, peopleRows, applePayRows, statementRows, segmentRows, activityRows, breakRows,
     duplicateRows, splitExpenseRows, splitSettlementRows, transferRows, estimateRows, planRows, otherRows, oddRows, deletedSettledRows, correctedRows,
-    splitNearRows
+    splitNearRows, unlistedRows
   ] = (await db.batch([
     db.prepare(ACCOUNTS_SQL).bind(household),
     db.prepare("SELECT id, display_name FROM people WHERE household_id = ?").bind(household),
@@ -755,7 +834,9 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
     db.prepare(CORRECTED_SOURCES_SQL).bind(household),
     // A near pair is reported only while no settle-up holds it, so it is looked
     // for over the entry detectors' window, not the settled history's.
-    db.prepare(SPLIT_EXPENSE_NEAR_PAIRS_SQL).bind(household, since)
+    db.prepare(SPLIT_EXPENSE_NEAR_PAIRS_SQL).bind(household, since),
+    // Old enough for its statement to have listed it (the posting days).
+    db.prepare(UNLISTED_ENTRIES_SQL).bind(household, since, addDays(today, -UNLISTED_POSTING_DAYS))
   ])).map(rowsOf);
 
   const accounts = accountFactsFrom(accountRows);
@@ -843,6 +924,9 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   const oddEntries = oddRows.slice(0, SMALL_LIMIT).map((row) => hygieneEntry(row));
   if (oddRows.length > SMALL_LIMIT) incomplete.add("odd_entry");
 
+  const unlistedEntries = unlistedRows.slice(0, SMALL_LIMIT).map(toUnlistedEntryFact);
+  if (unlistedRows.length > SMALL_LIMIT) incomplete.add("unlisted_entry");
+
   // ---- Round trip 2 -------------------------------------------------------
   const cardAccountIds = Array.from(new Set([...applePayEntries.map((entry) => entry.accountId), ...estimates.map((estimate) => estimate.accountId)]));
   const entryDates = [...applePayEntries.map((entry) => entry.date), ...estimates.map((estimate) => estimate.date)].sort();
@@ -861,6 +945,11 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
   if (cardAccountIds.length) {
     add("windows", db.prepare(buildEarlierImportWindowsSql(cardAccountIds.length)).bind(...cardAccountIds, addDays(entryDates[0], -120), addDays(entryDates[entryDates.length - 1], 60), household));
     add("lags", db.prepare(buildPostingLagSql(cardAccountIds.length)).bind(...cardAccountIds, addDays(entryDates[0], -365)));
+  }
+  if (unlistedEntries.length) {
+    const amounts = Array.from(new Set(unlistedEntries.map((entry) => entry.amountMinor)));
+    const window = unlistedNearbyWindow(unlistedEntries.map((entry) => entry.date));
+    add("unlistedNearby", db.prepare(buildNearbyEntriesSql(amounts.length)).bind(household, window.from, window.to, ...amounts));
   }
   if (dueLines.length) {
     const dates = dueLines.map((row) => row.planDate!).sort();
@@ -987,6 +1076,15 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
       habits: (habits as Awaited<ReturnType<typeof loadAskHabits>>).habits
     },
     sentPurchases: { looks: sentPurchaseLooks(sentLookRows, incomplete) },
+    unlisted: {
+      entries: unlistedEntries,
+      periods: statements.map((statement) => ({
+        accountId: statement.accountId,
+        start: statement.startDate ?? statementPeriodStart(statement.endDate),
+        end: statement.endDate
+      })),
+      nearby: second("unlistedNearby").map((row) => toUnlistedNearbyRow(row as unknown as NearbyRow))
+    },
     incomplete: [...incomplete]
   };
 }

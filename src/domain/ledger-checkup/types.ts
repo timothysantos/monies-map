@@ -21,7 +21,9 @@ export const FINDING_KINDS = [
   "odd_entry",
   "quiet_account",
   // A purchase another app sent that needs a look, on no trip.
-  "sent_purchase_look"
+  "sent_purchase_look",
+  // A hand-made or tool-made entry a saved statement of its account does not list.
+  "unlisted_entry"
 ] as const;
 export type FindingKind = typeof FINDING_KINDS[number];
 
@@ -69,6 +71,8 @@ export interface CheckupFinding {
   // it changes, and a dismissed finding comes back.
   evidenceKey: string;
   dismissed: boolean;
+  // "Not in any bank file" only: the entry and the one bank row it can move to.
+  unlisted?: { entryId: string; bankEntryId: string | null; bankAccountName: string | null };
 }
 
 // What a detector hands the runner: everything but the dismissal flag and the
