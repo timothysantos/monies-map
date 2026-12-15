@@ -46,6 +46,38 @@ test("a statement carries one key per card section; a number in a name keeps onl
   assert.equal(normalizeMemoryName("Card 1234567890123456"), "card 3456");
 });
 
+test("negative: a card number in a section name keeps only its last four digits, whatever separates its digits", () => {
+  for (const [separator, label] of [
+    ["slash", "Visa 4111/1111/1111/1111"],
+    ["dot", "Visa 4111.1111.1111.1111"],
+    ["space", "Visa 4111 1111 1111 1111"],
+    ["hyphen", "Visa 4111-1111-1111-1111"],
+    ["none", "Visa 4111111111111111"]
+  ]) {
+    assert.equal(normalizeMemoryName(label), "visa 1111", separator);
+    const [identity] = buildImportAccountIdentities({ parserKey: "uob_credit_card_pdf", rows: [], checkpoints: [{ accountName: label }] });
+    assert.equal(identity.key, "uob_credit_card_pdf|name:visa 1111", separator);
+  }
+  // Four digits or fewer, and digits split by words, stay as they are.
+  assert.equal(normalizeMemoryName("OCBC 360 Account"), "ocbc 360 account");
+});
+
+test("negative: a key with five or more digits in a row is never a key, whatever separates them", () => {
+  for (const key of [
+    "x|name:4111111111111111",
+    "x|name:4111 1111 1111 1111",
+    "x|name:visa 41111",
+    "x|name:card 12 345",
+    "x4111111111111111|name:visa",
+    "ocbc_12_345_csv|last4:0001"
+  ]) {
+    assert.equal(isImportAccountMemoryKey(key), false, key);
+  }
+  for (const key of ["ocbc_360_activity_csv|last4:0001", "uob_credit_card_pdf|name:visa 1111", "uob_credit_card_pdf|name:uob one 360 card"]) {
+    assert.equal(isImportAccountMemoryKey(key), true, key);
+  }
+});
+
 test("an activity export is remembered by the number it names: a card ending in its rows, or the account in its heading", async () => {
   const parsed = parseOcbcActivityCsv(await readFile(OCBC_360, "utf8"), "TransactionHistory_20260628140517-ocbc-360-sanitized.csv");
   assert.equal(parsed.accountLast4, "0000");
