@@ -348,6 +348,9 @@ export async function clearDemoData(db: D1Database) {
   ]).catch(() => undefined);
   // Apple Pay taps waiting for their amount (additive, so maybe missing).
   await db.prepare("DELETE FROM waiting_taps").run().catch(() => undefined);
+  // Remembered accounts for import files name accounts (additive, so maybe
+  // missing).
+  await db.prepare("DELETE FROM import_account_memory").run().catch(() => undefined);
   // Purchases from another app: keys, purchase records, source links and
   // trip pairings are made on first use, so one read finds which exist and
   // one batch clears them (children first). The reseed route is demo-only.
