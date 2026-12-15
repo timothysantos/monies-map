@@ -1183,3 +1183,20 @@ CREATE TABLE IF NOT EXISTS intake_trip_links (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_intake_trip_links_trip
   ON intake_trip_links (household_id, trip_event_id);
+
+-- Friction fix 3: "Not in any bank file" (DOMAIN.md "Not In Any Bank File").
+-- "Move to {account}" in Check my books merges an entry a statement did not
+-- list into the bank's own row of the same purchase on another account; this
+-- keeps the removed entry whole and what moved, for its Undo. Additive; the
+-- command creates it on first use (app-repository-unlisted-entry-move.ts).
+CREATE TABLE IF NOT EXISTS unlisted_entry_moves (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL,
+  entry_id TEXT NOT NULL,
+  bank_entry_id TEXT NOT NULL,
+  entry_snapshot_json TEXT NOT NULL,
+  bank_before_json TEXT NOT NULL,
+  carried_json TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  undone_at TEXT
+);

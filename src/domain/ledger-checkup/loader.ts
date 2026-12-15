@@ -47,7 +47,16 @@ import {
 import { STATEMENT_CHAIN_LENGTH, accountsNeedingMismatchCause, type LaterEntriesFact } from "./statements";
 import type { EstimateFact } from "./stale-estimates";
 import type { SentPurchaseLookFact } from "./sent-purchases";
-import { UNLISTED_CANDIDATE_DAYS, UNLISTED_POSTING_DAYS, type UnlistedEntryFact, type UnlistedEntrySource, type UnlistedNearbyRow } from "./unlisted-entries";
+import {
+  UNLISTED_CANDIDATE_DAYS,
+  UNLISTED_POSTING_DAYS,
+  assessUnlistedEntries,
+  type UnlistedAssessment,
+  type UnlistedEntryFact,
+  type UnlistedEntrySource,
+  type UnlistedNearbyRow,
+  type UnlistedStatementPeriod
+} from "./unlisted-entries";
 import type { PlanCandidateFact, PlanRowFact } from "./plan-problems";
 import { planMonths } from "./plan-problems";
 import type { TransferCandidateFact, TransferFact, UnmatchedTransferFacts } from "./unmatched-transfers";
@@ -354,14 +363,15 @@ export const STALE_ESTIMATES_SQL = `
 export const UNLISTED_SOURCE_SQL = `(t.external_reference IS NULL OR t.external_reference LIKE 'shortcut:_%' OR t.external_reference LIKE 'ask:_%'
     OR t.external_reference LIKE 'receipt:_%' OR t.external_reference LIKE 'receipt-checked:_%')`;
 const CHECKPOINT_END = (alias: string) => `COALESCE(${alias}.statement_end_date, date(${alias}.checkpoint_month || '-01', '+1 month', '-1 day'))`;
-export const UNLISTED_ENTRIES_SQL = `
+function unlistedEntriesSql(scope: string, limit: number) {
+  return `
   SELECT t.id, t.account_id, t.transaction_date, t.description, t.amount_minor, t.currency, t.entry_type, t.external_reference,
     t.owner_person_id, c.name AS category_name,
     (SELECT group_concat(s.person_id) FROM split_expenses AS se INNER JOIN split_expense_shares AS s ON s.split_expense_id = se.id
       WHERE se.linked_transaction_id = t.id AND se.deleted_at IS NULL) AS split_people
   FROM transactions AS t
   LEFT JOIN categories AS c ON c.id = t.category_id
-  WHERE t.household_id = ? AND t.transaction_date BETWEEN ? AND ?
+  WHERE t.household_id = ? AND ${scope}
     AND t.import_id IS NULL AND t.bank_certification_status = 'provisional'
     AND t.entry_type IN ('expense', 'income') AND t.transfer_group_id IS NULL AND t.amount_minor > 0
     AND ${UNLISTED_SOURCE_SQL}
@@ -375,7 +385,11 @@ export const UNLISTED_ENTRIES_SQL = `
           INNER JOIN imports AS i ON i.id = cert.import_id AND i.status = 'completed'
           WHERE cert.household_id = cp.household_id AND cert.account_id = cp.account_id AND cert.checkpoint_month = cp.checkpoint_month))
   ORDER BY t.transaction_date DESC, t.id
-  LIMIT ${SMALL_LIMIT + 1}`;
+  LIMIT ${limit}`;
+}
+export const UNLISTED_ENTRIES_SQL = unlistedEntriesSql("t.transaction_date BETWEEN ? AND ?", SMALL_LIMIT + 1);
+// The same rule for one entry, for the move command to judge again.
+export const UNLISTED_ENTRY_BY_ID_SQL = unlistedEntriesSql("t.id = ?", 1);
 
 function unlistedSource(reference: string | null): UnlistedEntrySource {
   if (!reference) return "by_hand";
@@ -422,6 +436,35 @@ export function toUnlistedNearbyRow(row: NearbyRow): UnlistedNearbyRow {
 export function unlistedNearbyWindow(dates: string[]) {
   const sorted = [...dates].sort();
   return { from: addDays(sorted[0], -2 * UNLISTED_CANDIDATE_DAYS), to: addDays(sorted[sorted.length - 1], 2 * UNLISTED_CANDIDATE_DAYS) };
+}
+
+// The saved statements' periods, from the statements read.
+function unlistedPeriodsFrom(statementRows: Row[]): UnlistedStatementPeriod[] {
+  return statementRows.map((row) => {
+    const end = nullable(row.statement_end_date) ?? addDays(nextMonthStart(str(row.checkpoint_month)), -1);
+    return { accountId: str(row.account_id), start: nullable(row.statement_start_date) ?? statementPeriodStart(end), end };
+  });
+}
+
+// One entry judged again by the same rule, for "Move to {account}": its own
+// row, the saved statements and the accounts in one round trip, then the
+// bank rows of its amount near its day.
+export async function loadUnlistedEntryAssessment(db: D1Database, entryId: string): Promise<{ assessment: UnlistedAssessment | null; accountNames: Map<string, string> }> {
+  const household = DEFAULT_HOUSEHOLD_ID;
+  const [entryRows, statementRows, accountRows] = (await db.batch([
+    db.prepare(UNLISTED_ENTRY_BY_ID_SQL).bind(household, entryId),
+    db.prepare(STATEMENTS_SQL).bind(household),
+    db.prepare("SELECT id, account_name FROM accounts WHERE household_id = ?").bind(household)
+  ])).map(rowsOf);
+  const accountNames = new Map(accountRows.map((row): [string, string] => [str(row.id), str(row.account_name)]));
+  if (!entryRows.length) {
+    return { assessment: null, accountNames };
+  }
+  const entry = toUnlistedEntryFact(entryRows[0]);
+  const window = unlistedNearbyWindow([entry.date]);
+  const nearby = await db.prepare(buildNearbyEntriesSql(1)).bind(household, window.from, window.to, entry.amountMinor).all<NearbyRow>();
+  const [assessment] = assessUnlistedEntries({ entries: [entry], periods: unlistedPeriodsFrom(statementRows), nearby: nearby.results.map(toUnlistedNearbyRow) });
+  return { assessment: assessment ?? null, accountNames };
 }
 
 export const STATEMENTS_SQL = `
@@ -1078,11 +1121,7 @@ export async function loadCheckupFacts(db: D1Database, today = todayInAppTimeZon
     sentPurchases: { looks: sentPurchaseLooks(sentLookRows, incomplete) },
     unlisted: {
       entries: unlistedEntries,
-      periods: statements.map((statement) => ({
-        accountId: statement.accountId,
-        start: statement.startDate ?? statementPeriodStart(statement.endDate),
-        end: statement.endDate
-      })),
+      periods: unlistedPeriodsFrom(statementRows),
       nearby: second("unlistedNearby").map((row) => toUnlistedNearbyRow(row as unknown as NearbyRow))
     },
     incomplete: [...incomplete]

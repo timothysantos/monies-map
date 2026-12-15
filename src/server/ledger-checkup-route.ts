@@ -6,6 +6,11 @@
 // - POST /api/ledger-checkup/dismiss        { id, evidenceKey }
 // - POST /api/ledger-checkup/undo-dismiss   { id }
 //
+// "Not in any bank file" (DOMAIN.md "Not In Any Bank File"):
+// - POST /api/ledger-checkup/move-entry       { entryId, bankEntryId }
+//   merges the entry into the one bank row the check names, judged again first;
+// - POST /api/ledger-checkup/undo-move-entry  { moveId } puts both back.
+//
 // A cross-site write never reaches here (cross-site-guard.ts).
 //
 // Link clear pairs (docs/audits/ledger-checkup.md "Clear pairs"):
@@ -19,6 +24,8 @@ import {
   dismissCheckupFinding,
   undoCheckupDismissal
 } from "../domain/app-repository-ledger-checkup";
+import { UnlistedEntryMoveError, moveUnlistedEntry, undoUnlistedEntryMove } from "../domain/app-repository-unlisted-entry-move";
+import { SplitSettlementLockedError } from "../domain/split-settlement-lock";
 import { applyRememberedTransferPurposes } from "../domain/app-repository-transfer-purpose";
 import { BulkTransferLinkError, linkClearTransferPairs, readRequestedPairs } from "../domain/app-repository-transfer-bulk-link";
 import { loadClearTransferPairs } from "../domain/pages/ledger-checkup-clear-pairs";
@@ -28,9 +35,27 @@ import { readJsonObject, RequestBodyTooLargeError, SMALL_JSON_MAX_BYTES } from "
 export const LEDGER_CHECKUP_DISMISS_PATH = "/api/ledger-checkup/dismiss";
 export const LEDGER_CHECKUP_UNDO_PATH = "/api/ledger-checkup/undo-dismiss";
 export const LEDGER_CHECKUP_CLEAR_PAIRS_PATH = "/api/ledger-checkup/clear-pairs";
+export const LEDGER_CHECKUP_MOVE_ENTRY_PATH = "/api/ledger-checkup/move-entry";
+export const LEDGER_CHECKUP_UNDO_MOVE_ENTRY_PATH = "/api/ledger-checkup/undo-move-entry";
 
 export function isLedgerCheckupWritePath(pathname: string) {
-  return pathname === LEDGER_CHECKUP_DISMISS_PATH || pathname === LEDGER_CHECKUP_UNDO_PATH || pathname === LEDGER_CHECKUP_CLEAR_PAIRS_PATH;
+  return pathname === LEDGER_CHECKUP_DISMISS_PATH || pathname === LEDGER_CHECKUP_UNDO_PATH || pathname === LEDGER_CHECKUP_CLEAR_PAIRS_PATH
+    || pathname === LEDGER_CHECKUP_MOVE_ENTRY_PATH || pathname === LEDGER_CHECKUP_UNDO_MOVE_ENTRY_PATH;
+}
+
+async function moveEntry(pathname: string, body: Record<string, unknown>, env: { DB: D1Database }): Promise<Response> {
+  try {
+    const result = pathname === LEDGER_CHECKUP_MOVE_ENTRY_PATH
+      ? await moveUnlistedEntry(env.DB, { entryId: body.entryId, bankEntryId: body.bankEntryId })
+      : await undoUnlistedEntryMove(env.DB, { moveId: body.moveId });
+    return json({ ok: true, ...result });
+  } catch (error) {
+    // A settled split names its settle-up in its own words.
+    if (error instanceof UnlistedEntryMoveError || error instanceof SplitSettlementLockedError) {
+      return json({ ok: false, error: error.message }, 409);
+    }
+    throw error;
+  }
 }
 
 async function linkClearPairs(body: Record<string, unknown>, env: { DB: D1Database }): Promise<Response> {
@@ -81,6 +106,9 @@ export async function handleLedgerCheckupWrite(request: Request, url: URL, env: 
   }
   if (url.pathname === LEDGER_CHECKUP_CLEAR_PAIRS_PATH) {
     return linkClearPairs(body, env);
+  }
+  if (url.pathname === LEDGER_CHECKUP_MOVE_ENTRY_PATH || url.pathname === LEDGER_CHECKUP_UNDO_MOVE_ENTRY_PATH) {
+    return moveEntry(url.pathname, body, env);
   }
   try {
     if (url.pathname === LEDGER_CHECKUP_DISMISS_PATH) {
