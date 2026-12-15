@@ -229,6 +229,7 @@ function buildAccountCheck(
     ...(isOff ? { deltaMinor: Number(account.latestCheckpointDeltaMinor) } : {}),
     ...(isOff && latestStatement?.difference ? { difference: latestStatement.difference } : {}),
     ...(account.latestTransactionDate ? { latestEntryDate: account.latestTransactionDate } : {}),
+    ...(account.balanceOnDateMinor != null ? { todayBalanceMinor: account.balanceOnDateMinor } : {}),
     missingStatementMonths: expectedFiles
       .filter((file) => file.accountId === account.id && file.sourceType === "pdf_statement" && file.periodMonth)
       .map((file) => file.periodMonth as string)
