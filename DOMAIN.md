@@ -4942,7 +4942,12 @@ Canonical terms:
   moves, which the settlement lock allows); a lock refusal is shown in its
   own words. Undo (`entry_move_to_bank_row_undone`) puts the entry back whole
   and the bank row as it was, from the move's record in
-  `unlisted_entry_moves`.
+  `unlisted_entry_moves`. Rolling back the import the bank row came from
+  puts the entry back the same way in the rollback's own batch (before the
+  row is removed) and closes the move (`entry_restored_by_import_rollback`,
+  `src/domain/unlisted-entry-move-statements.ts`). The move's batch starts
+  with its record, written only while the entry is still as read; otherwise
+  the whole batch is refused and nothing moves.
 
 Other actions use what exists: "Move to another card" opens the entry, where
 its Wallet is changed; "Remove" is the Entries delete with its split question;

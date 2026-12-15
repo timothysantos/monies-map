@@ -55,6 +55,7 @@ import {
   type TransferLinkPlan
 } from "./import-transfer-links";
 import { buildTripEventCarryStatements } from "./app-repository-trip-events";
+import { buildUnlistedMoveRollbackRestore } from "./unlisted-entry-move-statements";
 import { SplitSettlementLockedError } from "./split-settlement-lock";
 import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildEstimateReopen, buildNoLongerListedEntryRemoval, buildNoLongerListedEntryRestore, findLaterNoLongerListedChange } from "./import-no-longer-listed-entries";
@@ -1727,6 +1728,9 @@ export async function rollbackImportBatch(
   // back whole, with their split on their own amount.
   const chargedAgainRestore = await buildChargedAgainRestore(db, input.importId);
   const chargedAgainIntakeFollowBack = await buildIntakeFollowBackStatements(db, chargedAgainRestore.entryIds);
+  // An entry Check my books moved onto a row of this import goes back
+  // (DOMAIN.md "Not In Any Bank File"), so the purchase is not lost with the row.
+  const unlistedMoveRestore = await buildUnlistedMoveRollbackRestore(db, input.importId);
   // Bank entries this import paired with a statement row go back as they were;
   // a value it replaced is put back.
   const transferLinkRestore = await buildTransferLinkRollbackStatements(db, input.importId);
@@ -1771,6 +1775,7 @@ export async function rollbackImportBatch(
     ...noLongerListedRestore.months,
     ...wrongCardRestore.months,
     ...chargedAgainRestore.months,
+    ...unlistedMoveRestore.months,
     ...transferLinkRestore.months,
     ...promotedRestore.months,
     ...removedEntryMonths.results.flatMap((row) => [row.event_month, row.cleared_month])
@@ -1791,6 +1796,9 @@ export async function rollbackImportBatch(
     ...wrongCardIntakeFollowBack,
     ...chargedAgainRestore.statements,
     ...chargedAgainIntakeFollowBack,
+    // Before the cleanup: the moved entry takes its split back before the
+    // cleanup unlinks splits from this import's rows and removes them.
+    ...unlistedMoveRestore.statements,
     ...transferLinkRestore.statements,
     ...investmentValueRestore,
     // Before the cleanup: a restored entry no longer carries this import's
