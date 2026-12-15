@@ -37,3 +37,11 @@ export function chargedAgainDayGap(item) {
   const to = Date.parse(`${item.row.date}T00:00:00Z`);
   return Math.round((to - from) / 86_400_000);
 }
+
+// How many entries the commit removes, for the commit bar and the done card.
+// A statement counts only the entries replaced with the bank's charge (its
+// superseded rows are counted from its own check); an activity file also
+// counts the dropped entries and the wrong-card copies.
+export function countEntriesRemovedOnCommit({ isStatement, noLongerListedCount = 0, wrongCardCount = 0, chargedAgainReplacements = [] }) {
+  return (isStatement ? 0 : noLongerListedCount + wrongCardCount) + chargedAgainReplacements.length;
+}
