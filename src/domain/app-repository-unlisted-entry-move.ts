@@ -15,11 +15,12 @@
 // anything else in its own words before any write.
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
-import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
+import { buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildMonthlySnapshotRefreshMarkers, refreshMonthlySnapshotsAfterWrite } from "./app-repository-snapshots";
 import { buildTripEventCarryStatements } from "./app-repository-trip-events";
 import { loadUnlistedEntryAssessment } from "./ledger-checkup/loader";
 import { assertSplitSettlementUnchanged } from "./split-settlement-lock";
+import { buildMoveRestoreStatements, type BankBefore, type Carried, type MoveRecord } from "./unlisted-entry-move-statements";
 
 export class UnlistedEntryMoveError extends Error {}
 
@@ -45,23 +46,16 @@ async function ensureMovesTable(db: D1Database) {
   ensuredDatabases.add(db);
 }
 
-// What moved with the entry, so its Undo moves exactly that back.
-interface Carried {
-  splitExpenseIds: string[];
-  planLinkIds: string[];
-  // Plan links the bank row already had for the same plan line: they go with
-  // the removed entry and come back with it.
-  droppedPlanLinks?: Array<{ id: string; planRowId: string }>;
-  // The entry's trip, and whether the bank row took it (it had none).
-  trip: { id: string; addedBy: string; bankTook: boolean } | null;
-}
-
-interface BankBefore {
-  categoryId: string | null;
-  note: string | null;
-}
-
 type Row = Record<string, unknown>;
+
+// The entry is still the provisional, hand-made or tool-made entry that was
+// read: same account, day, amount, type, category, note and last edit.
+const ENTRY_AS_READ = `EXISTS (
+  SELECT 1 FROM transactions
+  WHERE household_id = ? AND id = ? AND import_id IS NULL AND bank_certification_status = 'provisional' AND transfer_group_id IS NULL
+    AND account_id = ? AND transaction_date = ? AND amount_minor = ? AND currency = ? AND entry_type = ?
+    AND category_id IS ? AND note IS ? AND updated_at = ?
+)`;
 
 function readId(value: unknown) {
   if (typeof value !== "string" || !ID_PATTERN.test(value)) {
@@ -129,11 +123,19 @@ export async function moveUnlistedEntry(db: D1Database, input: { entryId: unknow
   // ---- Write, all or nothing ----------------------------------------------
   const moveId = `move-${crypto.randomUUID()}`;
   const months = [entryDate.slice(0, 7), bankDate.slice(0, 7)];
-  await db.batch([
+  const entryAsReadBinds = [
+    household, entryId, snapshot.account_id, snapshot.transaction_date, snapshot.amount_minor, snapshot.currency, snapshot.entry_type,
+    snapshot.category_id ?? null, snapshot.note ?? null, snapshot.updated_at
+  ];
+  const batch = [
+    // The gate, first: while the entry is still as it was read the record
+    // goes in; if it changed meanwhile its snapshot is NULL, the NOT NULL
+    // column refuses it and the whole batch is rolled back, so no carry,
+    // update or removal below can land without the others.
     db.prepare(`
       INSERT INTO unlisted_entry_moves (id, household_id, entry_id, bank_entry_id, entry_snapshot_json, bank_before_json, carried_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(moveId, household, entryId, bankEntryId, JSON.stringify(snapshot), JSON.stringify(before), JSON.stringify(carried)),
+      SELECT ?, ?, ?, ?, CASE WHEN ${ENTRY_AS_READ} THEN ? END, ?, ?
+    `).bind(moveId, household, entryId, bankEntryId, ...entryAsReadBinds, JSON.stringify(snapshot), JSON.stringify(before), JSON.stringify(carried)),
     ...carried.splitExpenseIds.map((id) => db
       .prepare("UPDATE split_expenses SET linked_transaction_id = ? WHERE household_id = ? AND id = ? AND linked_transaction_id = ?")
       .bind(bankEntryId, household, id, entryId)),
@@ -159,7 +161,15 @@ export async function moveUnlistedEntry(db: D1Database, input: { entryId: unknow
       detail: `Moved ${String(snapshot.description)} from ${entryAccount} to ${bankAccount}'s row ${String(bank.description)}: ${entryAccount}'s statement did not list it. Its category, note, trip and split went with it.`
     }),
     ...buildMonthlySnapshotRefreshMarkers(db, months)
-  ]);
+  ];
+  try {
+    await db.batch(batch);
+  } catch (error) {
+    if (error instanceof Error && /NOT NULL constraint failed: unlisted_entry_moves/.test(error.message)) {
+      throw new UnlistedEntryMoveError(STALE);
+    }
+    throw error;
+  }
   await refreshMonthlySnapshotsAfterWrite(db, months);
   return { moveId, entryId, bankEntryId, accountName: bankAccount };
 }
@@ -169,9 +179,9 @@ export async function undoUnlistedEntryMove(db: D1Database, input: { moveId: unk
   const household = DEFAULT_HOUSEHOLD_ID;
   await ensureMovesTable(db);
   const move = await db
-    .prepare("SELECT entry_id, bank_entry_id, entry_snapshot_json, bank_before_json, carried_json FROM unlisted_entry_moves WHERE household_id = ? AND id = ? AND undone_at IS NULL")
+    .prepare("SELECT id, entry_id, bank_entry_id, entry_snapshot_json, bank_before_json, carried_json FROM unlisted_entry_moves WHERE household_id = ? AND id = ? AND undone_at IS NULL")
     .bind(household, moveId)
-    .first<{ entry_id: string; bank_entry_id: string; entry_snapshot_json: string; bank_before_json: string; carried_json: string }>();
+    .first<MoveRecord>();
   const nothing = "There is nothing to undo here any more.";
   if (!move) {
     throw new UnlistedEntryMoveError(nothing);
@@ -184,45 +194,11 @@ export async function undoUnlistedEntryMove(db: D1Database, input: { moveId: unk
     throw new UnlistedEntryMoveError(nothing);
   }
   const snapshot = JSON.parse(move.entry_snapshot_json) as Row;
-  const before = JSON.parse(move.bank_before_json) as BankBefore;
-  const carried = JSON.parse(move.carried_json) as Carried;
-  // The columns come from the saved row itself, never from a request.
-  const columns = Object.keys(snapshot).filter((column) => /^[a-z][a-z0-9_]*$/.test(column));
-  const entryId = move.entry_id;
-  const bankEntryId = move.bank_entry_id;
   const months = [String(snapshot.transaction_date).slice(0, 7), bank.transaction_date.slice(0, 7)];
-  const followBack = await buildIntakeFollowBackStatements(db, [entryId]);
   await db.batch([
-    db.prepare(`INSERT INTO transactions (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...columns.map((column) => snapshot[column] ?? null)),
-    ...carried.splitExpenseIds.map((id) => db
-      .prepare("UPDATE split_expenses SET linked_transaction_id = ? WHERE household_id = ? AND id = ? AND linked_transaction_id = ?")
-      .bind(entryId, household, id, bankEntryId)),
-    ...carried.planLinkIds.map((id) => db.prepare("UPDATE monthly_plan_entry_links SET transaction_id = ? WHERE id = ? AND transaction_id = ?").bind(entryId, id, bankEntryId)),
-    ...(carried.droppedPlanLinks ?? []).map((link) => db
-      .prepare("INSERT OR IGNORE INTO monthly_plan_entry_links (id, monthly_plan_row_id, transaction_id) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM monthly_plan_rows WHERE id = ?)")
-      .bind(link.id, link.planRowId, entryId, link.planRowId)),
-    ...(carried.trip?.bankTook
-      ? [db.prepare("DELETE FROM trip_event_entries WHERE household_id = ? AND transaction_id = ? AND trip_event_id = ?").bind(household, bankEntryId, carried.trip.id)]
-      : []),
-    ...(carried.trip
-      ? [db.prepare(`
-          INSERT INTO trip_event_entries (transaction_id, trip_event_id, household_id, added_by)
-          SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM trip_events WHERE id = ?)
-          ON CONFLICT (transaction_id) DO NOTHING
-        `).bind(entryId, carried.trip.id, household, carried.trip.addedBy, carried.trip.id)]
-      : []),
-    db.prepare("UPDATE transactions SET category_id = ?, note = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
-      .bind(before.categoryId, before.note, household, bankEntryId),
-    ...followBack,
-    db.prepare("UPDATE unlisted_entry_moves SET undone_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ? AND undone_at IS NULL").bind(household, moveId),
-    buildAuditEventStatement(db, {
-      entityType: "transaction",
-      entityId: entryId,
-      action: "entry_move_to_bank_row_undone",
-      detail: `Put ${String(snapshot.description)} back on its own account, as before the move.`
-    }),
+    ...await buildMoveRestoreStatements(db, move, "undo"),
     ...buildMonthlySnapshotRefreshMarkers(db, months)
   ]);
   await refreshMonthlySnapshotsAfterWrite(db, months);
-  return { moveId, entryId, bankEntryId };
+  return { moveId, entryId: move.entry_id, bankEntryId: move.bank_entry_id };
 }
