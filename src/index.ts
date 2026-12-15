@@ -26,6 +26,7 @@ import { buildSummaryChangedDto } from "./domain/pages/summary-changed";
 import { buildMonthWrapUpDto } from "./domain/month-wrap-up-projection";
 import { handleRepeatingChoiceRoute, REPEATING_CHOICE_PATH, REPEATING_MARK_PATH } from "./server/repeating-charges-route";
 import { CARD_REWARD_PATHS, handleCardRewardsRoute } from "./server/card-rewards-route";
+import { ACCOUNT_CHECKPOINT_PATHS, handleAccountCheckpointRoute } from "./server/account-checkpoint-route";
 import { buildLedgerCheckupDto, readLedgerCheckupView } from "./domain/pages/ledger-checkup";
 import { buildClearPairsPreviewDto } from "./domain/pages/ledger-checkup-clear-pairs";
 import { handleLedgerCheckupWrite, isLedgerCheckupWritePath, LEDGER_CHECKUP_CLEAR_PAIRS_PATH } from "./server/ledger-checkup-route";
@@ -67,7 +68,6 @@ import {
   ignoreCategoryMatchRuleSuggestion,
   retainLatestAppErrorDiagnostics,
   resolveReconciliationExceptionRecord,
-  saveAccountCheckpointRecord,
   saveCategoryMatchRule,
   linkSplitExpenseMatch,
   linkSplitSettlementMatch,
@@ -1068,31 +1068,9 @@ export default {
       });
     }
 
-    if (url.pathname === "/api/accounts/reconcile" && request.method === "POST") {
-      const body = await request.json<{
-        accountId?: string;
-        checkpointMonth?: string;
-        statementStartDate?: string | null;
-        statementEndDate?: string | null;
-        statementBalanceMinor?: number;
-        note?: string;
-      }>();
-
-      if (!body.accountId || !body.checkpointMonth || body.statementBalanceMinor == null) {
-        return json({ ok: false, error: "Missing reconciliation fields" }, 400);
-      }
-
-      return json({
-        ok: true,
-        ...(await saveAccountCheckpointRecord(env.DB, {
-          accountId: body.accountId,
-          checkpointMonth: body.checkpointMonth,
-          statementStartDate: body.statementStartDate,
-          statementEndDate: body.statementEndDate,
-          statementBalanceMinor: body.statementBalanceMinor,
-          note: body.note
-        }))
-      });
+    // Save a statement checkpoint, or Undo a save (account-checkpoint-route.ts).
+    if (ACCOUNT_CHECKPOINT_PATHS.has(url.pathname) && request.method === "POST") {
+      return handleAccountCheckpointRoute(request, env, url);
     }
 
     if (url.pathname === "/api/accounts/checkpoints/delete" && request.method === "POST") {

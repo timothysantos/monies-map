@@ -1,7 +1,15 @@
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { getDuplicateCandidateMaxDayDistance, isRowBeforeLateUnpostedEntry } from "./import-preview-match-policy";
 import { createRepetitionIndex } from "./statement-row-matching";
-import { recordAuditEvent } from "./app-repository-audit";
+import { buildAuditEventStatement, recordAuditEvent } from "./app-repository-audit";
+import {
+  CheckpointChangeRefused,
+  readCheckpointBalanceMinor,
+  readCheckpointMonth,
+  readCheckpointSnapshot,
+  readCheckpointTermsInput,
+  type CheckpointSnapshot
+} from "./checkpoint-edit";
 import {
   compareDescriptionSimilarity,
   daysBetween,
@@ -22,80 +30,184 @@ import {
 } from "./app-repository-helpers";
 import type { StatementCompareDto, StatementCompareRowDto } from "../types/dto";
 
-export async function saveAccountCheckpointRecord(
-  db: D1Database,
-  input: {
-    accountId: string;
-    checkpointMonth: string;
-    statementStartDate?: string | null;
-    statementEndDate?: string | null;
-    statementBalanceMinor: number;
-    note?: string;
-  }
-) {
-  const account = await db
-    .prepare(`
-      SELECT id, account_kind
-      FROM accounts
-      WHERE household_id = ? AND id = ?
-    `)
-    .bind(DEFAULT_HOUSEHOLD_ID, input.accountId)
-    .first<{ id: string; account_kind: string }>();
+type StoredCheckpointRow = {
+  statement_start_date: string | null;
+  statement_end_date: string | null;
+  statement_balance_minor: number;
+  payment_due_date: string | null;
+  minimum_payment_minor: number | null;
+  note: string | null;
+};
 
-  const existingCheckpoint = await db
-    .prepare(`
-      SELECT statement_balance_minor
-      FROM account_balance_checkpoints
-      WHERE household_id = ? AND account_id = ? AND checkpoint_month = ?
-    `)
-    .bind(DEFAULT_HOUSEHOLD_ID, input.accountId, input.checkpointMonth)
-    .first<{ statement_balance_minor: number }>();
-
+// The household's account and its checkpoint for the month, read together.
+async function readAccountCheckpoint(db: D1Database, accountId: string, checkpointMonth: string) {
+  const [account, checkpoint] = await Promise.all([
+    db
+      .prepare(`
+        SELECT id, account_kind
+        FROM accounts
+        WHERE household_id = ? AND id = ?
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, accountId)
+      .first<{ id: string; account_kind: string }>(),
+    db
+      .prepare(`
+        SELECT statement_start_date, statement_end_date, statement_balance_minor, payment_due_date, minimum_payment_minor, note
+        FROM account_balance_checkpoints
+        WHERE household_id = ? AND account_id = ? AND checkpoint_month = ?
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, accountId, checkpointMonth)
+      .first<StoredCheckpointRow>()
+  ]);
   if (!account) {
-    throw new Error(`Unknown account: ${input.accountId}`);
+    throw new CheckpointChangeRefused(`Unknown account: ${accountId}`);
   }
+  return { account, checkpoint: checkpoint ?? null };
+}
 
-  const checkpointId = `checkpoint-${input.accountId}-${input.checkpointMonth}`;
-  const statementStartDate = normalizeStatementDate(input.statementStartDate);
-  const statementEndDate = normalizeStatementDate(input.statementEndDate);
-  const statementBalanceMinor = normalizeStatementBalanceInputMinor(
-    Math.round(input.statementBalanceMinor),
-    account.account_kind
-  );
-  await db
+function toSnapshot(row: StoredCheckpointRow | null): CheckpointSnapshot | null {
+  return row
+    ? {
+      statementStartDate: row.statement_start_date,
+      statementEndDate: row.statement_end_date,
+      statementBalanceMinor: Number(row.statement_balance_minor),
+      paymentDueDate: row.payment_due_date,
+      minimumPaymentMinor: row.minimum_payment_minor == null ? null : Number(row.minimum_payment_minor),
+      note: row.note
+    }
+    : null;
+}
+
+// One checkpoint row written as given (the save and Undo both end here).
+function buildCheckpointUpsert(db: D1Database, accountId: string, checkpointMonth: string, row: CheckpointSnapshot) {
+  return db
     .prepare(`
       INSERT INTO account_balance_checkpoints (
-        id, household_id, account_id, checkpoint_month, statement_start_date, statement_end_date, statement_balance_minor, note
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        id, household_id, account_id, checkpoint_month, statement_start_date, statement_end_date, statement_balance_minor,
+        payment_due_date, minimum_payment_minor, note
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(account_id, checkpoint_month) DO UPDATE SET
         statement_start_date = excluded.statement_start_date,
         statement_end_date = excluded.statement_end_date,
         statement_balance_minor = excluded.statement_balance_minor,
+        payment_due_date = excluded.payment_due_date,
+        minimum_payment_minor = excluded.minimum_payment_minor,
         note = excluded.note,
         updated_at = CURRENT_TIMESTAMP
     `)
     .bind(
-      checkpointId,
+      `checkpoint-${accountId}-${checkpointMonth}`,
       DEFAULT_HOUSEHOLD_ID,
-      input.accountId,
-      input.checkpointMonth,
-      statementStartDate,
-      statementEndDate,
-      statementBalanceMinor,
-      input.note?.trim() || null
-    )
-    .run();
+      accountId,
+      checkpointMonth,
+      row.statementStartDate,
+      row.statementEndDate,
+      row.statementBalanceMinor,
+      row.paymentDueDate,
+      row.minimumPaymentMinor,
+      row.note
+    );
+}
 
-  await recordAuditEvent(db, {
-    entityType: "account",
-    entityId: input.accountId,
-    action: "checkpoint_saved",
-    detail: existingCheckpoint
-      ? `Updated ${input.checkpointMonth} statement checkpoint ${formatMoneyMinor(existingCheckpoint.statement_balance_minor)} -> ${formatMoneyMinor(statementBalanceMinor)}.`
-      : `Saved ${input.checkpointMonth} statement checkpoint at ${formatMoneyMinor(statementBalanceMinor)}.`
-  });
+const describeMinimum = (value: number | null) => (value == null ? "none" : formatMoneyMinor(value));
 
-  return { accountId: input.accountId, checkpointMonth: input.checkpointMonth, saved: true };
+// The audit line: the balance as before, plus any change to the
+// statement's minimum payment or due date.
+function describeCheckpointSave(month: string, previous: CheckpointSnapshot | null, next: CheckpointSnapshot) {
+  const changes = previous
+    ? [
+      previous.minimumPaymentMinor !== next.minimumPaymentMinor
+        ? `minimum payment ${describeMinimum(previous.minimumPaymentMinor)} -> ${describeMinimum(next.minimumPaymentMinor)}`
+        : "",
+      previous.paymentDueDate !== next.paymentDueDate
+        ? `payment due ${previous.paymentDueDate ?? "none"} -> ${next.paymentDueDate ?? "none"}`
+        : ""
+    ].filter(Boolean)
+    : [];
+  const head = previous
+    ? `Updated ${month} statement checkpoint ${formatMoneyMinor(previous.statementBalanceMinor)} -> ${formatMoneyMinor(next.statementBalanceMinor)}`
+    : `Saved ${month} statement checkpoint at ${formatMoneyMinor(next.statementBalanceMinor)}`;
+  return `${head}${changes.length ? `; ${changes.join("; ")}` : ""}.`;
+}
+
+// Save (or correct) a statement checkpoint. The minimum payment and the due
+// date are kept when the caller leaves them out and saved as no value when
+// cleared. Checks first, then the row and its audit event in one batch. No
+// month refresh markers: a checkpoint changes no entry or month total.
+// Answers what the checkpoint was before (null: there was none) for Undo.
+export async function saveAccountCheckpointRecord(
+  db: D1Database,
+  input: {
+    accountId: string;
+    checkpointMonth: unknown;
+    statementStartDate?: string | null;
+    statementEndDate?: string | null;
+    statementBalanceMinor: unknown;
+    minimumPaymentMinor?: unknown;
+    paymentDueDate?: unknown;
+    note?: string | null;
+  }
+) {
+  const checkpointMonth = readCheckpointMonth(input.checkpointMonth);
+  const balanceInputMinor = readCheckpointBalanceMinor(input.statementBalanceMinor);
+  const terms = readCheckpointTermsInput(input);
+  const { account, checkpoint } = await readAccountCheckpoint(db, input.accountId, checkpointMonth);
+  const previous = toSnapshot(checkpoint);
+  const next: CheckpointSnapshot = {
+    statementStartDate: normalizeStatementDate(input.statementStartDate),
+    statementEndDate: normalizeStatementDate(input.statementEndDate),
+    statementBalanceMinor: normalizeStatementBalanceInputMinor(balanceInputMinor, account.account_kind),
+    paymentDueDate: terms.paymentDueDate === undefined ? previous?.paymentDueDate ?? null : terms.paymentDueDate,
+    minimumPaymentMinor: terms.minimumPaymentMinor === undefined ? previous?.minimumPaymentMinor ?? null : terms.minimumPaymentMinor,
+    note: input.note?.trim() || null
+  };
+
+  await db.batch([
+    buildCheckpointUpsert(db, input.accountId, checkpointMonth, next),
+    buildAuditEventStatement(db, {
+      entityType: "account",
+      entityId: input.accountId,
+      action: "checkpoint_saved",
+      detail: describeCheckpointSave(checkpointMonth, previous, next)
+    })
+  ]);
+
+  return { accountId: input.accountId, checkpointMonth, saved: true, previous };
+}
+
+// Undo of a checkpoint save: the checkpoint exactly as the save found it,
+// or no checkpoint when the save made it. Checked like a save; the row (or
+// its removal) and the audit event in one batch.
+export async function restoreAccountCheckpointRecord(
+  db: D1Database,
+  input: { accountId: string; checkpointMonth: unknown; previous: unknown }
+) {
+  const checkpointMonth = readCheckpointMonth(input.checkpointMonth);
+  if (input.previous === undefined) {
+    throw new CheckpointChangeRefused("That checkpoint could not be put back.");
+  }
+  const previous = readCheckpointSnapshot(input.previous);
+  await readAccountCheckpoint(db, input.accountId, checkpointMonth);
+  const write = previous
+    ? buildCheckpointUpsert(db, input.accountId, checkpointMonth, previous)
+    : db
+      .prepare(`
+        DELETE FROM account_balance_checkpoints
+        WHERE household_id = ? AND account_id = ? AND checkpoint_month = ?
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, input.accountId, checkpointMonth);
+  await db.batch([
+    write,
+    buildAuditEventStatement(db, {
+      entityType: "account",
+      entityId: input.accountId,
+      action: "checkpoint_restored",
+      detail: previous
+        ? `Undo: ${checkpointMonth} statement checkpoint put back at ${formatMoneyMinor(previous.statementBalanceMinor)}.`
+        : `Undo: ${checkpointMonth} statement checkpoint taken away.`
+    })
+  ]);
+  return { accountId: input.accountId, checkpointMonth, restored: true };
 }
 
 export async function deleteAccountCheckpointRecord(
