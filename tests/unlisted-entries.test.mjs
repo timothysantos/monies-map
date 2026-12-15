@@ -62,7 +62,7 @@ test("the one bank row of the same purchase on another card is the candidate, wi
   assert.equal(item.tier, "note");
   assert.equal(item.title, "Sabai Sabai · $6.05 · 1 Nov");
   assert.equal(item.summary, "UOB One Card's statement has $6.05 at SABAI SABAI on 2 Nov.");
-  assert.deepEqual(item.evidence, [{ role: "fact", label: "Apple Pay, on UOB Lady's Card · Food & Drinks · split with Joyce" }]);
+  assert.deepEqual(item.evidence, [{ role: "fact", label: "Apple Pay, on UOB Lady's Card · Food & Drinks · split with Joyce", accountName: "UOB Lady's Card", date: "2026-11-01" }]);
   assert.deepEqual(item.unlisted, { entryId: "txn-sabai", description: "Sabai Sabai", date: "2026-11-01", bankEntryId: "txn-bank-sabai", bankAccountName: "UOB One Card" });
   assert.deepEqual(item.fix, { label: "Move to another card", path: "/entries?view=household&month=2026-11&editing_entry=txn-sabai" });
   assert.equal(item.amountMinor, 605);

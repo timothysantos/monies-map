@@ -167,7 +167,7 @@ export function detectUnlistedEntries(facts: UnlistedEntryFacts, context: Checku
         tier: "note",
         title: `${clip(entry.description, 40)} · ${amount} · ${day}`,
         summary,
-        evidence: [{ role: "fact", label: sourceLine }],
+        evidence: [{ role: "fact", label: sourceLine, accountName: card, date: entry.date }],
         amountMinor: entry.amountMinor,
         currency: entry.currency,
         occurredOn: entry.date,

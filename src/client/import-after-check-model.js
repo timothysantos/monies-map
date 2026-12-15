@@ -36,9 +36,15 @@ function countKinds(kindCounts = {}, kinds) {
 // account, inside that file's dates) becomes one item, with the file's chip
 // and the finding's own fix. This is the extension point for the other
 // after-import checks: a kind added here is listed with no other change
-// (friction fixes 3, "not in any bank file", and 5, "charged again", add
-// theirs when they merge). The check page's own wording is used as it is.
-export const AFTER_IMPORT_ITEM_KINDS = [...DOUBLE_KINDS, ...TRANSFER_KINDS];
+// ("not in any bank file" is one: a statement saved in this visit is what
+// shows an entry it does not list). The check page's own wording is used as
+// it is. "Charged again" is decided in the file's review before its commit,
+// so nothing of it is left afterwards.
+const UNLISTED_KINDS = ["unlisted_entry"];
+export const AFTER_IMPORT_ITEM_KINDS = [...DOUBLE_KINDS, ...TRANSFER_KINDS, ...UNLISTED_KINDS];
+// Kinds the check page files as "good to know" that still belong on the
+// visit card, because this visit's own statement raised them.
+const NOTE_KINDS_LISTED = new Set(UNLISTED_KINDS);
 
 /**
  * @param {{ findings?: object[] } | null} report the "Check my books" report
@@ -52,7 +58,7 @@ export function listAfterImportItems(report, files = [], { kinds = AFTER_IMPORT_
   }
   const wanted = new Set(kinds);
   return report.findings.flatMap((finding) => {
-    if (!wanted.has(finding.kind) || finding.dismissed || finding.tier === "note") {
+    if (!wanted.has(finding.kind) || finding.dismissed || (finding.tier === "note" && !NOTE_KINDS_LISTED.has(finding.kind))) {
       return [];
     }
     const file = files.find((candidate) => (finding.evidence ?? []).some((line) => candidate.accounts.some((account) => (

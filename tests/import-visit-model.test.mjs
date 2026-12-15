@@ -115,11 +115,19 @@ test("negative: one file in the visit keeps the Done card, and a file still wait
 });
 
 test("the list's kinds are an extension point other checks add to", () => {
-  assert.deepEqual(AFTER_IMPORT_ITEM_KINDS, ["wrong_card_duplicate", "duplicate_entry", "unmatched_transfer"]);
+  assert.deepEqual(AFTER_IMPORT_ITEM_KINDS, ["wrong_card_duplicate", "duplicate_entry", "unmatched_transfer", "unlisted_entry"]);
   const finding = { id: "again", kind: "charged_again", tier: "check", title: "Babes N Tots was charged again at a new amount", evidence: [{ accountName: "UOB One Card", date: "2026-11-25" }] };
   assert.deepEqual(listAfterImportItems({ findings: [finding] }, [statementFile]), []);
   assert.deepEqual(
     listAfterImportItems({ findings: [finding] }, [statementFile], { kinds: [...AFTER_IMPORT_ITEM_KINDS, "charged_again"] }).map((item) => item.fileLabel),
     ["UOB cards Dec"]
   );
+});
+
+test("an entry this visit's statement does not list is a thing left; other good-to-know findings are not", () => {
+  const unlisted = { id: "u1", kind: "unlisted_entry", tier: "note", title: "Sabai Sabai · $6.05 · 25 Nov", evidence: [{ role: "fact", label: "Apple Pay, on UOB One Card", accountName: "UOB One Card", date: "2026-11-25" }], fix: { path: "/entries?entry=x" } };
+  const otherNote = { ...unlisted, id: "n1", kind: "stale_estimate" };
+  const outside = { ...unlisted, id: "u2", evidence: [{ role: "fact", label: "x", accountName: "UOB One Card", date: "2025-01-01" }] };
+  const items = listAfterImportItems({ findings: [unlisted, otherNote, outside] }, [statementFile]);
+  assert.deepEqual(items.map((item) => [item.id, item.kind, item.fileLabel, item.text, item.path]), [["u1", "unlisted_entry", "UOB cards Dec", "Sabai Sabai · $6.05 · 25 Nov", "/entries?entry=x"]]);
 });
