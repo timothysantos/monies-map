@@ -198,7 +198,7 @@ export function commitImportBatch({
       })),
       statementReconciliations,
       statementFixes,
-      noLongerListedEntries: noLongerListedEntries.map(({ transactionId, importId }) => ({ transactionId, importId })),
+      noLongerListedEntries: noLongerListedEntries.map(({ transactionId, importId, replacedByRowId }) => ({ transactionId, importId, ...(replacedByRowId ? { replacedByRowId } : {}) })),
       reopenedEstimates: reopenedEstimates.map(({ transactionId, importId }) => ({ transactionId, importId })),
       // The confirmed removals, with every previewed row so the server
       // checks the same facts again; sent only when there are any.

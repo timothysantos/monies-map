@@ -24,6 +24,7 @@ import { loadClosedStatementPeriods, type ClosedStatementPeriod } from "./closed
 import { formatForeignAmount } from "./foreign-currency";
 import { entryAddedByFromReference } from "./entry-source";
 import { findNoLongerListedEntries, loadUnlistedEstimates } from "./import-no-longer-listed-entries";
+import { findReplacementRows } from "./import-replacement-rows";
 import { loadWrongCardEvidence, toWrongCardDuplicateDtos } from "./import-wrong-card-duplicates";
 import {
   diagnoseStatementMismatches,
@@ -1625,6 +1626,13 @@ function findOfficialStatementSupersededLedgerRows(input: {
     return [];
   }
 
+  const replacements = findReplacementRows(subset.map((item) => ({
+    transactionId: item.row.transaction_id,
+    accountId: item.row.account_id,
+    date: getExistingRowClearedDate(item.row),
+    description: item.row.description ?? "",
+    signedAmountMinor: item.signedAmountMinor
+  })), input.previewRows);
   return subset.map((item) => ({
     transactionId: item.row.transaction_id,
     importId: item.row.import_id,
@@ -1633,7 +1641,8 @@ function findOfficialStatementSupersededLedgerRows(input: {
     description: item.row.description ?? "",
     amountMinor: Number(item.row.amount_minor),
     signedAmountMinor: item.signedAmountMinor,
-    accountName: item.row.account_name ?? input.account.name
+    accountName: item.row.account_name ?? input.account.name,
+    ...(replacements.has(item.row.transaction_id) ? { replacedByRowId: replacements.get(item.row.transaction_id) } : {})
   }));
 }
 

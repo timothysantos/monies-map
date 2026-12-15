@@ -867,6 +867,9 @@ export interface ImportNoLongerListedEntryDto {
   description: string;
   amountMinor: number;
   entryType: EntryType;
+  // This file's row that is the same charge posted again; the commit moves
+  // the entry's split, trip or event, category and note to it.
+  replacedByRowId?: string;
 }
 
 // An Apple Pay entry this file's card should list and does not, whose
@@ -1213,6 +1216,9 @@ export interface ImportPreviewSupersededLedgerRowDto {
   amountMinor: number;
   signedAmountMinor: number;
   accountName: string;
+  // The new statement row that is the same purchase at its final amount;
+  // the commit moves the entry's split, category and note to it.
+  replacedByRowId?: string;
 }
 
 export interface ImportPreviewStatementReconciliationBreakdownDto {

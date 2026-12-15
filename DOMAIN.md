@@ -1901,6 +1901,11 @@ Important distinctions:
 - Those status guards do not block exact duplicate suppression. Repeated bank
   files should still auto-skip a row that is already present in the ledger,
   even if that ledger row is import provisional or statement certified.
+- Matching is one to one: each ledger entry absorbs at most one file row,
+  whether it is promoted, certified or skipped as an exact duplicate.
+  Genuine repeats (three S$6.35 charges on one day, each with its own bank
+  reference) are identical rows, so a later export listing three against
+  one entry already in the ledger skips one and adds two.
 - A `statement_certified` entry cannot be deleted on its own: a statement
   certificate counts it. Rolling back the statement import is the way to
   remove or restore it.
@@ -4491,13 +4496,26 @@ Important distinctions:
   review is still listed.
 - The commit removes them unless the user keeps them (one choice for all),
   in the import's own batch. Rolling the import back re-creates them with
-  their split links. An earlier export whose entry a later export removed is
+  their split links.
+- A removed entry that is clearly the same charge as one new row of the
+  file (the charge posted again: same account and direction, at most 7
+  days apart, the same shop, within a tenth of the amount, and no other
+  removed entry or new row fits either) names it as `replacedByRowId`. The
+  commit moves the entry's split expenses (which follow the new amount, as
+  a linked split does) and settle-ups, its trip or event, its category and
+  its note (only when the row has none) to that row, in the same batch. A
+  split in a settled simplification or batch is left unlinked rather than
+  refuse the import. Anything less clear names no replacement and the
+  split is left for the person. `src/domain/import-replacement-rows.ts`. An earlier export whose entry a later export removed is
   rolled back only after the later one.
 - An official statement does the same at statement time through the
   statement reconciliation (superseded rows): a provisional export row the
   PDF does not contain is removed when the rows' total exactly explains the
   statement's difference. The export check catches it weeks earlier and
-  does not depend on the totals.
+  does not depend on the totals. A superseded row hands its split, trip or
+  event, category and note to its replacement by the same rule (a
+  foreign-currency charge the export listed at an interim amount and the
+  statement at its final one).
 
 ### Wrong-Card Apple Pay Duplicate
 

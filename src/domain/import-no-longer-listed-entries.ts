@@ -10,6 +10,7 @@
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { assertLinkedSplitSettlementUnchanged, buildLinkedSplitAmountStatements, buildSplitRelinkStatements } from "./app-repository-splits";
 import { formatForeignAmount } from "./foreign-currency";
+import { findReplacementRows } from "./import-replacement-rows";
 import { hasCardPaymentAppPrefix, isCardMerchantPrefixMatch, readCardForeignAmountMinor } from "./statement-row-matching";
 import type { ImportNoLongerListedEntryDto, ImportPreviewRowDto, ImportUnlistedEstimateDto } from "../types/dto";
 
@@ -51,7 +52,20 @@ export function findNoLongerListedEntries(input: {
   previewRows: ImportPreviewRowDto[];
   ledgerRows: NoLongerListedCandidate[];
 }): ImportNoLongerListedEntryDto[] {
-  return findUnlistedLedgerRows(input, isRemovableExportEntry).map((entry) => ({
+  const entries = findUnlistedLedgerRows(input, isRemovableExportEntry);
+  // A charge the bank posted again at another amount comes in as this
+  // file's own row; when one row is clearly it, the commit moves what the
+  // person added to the entry onto that row (import-replacement-rows.ts).
+  const replacements = findReplacementRows(entries.flatMap((entry) => (
+    entry.entry_type === "transfer" ? [] : [{
+      transactionId: entry.transaction_id,
+      accountId: entry.account_id,
+      date: entry.post_date ?? entry.transaction_date,
+      description: entry.description,
+      signedAmountMinor: entry.entry_type === "income" ? Number(entry.amount_minor) : -Number(entry.amount_minor)
+    }]
+  )), input.previewRows);
+  return entries.map((entry) => ({
     transactionId: entry.transaction_id,
     importId: entry.import_id!,
     accountId: entry.account_id,
@@ -59,7 +73,8 @@ export function findNoLongerListedEntries(input: {
     date: entry.post_date ?? entry.transaction_date,
     description: entry.description,
     amountMinor: Number(entry.amount_minor),
-    entryType: entry.entry_type
+    entryType: entry.entry_type,
+    ...(replacements.has(entry.transaction_id) ? { replacedByRowId: replacements.get(entry.transaction_id) } : {})
   }));
 }
 

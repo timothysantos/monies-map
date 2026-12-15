@@ -50,6 +50,7 @@ import {
   type TransferLinkPlan
 } from "./import-transfer-links";
 import { buildTripEventCarryStatements } from "./app-repository-trip-events";
+import { SplitSettlementLockedError } from "./split-settlement-lock";
 import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildEstimateReopen, buildNoLongerListedEntryRemoval, buildNoLongerListedEntryRestore, findLaterNoLongerListedChange } from "./import-no-longer-listed-entries";
 import { buildWrongCardDuplicateRemoval, buildWrongCardDuplicateRestore, hasLaterWrongCardRemovalCovering, type WrongCardRemovalRequest } from "./import-wrong-card-duplicates";
@@ -106,12 +107,68 @@ type CertificateLedgerRow = {
   amount_minor: number;
 };
 
+// What a removed entry carries to the file row that replaces it:
+// its split expenses and settle-ups (a split follows its entry's amount, so
+// it moves to the final amount; one in a settled simplification or batch
+// keeps its amount and is left unlinked for the person, as before, rather
+// than refuse the whole statement), its category and its note (kept only
+// when the statement row has none). Reads happen here, before the batch.
+async function buildReplacedEntryCarryStatements(
+  db: D1Database,
+  replacements: Array<{ removedEntryId: string; removedImportId: string; survivorEntryId: string; row: ImportPreviewRowDto }>
+) {
+  const statements: D1PreparedStatement[] = [];
+  for (const { removedEntryId, removedImportId, survivorEntryId, row } of replacements) {
+    const removed = await db
+      .prepare("SELECT category_id, note FROM transactions WHERE household_id = ? AND id = ?")
+      .bind(DEFAULT_HOUSEHOLD_ID, removedEntryId)
+      .first<{ category_id: string | null; note: string | null }>();
+    if (!removed) {
+      continue;
+    }
+    const [splitExpenses, splitSettlements] = await Promise.all([
+      db.prepare("SELECT id FROM split_expenses WHERE household_id = ? AND linked_transaction_id = ?").bind(DEFAULT_HOUSEHOLD_ID, removedEntryId).all<{ id: string }>(),
+      db.prepare("SELECT id FROM split_settlements WHERE household_id = ? AND linked_transaction_id = ?").bind(DEFAULT_HOUSEHOLD_ID, removedEntryId).all<{ id: string }>()
+    ]);
+    try {
+      // The links still point at the removed entry, a row of the earlier
+      // export, which the relink treats as free to move.
+      statements.push(...await buildSplitRelinkStatements(db, {
+        entry: { id: survivorEntryId, amountMinor: row.amountMinor, currency: "SGD", entryType: row.entryType },
+        splitExpenseIds: splitExpenses.results.map((split) => split.id),
+        rolledBackImportId: removedImportId,
+        subject: "linked entry"
+      }));
+    } catch (error) {
+      if (!(error instanceof SplitSettlementLockedError)) {
+        throw error;
+      }
+    }
+    for (const settlement of splitSettlements.results) {
+      statements.push(db
+        .prepare("UPDATE split_settlements SET linked_transaction_id = ? WHERE household_id = ? AND id = ?")
+        .bind(survivorEntryId, DEFAULT_HOUSEHOLD_ID, settlement.id));
+    }
+    statements.push(db
+      .prepare(`
+        UPDATE transactions
+        SET category_id = COALESCE(?, category_id),
+            note = CASE WHEN note IS NULL OR note = '' THEN ? ELSE note END,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE household_id = ? AND id = ?
+      `)
+      .bind(removed.category_id, removed.note, DEFAULT_HOUSEHOLD_ID, survivorEntryId));
+  }
+  return statements;
+}
+
 function collectStatementSupersededLedgerRows(statementReconciliations: ImportPreviewStatementReconciliationDto[]) {
   const rowsById = new Map<string, {
     transactionId: string;
     importId: string;
     date: string;
     postedDate?: string;
+    replacedByRowId?: string;
   }>();
 
   for (const reconciliation of statementReconciliations) {
@@ -127,7 +184,8 @@ function collectStatementSupersededLedgerRows(statementReconciliations: ImportPr
         transactionId: row.transactionId,
         importId: row.importId,
         date: row.date,
-        ...(row.postedDate ? { postedDate: row.postedDate } : {})
+        ...(row.postedDate ? { postedDate: row.postedDate } : {}),
+        ...(row.replacedByRowId ? { replacedByRowId: row.replacedByRowId } : {})
       });
     }
   }
@@ -454,7 +512,7 @@ export async function commitImportBatch(
     statementFixes?: StatementFixDto[];
     // Activity exports: the entries the bank no longer lists that the user
     // did not keep (preview's noLongerListedEntries).
-    noLongerListedEntries?: Array<{ transactionId: string; importId: string }>;
+    noLongerListedEntries?: Array<{ transactionId: string; importId: string; replacedByRowId?: string }>;
     // Activity exports: the estimates whose row the bank no longer lists that
     // the user did not link to a row (preview's unlistedEstimates).
     reopenedEstimates?: Array<{ transactionId: string; importId: string }>;
@@ -989,6 +1047,25 @@ export async function commitImportBatch(
     // A purchase another app sent for a removed copy follows it to its twin,
     // after the trip carry and the removal, in this same batch.
     (await buildIntakeFollowStatements(db, survivors)).forEach(write);
+  }
+
+  // An entry this import removes (one a statement supersedes, or one an
+  // export no longer lists) that is the same purchase as a new row of this
+  // file (the preview's replacedByRowId: a charge at its final amount) hands
+  // that row what the person added to it, after the row's insert and the
+  // entry's removal, in this same batch (import-replacement-rows.ts).
+  {
+    const rowsById = new Map(input.rows.map((row) => [row.rowId, row]));
+    const removedEntries = isOfficialStatementImport ? supersededLedgerRows : (input.noLongerListedEntries ?? []);
+    const replacements = removedEntries.flatMap((removed) => {
+      const row = removed.replacedByRowId ? rowsById.get(removed.replacedByRowId) : undefined;
+      const survivorEntryId = removed.replacedByRowId ? insertedTransactionIdByRowId.get(removed.replacedByRowId) : undefined;
+      return row && survivorEntryId ? [{ removedEntryId: removed.transactionId, removedImportId: removed.importId, survivorEntryId, row }] : [];
+    });
+    for (const statement of await buildReplacedEntryCarryStatements(db, replacements)) {
+      write(statement);
+    }
+    (await buildTripEventCarryStatements(db, replacements)).forEach(write);
   }
 
   for (const statement of await buildInvestmentValueSaveStatements(db, importId, investmentValueSaves)) {

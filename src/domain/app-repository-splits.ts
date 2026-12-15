@@ -2788,6 +2788,9 @@ export async function buildSplitRelinkStatements(
     entry: { id: string; amountMinor: number; currency: string; entryType: string };
     splitExpenseIds: string[];
     rolledBackImportId: string;
+    // A statement commit moving a superseded entry's split to its final row
+    // speaks as a save of the linked entry; a rollback as itself.
+    subject?: "linked entry" | "import rollback";
   }
 ) {
   if (!input.splitExpenseIds.length) return [];
@@ -2819,7 +2822,7 @@ export async function buildSplitRelinkStatements(
     entryId: input.entry.id,
     entryCurrency: input.entry.currency,
     followAmountMinor: input.entry.amountMinor,
-    subject: "import rollback",
+    subject: input.subject ?? "import rollback",
     splitIds: following.map((split) => split.id)
   });
   return [
