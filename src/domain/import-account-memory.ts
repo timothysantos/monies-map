@@ -39,17 +39,33 @@ export interface ImportAccountIdentity {
   isGuess: boolean;
 }
 
+// Digits in a row, counting across anything that is not a letter (spaces,
+// punctuation, underscores): "4111 1111", "4111.1111", "12_345".
+const DIGIT_RUN = /\d(?:[^a-z\d]*\d)*/gi;
+const hasLongDigitRun = (text: string) => (text.match(DIGIT_RUN) ?? []).some((run) => run.replace(/\D/g, "").length > 4);
+
+// A key is the parser and one identity, and never holds more than four
+// digits in a row anywhere, so a full card or account number can never be
+// stored, whatever a page sends.
 export function isImportAccountMemoryKey(value: unknown): value is string {
-  return typeof value === "string" && KEY_PATTERN.test(value);
+  if (typeof value !== "string" || !KEY_PATTERN.test(value)) {
+    return false;
+  }
+  const [parserKey, identity] = value.split("|");
+  return !hasLongDigitRun(parserKey) && !hasLongDigitRun(identity.slice(identity.indexOf(":") + 1));
 }
 
-// "UOB Lady's Card" -> "uob lady s card". A run of more than four digits
-// (a number printed in a section name) keeps only its last four.
+// "UOB Lady's Card" -> "uob lady s card". Punctuation becomes spaces first;
+// then a run of more than four digits (a number printed in a section name,
+// whatever separates its groups) keeps only its last four.
 export function normalizeMemoryName(label: string) {
   return String(label ?? "")
-    .replace(/\d[\d\s-]{3,}\d/g, (digits) => digits.replace(/\D/g, "").slice(-4))
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\d(?:[ \d]*\d)?/g, (run) => {
+      const digits = run.replace(/\D/g, "");
+      return digits.length > 4 ? digits.slice(-4) : run;
+    })
     .trim()
     .slice(0, NAME_LIMIT)
     .trim();

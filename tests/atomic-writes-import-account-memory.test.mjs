@@ -109,6 +109,9 @@ test("a key that carries a full number, a file name or another household's accou
     { key: "ocbc_360_activity_csv|last4:123456789012", accountId: uobOne },
     { key: "ocbc_360_activity_csv|file:TransactionHistory_20261214.csv", accountId: uobOne },
     { key: "ocbc_360_activity_csv|name:UOB One", accountId: uobOne },
+    // A full card number as a section name, from a crafted or broken page.
+    { key: "uob_credit_card_pdf|name:4111111111111111", accountId: uobOne },
+    { key: "uob_credit_card_pdf|name:4111 1111 1111 1111", accountId: uobOne },
     { key: KEY, accountId: "account-of-another-household" }
   ]));
 
