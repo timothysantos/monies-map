@@ -373,7 +373,8 @@ export async function loadAccounts(db: D1Database, options: { ledgerRows?: Accou
       computedBalanceMinor,
       deltaMinor: computedBalanceMinor - statementBalanceMinor,
       ...(checkpoint.payment_due_date ? { paymentDueDate: checkpoint.payment_due_date } : {}),
-      ...(checkpoint.minimum_payment_minor ? { minimumPaymentMinor: checkpoint.minimum_payment_minor } : {}),
+      // A minimum of 0 is a value (the statement asks for nothing), not "none".
+      ...(checkpoint.minimum_payment_minor != null ? { minimumPaymentMinor: Number(checkpoint.minimum_payment_minor) } : {}),
       ...(statementNoticesFromJson(checkpoint.statement_notices_json).length ? { notices: statementNoticesFromJson(checkpoint.statement_notices_json) } : {}),
       note: checkpoint.note ?? undefined
     });

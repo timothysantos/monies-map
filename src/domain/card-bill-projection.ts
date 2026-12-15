@@ -118,7 +118,8 @@ function buildCardBill(account: CardBillAccount, entries: CardBillTransactionRow
     statementEndDate,
     paymentDueDate: latest.paymentDueDate,
     owedMinor,
-    ...(latest.minimumPaymentMinor ? { minimumMinor: latest.minimumPaymentMinor } : {}),
+    // A minimum of 0 counts: nothing was required by the due date.
+    ...(latest.minimumPaymentMinor != null ? { minimumMinor: latest.minimumPaymentMinor } : {}),
     paidSinceMinor
   };
 }
