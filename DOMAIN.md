@@ -379,7 +379,10 @@ Important distinctions:
   for nothing by the due date); a cleared field is no value. Each save is
   one batch with its `checkpoint_saved` audit event, and its Undo
   (`checkpoint_restored`) puts back the whole checkpoint as the save found
-  it, or takes away one the save made (`src/domain/checkpoint-edit.ts`).
+  it, or takes away one the save made (`src/domain/checkpoint-edit.ts`),
+  only while the row still holds exactly what that save wrote (its fields
+  and its millisecond `updated_at` marker). After an import of that month,
+  another save, or an Undo already run, Undo is refused and changes nothing.
 - A statement's `notices` (OCBC's "past due" reminder and its "penalty
   interest rate") are saved with it (`statement_notices_json`), keeping only
   the notices the app knows how to say (`src/domain/statement-notices.ts`).

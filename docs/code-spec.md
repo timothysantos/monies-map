@@ -948,7 +948,10 @@ A persistence command is all-or-nothing:
   payment due, note), its Undo and Delete checkpoint check first (`checkpoint-edit.ts`: a month,
   an amount, a minimum of zero or more, a real date, the household's
   account), then write the row (or remove one the save made) and its
-  `checkpoint_saved` / `checkpoint_restored` audit event in one batch. No
+  `checkpoint_saved` / `checkpoint_restored` audit event in one batch. Undo's
+  write and audit event both carry the condition that the row still holds
+  exactly what the save wrote (fields and `updated_at` marker), so a later
+  import or save, or a replay, gets a 409 and changes nothing. No
   month refresh markers: no entry changes
   (`tests/atomic-writes-checkpoints.test.mjs`)
 - Subscriptions and bills' choices

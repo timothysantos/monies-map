@@ -5,16 +5,19 @@
 //   { accountId, checkpointMonth, statementStartDate?, statementEndDate?,
 //     statementBalanceMinor, minimumPaymentMinor?, paymentDueDate?, note? }
 //   A field left out keeps what is saved; null clears it. Answers
-//   { ok, accountId, checkpointMonth, saved, previous } (previous is what
-//   Undo puts back; null: there was no checkpoint).
-// - POST /api/accounts/checkpoints/restore { accountId, checkpointMonth, previous }
-//   Undo. Answers { ok, accountId, checkpointMonth, restored }.
+//   { ok, accountId, checkpointMonth, saved, previous, written, savedAt }:
+//   previous is what Undo puts back (null: there was no checkpoint),
+//   written and savedAt what this save wrote and its marker.
+// - POST /api/accounts/checkpoints/restore
+//   { accountId, checkpointMonth, previous, written, savedAt }: Undo, only while
+//   the row still holds exactly what that save wrote; otherwise 409 and
+//   nothing changes. Answers { ok, accountId, checkpointMonth, restored }.
 //
 // Bodies are read through limited-body. A cross-site write never reaches
 // here (cross-site-guard.ts).
 
 import { restoreAccountCheckpointRecord, saveAccountCheckpointRecord } from "../domain/app-repository-checkpoints";
-import { CheckpointChangeRefused } from "../domain/checkpoint-edit";
+import { CheckpointChangeRefused, CheckpointUndoConflict } from "../domain/checkpoint-edit";
 import { json } from "./json";
 import { readJsonBody, RequestBodyTooLargeError, SMALL_JSON_MAX_BYTES } from "./limited-body";
 
@@ -50,7 +53,13 @@ export async function handleAccountCheckpointRoute(request: Request, env: { DB: 
     if (url.pathname === ACCOUNT_CHECKPOINT_RESTORE_PATH) {
       return json({
         ok: true,
-        ...(await restoreAccountCheckpointRecord(env.DB, { accountId: body.accountId, checkpointMonth: body.checkpointMonth, previous: body.previous }))
+        ...(await restoreAccountCheckpointRecord(env.DB, {
+          accountId: body.accountId,
+          checkpointMonth: body.checkpointMonth,
+          previous: body.previous,
+          written: body.written,
+          savedAt: body.savedAt
+        }))
       });
     }
     if (body.statementBalanceMinor == null) {
@@ -71,6 +80,7 @@ export async function handleAccountCheckpointRoute(request: Request, env: { DB: 
       }))
     });
   } catch (error) {
+    if (error instanceof CheckpointUndoConflict) return json({ ok: false, error: error.message }, 409);
     if (error instanceof CheckpointChangeRefused) return json({ ok: false, error: error.message }, 400);
     throw error;
   }

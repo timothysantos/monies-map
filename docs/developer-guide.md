@@ -1475,7 +1475,11 @@ checks the month, balance, minimum payment (a whole amount of zero or more)
 and due date (a real date) in `src/domain/checkpoint-edit.ts`, keeps the two
 statement terms when a caller leaves them out, and writes the row and its
 audit event in one batch; it answers the checkpoint as it was (`previous`),
-which the Accounts section's Undo sends back. After either, Settings and
+what it wrote (`written`) and its `updated_at` marker (`savedAt`), which the
+Accounts section's Undo sends back. Undo's write and audit event are both
+conditional on the row still holding exactly `written` and `savedAt`; any
+later write (an import of that month, another save, a replayed Undo) makes
+it a 409 that changes nothing. After either, Settings and
 Summary read again (refresh plan `checkpoint_saved` / `checkpoint_restored`)
 and the kept reminders are dropped so Ask reads them again.
 `tests/checkpoint-statement-terms.test.mjs` and

@@ -87,13 +87,20 @@ export function saveAccountCheckpoint({
   );
 }
 
-// Undo of a checkpoint save: `previous` is what the save answered.
-export function restoreAccountCheckpoint({ accountId, checkpointMonth, previous }) {
-  return postJson(
-    "/api/accounts/checkpoints/restore",
-    { accountId, checkpointMonth, previous: previous ?? null },
-    "Checkpoint undo failed."
-  );
+// Undo of a checkpoint save: `previous`, `written` and `savedAt` are what
+// the save answered. Answers { ok: true } or { ok: false, changed } where
+// changed means the checkpoint was written since (409), so Undo cannot run.
+export async function restoreAccountCheckpoint({ accountId, checkpointMonth, previous, written, savedAt }) {
+  try {
+    const response = await fetch("/api/accounts/checkpoints/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId, checkpointMonth, previous: previous ?? null, written, savedAt })
+    });
+    return { ok: response.ok, changed: response.status === 409 };
+  } catch {
+    return { ok: false, changed: false };
+  }
 }
 
 export function deleteAccountCheckpoint({ accountId, checkpointMonth }) {

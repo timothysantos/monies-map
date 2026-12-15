@@ -543,6 +543,8 @@ export function SettingsPanel({
       accountName: dialog.accountName,
       checkpointMonth: saved.checkpointMonth ?? dialog.checkpointMonth,
       previous: saved.previous ?? null,
+      written: saved.written,
+      savedAt: saved.savedAt,
       text: settingsMessages.checkpointSavedNotice(dialog.accountName, formatService.formatMonthLabel(dialog.checkpointMonth))
     });
     setIsSubmitting(false);
@@ -556,10 +558,11 @@ export function SettingsPanel({
     }
     const undo = checkpointUndo;
     setIsSubmitting(true);
-    try {
-      await restoreAccountCheckpoint({ accountId: undo.accountId, checkpointMonth: undo.checkpointMonth, previous: undo.previous });
-    } catch {
-      setCheckpointUndo({ ...undo, text: settingsMessages.checkpointUndoFailed });
+    const result = await restoreAccountCheckpoint(undo);
+    if (!result.ok) {
+      // Changed since the save (an import, another save, Undo already run):
+      // nothing was put back and trying again cannot help, so Undo goes.
+      setCheckpointUndo({ ...undo, ...(result.changed ? { previous: undefined } : {}), text: settingsMessages.checkpointUndoFailed });
       setIsSubmitting(false);
       return;
     }
