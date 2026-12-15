@@ -94,18 +94,17 @@ test("a commit opens the next file under the last commit's summary, whose rollba
   await expect(commitButton(page)).toHaveText("Commit import to ledger", { timeout: 30_000 });
   await expect(page.locator(".import-commit-bar").getByRole("button", { name: "Skip for now" })).toHaveCount(0);
   await commitButton(page).click();
-  await expect(fullDoneCard(page)).toContainText("ladys-card-activity.csv saved", { timeout: 30_000 });
-  await expect(fullDoneCard(page)).toContainText("1 row added");
-  // It says which file went into which account, and that nothing is left.
-  await expect(fullDoneCard(page).locator(".import-done-confirmation")).toHaveText(
-    `The import of ladys-card-activity.csv into ${LADYS_CARD} - Tim, covering 20 May 2026, is done. No further action needed.`
-  );
-  // A sky notice; with nothing waiting, Import another file sits by the
-  // title and the rollback at the foot.
-  await expect(fullDoneCard(page)).toHaveCSS("background-color", "rgb(216, 230, 227)");
-  await expect(fullDoneCard(page).locator(".import-done-head").getByRole("button", { name: "Import another file" })).toBeVisible();
-  await expect(fullDoneCard(page).getByRole("button", { name: "Close" })).toHaveCount(0);
-  await expect(fullDoneCard(page).locator(".import-done-actions").getByRole("button", { name: "Roll back this import" })).toBeVisible();
+  // Two files were saved in this visit (the statement was rolled back): one
+  // card sums up the visit instead of the last file's Done card, a line per
+  // account, with nothing waiting.
+  const visit = page.locator(".import-visit");
+  await expect(visit.locator("h3")).toHaveText("This visit: 2 files saved", { timeout: 30_000 });
+  await expect(visit.locator(".import-visit-head")).toHaveCSS("background-color", "rgb(216, 230, 227)");
+  await expect(visit.locator(".import-visit-row:not(.is-head)")).toHaveText([
+    `${ONE_CARD} - Tim10Activity only, no statement`,
+    `${LADYS_CARD} - Tim10Activity only, no statement`
+  ]);
+  await expect(fullDoneCard(page)).toHaveCount(0);
   await expect(compactSummary(page)).toHaveCount(0);
   await expect(page.locator(".import-stepper .is-current")).toContainText("3 · Done");
   await expect(page.locator(".import-commit-bar")).toHaveCount(0);
@@ -237,7 +236,9 @@ test("a plain CSV opened from the queue is named by its file, unless a label was
   await page.getByRole("button", { name: "Preview import" }).click();
   await expect(commitButton(page)).toHaveText("Commit import to ledger", { timeout: 30_000 });
   await commitButton(page).click();
-  await expect(fullDoneCard(page)).toContainText("ladys-card-activity.csv saved", { timeout: 30_000 });
+  // Two files saved in this visit: one card for the visit, named by account.
+  await expect(page.locator(".import-visit h3")).toHaveText("This visit: 2 files saved", { timeout: 30_000 });
+  await expect(page.locator(".import-visit-row:not(.is-head)").filter({ hasText: `${LADYS_CARD} - Tim` })).toContainText("Activity only, no statement");
   await expect(page.getByText("Imported CSV saved")).toHaveCount(0);
 });
 
