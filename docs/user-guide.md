@@ -2101,6 +2101,16 @@ leave Ask.
   are three days apart, or the entry is part of a split or a plan) it only
   lists the entry under **Also check** and never offers to remove it. The
   app never removes an entry on its own.
+- **Charged again at a different amount** (a card in the review): appears
+  when a purchase you saved (with Apple Pay, in Ask, by hand or from another
+  app) is not in the bank's file, and the file has the same shop a few days
+  later at a slightly different amount. Shops sometimes cancel the first
+  charge and charge again. The card shows your purchase beside the bank's
+  charge. **Use the bank's charge** replaces yours with the bank's when you
+  commit: its category, note and split move over, and the other person's
+  share follows the new amount. **Keep both** leaves yours and adds the
+  bank's as well; that is what happens if you choose nothing. Rolling the
+  import back brings your purchase and its split back.
 - **Rollback import** on a batch: undo it ([Undo an import](#undo-an-import)).
 
 ### Send files from your phone

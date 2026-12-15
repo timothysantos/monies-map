@@ -1676,6 +1676,27 @@ both import orders), `tests/atomic-writes-wrong-card-duplicates.test.mjs`,
 `tests/wrong-card-duplicates-query-budget.test.mjs`,
 `tests/e2e/wrong-card-apple-pay-duplicate.spec.js`.
 
+A third rides in the same commit when the person asks: an entry they made
+(Apple Pay, Ask, by hand, another app) that the shop charged again at a
+different amount (DOMAIN.md, "Charged Again"). `findChargedAgainPairs`
+(`src/domain/import-charged-again.ts`, pure) pairs each unlisted entry with
+one new row by the replacement rule at a different amount, for exports and
+statements; `loadChargedAgainEntries` adds the category, note and the other
+person's share after the split follows the new amount (two reads sent
+together, only when there is a pair). The preview returns
+`chargedAgainEntries`; a statement preview takes `chargedAgainReplacedIds`
+and leaves those entries out of its check. The client keeps the pick per
+entry (default Keep both; `selectChargedAgainEntries` in
+`import-charged-again-model.js` is the selector other screens read) and
+commits the replacements as `chargedAgainReplacements`;
+`buildChargedAgainRemoval` checks each pair again, saves the whole row in
+`import_charged_again_entries` and removes it in the batch, and
+`buildReplacedEntryCarryStatements` moves its split, settle-ups, trip,
+category and note to the new row. `buildChargedAgainRestore` puts it back
+on rollback. Tests: `tests/import-charged-again.test.mjs`,
+`tests/atomic-writes-import-charged-again.test.mjs`,
+`tests/e2e/import-charged-again.spec.js`.
+
 An estimate is never removed that way. When the row that last updated a
 foreign currency estimate is gone, `loadUnlistedEstimates` returns it as
 `unlistedEstimates` with up to three rows that may be its final charge. The
