@@ -11,6 +11,19 @@ import "./import-select-file-stage.css";
 
 const { accounts: accountService } = moniesClient;
 
+// webkitdirectory is not in React's attribute types; set as written.
+const FOLDER_INPUT_ATTRIBUTES = { webkitdirectory: "", directory: "" };
+
+// A folder with an arrow up, in the drop zone's own green.
+function FolderIcon() {
+  return (
+    <svg className="import-dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" />
+    </svg>
+  );
+}
+
 // Stage 1 hands file/paste events back to ImportsPanel. The drop zone, the
 // upload status and the AI consent stay in view; the pasted rows and the
 // defaults (source label, account, owner, batch note) sit behind one link
@@ -33,6 +46,8 @@ export function ImportSelectFileStage({
   onCsvTextChange,
   fileInputRef,
   onUploadImportFile,
+  folderInputRef = undefined,
+  onUploadImportFolder = undefined,
   isDragActive,
   isParsingStatement,
   onDragOverImportFile,
@@ -69,6 +84,7 @@ export function ImportSelectFileStage({
     </>
   ) : null;
   const openFilePicker = () => fileInputRef.current?.click();
+  const openFolderPicker = () => folderInputRef?.current?.click();
   const dropHandlers = {
     onDragEnter: onDragOverImportFile,
     onDragOver: onDragOverImportFile,
@@ -118,6 +134,10 @@ export function ImportSelectFileStage({
 
       <div className={`import-drop-grid${isSlim ? " is-slim" : ""}`}>
         <input ref={fileInputRef} type="file" accept=".csv,text/csv,.pdf,application/pdf,.xls,application/vnd.ms-excel,.hsbc-ocr.tsv,.tsv,text/tab-separated-values" hidden multiple onChange={onUploadImportFile} />
+        {/* "Choose a folder": every file under it; the bank files are kept. */}
+        {onUploadImportFolder ? (
+          <input ref={folderInputRef} type="file" hidden multiple data-folder-input="" onChange={onUploadImportFolder} {...FOLDER_INPUT_ATTRIBUTES} />
+        ) : null}
         {isSlim ? (
           <div className={`${dropzoneClassName} is-slim`} {...dropHandlers}>
             <span>{importMessages.dropMoreFiles}</span>{" "}
@@ -126,21 +146,22 @@ export function ImportSelectFileStage({
             </button>
           </div>
         ) : (
-          <div
-            className={dropzoneClassName}
-            role="button"
-            tabIndex={0}
-            onClick={openFilePicker}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openFilePicker();
-              }
-            }}
-            {...dropHandlers}
-          >
-            <strong>{importMessages.dropzoneTitle}</strong>
-            <span>{importMessages.dropzoneDetail}</span>
+          <div className={`${dropzoneClassName} has-choices`} {...dropHandlers}>
+            <FolderIcon />
+            <div className="import-dropzone-copy">
+              <strong>{importMessages.dropzoneTitle}</strong>
+              <span>{importMessages.dropzoneDetail}</span>
+            </div>
+            <div className="import-dropzone-choices">
+              <button type="button" className="import-outline-button" onClick={openFilePicker}>
+                {importMessages.chooseFiles}
+              </button>
+              {onUploadImportFolder ? (
+                <button type="button" className="import-outline-button" onClick={openFolderPicker}>
+                  {importMessages.chooseFolder}
+                </button>
+              ) : null}
+            </div>
           </div>
         )}
         <div className="import-sidecar">

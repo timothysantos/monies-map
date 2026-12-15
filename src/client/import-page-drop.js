@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { takeDropEntries } from "./import-folder-files";
+
 // Areas of the Imports page where a dropped file must not start an intake:
 // the file in review (marked data-page-drop="off"), dialogs and popovers.
 export const PAGE_DROP_EXCLUDED_SELECTOR = [
@@ -21,8 +23,10 @@ export function getPageDropAction(dataTransfer, target) {
   return typeof target?.closest === "function" && target.closest(PAGE_DROP_EXCLUDED_SELECTOR) ? "refuse" : "accept";
 }
 
-// While mounted, a file dropped anywhere on the page goes to `onDropFiles`
-// (the drop zone's own handler stops its events first). Returns whether a
+// While mounted, a file (or a folder) dropped anywhere on the page goes to
+// `onDropFiles` as what the drop held (takeDropEntries, read while the drop
+// event runs; readDroppedEntries walks it). The drop zone's own handler
+// stops its events first. Returns whether a
 // file is being dragged over the page, for the page-wide highlight.
 export function usePageFileDrop(onDropFiles) {
   const [isDragActive, setIsDragActive] = useState(false);
@@ -55,9 +59,9 @@ export function usePageFileDrop(onDropFiles) {
       event.preventDefault();
       clearTimeout(idleTimer);
       setIsDragActive(false);
-      const files = Array.from(event.dataTransfer.files ?? []);
-      if (action === "accept" && files.length) {
-        onDropFilesRef.current(files);
+      const taken = takeDropEntries(event.dataTransfer);
+      if (action === "accept" && (taken.files.length || taken.entries.length)) {
+        onDropFilesRef.current(taken);
       }
     };
     document.addEventListener("dragenter", handleDragOver);

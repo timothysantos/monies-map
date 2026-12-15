@@ -89,10 +89,13 @@ export function countQueueAccounts(items = []) {
  * itself. Nothing else changes.
  */
 export function applyRememberedAccounts(parsed, resolutions = [], accounts = []) {
-  const toApply = new Map(resolutions
-    .filter((resolution) => resolution.status === "remembered" && (resolution.source === "memory" || !parsed?.checkpoints?.length))
-    .map((resolution) => [resolution.label, accounts.find((account) => account.id === resolution.accountId)])
-    .filter(([, account]) => account));
+  const toApply = new Map();
+  for (const resolution of resolutions) {
+    const account = accounts.find((item) => item.id === resolution.accountId);
+    if (account && resolution.status === "remembered" && (resolution.source === "memory" || !parsed?.checkpoints?.length)) {
+      toApply.set(resolution.label, account);
+    }
+  }
   if (!parsed || !toApply.size) {
     return parsed;
   }

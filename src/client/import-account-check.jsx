@@ -50,6 +50,7 @@ export function ImportAccountCheck({ checks = [], onRemoveEntry = undefined, tod
             className="import-account-check-row"
             style={getPersonColourVars(check.ownerPersonId ?? check.ownerLabel)}
             data-balance={check.balance}
+            data-account-id={check.accountId}
           >
             <strong className="import-account-check-name">
               {messages.common.triplet(check.accountName, check.ownerLabel)}

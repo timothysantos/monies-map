@@ -7,14 +7,18 @@ import { useHashTarget } from "./use-hash-target";
 import { messages } from "./copy/en-SG";
 import { importMessages } from "./copy/en-SG-imports";
 import { EmptyState } from "./ui-states";
-import { commitImportBatch, previewImportBatch, rollbackImportBatch } from "./import-api";
+import { commitImportBatch, fetchImportAccountMemory, previewImportBatch, rollbackImportBatch } from "./import-api";
+import { applyRememberedAccounts, buildAccountMemoryWrites, resolveImportAccounts } from "./import-account-memory-model";
+import { FOLDER_FILE_LIMIT, readDroppedEntries, readPickedFolder, sortImportFiles, takeDropEntries } from "./import-folder-files";
+import { buildVisitFileRecord, buildVisitSummary, shouldShowVisitCard } from "./import-visit-model";
+import { ImportVisitCard } from "./import-visit-card";
 import { fetchWaitingFile, removeWaitingFile } from "./waiting-files-api";
 import { selectWaitingFilesToPull } from "./waiting-files-model";
 import { ImportRecentHistorySection } from "./import-history";
 import { ImportInboxSection, ImportIntakeQueueSection } from "./import-inbox";
 import { findRepeatedPreviewRows } from "./import-repeated-rows-model";
 import { createOcrProgressTracker } from "./import-ocr-progress";
-import { summarizeAfterImportCheck } from "./import-after-check-model";
+import { listAfterImportItems, summarizeAfterImportCheck } from "./import-after-check-model";
 import { requestCheckup } from "./check-api";
 import { listOf } from "./copy/wording";
 import { buildIntakeQueueItem, summarizeIntakeQueue } from "./import-intake-model";
@@ -307,6 +311,21 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // What "Check my books" finds after a save (doubles, transfers with no
   // other side). Read once after the person's own save, never on page load.
   const [afterImportCheck, setAfterImportCheck] = useState(null);
+  // The same report as it came, for the visit card's list (friction fix 2).
+  const [afterImportReport, setAfterImportReport] = useState(null);
+  // Friction fix 1: the folder the queued files came from, the files left
+  // out (not bank files), whether the folder was cut short, the household's
+  // remembered accounts (read once per visit, when the first file is read),
+  // the file in review's account resolutions, and a jump to the account
+  // choice once the file opened by Change or Choose account is previewed.
+  const folderInputRef = useRef(null);
+  const [intakeFolderName, setIntakeFolderName] = useState("");
+  const [intakeLeftOut, setIntakeLeftOut] = useState([]);
+  const [isIntakeFolderCut, setIsIntakeFolderCut] = useState(false);
+  const [accountMemory, setAccountMemory] = useState(null);
+  const accountMemoryRequestRef = useRef(null);
+  const currentAccountResolutionsRef = useRef([]);
+  const [isAccountJumpPending, setIsAccountJumpPending] = useState(false);
   const pendingSplitMatchCount = Number(postImportSplitMatchCount ?? safeImportsPage.pendingSplitMatchCount ?? 0);
   const showSplitCleanupNotice = pendingSplitMatchCount > 0 && !splitCleanup.dismissed;
   const intakeQueueSummary = useMemo(() => summarizeIntakeQueue(intakeQueue), [intakeQueue]);
@@ -466,7 +485,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     && statementImportMeta.parserKey === DEFAULT_STATEMENT_IMPORT_META.parserKey;
   const [isPasteDefaultsOpen, setIsPasteDefaultsOpen] = useFollowingFold(isMappingNeeded, { followClose: false });
   // A file dropped anywhere on the page goes where the drop zone sends it.
-  const isPageDragActive = usePageFileDrop((files) => void processImportFiles(files));
+  const isPageDragActive = usePageFileDrop((taken) => void readDroppedEntries(taken).then(processPickedFiles));
   // Recomputed from the current rows, so it clears only when they add up.
   const statementRecovery = useMemo(
     () => buildStatementRecovery({ reconciliation: statementReconciliation, previewRows }),
@@ -714,6 +733,13 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     }
   }
 
+  // "Change" on a remembered file and "Choose account" on a file that needs
+  // one: the file opens and its account choice takes focus.
+  async function handleChangeIntakeAccount(item) {
+    setIsAccountJumpPending(true);
+    await handleLoadIntakeItem(item);
+  }
+
   async function handleRemoveIntakeItem(itemId) {
     // A file sent to Monies Map is deleted from the store first; it stays
     // in the queue when that fails.
@@ -768,6 +794,9 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   function handleClearIntakeQueue() {
     setIntakeQueue([]);
     setActiveIntakeItemId(null);
+    setIntakeFolderName("");
+    setIntakeLeftOut([]);
+    setIsIntakeFolderCut(false);
   }
 
   function resetImportForm({ preserveRecentImportStatus = false } = {}) {
@@ -801,6 +830,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     // let go.
     setActiveIntakeItemId(null);
     setLastCommitSummary(null);
+    currentAccountResolutionsRef.current = [];
     setIsBringFilesOpen(false);
     setIsPasteDefaultsOpen(false);
     setJumpToSkippedRowsRequestKey(0);
@@ -821,8 +851,43 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       return;
     }
 
-    await processImportFiles(files);
+    await processPickedFiles(sortImportFiles(files));
     event.target.value = "";
+  }
+
+  async function handleUploadImportFolder(event) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length) {
+      await processPickedFiles(readPickedFolder(files));
+    }
+  }
+
+  // The household's remembered accounts, read once per visit (DOMAIN.md
+  // "Remembered Account"). A failed read remembers nothing.
+  function loadAccountMemory() {
+    accountMemoryRequestRef.current ??= fetchImportAccountMemory().then((memory) => {
+      setAccountMemory(memory);
+      return memory;
+    });
+    return accountMemoryRequestRef.current;
+  }
+
+  // Friction fix 1: picked, dropped or folder files, sorted into bank files
+  // and the rest. A folder, or files with some left out, always queue, so the
+  // queue can name the folder and the files left out.
+  async function processPickedFiles({ files, leftOut, folderName, truncated }) {
+    const isNewBatch = !isBatchInProgress;
+    setIntakeLeftOut((current) => (isNewBatch ? leftOut : [...current, ...leftOut]));
+    setIntakeFolderName((current) => folderName || (isNewBatch ? "" : current));
+    setIsIntakeFolderCut((current) => truncated || (!isNewBatch && current));
+    if (!files.length) {
+      if (leftOut.length) {
+        setUploadStatus({ tone: "error", message: importMessages.queueLeftOut(leftOut) });
+      }
+      return;
+    }
+    await processImportFiles(files, { alwaysQueue: Boolean(folderName || leftOut.length) });
   }
 
   async function previewParsedImport({
@@ -921,9 +986,10 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // Several files join the intake queue; one dropped on its own opens
   // straight away. Files sent to Monies Map always join the queue
   // (`waitingByFile` names each one's waiting file).
-  async function processImportFiles(files, { waitingByFile = undefined } = {}) {
+  async function processImportFiles(files, { waitingByFile = undefined, alwaysQueue = false } = {}) {
     startBatchIfIdle();
-    if (files.length === 1 && !waitingByFile) {
+    void loadAccountMemory();
+    if (files.length === 1 && !waitingByFile && !alwaysQueue) {
       await processImportFile(files[0]);
       return;
     }
@@ -1242,10 +1308,15 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       return;
     }
 
+    // A file of a kind saved before goes to the account it went to then.
+    const memory = await loadAccountMemory();
+    const resolutions = resolveImportAccounts({ parsed: parsedImport.parsed, accounts, memory });
+    currentAccountResolutionsRef.current = resolutions;
+    const parsed = applyRememberedAccounts(parsedImport.parsed, resolutions, accounts);
     await previewParsedImport({
-      parsed: parsedImport.parsed,
+      parsed,
       sourceType: parsedImport.sourceType,
-      nextStatementCheckpoints: parsedImport.sourceType === "pdf" ? parsedImport.parsed.checkpoints : [],
+      nextStatementCheckpoints: parsedImport.sourceType === "pdf" ? parsed.checkpoints : [],
       successMessage: parsedImport.sourceType === "pdf" && parsedImport.parsed.checkpoints.length > 1
         ? importMessages.uploadStatementReady(parsedImport.parsed.rows.length, parsedImport.parsed.checkpoints.length)
         : importMessages.uploadReady(parsedImport.parsed.rows.length),
@@ -1460,9 +1531,10 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     event.preventDefault();
     event.stopPropagation();
     setIsDragActive(false);
-    const files = Array.from(event.dataTransfer.files ?? []);
-    if (files.length) {
-      void processImportFiles(files);
+    // A dropped folder's entries are taken while the drop event runs.
+    const taken = takeDropEntries(event.dataTransfer);
+    if (taken.files.length || taken.entries.length) {
+      void readDroppedEntries(taken).then(processPickedFiles);
     }
   }
 
@@ -1494,8 +1566,15 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     setIsRecentImportsRefreshing(true);
     const committedSourceLabel = preview?.sourceLabel ?? sourceLabel;
     let commitResult;
+    const accountMemoryWrites = buildAccountMemoryWrites({
+      resolutions: currentAccountResolutionsRef.current,
+      statementCheckpoints,
+      previewRows,
+      accounts
+    });
     try {
       commitResult = await commitImportBatch({
+        accountMemory: accountMemoryWrites,
         sourceLabel: committedSourceLabel,
         sourceType: statementImportMeta.sourceType,
         parserKey: statementImportMeta.parserKey,
@@ -1574,10 +1653,37 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       removedEntryCount: isStatementReview ? 0 : noLongerListedEntries.length + wrongCardDuplicates.length
     });
     const committedIntakeItemId = activeIntakeItemId;
+    // What was remembered is what the next file of the same kind gets.
+    if (accountMemoryWrites.length) {
+      setAccountMemory((current) => ({
+        remembered: [
+          ...accountMemoryWrites,
+          ...(current?.remembered ?? []).filter((entry) => !accountMemoryWrites.some((write) => write.key === entry.key))
+        ],
+        cardLast4: current?.cardLast4 ?? []
+      }));
+      accountMemoryRequestRef.current = null;
+    }
     if (currentBatchFile) {
+      const batchFileId = committedIntakeItemId ?? `import-${commitResult.importId}`;
       setCommittedBatchFiles((current) => [
         ...current,
-        { ...currentBatchFile, id: committedIntakeItemId ?? `import-${commitResult.importId}`, importId: commitResult.importId }
+        {
+          ...currentBatchFile,
+          id: batchFileId,
+          importId: commitResult.importId,
+          // For the visit card (friction fix 2): what this commit saved.
+          visit: buildVisitFileRecord({
+            id: batchFileId,
+            label: currentBatchFile.label,
+            fileName: committedFileName,
+            importId: commitResult.importId,
+            committedAt: new Date().toISOString(),
+            rows: rowsToCommit,
+            statementReconciliations: statementImportMeta.sourceType === "pdf" ? statementReconciliations : [],
+            accounts
+          })
+        }
       ]);
     }
     resetImportForm({ preserveRecentImportStatus: true });
@@ -1622,8 +1728,14 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     // An extra, after the save is on screen: a failed or slow check shows
     // nothing and never touches the saved import.
     void requestCheckup({ viewId })
-      .then((report) => setAfterImportCheck(summarizeAfterImportCheck(report)))
-      .catch(() => setAfterImportCheck(null));
+      .then((report) => {
+        setAfterImportCheck(summarizeAfterImportCheck(report));
+        setAfterImportReport(report);
+      })
+      .catch(() => {
+        setAfterImportCheck(null);
+        setAfterImportReport(null);
+      });
   }
 
   async function handleExplainMismatch() {
@@ -2353,7 +2465,45 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     if (!isBatchInProgress) {
       setCommittedBatchFiles([]);
       setSkippedLockedFiles([]);
+      setAfterImportReport(null);
     }
+  }
+
+  // The visit card's "Look at it": a statement that does not add up opens
+  // its account in Check every account; anything else goes where its
+  // finding says it is fixed.
+  function lookAtVisitItem(item) {
+    if (item.kind === "statement_off") {
+      const row = panelRef.current?.querySelector(`.import-account-check-row[data-account-id="${CSS.escape(item.accountId)}"]`);
+      const check = row?.closest("details");
+      if (row instanceof HTMLElement && check) {
+        check.open = true;
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      navigate({ pathname: "/check", search: viewId && viewId !== "household" ? `?view=${encodeURIComponent(viewId)}` : "" });
+      return;
+    }
+    navigate(item.path || "/check");
+  }
+
+  function showRecentImports() {
+    setRecentImportsOpen(true);
+    window.requestAnimationFrame(() => document.getElementById("import-history")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  // "Done" ends the visit: the card goes and copies left in the queue
+  // (listed as skipped) go with it.
+  function finishVisit() {
+    setLastCommitSummary(null);
+    setCommittedBatchFiles([]);
+    setSkippedLockedFiles([]);
+    setAfterImportCheck(null);
+    setAfterImportReport(null);
+    setIntakeQueue((current) => current.filter((item) => !item.duplicate));
+    setIntakeFolderName("");
+    setIntakeLeftOut([]);
+    setIsIntakeFolderCut(false);
   }
 
   // Scrolls to the control that fixes a blocker. Rows to check are decided
@@ -2464,6 +2614,25 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   const importBatch = isBatchInProgress
     ? buildImportBatchFiles({ committedFiles: committedBatchFiles, currentFile: currentBatchFile, queue: intakeQueue, activeItemId: activeIntakeItemId, skippedFiles: skippedLockedFiles })
     : { files: [], index: 0, total: 0 };
+  // Friction fix 2: after the last file of a visit with two or more saved,
+  // one card for the visit instead of the last file's Done card.
+  const visitFiles = committedBatchFiles.map((file) => file.visit).filter(Boolean);
+  const isVisitCardShown = importStage === "done" && shouldShowVisitCard({ committedCount: visitFiles.length, hasNextFile: Boolean(nextIntakeItem) });
+  const visitSummary = isVisitCardShown
+    ? buildVisitSummary({
+      files: visitFiles,
+      afterItems: listAfterImportItems(afterImportReport, visitFiles),
+      skipped: [
+        ...skippedLockedFiles.map((file) => ({ fileName: file.name, reason: importMessages.visitSkipReasons.locked })),
+        ...intakeQueue.filter((item) => item.duplicate || item.unreadable).map((item) => ({
+          fileName: item.fileName,
+          reason: item.unreadable ? importMessages.visitSkipReasons.unreadable : importMessages.visitSkipReasons.copy
+        }))
+      ]
+    })
+    : null;
+  // Each queued file's accounts (friction fix 1), once the memory is read.
+  const queueAccountResolutions = new Map(intakeQueue.map((item) => [item.id, resolveImportAccounts({ parsed: item.parsed, accounts, memory: accountMemory })]));
   // Opening another file drops what the user changed in this one: row
   // edits, mappings and the statement fixes they approved.
   const hasUnsavedReviewWork = Boolean(preview) && reviewChangeCount > 0;
@@ -2519,6 +2688,17 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     });
     return () => window.cancelAnimationFrame(frame);
   }, [isEditingStatementRows, pendingJumpTarget]);
+  // Change / Choose account: once the file is previewed, its account choice.
+  useEffect(() => {
+    if (!isAccountJumpPending || !preview) {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      setIsAccountJumpPending(false);
+      jumpToImportTarget({ kind: "account-mapping" }, panelRef.current ?? document);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isAccountJumpPending, preview]);
   const optionalAiChecks = (
     <>
   {hasStatementReconciliationMismatch ? (
@@ -2600,7 +2780,14 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
           }}
         />
       ) : null}
-      {importStage === "done" ? (
+      {isVisitCardShown ? (
+        <ImportVisitCard
+          summary={visitSummary}
+          onLookAt={lookAtVisitItem}
+          onRecentImports={showRecentImports}
+          onDone={finishVisit}
+        />
+      ) : importStage === "done" ? (
         <ImportDoneCard
           summary={lastCommitSummary}
           nextItem={nextIntakeItem}
@@ -2640,6 +2827,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
               onCsvTextChange={handleCsvTextChange}
               fileInputRef={fileInputRef}
               onUploadImportFile={handleUploadImportFile}
+              folderInputRef={folderInputRef}
+              onUploadImportFolder={handleUploadImportFolder}
               isDragActive={isDragActive}
               isParsingStatement={isParsingStatement}
               onDragOverImportFile={handleDragOverImportFile}
@@ -2666,6 +2855,12 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
             onRemoveItem={handleRemoveIntakeItem}
             onClear={handleClearIntakeQueue}
             onChooseFiles={() => fileInputRef.current?.click()}
+            folderName={intakeFolderName}
+            leftOut={intakeLeftOut}
+            folderCutCount={isIntakeFolderCut ? FOLDER_FILE_LIMIT : 0}
+            accountResolutions={accountMemory ? queueAccountResolutions : undefined}
+            accounts={accounts}
+            onChangeAccount={(item) => void handleChangeIntakeAccount(item)}
           />
           <ImportInboxSection
             inbox={safeImportsPage.importInbox}
@@ -2903,7 +3098,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       </section>
       ) : null}
 
-      {afterImportCheck ? (
+      {afterImportCheck && !isVisitCardShown ? (
         <section className="import-post-cleanup-card" data-import-target="after-import-check">
           <div>
             <h3>{importMessages.afterImportCheckTitle(afterImportCheck.totalCount)}</h3>
