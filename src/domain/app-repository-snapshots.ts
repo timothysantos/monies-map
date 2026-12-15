@@ -33,7 +33,7 @@ export async function buildMonthlySnapshotStatements(db: D1Database, month: stri
     ? "EXISTS (SELECT 1 FROM monthly_snapshot_refreshes WHERE household_id = ? AND month_key = ? AND refresh_token = ?)"
     : null;
   const markerGuardValues = marker ? [DEFAULT_HOUSEHOLD_ID, marker.month_key, marker.refresh_token] : [];
-  const [planRows, entries, existingSnapshots] = await Promise.all([
+  const [planRows, entries, existingSnapshots, personScopes] = await Promise.all([
     loadMonthPlanRows(db, month),
     loadEntries(db, month),
     db
@@ -43,11 +43,12 @@ export async function buildMonthlySnapshotStatements(db: D1Database, month: stri
         WHERE household_id = ? AND year = ? AND month = ?
       `)
       .bind(DEFAULT_HOUSEHOLD_ID, year, monthNumber)
-      .all<{ person_scope: string; note: string | null }>()
+      .all<{ person_scope: string; note: string | null }>(),
+    loadPersonScopes(db)
   ]);
 
   const notesByScope = new Map(existingSnapshots.results.map((row) => [row.person_scope, row.note ?? ""]));
-  const scopes = await Promise.all((await loadPersonScopes(db)).map(async (personScope) => ({
+  const scopes = await Promise.all(personScopes.map(async (personScope) => ({
     key: personScope,
     incomeRows: await loadMonthIncomeRows(db, personScope, month)
   })));
@@ -152,15 +153,19 @@ async function refreshMarkedMonths(db: D1Database, markers: RefreshMarker[]) {
     return;
   }
 
+  // Each month's reads are independent, so the months are read together
+  // (each sequential read is a network trip in production); the batch keeps
+  // them in marker order.
+  const built = await Promise.all(markers.map((marker) => buildMonthlySnapshotStatements(db, marker.month_key, marker)));
   const statements: D1PreparedStatement[] = [];
-  for (const marker of markers) {
+  markers.forEach((marker, index) => {
     statements.push(
-      ...await buildMonthlySnapshotStatements(db, marker.month_key, marker),
+      ...built[index],
       db
         .prepare("DELETE FROM monthly_snapshot_refreshes WHERE household_id = ? AND month_key = ? AND refresh_token = ?")
         .bind(DEFAULT_HOUSEHOLD_ID, marker.month_key, marker.refresh_token)
     );
-  }
+  });
   await db.batch(statements);
 }
 
