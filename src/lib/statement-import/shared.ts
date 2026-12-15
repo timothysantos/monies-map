@@ -441,6 +441,20 @@ export function findOcbcStatementDate(lines: string[]) {
 // MINIMUM DUE" header: "01 - 10 - 2026 23 - 10 - 2026 S $ 5 , 000 S $ 4 ,
 // 966 . 85 S $ 33 . 15". The due date may read "IMMEDIATE" (the account is
 // past due) or "N . A" (nothing to pay).
+// The values line under "STATEMENT DATE  PAYMENT DUE DATE  TOTAL CREDIT LIMIT
+// TOTAL AVAILABLE CREDIT LIMIT  TOTAL MINIMUM DUE" holds three S$ amounts in
+// that order; the minimum is the third. OCBC drops the cents from a round
+// figure ("S $ 5 , 000", "S $ 0"), so the last amount with cents can be the
+// available credit: a card with nothing due once read its available credit
+// as the minimum. Anything other than three amounts reads no minimum.
+function ocbcTotalMinimumDue(values: string) {
+  const amounts = values.split(/S\s*\$/).slice(1).map((part) => /^\s*(\d[\d\s,]*(?:\.\s*\d{2})?)/.exec(part)?.[1]);
+  if (amounts.length !== 3 || amounts.some((amount) => amount == null)) {
+    return undefined;
+  }
+  return parseOcbcMoneyToMinor(amounts[2] as string);
+}
+
 export function findOcbcPaymentTerms(lines: string[], statementDate: string) {
   const index = lines.findIndex((line) => /^STATEMENT DATE\s+PAYMENT DUE DATE\b/i.test(line));
   const values = index >= 0 ? lines[index + 1] ?? "" : "";
@@ -449,7 +463,7 @@ export function findOcbcPaymentTerms(lines: string[], statementDate: string) {
   const paymentDueDate = dates[1]
     ? formatDate(Number(dates[1][3]), Number(dates[1][2]), Number(dates[1][1]))
     : isImmediate ? statementDate : undefined;
-  const minimumPaymentMinor = values ? parseOcbcLastMoney(values) : undefined;
+  const minimumPaymentMinor = values ? ocbcTotalMinimumDue(values) : undefined;
   return {
     ...(paymentDueDate ? { paymentDueDate } : {}),
     ...(minimumPaymentMinor ? { minimumPaymentMinor } : {})

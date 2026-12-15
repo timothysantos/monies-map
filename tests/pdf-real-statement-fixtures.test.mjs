@@ -164,6 +164,21 @@ test("a statement with nothing to pay has no due date, and a real Citi statement
   assert.equal(citi.paymentDueDate, "2026-09-05");
 });
 
+// OCBC prints a zero minimum as "S $ 0", without cents, after the credit
+// limit and the available credit. The sanitized fixture zeroes the
+// available credit too; with a real one (S$4,912.30 here) the minimum must
+// still read as nothing due, never as the available credit.
+test("an OCBC 365 statement with nothing due never reads the available credit as its minimum", () => {
+  const text = readFileSync(new URL("./fixtures/pdf-statement-text/ocbc-365-card-jun-2026-real-sanitized.pdf-text.txt", import.meta.url), "utf8")
+    .replaceAll("S $ 5 , 000 S $ 0 , 000 . 00 S $ 0", "S $ 5 , 000 S $ 4 , 912 . 30 S $ 0");
+  const [checkpoint] = parseStatementText(text, "OCBC 365 CREDIT CARD-7528-Jun-26.pdf").checkpoints;
+  assert.equal(checkpoint.minimumPaymentMinor, undefined);
+  // Negative: a real minimum beside a real available credit is still read.
+  const owing = text.replaceAll("S $ 5 , 000 S $ 4 , 912 . 30 S $ 0", "S $ 5 , 000 S $ 4 , 912 . 30 S $ 25 . 00");
+  const [due] = parseStatementText(owing, "OCBC 365 CREDIT CARD-7528-Jun-26.pdf").checkpoints;
+  assert.equal(due.minimumPaymentMinor, 2500);
+});
+
 // The CDA statement prints Withdrawal, Deposit and Balance columns, but a row
 // fills only one of the first two, so its text carries just "amount balance".
 // The running balance says which column the amount was in.
