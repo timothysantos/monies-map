@@ -2272,6 +2272,7 @@ export function App() {
           onUnregisterLogin={handleUnregisterLogin}
           onLogout={handleLogout}
           onRefresh={(options) => refreshCurrentSettingsPage(options)}
+          runBackgroundRefresh={runBackgroundRefresh}
           fetchRequiredQuery={fetchRequiredQuery}
           routeUsable={creditStatusRouteUsable}
         />

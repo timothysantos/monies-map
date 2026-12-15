@@ -943,6 +943,14 @@ A persistence command is all-or-nothing:
   a safe id, a hex evidence key, at most 500 dismissals), then write the
   `app_settings` row and its audit event in one batch
   (`tests/atomic-writes-ledger-checkup.test.mjs`)
+- statement checkpoints (`src/domain/app-repository-checkpoints.ts`, DOMAIN.md
+  "Statement Checkpoint"): a Settings save (balance, dates, minimum payment,
+  payment due, note), its Undo and Delete checkpoint check first (`checkpoint-edit.ts`: a month,
+  an amount, a minimum of zero or more, a real date, the household's
+  account), then write the row (or remove one the save made) and its
+  `checkpoint_saved` / `checkpoint_restored` audit event in one batch. No
+  month refresh markers: no entry changes
+  (`tests/atomic-writes-checkpoints.test.mjs`)
 - Subscriptions and bills' choices
   (`src/domain/app-repository-repeating-charges.ts`, DOMAIN.md "Repeating
   Charge"): keep, take off, show again, rename and restore (Undo) check the
@@ -1163,7 +1171,7 @@ written statement by statement: the rest of the split workspace
 checkpoints; the split expense create was converted 2026-11-22,
 `tests/atomic-writes-split-expense-create.test.mjs`), category match rules (except rule delete, converted 2026-10-14, `tests/atomic-writes-category-rule-delete.test.mjs`),
 settings, categories,
-statement checkpoint edits, Shortcut requests (parked on purpose) and the
+Shortcut requests (parked on purpose) and the
 demo seed. Convert a module the next time its writes change.
 
 ## Plan Studio Contract

@@ -1468,6 +1468,19 @@ statement is reviewed card by card in `StatementReview`
 `tests/e2e/import-stages.spec.js` keeps the review of the two-card UOB
 statement under a page-height budget on desktop and phone.
 
+Saving a checkpoint by hand goes through `src/server/account-checkpoint-route.ts`
+(`POST /api/accounts/reconcile`, and `POST /api/accounts/checkpoints/restore`
+for its Undo), read through `limited-body`. `saveAccountCheckpointRecord`
+checks the month, balance, minimum payment (a whole amount of zero or more)
+and due date (a real date) in `src/domain/checkpoint-edit.ts`, keeps the two
+statement terms when a caller leaves them out, and writes the row and its
+audit event in one batch; it answers the checkpoint as it was (`previous`),
+which the Accounts section's Undo sends back. After either, Settings and
+Summary read again (refresh plan `checkpoint_saved` / `checkpoint_restored`)
+and the kept reminders are dropped so Ask reads them again.
+`tests/checkpoint-statement-terms.test.mjs` and
+`tests/atomic-writes-checkpoints.test.mjs` hold the rules.
+
 The comparison pairs rows in `matchStatementCompareRows`
 (`src/domain/app-repository-checkpoints.ts`), always on the same signed
 amount: the same day with similar text, then within three days with closer

@@ -37,6 +37,8 @@ export function SettingsAccountsSection({
   onUploadStatementCompare,
   onApplyStatementCorrections,
   onUndoStatementCorrections,
+  checkpointUndo = null,
+  onUndoCheckpointSave = undefined,
   onDismissStatementCorrections,
   onRowsMatched,
   onEntryAdded
@@ -109,6 +111,16 @@ export function SettingsAccountsSection({
       <DetailRows>
         <AddRow onClick={onCreateAccount}>{settingsMessages.addAccount}</AddRow>
       </DetailRows>
+      {checkpointUndo ? (
+        <p className="settings-hint" role="status" data-checkpoint-undo>
+          {checkpointUndo.text}{" "}
+          {checkpointUndo.previous !== undefined ? (
+            <button type="button" className="subtle-action" disabled={isSubmitting} onClick={() => void onUndoCheckpointSave()}>
+              {settingsMessages.checkpointUndo}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
           {statementComparePanel ? (
             <div className="settings-statement-compare-inline">
               <div className="settings-statement-compare-head">

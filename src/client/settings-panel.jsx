@@ -15,6 +15,7 @@ import {
   deleteAccountCheckpoint,
   fetchCheckpointExport,
   saveAccount,
+  restoreAccountCheckpoint,
   saveAccountCheckpoint,
   undoStatementCorrections
 } from "./accounts-api";
@@ -50,6 +51,7 @@ import { SettingsCardRewardsSection } from "./settings-card-rewards-section";
 import { SettingsLeadViewSection } from "./settings-lead-view-section";
 import { SettingsCategoryDialog, SettingsCategoryMatchRuleDialog, SettingsPersonDialog } from "./settings-dialogs";
 import { SettingsReconciliationDialog } from "./settings-reconciliation-dialog";
+import { buildCheckpointTermsDraft, readCheckpointTermsDraft, showsCheckpointTerms } from "./checkpoint-terms-model";
 import { EntryTransferTools } from "./entry-editor";
 import {
   SettingsActivitySection,
@@ -147,6 +149,7 @@ export function SettingsPanel({
   onLogout,
   onRefresh,
   fetchRequiredQuery,
+  runBackgroundRefresh = undefined,
   routeUsable = false
 }) {
   const queryClient = useQueryClient();
@@ -191,6 +194,9 @@ export function SettingsPanel({
   const [categoryDialog, setCategoryDialog] = useState(null);
   const [categoryRuleDialog, setCategoryRuleDialog] = useState(null);
   const [reconciliationDialog, setReconciliationDialog] = useState(null);
+  const [reconciliationError, setReconciliationError] = useState("");
+  // The last checkpoint save, for its Undo line in Accounts.
+  const [checkpointUndo, setCheckpointUndo] = useState(null);
   const [checkpointHistoryYear, setCheckpointHistoryYear] = useState("");
   const [statementComparePanel, setStatementComparePanel] = useState(null);
   const [statementCompareResult, setStatementCompareResult] = useState(null);
@@ -389,6 +395,7 @@ export function SettingsPanel({
   }
 
   function openReconciliationDialog(account) {
+    setReconciliationError("");
     setReconciliationDialog(
       buildReconciliationDialog(account, formatService.formatCheckpointStatementInputMinor)
     );
@@ -493,27 +500,72 @@ export function SettingsPanel({
     }
   }
 
+  // After a checkpoint save or its Undo: Settings and Summary (card bill,
+  // Money insights) read again in the background, and the kept reminders
+  // are dropped so Ask reads them again with the new minimum and due date.
+  function refreshAfterCheckpointChange(kind) {
+    queryClient.removeQueries({ queryKey: ["reminders"] });
+    const task = () => onRefresh(buildSettingsRefreshPlan(kind));
+    if (runBackgroundRefresh) {
+      return runBackgroundRefresh(task);
+    }
+    return task();
+  }
+
   async function handleSaveReconciliation() {
     if (!reconciliationDialog?.accountId || !reconciliationDialog.checkpointMonth.trim()) {
       return;
     }
 
+    const dialog = reconciliationDialog;
     setIsSubmitting(true);
     setSettingsActionError("");
+    setReconciliationError("");
+    let saved;
     try {
-      await saveAccountCheckpoint({
-        accountId: reconciliationDialog.accountId,
-        checkpointMonth: reconciliationDialog.checkpointMonth,
-        statementStartDate: reconciliationDialog.statementStartDate,
-        statementEndDate: reconciliationDialog.statementEndDate,
-        statementBalanceMinor: formatService.parseDraftMoneyInput(reconciliationDialog.statementBalance ?? "0"),
-        note: reconciliationDialog.note
+      saved = await saveAccountCheckpoint({
+        accountId: dialog.accountId,
+        checkpointMonth: dialog.checkpointMonth,
+        statementStartDate: dialog.statementStartDate,
+        statementEndDate: dialog.statementEndDate,
+        statementBalanceMinor: formatService.parseDraftMoneyInput(dialog.statementBalance ?? "0"),
+        ...(showsCheckpointTerms(dialog) ? readCheckpointTermsDraft(dialog) : {}),
+        note: dialog.note
       });
-      setReconciliationDialog(null);
-      await onRefresh(buildSettingsRefreshPlan("checkpoint_saved"));
-    } finally {
+    } catch (error) {
+      setReconciliationError(error instanceof Error ? error.message : "Checkpoint save failed.");
       setIsSubmitting(false);
+      return;
     }
+    setReconciliationDialog(null);
+    setCheckpointUndo({
+      accountId: dialog.accountId,
+      accountName: dialog.accountName,
+      checkpointMonth: saved.checkpointMonth ?? dialog.checkpointMonth,
+      previous: saved.previous ?? null,
+      text: settingsMessages.checkpointSavedNotice(dialog.accountName, formatService.formatMonthLabel(dialog.checkpointMonth))
+    });
+    setIsSubmitting(false);
+    await refreshAfterCheckpointChange("checkpoint_saved");
+  }
+
+  async function handleUndoCheckpointSave() {
+    // previous is null when the save made the checkpoint; undefined once undone.
+    if (!checkpointUndo || checkpointUndo.previous === undefined) {
+      return;
+    }
+    const undo = checkpointUndo;
+    setIsSubmitting(true);
+    try {
+      await restoreAccountCheckpoint({ accountId: undo.accountId, checkpointMonth: undo.checkpointMonth, previous: undo.previous });
+    } catch {
+      setCheckpointUndo({ ...undo, text: settingsMessages.checkpointUndoFailed });
+      setIsSubmitting(false);
+      return;
+    }
+    setCheckpointUndo({ ...undo, previous: undefined, text: settingsMessages.checkpointRestoredNotice(undo.accountName) });
+    setIsSubmitting(false);
+    await refreshAfterCheckpointChange("checkpoint_restored");
   }
 
   async function handleDeleteCheckpoint(item) {
@@ -668,8 +720,10 @@ export function SettingsPanel({
   }
 
   function handleEditCheckpoint(item) {
+    setReconciliationError("");
     setReconciliationDialog((current) => current ? {
       ...current,
+      ...buildCheckpointTermsDraft(item),
       checkpointMonth: item.month,
       statementStartDate: item.statementStartDate ?? "",
       statementEndDate: item.statementEndDate ?? "",
@@ -1377,6 +1431,8 @@ export function SettingsPanel({
           dismissedCorrectionFindingIds={dismissedCorrectionFindingIds}
           onApplyStatementCorrections={handleApplyStatementCorrections}
           onUndoStatementCorrections={handleUndoStatementCorrections}
+          checkpointUndo={checkpointUndo}
+          onUndoCheckpointSave={handleUndoCheckpointSave}
           onDismissStatementCorrections={(ids) => setDismissedCorrectionFindingIds((current) => [...current, ...ids])}
           onToggle={() => toggleSettingsSection("accounts")}
           onCreateAccount={openCreateAccountDialog}
@@ -1692,8 +1748,10 @@ export function SettingsPanel({
         visibleCheckpointHistory={visibleCheckpointHistory}
         onChange={setReconciliationDialog}
         onHistoryYearChange={setCheckpointHistoryYear}
+        errorMessage={reconciliationError}
         onClose={() => {
           setReconciliationDialog(null);
+          setReconciliationError("");
           setStatementCompareResult(null);
           setStatementCompareStatus(null);
         }}

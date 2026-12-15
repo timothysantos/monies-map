@@ -77,6 +77,13 @@ const STATEMENT_CORRECTION_PLAN = Object.freeze({
   invalidateImports: true
 });
 
+// A statement checkpoint's balance, minimum payment and due date feed
+// Summary's card bill and Money insights, so their pages read again.
+const CHECKPOINT_PLAN = Object.freeze({
+  ...SETTINGS_ONLY_PLAN,
+  invalidateSummary: true
+});
+
 // Settings mutations use named refresh plans so invalidation stays explicit and
 // the panel does not decide cache-burst behavior inline.
 export function buildSettingsRefreshPlan(kind) {
@@ -118,8 +125,14 @@ export function buildSettingsRefreshPlan(kind) {
 
   if (
     kind === "checkpoint_saved"
+    || kind === "checkpoint_restored"
     || kind === "checkpoint_deleted"
-    || kind === "unresolved_transfer_dismissed"
+  ) {
+    return CHECKPOINT_PLAN;
+  }
+
+  if (
+    kind === "unresolved_transfer_dismissed"
     || kind === "unresolved_transfer_dismissed_all"
     || kind === "reconciliation_exception_created"
     || kind === "reconciliation_exception_resolved"

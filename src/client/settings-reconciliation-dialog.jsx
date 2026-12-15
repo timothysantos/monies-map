@@ -11,6 +11,8 @@ import { DetailRow, DetailRows, LeadCard, MetaChip } from "./ui/lead-support-det
 import { useDraftChanged } from "./use-draft-changed";
 import { useIsMobileLayout } from "./use-viewport";
 import { describeStatementDifference } from "./statement-difference-model";
+import { describeCheckpointTermsHints, showsCheckpointTerms } from "./checkpoint-terms-model";
+import { money } from "./formatters";
 
 // Checkpoint editing has its own dialog because it also owns history review
 // actions like export, compare, and delete.
@@ -30,7 +32,8 @@ export function SettingsReconciliationDialog({
   renderCheckpointDeleteAction,
   formatCheckpointMonth,
   formatCheckpointCoverage,
-  formatCheckpointBalanceLine
+  formatCheckpointBalanceLine,
+  errorMessage = ""
 }) {
   const isSheet = useIsMobileLayout();
   const isDirty = useDraftChanged(dialog, pickCheckpointFields);
@@ -40,6 +43,12 @@ export function SettingsReconciliationDialog({
   const set = (patch) => onChange((current) => current ? { ...current, ...patch } : current);
   const monthLabel = dialog.checkpointMonth ? formatMonthLabel(dialog.checkpointMonth) : null;
   const dateLabel = (value) => (value ? formatDateOnly(value) : "");
+  const showsTerms = showsCheckpointTerms(dialog);
+  const termsHints = describeCheckpointTermsHints(
+    dialog,
+    { was: settingsMessages.checkpointTermsWas },
+    { money, date: formatDateOnly }
+  );
 
   return (
     <SheetDialog
@@ -71,6 +80,7 @@ export function SettingsReconciliationDialog({
       primaryDisabled={!dialog.checkpointMonth?.trim() || isSubmitting}
       isSubmitting={isSubmitting}
       isDirty={isDirty}
+      errorMessage={errorMessage}
       onSubmit={onSave}
       onClose={onClose}
     >
@@ -109,6 +119,37 @@ export function SettingsReconciliationDialog({
             onChange={(event) => set({ statementBalance: event.target.value })}
           />
         </DetailRow>
+        {showsTerms ? (
+          <>
+            <CheckpointTermsRow rowKey="minimum" label={settingsMessages.checkpointMinimumPayment} hint={termsHints.minimum}>
+              <input
+                inputMode="decimal"
+                aria-label={settingsMessages.checkpointMinimumPayment}
+                aria-describedby={termsHints.minimum ? "checkpoint-terms-hint-minimum" : undefined}
+                value={dialog.minimumPayment ?? ""}
+                enterKeyHint="next"
+                onMouseDown={selectAllOnFocus}
+                onFocus={selectAllOnFocus}
+                onChange={(event) => set({ minimumPayment: event.target.value })}
+              />
+            </CheckpointTermsRow>
+            <CheckpointTermsRow
+              rowKey="due"
+              label={settingsMessages.checkpointPaymentDue}
+              hint={termsHints.due}
+              value={isSheet ? dateLabel(dialog.paymentDue) : null}
+            >
+              <input
+                className={isSheet ? "lsd-row-native" : "lsd-row-input lsd-row-date"}
+                type="date"
+                aria-label={settingsMessages.checkpointPaymentDue}
+                aria-describedby={termsHints.due ? "checkpoint-terms-hint-due" : undefined}
+                value={dialog.paymentDue ?? ""}
+                onChange={(event) => set({ paymentDue: event.target.value })}
+              />
+            </CheckpointTermsRow>
+          </>
+        ) : null}
         <DetailRow label={settingsMessages.checkpointNote}>
           <textarea
             rows={1}
@@ -118,6 +159,7 @@ export function SettingsReconciliationDialog({
         </DetailRow>
       </DetailRows>
       <p className="lsd-note">{settingsMessages.checkpointHelp}</p>
+      <p className="lsd-note">{settingsMessages.checkpointHistoryUndo}</p>
       {dialog.history?.length ? (
         <SettingsCheckpointHistory
           isSubmitting={isSubmitting}
@@ -138,6 +180,19 @@ export function SettingsReconciliationDialog({
   );
 }
 
+// A statement term (minimum payment, payment due) with the line under it:
+// what it was before this edit, once changed in the field.
+function CheckpointTermsRow({ rowKey, label, hint, value = null, children }) {
+  return (
+    <div className="checkpoint-terms-field" data-row={rowKey}>
+      <DetailRow label={label} value={value} state={value === "" ? "empty" : undefined}>
+        {children}
+      </DetailRow>
+      {hint ? <p id={`checkpoint-terms-hint-${rowKey}`} className="checkpoint-terms-hint">{hint}</p> : null}
+    </div>
+  );
+}
+
 // The fields a person edits; the history list does not count as a change.
 function pickCheckpointFields(dialog) {
   return {
@@ -145,6 +200,8 @@ function pickCheckpointFields(dialog) {
     statementStartDate: dialog.statementStartDate,
     statementEndDate: dialog.statementEndDate,
     statementBalance: dialog.statementBalance,
+    minimumPayment: dialog.minimumPayment,
+    paymentDue: dialog.paymentDue,
     note: dialog.note
   };
 }

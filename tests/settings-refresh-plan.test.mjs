@@ -71,15 +71,19 @@ test("category-rule mutations stay narrow to settings and later imports", () => 
 });
 
 test("trust and reconciliation mutations avoid unrelated cache bursts", () => {
-  assert.deepEqual(buildSettingsRefreshPlan("checkpoint_saved"), {
-    refreshShell: false,
-    refreshReferenceData: false,
-    invalidateEntries: false,
-    invalidateImports: false,
-    invalidateMonth: false,
-    invalidateSplits: false,
-    invalidateSummary: false
-  });
+  // A checkpoint's balance, minimum payment and due date feed Summary's card
+  // bill, so a save, its Undo and a delete read Summary again, and nothing else.
+  for (const kind of ["checkpoint_saved", "checkpoint_restored", "checkpoint_deleted"]) {
+    assert.deepEqual(buildSettingsRefreshPlan(kind), {
+      refreshShell: false,
+      refreshReferenceData: false,
+      invalidateEntries: false,
+      invalidateImports: false,
+      invalidateMonth: false,
+      invalidateSplits: false,
+      invalidateSummary: true
+    }, kind);
+  }
   assert.deepEqual(buildSettingsRefreshPlan("reconciliation_exception_resolved"), {
     refreshShell: false,
     refreshReferenceData: false,
