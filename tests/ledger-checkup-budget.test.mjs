@@ -24,6 +24,7 @@ import {
   STALE_ESTIMATES_SQL,
   STATEMENTS_SQL,
   STATEMENT_SEGMENTS_SQL,
+  UNLISTED_ENTRIES_SQL,
   UNMATCHED_TRANSFERS_SQL,
   buildPlanCandidatesSql
 } from "../src/domain/ledger-checkup/loader.ts";
@@ -47,7 +48,9 @@ test.after(async () => {
 // table read, a blob column) trips them.
 const BUDGET = {
   maxRoundTrips: 5,
-  maxSqlStatements: 26,
+  // 28: "Not in any bank file" reads its entries in round 1 and their bank
+  // rows in round 2 (measured 26 with every kind seeded, 2026-12-15).
+  maxSqlStatements: 28,
   maxRowsRead: 250_000,
   maxRowBytes: 600_000,
   maxMedianCpuMs: 400,
@@ -88,6 +91,15 @@ async function seedProblems(db) {
     if (kind !== "bank") {
       // The card's statement for one month is missing, and the month has entries.
       await insertEntry(db, { account, date: `${months[5]}-12`, amountMinor: 900, createdAt: "2020-01-01 00:00:00" });
+      // Apple Pay taps its statements do not list, half with the bank's row on another card.
+      for (let index = 0; index < 10; index += 1) {
+        const date = `${months[8 + (index % 3)]}-${String(3 + index).padStart(2, "0")}`;
+        await insertEntry(db, { account, date, amountMinor: 2_300 + index, description: `Scale tap ${index}`, externalReference: `shortcut:scale-${index}` });
+        if (index % 2 === 0) {
+          const importId = await insertImport(db, { type: "pdf" });
+          await insertEntry(db, { account: TIM_CARD, date, amountMinor: 2_300 + index, description: `SCALE TAP ${index}`, importId, certified: true });
+        }
+      }
     }
   }
 }
@@ -118,7 +130,7 @@ test("on the 10k household with a settled history and problems of every kind the
 
   // It found the seeded problems of the kinds this household has, and nothing it could not stand behind.
   const kinds = new Set(dto.findings.map((item) => item.kind));
-  for (const kind of ["duplicate_entry", "unmatched_transfer", "duplicate_split", "stale_estimate", "statement_gap"]) {
+  for (const kind of ["duplicate_entry", "unmatched_transfer", "duplicate_split", "stale_estimate", "statement_gap", "unlisted_entry"]) {
     assert.ok(kinds.has(kind), `${kind} is found on the heavy household`);
   }
   assert.deepEqual(dto.unavailableKinds, []);
@@ -143,7 +155,9 @@ test("a check on an empty-of-problems household is two round trips and reads alm
   const dto = await buildLedgerCheckupDto(counting.db);
   const summary = counting.summary();
   assert.ok(summary.statements <= 4, `${summary.statements} round trips`);
-  assert.ok(summary.sqlStatements <= 20, `${summary.sqlStatements} statements`);
+  // 21: "Not in any bank file" added its one round-1 read (its bank-row read
+  // in round 2 runs only when it has entries).
+  assert.ok(summary.sqlStatements <= 21, `${summary.sqlStatements} statements`);
   assert.ok(summary.batchRowsRead + summary.rowsRead < 20_000);
   assert.deepEqual(dto.unavailableKinds, []);
 });
@@ -163,6 +177,7 @@ test("every read is answered from an index, never a scan of the ledger", async (
     splitSettlements: [SPLIT_SETTLEMENT_PAIRS_SQL, h, "2023-10-01"],
     transfers: [UNMATCHED_TRANSFERS_SQL, h, "2024-08-01", "2026-10-20", h],
     estimates: [STALE_ESTIMATES_SQL, h, "2025-09-01", "2026-10-10"],
+    unlisted: [UNLISTED_ENTRIES_SQL, h, "2025-09-01", "2026-10-20"],
     planRows: [PLAN_ROWS_SQL, h, 2026, 10, 2026, 11],
     planCandidates: [buildPlanCandidatesSql(2), h, "2026-09-25", "2026-10-27", 45_000, 12_000],
     other: [OTHER_ENTRIES_SQL, h, "2025-09-01", "2026-08-28"],

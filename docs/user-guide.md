@@ -2320,6 +2320,17 @@ The groups are:
   them** for the payments that could be it, **Add the details** for a
   waiting Apple Pay payment, **Choose a cash wallet**. One marked unsure is
   fixed in the app that sent it.
+- **Not in any bank file** (in Good to know): payments from Apple Pay or that
+  you added yourself, on a card whose statement for that date is in and does
+  not list them. Usually the tap was on another card, or the shop cancelled
+  it. When another card's statement has a payment of the same amount within
+  three days, the line names it, for example **One Card's statement has
+  $6.05 at SABAI SABAI on 14 Nov.**, and **Move to One Card** puts your entry
+  onto that row: the row keeps your category, note and split, and your
+  separate entry goes. **Undo** right after puts both back. Otherwise it says
+  no other file lists that amount near that day, with **Remove** (the same
+  question Entries asks before it deletes). **Move to another card** opens
+  the entry so you can choose its card.
 
 Select a group's name to open or close it. The first group starts open and
 the rest start closed; the app remembers which you opened on this device. A

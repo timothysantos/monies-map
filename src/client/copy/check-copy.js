@@ -51,7 +51,9 @@ export const checkCopy = {
     tidy: "Tidy-ups",
     // DOMAIN.md "Assistant Intake": a purchase another app sent that was not
     // saved, on no trip (one on a trip shows on its trip's page).
-    sent: "Purchases from another app that need a look"
+    sent: "Purchases from another app that need a look",
+    // Friction fix 3 (DOMAIN.md "Not In Any Bank File").
+    unlisted: "Not in any bank file"
   },
 
   group: {
@@ -151,6 +153,26 @@ export const checkCopy = {
   change: {
     fixed: (left) => (left === 0 ? "Fixed. Nothing left." : `Fixed. ${left} ${plural(left, "thing", "things")} left.`),
     unchanged: "Nothing changed."
+  },
+
+  // Friction fix 3: "Not in any bank file" (DOMAIN.md "Not In Any Bank
+  // File"). The line under the heading, the row's buttons, and what the
+  // page says after a move.
+  unlisted: {
+    intro: "These came from Apple Pay or were added by hand. The statement for that card and date is in, and it doesn't list them. Usually the tap was on another card, or the shop cancelled it.",
+    moveTo: (account) => `Move to ${account}`,
+    moveNote: (account) => `Moving keeps its category, note and split, and confirms it against ${account}'s row.`,
+    moveAnother: "Move to another card",
+    remove: "Remove",
+    actionFor: (label, title) => `${label}: ${title}`,
+    moving: "Moving…",
+    moved: (account) => `Moved to ${account}.`,
+    undo: "Undo",
+    undoFor: (account) => `Undo moving to ${account}`,
+    moveFailed: "Could not move this. Nothing was changed. Try again.",
+    undoFailed: "Could not undo the move. Try again.",
+    removeFailed: "Could not remove this. Nothing was changed. Try again.",
+    loadingSplit: "Looking at this entry…"
   },
 
   hidden: {

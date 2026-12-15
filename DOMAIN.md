@@ -4698,7 +4698,8 @@ Canonical terms:
   `odd_entry`, `quiet_account`, `sent_purchase_look` (a purchase another app
   sent that needs a look and is on no trip, or on a trip since deleted: the
   trip page's own line and action, `src/domain/intake-look.ts`; one on a trip
-  shows on that trip's page)
+  shows on that trip's page), `unlisted_entry` (an entry not in any bank file,
+  "Not In Any Bank File" below)
 - `evidence key`: the hash of the facts that make a finding true
 - `dismissal` ("This is fine")
 - `clear transfer pair`: two unlinked transfer entries that can be linked with
@@ -4708,7 +4709,7 @@ Canonical terms:
 What the page calls them (user-facing names; the canonical terms above never
 reach the screen, `src/client/copy/check-copy.js`): a `finding` is "a problem"
 or "a thing"; `high`, `check` and `note` are the three sections "Needs fixing",
-"Worth checking" and "Good to know"; the sixteen `kind`s sit under ten
+"Worth checking" and "Good to know"; the seventeen `kind`s sit under eleven
 headings, one group each: "Purchases that may be on the wrong card"
 (`wrong_card_duplicate`), "Possible duplicates" (`duplicate_entry`,
 `duplicate_split`), "Transfers waiting for their other side"
@@ -4718,7 +4719,8 @@ bank never confirmed" (`stale_estimate`), "Balances that don't match"
 `plan_line_unpaid`, `plan_line_no_category`), "Settle-up mistakes"
 (`settled_period_error`), "Tidy-ups" (`other_category`, `odd_entry`,
 `quiet_account`) and "Purchases from another app that need a look"
-(`sent_purchase_look`, in Worth checking); a dismissal is "This is fine" (hidden, with "Undo" and "Show
+(`sent_purchase_look`, in Worth checking) and "Not in any bank file"
+(`unlisted_entry`, in Good to know); a dismissal is "This is fine" (hidden, with "Undo" and "Show
 again"); the evidence is "the entries or statements behind it".
 
 Fixing from the page (2026-10-29; `docs/flows/check-flow.md`, "Fixing and
@@ -4737,7 +4739,9 @@ Code and storage:
   `check-model.js` (view-model), `check-data-owner.js` (the one owner of the
   report), `check-api.js`, `copy/check-copy.js`, `check-route.css`
 - `GET /api/ledger-checkup[?view=&dismissed=1]`,
-  `POST /api/ledger-checkup/dismiss`, `POST /api/ledger-checkup/undo-dismiss`
+  `POST /api/ledger-checkup/dismiss`, `POST /api/ledger-checkup/undo-dismiss`,
+  `POST /api/ledger-checkup/move-entry` and `/undo-move-entry` ("Not In Any
+  Bank File")
 - clear pairs: `src/domain/ledger-checkup/clear-transfer-pairs.ts` (the pure
   rule), `src/domain/pages/ledger-checkup-clear-pairs.ts` (preview),
   `src/domain/app-repository-transfer-bulk-link.ts` (the command),
@@ -4810,6 +4814,42 @@ Important distinctions:
   bulk undo; each pair is unlinked from its details like any other. Linking is
   the moment a pair's transfer purpose is learned (see "Transfer Purpose").
 
+
+### Not In Any Bank File
+
+An entry the person or one of their tools made (Apple Pay, Ask, a manual add,
+a purchase another app sent; no import), still provisional and not a
+transfer, on an account with a saved statement whose period covers the
+entry's day and the 7 days the bank takes to post it, that the statement did
+not certify or list (friction fix 3, owner approval 2026-12-15). User-facing
+heading "Not in any bank file", in Check my books' Good to know; finding kind
+`unlisted_entry` (`src/domain/ledger-checkup/unlisted-entries.ts`). An Apple
+Pay copy the wrong-card check already names is left to it. It says only that:
+usually the tap was on another card, or the shop cancelled it.
+
+Canonical terms:
+- `unlisted entry`: the entry above
+- `bank row candidate`: the one imported row (a statement or export row, or
+  one a statement certified; never a hand-made entry) on another account of
+  the household with the same amount, currency and direction, dated at most 3
+  days apart, that has not already taken in a hand-made or tool-made entry and
+  that no other open entry could also be. Two or more, or a contested one,
+  means no candidate.
+- `entry move` ("Move to {account}"): the unlisted entry merged into its bank
+  row candidate in one all-or-nothing command
+  (`src/domain/app-repository-unlisted-entry-move.ts`): the bank row takes its
+  category, its note (when it has none), its trip, its split and its plan
+  link, the entry is removed, with an `entry_moved_to_bank_row` audit event.
+  The command judges the entry again by the same rule first. A split's
+  settled facts never change (the amounts are equal; only its bank link
+  moves, which the settlement lock allows); a lock refusal is shown in its
+  own words. Undo (`entry_move_to_bank_row_undone`) puts the entry back whole
+  and the bank row as it was, from the move's record in
+  `unlisted_entry_moves`.
+
+Other actions use what exists: "Move to another card" opens the entry, where
+its Wallet is changed; "Remove" is the Entries delete with its split question;
+"This is fine" is the check-up's dismissal.
 ### Reminder
 
 What is coming up or waiting for the person, shown as a short card at the top

@@ -8,7 +8,8 @@ import { buildCheckView, describeCheckChange, nextRowIdAfter, reportTotal } from
 import { CheckLinkPairsDialog } from "./check-link-pairs-dialog";
 import { CheckLinkTwoDialog } from "./check-link-two-dialog";
 import { createCheckOwner } from "./check-data-owner";
-import { postTransferLink, postTransferSettle } from "./check-api";
+import { postMoveEntry, postTransferLink, postTransferSettle, postUndoMoveEntry } from "./check-api";
+import { CheckUnlistedRow } from "./check-unlisted-row";
 import { savePayeeAnswer } from "./payee-api";
 import { checkCopy } from "./copy/check-copy";
 import { formatDate, moneyWithCurrency } from "./formatters";
@@ -38,6 +39,7 @@ import { useRouteWorkReport } from "./use-route-work-status";
 const CheckTransferDialog = lazy(() => import("./check-transfer-dialog").then((module) => ({ default: module.CheckTransferDialog })));
 const SplitCorrectionDialog = lazy(() => import("./split-correction-dialog").then((module) => ({ default: module.SplitCorrectionDialog })));
 const PayeeSheet = lazy(() => import("./payee-sheet").then((module) => ({ default: module.PayeeSheet })));
+const CheckUnlistedRemove = lazy(() => import("./check-unlisted-remove").then((module) => ({ default: module.CheckUnlistedRemove })));
 
 // How long "Fixed. 3 things left." replaces the "Checking ..." line.
 const CHANGE_LINE_MS = 6000;
@@ -345,6 +347,78 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
     void runBackgroundRefresh(() => owner.refresh());
   }, [owner, runBackgroundRefresh]);
 
+  // ---- "Not in any bank file" (DOMAIN.md "Not In Any Bank File") ------------
+  // "Move to {account}" runs its command here; the row leaves and a line with
+  // Undo says where it went. Its own refusal (a settled split, a change since
+  // the check) is shown in the server's words.
+  const [movingId, setMovingId] = useState("");
+  const [moved, setMoved] = useState(null);
+  const [unlistedError, setUnlistedError] = useState("");
+  const [removing, setRemoving] = useState(null);
+  const moveHere = useCallback(async (row) => {
+    setMovingId(row.id);
+    setUnlistedError("");
+    setMoved(null);
+    let refusal = "";
+    const kept = await fixHere(row, async () => {
+      const result = await postMoveEntry({ entryId: row.unlisted.entryId, bankEntryId: row.unlisted.bankEntryId });
+      if (result.ok) {
+        setMoved({ moveId: result.moveId, accountName: result.accountName || row.unlisted.accountName, month: row.unlisted.date.slice(0, 7) });
+      } else {
+        refusal = "error" in result ? result.error : "";
+      }
+      return result.ok;
+    }, { mutation: "split" });
+    setMovingId("");
+    if (!kept) {
+      owner.clearWriteError();
+      setUnlistedError(refusal || checkCopy.unlisted.moveFailed);
+    }
+  }, [fixHere, owner]);
+  const undoMove = useCallback(async () => {
+    if (!moved) return;
+    setUnlistedError("");
+    const result = await postUndoMoveEntry({ moveId: moved.moveId });
+    if (!result.ok) {
+      setUnlistedError(result.error || checkCopy.unlisted.undoFailed);
+      return;
+    }
+    setMoved(null);
+    const invalidation = { month: moved.month, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true };
+    onEntryMutation?.(invalidation);
+    onSplitMutation?.(invalidation);
+    void runBackgroundRefresh(() => owner.refresh());
+  }, [moved, onEntryMutation, onSplitMutation, owner, runBackgroundRefresh]);
+  const openRemove = useCallback((row) => {
+    fixOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setUnlistedError("");
+    setRemoving({ row });
+  }, []);
+  const closeRemove = useCallback(() => {
+    setRemoving(null);
+    const opener = fixOpenerRef.current;
+    window.setTimeout(() => window.requestAnimationFrame(() => {
+      if (opener?.isConnected) opener.focus();
+    }), 0);
+  }, []);
+
+  // "Moved to {card}. Undo" stands where the row was, in its group; when that
+  // was the group's last row it stands above the list.
+  const hasUnlistedGroup = Boolean(checkView?.tiers.some((section) => section.groups.some((group) => group.headingId === "unlisted" && group.isOpen)));
+  const movedNotice = moved ? (
+    <li className="check-item check-item-hidden check-moved" data-moved-now={moved.moveId}>
+      <span role="status">{checkCopy.unlisted.moved(moved.accountName)}</span>
+      <button type="button" className="lsd-quiet" aria-label={checkCopy.unlisted.undoFor(moved.accountName)} onClick={() => void undoMove()}>{checkCopy.unlisted.undo}</button>
+    </li>
+  ) : null;
+  // Focus goes to that Undo, as it does after "This is fine".
+  const movedId = moved?.moveId ?? "";
+  useEffect(() => {
+    if (movedId) {
+      window.setTimeout(() => panelRef.current?.querySelector(`[data-moved-now="${CSS.escape(movedId)}"] button`)?.focus(), 0);
+    }
+  }, [movedId]);
+
   const viewing = view.id === "household" ? checkCopy.viewingHousehold : checkCopy.viewingPerson(view.label);
   const hasReport = Boolean(checkView);
   const firstFailure = state.failed && !hasReport;
@@ -389,6 +463,8 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
               actions={[{ label: checkCopy.errors.retry, onClick: checkAgain, primary: true }]}
             />
           ) : null}
+          {movedNotice && !hasUnlistedGroup ? <ul className="check-items check-moved-alone">{movedNotice}</ul> : null}
+          {unlistedError ? <InlineError message={unlistedError} className="check-write-error" /> : null}
           {state.writeError ? (
             <InlineError message={state.writeError === "hide" ? checkCopy.hidden.hideFailed : state.writeError === "fix" ? checkCopy.inPlace.fixFailed : checkCopy.hidden.restoreFailed} className="check-write-error" />
           ) : null}
@@ -424,7 +500,18 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
                   onToggle={toggleGroup}
                   onToggleExpanded={toggleExpanded}
                   onLinkPairs={openLinkPairs}
-                  renderRow={(row) => (
+                  notice={group.headingId === "unlisted" ? movedNotice : null}
+                  renderRow={(row) => (row.unlisted && !row.justHidden ? (
+                    <CheckUnlistedRow
+                      key={row.id}
+                      row={row}
+                      isMoving={movingId === row.id}
+                      onMove={(item) => void moveHere(item)}
+                      onMoveAnother={openFix}
+                      onRemove={openRemove}
+                      onHide={hideRow}
+                    />
+                  ) : (
                     <CheckRow
                       key={row.id}
                       row={row}
@@ -436,7 +523,7 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
                         void showRowAgain(item);
                       }}
                     />
-                  )}
+                  ))}
                 />
               ))}
             </section>
@@ -523,6 +610,19 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
           />
         </Suspense>
       ) : null}
+      {removing ? (
+        <Suspense fallback={null}>
+          <CheckUnlistedRemove
+            row={removing.row}
+            areTotalsVisible={areTotalsVisible}
+            onClose={closeRemove}
+            onRemoved={({ splitChanged }) => {
+              setRemoving(null);
+              void fixHere(removing.row, async () => true, { mutation: splitChanged ? "split" : "entry" });
+            }}
+          />
+        </Suspense>
+      ) : null}
       {linkPairsCount > 0 ? (
         <CheckLinkPairsDialog
           owner={owner}
@@ -552,7 +652,7 @@ function CheckSkeleton() {
   );
 }
 
-function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs = undefined }) {
+function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs = undefined, notice = null }) {
   const id = groupDomId(group.key);
   return (
     <div className="check-group" data-group={group.key} data-open={group.isOpen ? "true" : "false"}>
@@ -566,9 +666,11 @@ function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs 
       <div id={id} className="check-group-body" hidden={!group.isOpen}>
         {group.isOpen ? (
           <>
+            {group.intro ? <p className="check-group-intro">{group.intro}</p> : null}
             {group.incomplete ? <p className="check-note">{checkCopy.group.incomplete}</p> : null}
             {group.notListed ? <p className="check-note">{group.notListed}</p> : null}
             <ul className="check-items">
+              {notice}
               {group.clearPairs && onLinkPairs ? <ClearPairsItem line={group.clearPairs} onLinkPairs={onLinkPairs} /> : null}
               {group.shownRows.map(renderRow)}
             </ul>

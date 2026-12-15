@@ -9,6 +9,7 @@ import { detectSentPurchaseLooks, type SentPurchaseFacts } from "./sent-purchase
 import { detectStaleEstimates, type StaleEstimateFacts } from "./stale-estimates";
 import { detectBalanceMismatches, detectStatementGaps, detectStatementJoins, type StatementFacts } from "./statements";
 import type { CheckupContext, DetectedFinding, FindingKind } from "./types";
+import { detectUnlistedEntries, type UnlistedEntryFacts } from "./unlisted-entries";
 import { detectUnmatchedTransfers, type UnmatchedTransferFacts } from "./unmatched-transfers";
 import { detectWrongCardDuplicates, type WrongCardFacts } from "./wrong-card";
 
@@ -24,6 +25,7 @@ export interface CheckupFacts {
   plan: PlanFacts;
   hygiene: HygieneFacts;
   sentPurchases: SentPurchaseFacts;
+  unlisted: UnlistedEntryFacts;
   // Kinds whose read hit its row limit: the list may be longer than shown.
   incomplete: FindingKind[];
 }
@@ -46,5 +48,14 @@ export const CHECKUP_DETECTORS: readonly CheckupDetector[] = [
   { id: "plan-problems", kinds: ["plan_overspent", "plan_line_unpaid", "plan_line_no_category"], run: (facts) => detectPlanProblems(facts.plan, facts.context) },
   { id: "settled-period", kinds: ["settled_period_error"], run: (facts) => detectSettledPeriodErrors(facts.splitPairs, facts.context) },
   { id: "hygiene", kinds: ["other_category", "odd_entry", "quiet_account"], run: (facts) => detectHygiene(facts.hygiene, facts.context) },
-  { id: "sent-purchases", kinds: ["sent_purchase_look"], run: (facts) => detectSentPurchaseLooks(facts.sentPurchases, facts.context) }
+  { id: "sent-purchases", kinds: ["sent_purchase_look"], run: (facts) => detectSentPurchaseLooks(facts.sentPurchases, facts.context) },
+  // An Apple Pay copy the wrong-card check already names is left to it.
+  {
+    id: "unlisted-entries",
+    kinds: ["unlisted_entry"],
+    run: (facts) => detectUnlistedEntries(
+      { ...facts.unlisted, skipEntryIds: new Set(detectWrongCardDuplicates(facts.wrongCard, facts.context).map((item) => item.id.slice("wrong_card_duplicate:".length))) },
+      facts.context
+    )
+  }
 ];

@@ -47,7 +47,21 @@ function readFinding(item) {
     fix,
     fixNote: typeof item.fixNote === "string" ? item.fixNote : null,
     evidenceKey: item.evidenceKey,
-    dismissed: item.dismissed === true
+    dismissed: item.dismissed === true,
+    unlisted: readUnlisted(item.unlisted)
+  };
+}
+
+// "Not in any bank file": the entry and the one bank row it can move to.
+function readUnlisted(value) {
+  if (!isObject(value) || typeof value.entryId !== "string") return null;
+  const text = (field) => (typeof field === "string" && field ? field : null);
+  return {
+    entryId: value.entryId,
+    description: text(value.description) ?? "",
+    date: text(value.date) ?? "",
+    bankEntryId: text(value.bankEntryId),
+    bankAccountName: text(value.bankAccountName)
   };
 }
 
@@ -167,6 +181,50 @@ export async function postTransferLink({ fromEntryId, toEntryId }, fetchImpl = f
 /** "Convert entry" / "Break connection" in the Transfer details dialog. Resolves true when it was saved. */
 export async function postTransferSettle(body, fetchImpl = fetch) {
   return (await postJson("/api/transfers/settle", body, fetchImpl)).ok;
+}
+
+// ---- Not in any bank file (DOMAIN.md "Not In Any Bank File") ----------------
+
+async function postForAnswer(path, body, fetchImpl) {
+  try {
+    const response = await fetchImpl(path, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const answer = await response.json().catch(() => null);
+    if (response.ok && isObject(answer) && answer.ok === true) {
+      return { ok: true, answer };
+    }
+    return { ok: false, error: isObject(answer) && typeof answer.error === "string" ? answer.error : "" };
+  } catch {
+    return { ok: false, error: "" };
+  }
+}
+
+/**
+ * "Move to {account}": merges the entry into the bank row the check named.
+ * @returns {Promise<{ ok: true, moveId: string, accountName: string } | { ok: false, error: string }>}
+ */
+export async function postMoveEntry({ entryId, bankEntryId }, fetchImpl = fetch) {
+  const result = await postForAnswer("/api/ledger-checkup/move-entry", { entryId, bankEntryId }, fetchImpl);
+  if (!result.ok || typeof result.answer.moveId !== "string") {
+    return { ok: false, error: result.ok ? "" : result.error };
+  }
+  return { ok: true, moveId: result.answer.moveId, accountName: typeof result.answer.accountName === "string" ? result.answer.accountName : "" };
+}
+
+/** The move's Undo. Resolves { ok } and the server's words when refused. */
+export async function postUndoMoveEntry({ moveId }, fetchImpl = fetch) {
+  const result = await postForAnswer("/api/ledger-checkup/undo-move-entry", { moveId }, fetchImpl);
+  return result.ok ? { ok: true, error: "" } : { ok: false, error: result.error };
+}
+
+/** Remove: the Entries delete command. Resolves { ok } and the server's words when refused. */
+export async function postDeleteEntry({ entryId, withLinkedSplit }, fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl("/api/entries/delete", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ entryId, ...(withLinkedSplit ? { withLinkedSplit: true } : {}) }) });
+    const answer = await response.json().catch(() => null);
+    return response.ok ? { ok: true, error: "" } : { ok: false, error: isObject(answer) && typeof answer.error === "string" ? answer.error : "" };
+  } catch {
+    return { ok: false, error: "" };
+  }
 }
 
 // ---- Link clear pairs (docs/flows/check-flow.md, "Link clear pairs") --------
