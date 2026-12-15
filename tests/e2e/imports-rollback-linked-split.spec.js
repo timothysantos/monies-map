@@ -65,7 +65,8 @@ test("rolling back an import brings the linked split back to the entry's restore
   await expect(importCard).toContainText(/rolled_back/i);
 
   // Back in Splits without a reload: the split follows the restored entry.
-  await page.getByRole("link", { name: "Splits" }).click();
+  // The tab bar's link (the header keeps a second copy of the pages).
+  await page.getByLabel("Dashboard sections", { exact: true }).getByRole("link", { name: "Splits" }).click();
   await expect(splitCard(page)).toContainText("You paid $32.10", { timeout: 30_000 });
   await expect(splitCard(page)).toContainText("$16.05");
   const splitsData = await loadSplitsPage(page, { view: "person-tim", month });
