@@ -86,3 +86,38 @@ test("a rollback whose restore of the tap fails writes nothing: the bank's charg
   const [split] = await rows(db, "SELECT linked_transaction_id FROM split_expenses WHERE id = ?", splitExpenseId);
   assert.notEqual(split.linked_transaction_id, null);
 });
+
+// The tap changes between the commit's reads and its batch (an edit saved in
+// another tab): the guarded removal skips it, and so must everything that
+// moves with it. The tap keeps its split, category and note; the bank's
+// charge imports as a plain new row.
+test("a tap edited between the commit's reads and its batch keeps its split: nothing moves without the removal", async (t) => {
+  const { db, api } = await openSeededDatabase(t, template);
+  const { entryId, splitExpenseId, preview } = await tapAndPreview(api, db);
+  let edited = false;
+  const racing = new Proxy(db, {
+    get(target, property) {
+      if (property === "batch") {
+        return async (statements) => {
+          if (!edited) {
+            edited = true;
+            await target.prepare("UPDATE transactions SET amount_minor = 4830 WHERE id = ?").bind(entryId).run();
+          }
+          return target.batch(statements);
+        };
+      }
+      const value = Reflect.get(target, property);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+
+  const response = await commit(api, preview, { database: racing });
+  assert.equal(edited, true);
+  assert.equal(response.status, 200, JSON.stringify(response.payload));
+  assert.deepEqual(await rows(db, "SELECT amount_minor, note FROM transactions WHERE id = ?", entryId), [{ amount_minor: 4830, note: "Swim nappies" }]);
+  assert.deepEqual(await rows(db, "SELECT linked_transaction_id, total_amount_minor FROM split_expenses WHERE id = ?", splitExpenseId), [{ linked_transaction_id: entryId, total_amount_minor: 4820 }]);
+  const [charge] = await rows(db, "SELECT note FROM transactions WHERE description = 'BABES N TOTS'");
+  assert.equal(charge.note, null);
+  assert.deepEqual(await rows(db, "SELECT COUNT(*) AS n FROM import_charged_again_entries"), [{ n: 0 }]);
+  assert.deepEqual(await rows(db, "SELECT COUNT(*) AS n FROM audit_events WHERE action = 'entry_replaced_by_bank_charge'"), [{ n: 0 }]);
+});

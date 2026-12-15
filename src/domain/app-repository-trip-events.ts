@@ -646,7 +646,9 @@ async function linksNow(db: D1Database, entryIds: string[]) {
 // database's corrections are unchanged).
 export async function buildTripEventCarryStatements(
   db: D1Database,
-  pairs: Array<{ removedEntryId: string; survivorEntryId: string }>
+  // `onlyIf`: the move runs only while this holds (a guarded removal really
+  // happened in the same batch).
+  pairs: Array<{ removedEntryId: string; survivorEntryId: string; onlyIf?: { sql: string; binds: unknown[] } }>
 ): Promise<D1PreparedStatement[]> {
   if (!pairs.length) return [];
   let links: Map<string, string>;
@@ -668,10 +670,10 @@ export async function buildTripEventCarryStatements(
       .prepare(`
         INSERT INTO trip_event_entries (transaction_id, trip_event_id, household_id, added_by)
         SELECT ?, ?, ?, 'person'
-        WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ? AND household_id = ?)
+        WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ? AND household_id = ?)${pair.onlyIf ? ` AND ${pair.onlyIf.sql}` : ""}
         ON CONFLICT (transaction_id) DO NOTHING
       `)
-      .bind(pair.survivorEntryId, tripEventId, DEFAULT_HOUSEHOLD_ID, pair.survivorEntryId, DEFAULT_HOUSEHOLD_ID));
+      .bind(pair.survivorEntryId, tripEventId, DEFAULT_HOUSEHOLD_ID, pair.survivorEntryId, DEFAULT_HOUSEHOLD_ID, ...(pair.onlyIf?.binds ?? [])));
   }
   return statements;
 }

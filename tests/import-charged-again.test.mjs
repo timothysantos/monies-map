@@ -258,3 +258,51 @@ test("negative: a replacement the preview did not name (another row) is refused 
   assert.deepEqual(await rows(db, "SELECT id FROM transactions WHERE id = ?", entryId), [{ id: entryId }]);
   assert.deepEqual(await rows(db, "SELECT COUNT(*) AS n FROM transactions WHERE account_id = ?", accountId), [{ n: 1 }]);
 });
+
+// A later statement supersedes the bank's charge an export put in place of
+// the tap (it lists the purchase at yet another amount) and hands the split
+// to its own row. Rolling the export back then would bring the tap back next
+// to the statement's row and pull the split off it: the purchase would count
+// twice. The rollback is refused until the statement is rolled back.
+test("negative: an export whose bank's charge a later statement replaced cannot be rolled back first", async (t) => {
+  const { db, api } = await openSeededDatabase(t, template);
+  const accountId = await createCard(api);
+  const { entryId, splitExpenseId } = await applePayTap(api, db);
+  const exported = await previewExport(api, accountId, [{ date: "2026-12-04", description: "BABES N TOTS", expense: "52.70" }]);
+  const [item] = exported.chargedAgainEntries;
+  const exportCommit = await commitExport(api, exported, [{ transactionId: item.transactionId, rowId: item.row.rowId }]);
+  assert.equal(exportCommit.status, 200, JSON.stringify(exportCommit.payload));
+
+  const checkpoints = [{ ...statementCheckpoints(accountId)[0], statementBalanceMinor: 420 + 5310 + 680 }];
+  const statement = await api("/api/imports/preview", {
+    sourceLabel: "Recharge Card December statement", sourceType: "pdf", parserKey: "citibank_credit_card_pdf",
+    rows: exportRows(accountId, [{ date: "2026-12-05", description: "BABES N TOTS SINGAPORE SG", expense: "53.10" }]),
+    defaultAccountName: CARD, ownershipType: "direct", ownerName: "Tim", statementCheckpoints: checkpoints
+  });
+  assert.equal(statement.status, 200, JSON.stringify(statement.payload));
+  const preview = statement.payload.preview;
+  assert.equal(preview.statementReconciliations[0].status, "matched");
+  assert.equal(preview.statementReconciliations[0].supersededLedgerRows.length, 1);
+  const statementCommit = await api("/api/imports/commit", {
+    sourceLabel: "Recharge Card December statement", sourceType: "pdf", parserKey: "citibank_credit_card_pdf",
+    rows: preview.previewRows.filter((row) => row.commitStatus === "included"),
+    statementCheckpoints: checkpoints,
+    statementControlRows: preview.previewRows,
+    statementReconciliations: preview.statementReconciliations
+  });
+  assert.equal(statementCommit.status, 200, JSON.stringify(statementCommit.payload));
+  const [statementRow] = await rows(db, "SELECT id FROM transactions WHERE account_id = ? AND amount_minor = 5310", accountId);
+  assert.deepEqual(await rows(db, "SELECT linked_transaction_id FROM split_expenses WHERE id = ?", splitExpenseId), [{ linked_transaction_id: statementRow.id }]);
+
+  const rollback = await api("/api/imports/rollback", { importId: exportCommit.payload.importId });
+  assert.equal(rollback.status, 409, JSON.stringify(rollback.payload));
+  assert.equal(rollback.payload.error, "This import cannot be rolled back yet: a later import updated one of its entries. Roll back the later import first.");
+  assert.deepEqual(await rows(db, "SELECT id FROM transactions WHERE id = ?", entryId), []);
+  assert.deepEqual(await rows(db, "SELECT linked_transaction_id FROM split_expenses WHERE id = ?", splitExpenseId), [{ linked_transaction_id: statementRow.id }]);
+
+  // Statement first, then the export: the tap and its split come back.
+  assert.equal((await api("/api/imports/rollback", { importId: statementCommit.payload.importId })).status, 200);
+  const exportRollback = await api("/api/imports/rollback", { importId: exportCommit.payload.importId });
+  assert.equal(exportRollback.status, 200, JSON.stringify(exportRollback.payload));
+  assert.deepEqual(await rows(db, "SELECT linked_transaction_id, total_amount_minor FROM split_expenses WHERE id = ?", splitExpenseId), [{ linked_transaction_id: entryId, total_amount_minor: 4820 }]);
+});

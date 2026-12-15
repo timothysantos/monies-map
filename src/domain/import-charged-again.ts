@@ -279,6 +279,8 @@ export interface ChargedAgainReplacementRequest {
 // A replaced entry, saved whole for the rollback with what pointed at it.
 type ReplacedEntrySnapshot = {
   transaction: Record<string, unknown>;
+  // The bank's charge that took its place (this import's new entry).
+  survivorEntryId?: string;
   splitExpenseIds: string[];
   splitSettlementIds: string[];
   tripEventId: string | null;
@@ -296,11 +298,16 @@ const STALE_MESSAGE = "An entry you chose to replace with the bank's charge has 
 export async function buildChargedAgainRemoval(db: D1Database, importId: string, input: {
   requests: ChargedAgainReplacementRequest[];
   committedRows: ImportPreviewRowDto[];
+  // The entry each committed row becomes in this batch.
+  survivorIdByRowId: ReadonlyMap<string, string>;
   sourceLabel: string;
 }) {
   const statements: D1PreparedStatement[] = [];
   const months = new Set<string>();
-  const pairs: Array<{ removedEntryId: string; row: ImportPreviewRowDto }> = [];
+  // `onlyIf` holds only once the entry's guarded removal ran in this batch:
+  // what moves with it (split, settle-ups, trip, category, note) uses it, so
+  // an entry edited since the reads keeps everything, as it keeps itself.
+  const pairs: Array<{ removedEntryId: string; row: ImportPreviewRowDto; onlyIf: { sql: string; binds: unknown[] } }> = [];
   const requests = new Map(input.requests.map((request) => [request.transactionId, request]));
   if (!requests.size) {
     return { statements, months, pairs };
@@ -341,7 +348,8 @@ export async function buildChargedAgainRemoval(db: D1Database, importId: string,
   for (const request of requests.values()) {
     const snapshot = entriesById.get(request.transactionId);
     const row = committedRowsById.get(request.rowId);
-    if (!snapshot || !row || pairedIds.has(request.transactionId) || Number(snapshot.has_uncarried_links)) {
+    const survivorEntryId = input.survivorIdByRowId.get(request.rowId);
+    if (!snapshot || !row || !survivorEntryId || pairedIds.has(request.transactionId) || Number(snapshot.has_uncarried_links)) {
       throw new Error(STALE_MESSAGE);
     }
     const { has_uncarried_links: _links, ...transaction } = snapshot;
@@ -378,6 +386,7 @@ export async function buildChargedAgainRemoval(db: D1Database, importId: string,
     }
     const saved: ReplacedEntrySnapshot = {
       transaction,
+      survivorEntryId,
       splitExpenseIds: splitExpenses.results.filter((split) => split.linked_transaction_id === entry.transaction_id).map((split) => split.id),
       splitSettlementIds: splitSettlements.results.filter((settlement) => settlement.linked_transaction_id === entry.transaction_id).map((settlement) => settlement.id),
       tripEventId: tripLinks.results.find((link) => link.transaction_id === entry.transaction_id)?.trip_event_id ?? null
@@ -427,12 +436,58 @@ export async function buildChargedAgainRemoval(db: D1Database, importId: string,
     if (entry.post_date) {
       months.add(entry.post_date.slice(0, 7));
     }
-    pairs.push({ removedEntryId: entry.transaction_id, row });
+    pairs.push({
+      removedEntryId: entry.transaction_id,
+      row,
+      onlyIf: {
+        sql: `EXISTS (SELECT 1 FROM import_charged_again_entries WHERE household_id = ? AND import_id = ? AND transaction_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM transactions WHERE household_id = ? AND id = ?)`,
+        binds: [DEFAULT_HOUSEHOLD_ID, importId, entry.transaction_id, DEFAULT_HOUSEHOLD_ID, entry.transaction_id]
+      }
+    });
   }
   return { statements, months, pairs };
 }
 
 // ---- Rollback --------------------------------------------------------------
+
+// A later statement that superseded the bank's charge this import put in
+// place of an entry (and took its split) must be rolled back first: this
+// rollback would bring the entry back beside the statement's own row and
+// pull the split off it, counting the purchase twice. Later exports are
+// covered by findLaterNoLongerListedChange.
+export async function hasLaterChargedAgainSurvivorChange(db: D1Database, importId: string) {
+  let replaced: { results: Array<{ entry_snapshot_json: string }> };
+  try {
+    replaced = await db
+      .prepare("SELECT entry_snapshot_json FROM import_charged_again_entries WHERE household_id = ? AND import_id = ?")
+      .bind(DEFAULT_HOUSEHOLD_ID, importId)
+      .all<{ entry_snapshot_json: string }>();
+  } catch {
+    return false;
+  }
+  const survivorIds = replaced.results
+    .map((row) => (JSON.parse(row.entry_snapshot_json) as ReplacedEntrySnapshot).survivorEntryId)
+    .filter((id): id is string => Boolean(id));
+  if (!survivorIds.length) {
+    return false;
+  }
+  const found = await db
+    .prepare(`
+      SELECT 1 AS found
+      FROM statement_reconciliation_certificates AS certificate
+      INNER JOIN imports ON imports.id = certificate.import_id AND imports.status = 'completed'
+      INNER JOIN json_each(?) AS survivor
+      WHERE certificate.household_id = ?
+        AND certificate.import_id != ?
+        AND certificate.superseded_ledger_rows_json IS NOT NULL
+        AND instr(certificate.superseded_ledger_rows_json, survivor.value) > 0
+      LIMIT 1
+    `)
+    .bind(JSON.stringify(survivorIds), DEFAULT_HOUSEHOLD_ID, importId)
+    .first<{ found: number }>();
+  return Boolean(found);
+}
 
 // The rollback puts each replaced entry back whole, relinks its split (on
 // its own amount again), settle-ups and trip, and forgets it. Runs before

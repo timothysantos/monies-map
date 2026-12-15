@@ -2672,11 +2672,19 @@ export async function buildLinkedSplitAmountStatements(
 }
 
 // The amount follow-up above for the given split expenses.
+// A condition a statement adds to its WHERE clause, with its binds.
+export interface SqlCondition {
+  sql: string;
+  binds: unknown[];
+}
+
 async function buildSplitAmountFollowStatements(
   db: D1Database,
-  input: { splits: Array<{ id: string; total_amount_minor: number; currency: string | null; refunds_split_expense_id?: string | null }>; entryCurrency: string; amountMinor: number }
+  input: { splits: Array<{ id: string; total_amount_minor: number; currency: string | null; refunds_split_expense_id?: string | null }>; entryCurrency: string; amountMinor: number; onlyIf?: SqlCondition }
 ) {
   const statements: D1PreparedStatement[] = [];
+  const guard = input.onlyIf ? ` AND ${input.onlyIf.sql}` : "";
+  const guardBinds = input.onlyIf?.binds ?? [];
 
   for (const split of input.splits) {
     // A refund's split row (DOMAIN.md "Split Refund") is a credit: it follows
@@ -2686,8 +2694,8 @@ async function buildSplitAmountFollowStatements(
     if (normalizeSplitCurrency(split.currency) !== normalizeSplitCurrency(input.entryCurrency)) {
       statements.push(
         db
-          .prepare("UPDATE split_expenses SET home_amount_minor = ?, fx_rate_basis_points = ? WHERE id = ? AND household_id = ?")
-          .bind(homeAmountMinor, calculateFxRateBasisPoints(Math.abs(split.total_amount_minor), Math.abs(homeAmountMinor)), split.id, DEFAULT_HOUSEHOLD_ID)
+          .prepare(`UPDATE split_expenses SET home_amount_minor = ?, fx_rate_basis_points = ? WHERE id = ? AND household_id = ?${guard}`)
+          .bind(homeAmountMinor, calculateFxRateBasisPoints(Math.abs(split.total_amount_minor), Math.abs(homeAmountMinor)), split.id, DEFAULT_HOUSEHOLD_ID, ...guardBinds)
       );
       continue;
     }
@@ -2714,11 +2722,11 @@ async function buildSplitAmountFollowStatements(
 
     statements.push(
       db
-        .prepare("UPDATE split_expenses SET total_amount_minor = ?, home_amount_minor = ? WHERE id = ? AND household_id = ?")
-        .bind(sign < 0 ? -Math.abs(input.amountMinor) : input.amountMinor, homeAmountMinor, split.id, DEFAULT_HOUSEHOLD_ID),
+        .prepare(`UPDATE split_expenses SET total_amount_minor = ?, home_amount_minor = ? WHERE id = ? AND household_id = ?${guard}`)
+        .bind(sign < 0 ? -Math.abs(input.amountMinor) : input.amountMinor, homeAmountMinor, split.id, DEFAULT_HOUSEHOLD_ID, ...guardBinds),
       ...shares.results.map((share, index) => db
-        .prepare("UPDATE split_expense_shares SET ratio_basis_points = ?, amount_minor = ? WHERE id = ?")
-        .bind(nextShares[index].ratioBasisPoints, sign * nextShares[index].amountMinor, share.id))
+        .prepare(`UPDATE split_expense_shares SET ratio_basis_points = ?, amount_minor = ? WHERE id = ?${guard}`)
+        .bind(nextShares[index].ratioBasisPoints, sign * nextShares[index].amountMinor, share.id, ...guardBinds))
     );
   }
 
@@ -2794,6 +2802,9 @@ export async function buildSplitRelinkStatements(
     // The entry the same batch removes: a split still linked to it is free
     // to move (a person's own entry has no import for rolledBackImportId).
     freedFromEntryId?: string;
+    // Every statement runs only while this holds (the removal it follows
+    // really happened in the same batch).
+    onlyIf?: SqlCondition;
   }
 ) {
   if (!input.splitExpenseIds.length) return [];
@@ -2831,9 +2842,9 @@ export async function buildSplitRelinkStatements(
   });
   return [
     ...relinked.map((split) => db
-      .prepare("UPDATE split_expenses SET linked_transaction_id = ? WHERE household_id = ? AND id = ?")
-      .bind(input.entry.id, DEFAULT_HOUSEHOLD_ID, split.id)),
-    ...await buildSplitAmountFollowStatements(db, { splits: following, entryCurrency: input.entry.currency, amountMinor: input.entry.amountMinor })
+      .prepare(`UPDATE split_expenses SET linked_transaction_id = ? WHERE household_id = ? AND id = ?${input.onlyIf ? ` AND ${input.onlyIf.sql}` : ""}`)
+      .bind(input.entry.id, DEFAULT_HOUSEHOLD_ID, split.id, ...(input.onlyIf?.binds ?? []))),
+    ...await buildSplitAmountFollowStatements(db, { splits: following, entryCurrency: input.entry.currency, amountMinor: input.entry.amountMinor, onlyIf: input.onlyIf })
   ];
 }
 
