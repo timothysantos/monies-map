@@ -42,7 +42,71 @@ export async function loadHousehold(db: D1Database): Promise<HouseholdDto> {
   };
 }
 
-export async function loadAccounts(db: D1Database): Promise<AccountDto[]> {
+// A ledger row as a caller that already read the whole counted ledger holds
+// it (the import preview): enough to fold it the way the two ledger reads
+// in loadAccounts do, so that caller skips them.
+export interface AccountLedgerRow {
+  account_id: string;
+  transaction_date: string;
+  post_date: string | null;
+  amount_minor: number;
+  entry_type: "expense" | "income" | "transfer";
+  transfer_direction: "in" | "out" | null;
+  transfer_group_id: string | null;
+  imported_at: string | null;
+}
+
+/**
+ * loadAccounts' two ledger reads, folded in the Worker from rows already
+ * read: the same per-account balance, latest dates and unresolved transfer
+ * count, and the same net per account and cleared day. Rows must be the
+ * counted ledger (manual, or from a completed import).
+ */
+export function summarizeAccountLedger(rows: AccountLedgerRow[]) {
+  const signed = (row: AccountLedgerRow) => (
+    row.entry_type === "income" || (row.entry_type === "transfer" && row.transfer_direction === "in")
+      ? Number(row.amount_minor)
+      : -Number(row.amount_minor)
+  );
+  const groupSizes = new Map<string, number>();
+  for (const row of rows) {
+    if (row.transfer_group_id) {
+      groupSizes.set(row.transfer_group_id, (groupSizes.get(row.transfer_group_id) ?? 0) + 1);
+    }
+  }
+  const byAccount = new Map<string, { account_id: string; balance_minor: number; latest_transaction_date: string; latest_imported_at: string | null; unresolved_transfer_count: number }>();
+  const byDay = new Map<string, { account_id: string; cleared_date: string; net_minor: number }>();
+  for (const row of rows) {
+    const amount = signed(row);
+    const account = byAccount.get(row.account_id);
+    const unresolved = row.entry_type === "transfer" && (!row.transfer_group_id || (groupSizes.get(row.transfer_group_id) ?? 0) < 2) ? 1 : 0;
+    if (account) {
+      account.balance_minor += amount;
+      if (row.transaction_date > account.latest_transaction_date) account.latest_transaction_date = row.transaction_date;
+      if (row.imported_at && (!account.latest_imported_at || row.imported_at > account.latest_imported_at)) account.latest_imported_at = row.imported_at;
+      account.unresolved_transfer_count += unresolved;
+    } else {
+      byAccount.set(row.account_id, { account_id: row.account_id, balance_minor: amount, latest_transaction_date: row.transaction_date, latest_imported_at: row.imported_at ?? null, unresolved_transfer_count: unresolved });
+    }
+    const clearedDate = row.post_date ?? row.transaction_date;
+    const key = `${row.account_id}\u0000${clearedDate}`;
+    const day = byDay.get(key);
+    if (day) {
+      day.net_minor += amount;
+    } else {
+      byDay.set(key, { account_id: row.account_id, cleared_date: clearedDate, net_minor: amount });
+    }
+  }
+  return [{ results: [...byAccount.values()] }, { results: [...byDay.values()] }] as const;
+}
+
+/**
+ * Every account with its balance, health and statement history.
+ * `ledgerRows` (or a promise of them) is the counted ledger a caller has
+ * already read; given it, the two ledger reads are folded from it instead
+ * (summarizeAccountLedger), with the same result.
+ */
+export async function loadAccounts(db: D1Database, options: { ledgerRows?: AccountLedgerRow[] | Promise<AccountLedgerRow[]> } = {}): Promise<AccountDto[]> {
   // The five reads below are independent and are sent together (awaited at
   // the end): each sequential D1 round trip is a network trip in production.
   const accountsRead = db
@@ -85,7 +149,7 @@ export async function loadAccounts(db: D1Database): Promise<AccountDto[]> {
   // each Imports, Settings and Summary-pills load. Rows count when they are
   // manual or belong to a completed import. A signed amount is money in
   // (income, or a transfer in) as plus, everything else as minus.
-  const ledgerReads = Promise.all([
+  const ledgerReads = options.ledgerRows ? Promise.resolve(options.ledgerRows).then(summarizeAccountLedger) : Promise.all([
     db
       .prepare(`
         WITH counted AS (

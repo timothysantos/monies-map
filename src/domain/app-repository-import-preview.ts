@@ -81,10 +81,11 @@ export async function buildImportPreview(
     statementFixes?: StatementFixDto[];
   }
 ): Promise<ImportPreviewDto> {
-  const accounts = await loadAccounts(db);
-  const categories = await loadCategories(db);
-  const categoryMatchRules = await loadCategoryMatchRules(db);
-  const existingTransactions = await db
+  // The whole counted ledger is read once: the matching below needs it, and
+  // the accounts' balances and statement history are folded from the same
+  // rows instead of two more full reads (loadAccounts' ledgerRows). Every
+  // read here is independent, so they go together.
+  const ledgerRead = db
     .prepare(`
       SELECT
         imports.id AS import_id,
@@ -105,6 +106,7 @@ export async function buildImportPreview(
         transactions.original_amount_minor,
         transactions.original_currency,
         accounts.account_name,
+        imports.imported_at,
         COALESCE(statement_import_rows.normalized_hash, import_rows.normalized_hash) AS normalized_hash,
         import_rows.promoted_entry_snapshot_json IS NOT NULL AS promotes_manual_entry
       FROM transactions
@@ -135,9 +137,16 @@ export async function buildImportPreview(
       original_amount_minor: number | null;
       original_currency: string | null;
       account_name: string;
+      imported_at: string | null;
       normalized_hash: string | null;
       promotes_manual_entry: number;
     }>();
+  const [accounts, categories, categoryMatchRules, existingTransactions] = await Promise.all([
+    loadAccounts(db, { ledgerRows: ledgerRead.then((read) => read.results) }),
+    loadCategories(db),
+    loadCategoryMatchRules(db),
+    ledgerRead
+  ]);
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const accountsByName = groupAccountsByName(accounts);
   // A statement section whose name matches no account is matched by the

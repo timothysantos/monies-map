@@ -35,6 +35,8 @@ import { countingDatabase } from "../tests/support/d1-counting.mjs";
 import { createSeededTemplate, openLocalD1 } from "../tests/support/d1-workspace.mjs";
 import { buildLargeHousehold } from "../tests/support/large-household.mjs";
 import { seedSettledSplitHistory } from "../tests/support/settled-split-history.mjs";
+import { parseUobTwoCardStatement, previewBody } from "../tests/support/uob-wrong-card-scenario.mjs";
+import { parseCitibankActivityCsv } from "../src/lib/statement-import.ts";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
@@ -119,6 +121,18 @@ async function listEndpoints(db, history) {
     ["provider-status", "GET", "/api/ai-assist/provider-status"],
     ["ask turn (stub AI)", "POST", "/api/ask/turn", { text: "what did I spend on food", viewId: "household", scope: "direct_plus_shared", month, page: "ask" }, { ai: true }]
   );
+  // Import previews (read-only): a real Citi activity export and a real UOB
+  // two-card statement, both sanitized fixtures, against this household.
+  const citi = parseCitibankActivityCsv(
+    await readFile(path.join(root, "tests/fixtures/citibank-activity/ACCT_349_19_10_2026-sanitized.csv"), "utf8"),
+    "ACCT_349_19_10_2026.csv",
+    { accountName: "Citi Rewards", accountKind: "credit_card", institution: "Citibank" }
+  );
+  endpoints.push(["import preview csv", "POST", "/api/imports/preview", {
+    sourceLabel: citi.sourceLabel, sourceType: "csv", parserKey: citi.parserKey, rows: citi.rows, ownershipType: "direct", ownerName: "Tim", statementCheckpoints: []
+  }]);
+  const uob = parseUobTwoCardStatement();
+  endpoints.push(["import preview statement", "POST", "/api/imports/preview", previewBody(uob)]);
   if (history) {
     endpoints.push(["splits settled-rows (287)", "GET", `/api/splits/settled-rows?view=${person}&checkpoint=${history.checkpointId}&group=${history.bigGroupId}`]);
   }
