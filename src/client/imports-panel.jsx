@@ -95,7 +95,7 @@ import {
 import { useRouteWorkReport } from "./use-route-work-status";
 import { IMPORT_EXPLAIN_MAX_BYTES, fitStatementText, jsonBodyBytes } from "./input-limits";
 import { limitsCopy } from "./copy/limits-copy";
-import { chargedAgainReplacedIds, selectChargedAgainReplacements } from "./import-charged-again-model";
+import { chargedAgainReplacedIds, countEntriesRemovedOnCommit, selectChargedAgainReplacements } from "./import-charged-again-model";
 
 const DEFAULT_SOURCE_LABEL = "Imported CSV";
 const DEFAULT_STATEMENT_IMPORT_META = { sourceType: "csv", parserKey: "generic_csv" };
@@ -1658,7 +1658,12 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       previewRows,
       statementReconciliations,
       isStatement: isStatementReview,
-      removedEntryCount: isStatementReview ? 0 : noLongerListedEntries.length + wrongCardDuplicates.length + chargedAgainReplacements.length
+      removedEntryCount: countEntriesRemovedOnCommit({
+        isStatement: isStatementReview,
+        noLongerListedCount: noLongerListedEntries.length,
+        wrongCardCount: wrongCardDuplicates.length,
+        chargedAgainReplacements
+      })
     });
     const committedIntakeItemId = activeIntakeItemId;
     // What was remembered is what the next file of the same kind gets.

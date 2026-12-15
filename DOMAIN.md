@@ -4650,7 +4650,11 @@ Important distinctions:
   from another app follows it too. On a statement the pick re-runs the
   check, which then balances without the entry.
 - Rolling the import back puts the entry back whole, with its split on its
-  own amount, its settle-ups and its trip.
+  own amount, its settle-ups and its trip. A later statement that
+  superseded the bank's charge (and took the split) is rolled back first;
+  until then the import's rollback is refused, so the purchase never counts
+  twice. What moves with the entry at commit runs only if its guarded
+  removal did: an entry edited since the preview keeps everything.
 
 ### Wrong-Card Apple Pay Duplicate
 

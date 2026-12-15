@@ -37,7 +37,7 @@ import { buildWaitingFileImportedStatements } from "./waiting-file-statements";
 import { buildImportWaitingTapClearStatements, buildWaitingTapRollbackStatements, fallbackStatementStart } from "./waiting-tap-statements";
 import { getPreviewRowDateContext } from "./statement-row-matching";
 import type { WaitingFileKind } from "./waiting-files";
-import { assertLinkedSplitSettlementUnchanged, buildLinkedSplitAmountStatements, buildSplitRelinkStatements } from "./app-repository-splits";
+import { assertLinkedSplitSettlementUnchanged, buildLinkedSplitAmountStatements, buildSplitRelinkStatements, type SqlCondition } from "./app-repository-splits";
 import { assertImportDescriptionQuality } from "./import-description-quality";
 import { loadClosedStatementPeriods, resolveActivityPostDate } from "./closed-statement-periods";
 import {
@@ -60,7 +60,7 @@ import { SplitSettlementLockedError } from "./split-settlement-lock";
 import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildEstimateReopen, buildNoLongerListedEntryRemoval, buildNoLongerListedEntryRestore, findLaterNoLongerListedChange } from "./import-no-longer-listed-entries";
 import { buildWrongCardDuplicateRemoval, buildWrongCardDuplicateRestore, hasLaterWrongCardRemovalCovering, type WrongCardRemovalRequest } from "./import-wrong-card-duplicates";
-import { buildChargedAgainRemoval, buildChargedAgainRestore, type ChargedAgainReplacementRequest } from "./import-charged-again";
+import { buildChargedAgainRemoval, buildChargedAgainRestore, hasLaterChargedAgainSurvivorChange, type ChargedAgainReplacementRequest } from "./import-charged-again";
 import {
   assertStatementFixesMatchCertification,
   buildStatementFixCleanupStatement,
@@ -122,11 +122,14 @@ type CertificateLedgerRow = {
 // when the statement row has none). Reads happen here, before the batch.
 async function buildReplacedEntryCarryStatements(
   db: D1Database,
-  // A person's own entry replaced by the bank's charge has no import.
-  replacements: Array<{ removedEntryId: string; removedImportId: string | null; survivorEntryId: string; row: ImportPreviewRowDto }>
+  // A person's own entry replaced by the bank's charge has no import, and
+  // its carry runs only while its guarded removal did (`onlyIf`).
+  replacements: Array<{ removedEntryId: string; removedImportId: string | null; survivorEntryId: string; row: ImportPreviewRowDto; onlyIf?: SqlCondition }>
 ) {
   const statements: D1PreparedStatement[] = [];
-  for (const { removedEntryId, removedImportId, survivorEntryId, row } of replacements) {
+  for (const { removedEntryId, removedImportId, survivorEntryId, row, onlyIf } of replacements) {
+    const guard = onlyIf ? ` AND ${onlyIf.sql}` : "";
+    const guardBinds = onlyIf?.binds ?? [];
     const removed = await db
       .prepare("SELECT category_id, note FROM transactions WHERE household_id = ? AND id = ?")
       .bind(DEFAULT_HOUSEHOLD_ID, removedEntryId)
@@ -146,7 +149,8 @@ async function buildReplacedEntryCarryStatements(
         splitExpenseIds: splitExpenses.results.map((split) => split.id),
         rolledBackImportId: removedImportId ?? "",
         subject: "linked entry",
-        freedFromEntryId: removedEntryId
+        freedFromEntryId: removedEntryId,
+        onlyIf
       }));
     } catch (error) {
       if (!(error instanceof SplitSettlementLockedError)) {
@@ -155,8 +159,8 @@ async function buildReplacedEntryCarryStatements(
     }
     for (const settlement of splitSettlements.results) {
       statements.push(db
-        .prepare("UPDATE split_settlements SET linked_transaction_id = ? WHERE household_id = ? AND id = ?")
-        .bind(survivorEntryId, DEFAULT_HOUSEHOLD_ID, settlement.id));
+        .prepare(`UPDATE split_settlements SET linked_transaction_id = ? WHERE household_id = ? AND id = ?${guard}`)
+        .bind(survivorEntryId, DEFAULT_HOUSEHOLD_ID, settlement.id, ...guardBinds));
     }
     statements.push(db
       .prepare(`
@@ -164,9 +168,9 @@ async function buildReplacedEntryCarryStatements(
         SET category_id = COALESCE(?, category_id),
             note = CASE WHEN note IS NULL OR note = '' THEN ? ELSE note END,
             updated_at = CURRENT_TIMESTAMP
-        WHERE household_id = ? AND id = ?
+        WHERE household_id = ? AND id = ?${guard}
       `)
-      .bind(removed.category_id, removed.note, DEFAULT_HOUSEHOLD_ID, survivorEntryId));
+      .bind(removed.category_id, removed.note, DEFAULT_HOUSEHOLD_ID, survivorEntryId, ...guardBinds));
   }
   return statements;
 }
@@ -1072,6 +1076,7 @@ export async function commitImportBatch(
   const chargedAgain = await buildChargedAgainRemoval(db, importId, {
     requests: input.chargedAgainReplacements ?? [],
     committedRows: input.rows,
+    survivorIdByRowId: insertedTransactionIdByRowId,
     sourceLabel: input.sourceLabel
   });
   chargedAgain.statements.forEach(write);
@@ -1095,9 +1100,10 @@ export async function commitImportBatch(
       const survivorEntryId = removed.replacedByRowId ? insertedTransactionIdByRowId.get(removed.replacedByRowId) : undefined;
       return row && survivorEntryId ? [{ removedEntryId: removed.transactionId, removedImportId: removed.importId, survivorEntryId, row }] : [];
     });
+    // Each carry runs only while its entry's guarded removal did.
     const chargedAgainReplacements = chargedAgain.pairs.flatMap((pair) => {
       const survivorEntryId = insertedTransactionIdByRowId.get(pair.row.rowId);
-      return survivorEntryId ? [{ removedEntryId: pair.removedEntryId, removedImportId: null, survivorEntryId, row: pair.row }] : [];
+      return survivorEntryId ? [{ removedEntryId: pair.removedEntryId, removedImportId: null, survivorEntryId, row: pair.row, onlyIf: pair.onlyIf }] : [];
     });
     if (chargedAgainReplacements.length !== chargedAgain.pairs.length) {
       throw new Error("An entry you chose to replace with the bank's charge has changed since the preview. Refresh the import preview and try again.");
@@ -1685,7 +1691,8 @@ export async function rollbackImportBatch(
   if (laterHolder) {
     throw new Error("This import cannot be rolled back yet: a later import updated one of its entries. Roll back the later import first.");
   }
-  const laterChange = await findLaterNoLongerListedChange(db, input.importId);
+  const laterChange = await findLaterNoLongerListedChange(db, input.importId)
+    ?? (await hasLaterChargedAgainSurvivorChange(db, input.importId) ? "updated" : undefined);
   if (laterChange) {
     throw new Error(laterChange === "removed"
       ? "This import cannot be rolled back yet: a later import removed one of its entries. Roll back the later import first."
