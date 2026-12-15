@@ -2012,8 +2012,19 @@ leave Ask.
 
 ### What each control does
 
-- **Drop a CSV, PDF, or XLS here**: drop or select one file. Drop several at
-  once and they wait in the **File intake queue**, in the order to review
+- **Drop your bank files, or the whole folder**: drop one file, several, or
+  a whole folder, or use **Choose files** or **Choose a folder**. Anything
+  in a folder that isn't a bank file (a note, a photo) is left out and named
+  in one line: "Left out, not bank files: notes.txt, IMG_2041.HEIC". A
+  folder's files are listed under its name ("4 files from “December
+  statements”"). Each file says which account it goes to. A kind of file you
+  saved before goes to the account it went to last time and says **✓
+  remembered**; **Change** opens it at its account choice, and the account
+  you choose then is remembered instead. A kind of file you have not saved
+  before asks once: "Which account is this? We'll remember.", with **Choose
+  account**. Monies Map remembers this for your household, so it works on
+  every device. **Review the first file** opens the first one.
+  Several files wait in the **File intake queue**, in the order to review
   them: statements first (older months first), then activity. An activity
   file says how many of its rows a statement in the queue already covers.
   Select **Review** on each. You can also drop files anywhere on the Imports
@@ -2083,7 +2094,16 @@ leave Ask.
   match entries you have). After the commit the next file opens straight
   away, with a short summary of the file you just committed above it and
   its **Roll back this import**. The last file's button keeps its usual words,
-  and the full **Done** step shows when it is committed.
+  and the full **Done** step shows when it is committed. When you saved two
+  or more files in this visit, one card sums up the whole visit instead:
+  **This visit: 4 files saved** with the time, how many entries were added
+  and how many of your own entries the bank confirmed, a line per account
+  (**Added**, **Confirmed**, and **✓ Adds up to** the statement's date,
+  **Off by** an amount, or **Activity only, no statement**), and the things
+  left to look at, each with the file it came from and **Look at it**, which
+  takes you where it is fixed. Files that were not saved are listed after
+  **Skipped:** with the reason. **Recent imports** opens the list of saved
+  files and **Done** closes the card.
 - **Skip for now**: while another file waits, moves the file in review to
   the end of your files and opens the next one. Reopen it from its chip
   whenever you like; you don't need the file again. If you changed rows or
@@ -2681,7 +2701,8 @@ words.
 2. Under **Import and certify**, select **Paste rows or set defaults** and
    choose the **Default account** the file belongs to (for a card activity
    export this matters most).
-3. Drop the file on **Drop a CSV, PDF, or XLS here**, or select it. PDFs and
+3. Drop the file on **Drop your bank files, or the whole folder**, or select
+   it with **Choose files**. PDFs and
    bank exports turn straight into rows; a plain CSV first asks you to match
    its columns (**Data mapping**), then **Preview import**.
 4. If the file names a card or account the app does not know yet (for example

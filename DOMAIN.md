@@ -1058,6 +1058,49 @@ Rules:
 - the statements it asks for come from each account's `statement schedule`
   (below); an account with no statement saved is asked for last month's
 
+### Remembered Account
+
+Which account a kind of bank file went to when one was last saved, so the
+next file of the same kind goes there by itself (owner decision,
+2026-12-15: remembered for the household on the server, not per browser).
+On screen: "✓ remembered" with Change on the file's line in the queue; a
+file of a kind not seen before says "Which account is this? We'll
+remember."
+
+Storage:
+- `import_account_memory` (household, key, account), additive
+
+Rules:
+- the key is the file's parser (bank and kind of file) and the account
+  identity the file itself carries: a card or account number's last four
+  digits, or a statement's own name for a card section
+  (`src/domain/import-account-memory.ts`); never a full number and never the
+  file's name. A plain CSV, and an activity export that names no number,
+  are not remembered
+- order, for each account a file names: the exact name of one active
+  account, then the account it went to last time, then a statement's card
+  number already tied to one account (`accounts.last4`); a guess from the
+  file's name or the account chosen for the upload never counts as a name
+- written only by the import commit, in its own all-or-nothing batch under
+  its `import_committed` audit event; choosing again (Change) and saving
+  replaces it. Rolling the import back leaves it: it is still the account
+  the person chose
+- an archived or deleted account is never offered
+- read once per visit to Imports (`GET /api/imports/account-memory`), not
+  with the page
+
+### Visit Summary
+
+The one card that ends a visit to Imports in which two or more files were
+saved (friction fix 2): how many files, entries added and the person's own
+entries confirmed by the bank, a line per account (added, confirmed, and
+"✓ Adds up to" a date, "Off by" an amount, or "Activity only, no
+statement"), and what is left, each item with the file it came from and a
+"Look at it" that goes where it is fixed. Built in the browser from what the
+visit's commits returned and the "Check my books" report already read after
+a save (`import-visit-model.js`, `listAfterImportItems`); nothing is stored.
+One file in the visit keeps the per-file Done card.
+
 ### Statement Schedule
 
 Which of an account's statements are missing and when the next is expected,

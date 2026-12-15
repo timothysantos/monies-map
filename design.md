@@ -3159,6 +3159,19 @@ Rules:
   loads by dynamic import only when a statement asks for cell reads, so OCR
   code beyond the existing page reader stays off the first screen
 - keep split cleanup separate from required bank-file collection
+- a folder (dropped, or "Choose a folder") is read in the browser by
+  `import-folder-files.js`, with a depth and file cap; it never reaches the
+  server. Files that are not bank files are named, not read
+- where each queued file's accounts go is worked out in the browser
+  (`import-account-memory-model.js`) from the household's remembered accounts
+  (DOMAIN.md "Remembered Account"), read once per visit; the preview receives
+  them as accounts given by id, and the commit stores the choice in its own
+  batch. The queue shows it; the account chooser in review stays the one
+  place it is changed
+- the visit card (`import-visit-card.jsx`) is a projection of what the
+  visit's commits returned and of the after-save "Check my books" report; it
+  makes no request of its own. Other checks join its "things left" by adding
+  their kind to `AFTER_IMPORT_ITEM_KINDS`
 
 ## Ask Turn Boundary
 
