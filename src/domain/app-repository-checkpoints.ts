@@ -1,7 +1,7 @@
 import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { getDuplicateCandidateMaxDayDistance, isRowBeforeLateUnpostedEntry } from "./import-preview-match-policy";
 import { createRepetitionIndex } from "./statement-row-matching";
-import { buildAuditEventStatement, recordAuditEvent } from "./app-repository-audit";
+import { buildAuditEventStatement } from "./app-repository-audit";
 import {
   CheckpointChangeRefused,
   readCheckpointBalanceMinor,
@@ -230,20 +230,20 @@ export async function deleteAccountCheckpointRecord(
     throw new Error(`Unknown checkpoint: ${input.accountId} ${input.checkpointMonth}`);
   }
 
-  await db
-    .prepare(`
-      DELETE FROM account_balance_checkpoints
-      WHERE household_id = ? AND account_id = ? AND checkpoint_month = ?
-    `)
-    .bind(DEFAULT_HOUSEHOLD_ID, input.accountId, input.checkpointMonth)
-    .run();
-
-  await recordAuditEvent(db, {
-    entityType: "account",
-    entityId: input.accountId,
-    action: "checkpoint_deleted",
-    detail: `Deleted ${input.checkpointMonth} statement checkpoint at ${formatMoneyMinor(existingCheckpoint.statement_balance_minor)}.`
-  });
+  await db.batch([
+    db
+      .prepare(`
+        DELETE FROM account_balance_checkpoints
+        WHERE household_id = ? AND account_id = ? AND checkpoint_month = ?
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, input.accountId, input.checkpointMonth),
+    buildAuditEventStatement(db, {
+      entityType: "account",
+      entityId: input.accountId,
+      action: "checkpoint_deleted",
+      detail: `Deleted ${input.checkpointMonth} statement checkpoint at ${formatMoneyMinor(existingCheckpoint.statement_balance_minor)}.`
+    })
+  ]);
 
   return { accountId: input.accountId, checkpointMonth: input.checkpointMonth, deleted: true };
 }

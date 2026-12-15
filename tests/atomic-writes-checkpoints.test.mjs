@@ -1,11 +1,11 @@
-// Statement checkpoints: saving (or correcting) one and its Undo each write
-// the checkpoint row and the audit event in one db.batch(), so a failure on
-// either statement leaves the database as it was. Real local D1, demo
-// household.
+// Statement checkpoints: saving (or correcting) one, its Undo and Delete
+// checkpoint each write the checkpoint row and the audit event in one
+// db.batch(), so a failure on either statement leaves the database as it
+// was. Real local D1, demo household.
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { restoreAccountCheckpointRecord, saveAccountCheckpointRecord } from "../src/domain/app-repository-checkpoints.ts";
+import { deleteAccountCheckpointRecord, restoreAccountCheckpointRecord, saveAccountCheckpointRecord } from "../src/domain/app-repository-checkpoints.ts";
 import {
   assertSameDatabase,
   createSeededTemplate,
@@ -52,6 +52,7 @@ const commands = [
     accountId: CARD, checkpointMonth: MONTH,
     previous: { statementStartDate: "2026-11-13", statementEndDate: "2026-12-12", statementBalanceMinor: -84216, paymentDueDate: "2027-01-05", minimumPaymentMinor: 491230, note: null }
   }), /INSERT INTO account_balance_checkpoints/],
+  ["Delete checkpoint", (db) => deleteAccountCheckpointRecord(db, { accountId: CARD, checkpointMonth: MONTH }), /DELETE FROM account_balance_checkpoints/],
   ["Undo of a new checkpoint", (db) => restoreAccountCheckpointRecord(db, { accountId: CARD, checkpointMonth: MONTH, previous: null }), /DELETE FROM account_balance_checkpoints/]
 ];
 
