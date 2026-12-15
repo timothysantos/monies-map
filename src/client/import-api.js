@@ -187,6 +187,7 @@ export function commitImportBatch({
   reviewedRows,
   rows,
   waitingFileId,
+  accountMemory = [],
   diagnosticContext
 }) {
   return postJson(
@@ -217,11 +218,30 @@ export function commitImportBatch({
         splitBasisPoints: Number(row.splitBasisPoints ?? 10000)
       })),
       // A file sent to Monies Map leaves the store with this commit.
-      ...(waitingFileId ? { waitingFileId } : {})
+      ...(waitingFileId ? { waitingFileId } : {}),
+      // Which account each kind of file went to (DOMAIN.md "Remembered
+      // Account"); remembered in this commit's own batch.
+      ...(accountMemory.length ? { accountMemory } : {})
     },
     "Import commit failed.",
     diagnosticContext
   );
+}
+
+// Remembered accounts for import files (DOMAIN.md "Remembered Account"):
+// what each kind of file went to last time. Optional: a failed read means
+// nothing is remembered this visit and every file asks as before.
+export async function fetchImportAccountMemory(fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl("/api/imports/account-memory", { cache: "no-store", headers: { Accept: "application/json" } });
+    const data = response.ok ? await response.json() : null;
+    return {
+      remembered: Array.isArray(data?.remembered) ? data.remembered.filter((entry) => typeof entry?.key === "string" && typeof entry?.accountId === "string") : [],
+      cardLast4: Array.isArray(data?.cardLast4) ? data.cardLast4.filter((entry) => typeof entry?.last4 === "string" && typeof entry?.accountId === "string") : []
+    };
+  } catch {
+    return { remembered: [], cardLast4: [] };
+  }
 }
 
 export function rollbackImportBatch(importId) {

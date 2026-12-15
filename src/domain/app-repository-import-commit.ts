@@ -27,6 +27,11 @@ import {
   normalizeStatementDate
 } from "./app-repository-helpers";
 import { buildAuditEventStatement } from "./app-repository-audit";
+import {
+  buildImportAccountMemoryStatements,
+  hasImportAccountMemoryTable,
+  type ImportAccountMemoryWrite
+} from "./app-repository-import-account-memory";
 import { buildDraftImportDiscardStatements, discardAbandonedDraftImports } from "./import-draft-cleanup";
 import { buildWaitingFileImportedStatements } from "./waiting-file-statements";
 import { buildImportWaitingTapClearStatements, buildWaitingTapRollbackStatements, fallbackStatementStart } from "./waiting-tap-statements";
@@ -532,6 +537,9 @@ export async function commitImportBatch(
     // The waiting file the rows were read from (DOMAIN.md "Waiting File"),
     // already read by the caller: it is deleted in this commit's batch.
     waitingFile?: { id: string; fileKind: WaitingFileKind };
+    // Which account each kind of file in this import went to (DOMAIN.md
+    // "Remembered Account"), already checked by readImportAccountMemoryWrites.
+    accountMemory?: ImportAccountMemoryWrite[];
   }
 ) {
   const importId = await buildImportCommitId(input);
@@ -572,11 +580,12 @@ export async function commitImportBatch(
     `)
     .bind(importId, DEFAULT_HOUSEHOLD_ID, input.sourceType ?? "csv", input.sourceLabel, input.parserKey ?? "generic_csv", input.note ?? null));
 
-  const [accountRows, categoryRows, personRows] = await Promise.all([
+  const accountMemory = input.accountMemory ?? [];
+  const [accountRows, categoryRows, personRows, canRememberAccounts] = await Promise.all([
     db
-      .prepare("SELECT id, account_name, account_kind, owner_person_id, opening_balance_minor FROM accounts WHERE household_id = ?")
+      .prepare("SELECT id, account_name, account_kind, owner_person_id, opening_balance_minor, is_active FROM accounts WHERE household_id = ?")
       .bind(DEFAULT_HOUSEHOLD_ID)
-      .all<{ id: string; account_name: string; account_kind: string; owner_person_id: string | null; opening_balance_minor: number }>(),
+      .all<{ id: string; account_name: string; account_kind: string; owner_person_id: string | null; opening_balance_minor: number; is_active: number }>(),
     db
       .prepare("SELECT id, name FROM categories WHERE household_id = ?")
       .bind(DEFAULT_HOUSEHOLD_ID)
@@ -584,7 +593,8 @@ export async function commitImportBatch(
     db
       .prepare("SELECT id, display_name FROM people WHERE household_id = ? ORDER BY created_at")
       .bind(DEFAULT_HOUSEHOLD_ID)
-      .all<{ id: string; display_name: string }>()
+      .all<{ id: string; display_name: string }>(),
+    accountMemory.length ? hasImportAccountMemoryTable(db) : Promise.resolve(false)
   ]);
   const accountsById = new Map(accountRows.results.map((account) => [account.id, account]));
   const accountRowsByName = new Map<string, typeof accountRows.results>();
@@ -1223,6 +1233,12 @@ export async function commitImportBatch(
   }));
   for (const statement of buildMonthlySnapshotRefreshMarkers(db, monthsToRecalculate)) {
     write(statement);
+  }
+  if (canRememberAccounts) {
+    const activeAccountIds = new Set(accountRows.results.filter((account) => account.is_active).map((account) => account.id));
+    for (const statement of buildImportAccountMemoryStatements(db, accountMemory, activeAccountIds)) {
+      write(statement);
+    }
   }
   if (input.waitingFile) {
     for (const statement of buildWaitingFileImportedStatements(db, input.waitingFile, importId)) {

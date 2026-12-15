@@ -90,6 +90,7 @@ import {
   restoreSplitRecord
 } from "./domain/app-repository";
 import { commitImportBatch, rollbackImportBatch } from "./domain/app-repository-import-commit";
+import { loadImportAccountMemory, readImportAccountMemoryWrites } from "./domain/app-repository-import-account-memory";
 import { buildStatementCompareDiagnosis, type StatementCompareSection } from "./domain/statement-compare-projection";
 import { applyStatementCorrections, StatementCorrectionRefusedError, undoStatementCorrections, type StatementCorrectionDto } from "./domain/app-repository-statement-corrections";
 import {
@@ -565,6 +566,16 @@ export default {
       }
       return apiPageResponse("Settled split search", request, url, () =>
         buildSettledSearchDto(env.DB, { viewId: params.view, groupId: params.group ?? "", query: params.q ?? "" }), timing);
+    }
+
+    // Remembered accounts for import files (DOMAIN.md "Remembered Account"):
+    // read once per visit when the first files are read. Small and
+    // household-scoped; not part of the Imports page payload.
+    if (url.pathname === "/api/imports/account-memory") {
+      if (request.method !== "GET") {
+        return json({ ok: false, error: "Remembered accounts only answer GET." }, 405, { Allow: "GET" });
+      }
+      return apiPageResponse("Remembered accounts", request, url, async () => ({ ok: true, ...(await loadImportAccountMemory(env.DB)) }), timing);
     }
 
     if (url.pathname === "/api/imports-page") {
@@ -2689,6 +2700,9 @@ export default {
         // The waiting file this import was read from (DOMAIN.md "Waiting
         // File"): it leaves the store in the commit's own batch.
         waitingFileId?: string;
+        // Which account each kind of file went to (DOMAIN.md "Remembered
+        // Account"); checked before it reaches the commit.
+        accountMemory?: unknown;
       }>();
 
       if (!body.sourceLabel || (!body.rows?.length && !body.statementCheckpoints?.length && !body.wrongCardDuplicates?.length)) {
@@ -2732,6 +2746,7 @@ export default {
               ))
               : [],
             reviewedRows: Array.isArray(body.reviewedRows) ? body.reviewedRows : undefined,
+            accountMemory: readImportAccountMemoryWrites(body.accountMemory),
             rows: body.rows ?? []
           });
         // A monthly transfer out gets what last month's said it was for

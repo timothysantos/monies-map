@@ -76,6 +76,10 @@ export interface ParsedStatementImport {
   // the account was read from the file's name, or is the one selected for
   // the upload. The preview says so and keeps the account choice in view.
   accountSource?: StatementAccountSource;
+  // An activity export that names its one account by number: that number's
+  // last four digits (the rest is never kept). Remembered accounts key on it
+  // (src/domain/import-account-memory.ts).
+  accountLast4?: string;
   // Set only when the rows a parser could read do not add up to the
   // statement's printed totals. The import shows the readable rows and stays
   // blocked until the rows in the preview add up to these totals.

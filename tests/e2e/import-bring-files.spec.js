@@ -352,7 +352,7 @@ test("once files are queued the drop zone is one slim line and the first Review 
 
   // Nothing queued: the full drop zone with its notes beside it.
   const dropzone = page.locator(".import-dropzone");
-  await expect(dropzone).toContainText("Drop a CSV, PDF, or XLS here");
+  await expect(dropzone).toContainText("Drop your bank files, or the whole folder");
   await expect(dropzone).not.toHaveClass(/is-slim/);
   const trustHint = page.getByText("Statement imports are only trustworthy when date coverage is complete");
   // The notes are one folded row, "How importing works", beside the drop zone.
@@ -377,9 +377,10 @@ test("once files are queued the drop zone is one slim line and the first Review 
   await expect(page.getByText("PDF statements and supported current-transaction XLS files are converted")).toBeVisible();
   await page.getByRole("button", { name: "Paste rows or set defaults" }).click();
 
-  // The queue's first Review button is fully on the first screen.
+  // The queue's first file's button (Review, or Choose account for a file
+  // that needs one) is fully on the first screen.
   await page.evaluate(() => window.scrollTo(0, 0));
-  const review = page.locator(".import-intake-row").first().getByRole("button", { name: "Review" });
+  const review = page.locator(".import-intake-row").first().locator(".import-intake-actions button").first();
   const box = await review.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(800);
@@ -446,7 +447,7 @@ test("queued files wait for review in a butter status that opens the queue", asy
 
   // It opens the queue: the first Review button takes focus, below the bar.
   await waiting.click();
-  const firstReview = page.locator(".import-intake-row").first().getByRole("button", { name: "Review" });
+  const firstReview = page.locator(".import-intake-row").first().locator(".import-intake-actions button").first();
   await expect(firstReview).toBeFocused();
   await expect(firstReview).toBeInViewport();
   await expect.poll(async () => {

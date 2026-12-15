@@ -49,6 +49,7 @@ export function parseOcbcActivityCsv(
   const matrix = parseCsvMatrix(text);
   const isBankActivity = isOcbc360Activity(matrix, fileName, context);
   const cardEnding = findOcbcActivityCardEnding(matrix);
+  const accountLast4 = isBankActivity ? findOcbcActivityAccountLast4(matrix) : cardEnding;
   const rows = matrix.map((row) => parseOcbcActivityRow(row, isBankActivity)).filter((row): row is OcbcActivityCandidate => Boolean(row));
   if (!rows.length) {
     throw new Error("No OCBC activity rows were found.");
@@ -91,6 +92,7 @@ export function parseOcbcActivityCsv(
     rows: importRows,
     checkpoints: [],
     warnings: [],
+    ...(accountLast4 ? { accountLast4 } : {}),
     // The file says "card" or "360 account" but never which of the
     // household's accounts: a selected OCBC account is taken on trust.
     ...(isOcbcAccountContext(context) && context?.accountName ? { accountSource: "selected_account" as const } : {})
@@ -160,6 +162,18 @@ function findOcbcActivityCardEnding(rows: string[][]) {
     const match = text.match(/\b(\d{4})-(\d{4})-(\d{4})-(\d{4})\b/);
     if (match) {
       return match[4];
+    }
+  }
+  return undefined;
+}
+
+// "Account details for:,360 Account 123-456789-001": the account number's
+// last four digits; the full number is not kept.
+function findOcbcActivityAccountLast4(rows: string[][]) {
+  for (const row of rows) {
+    if (/^Account details for:?$/i.test(String(row[0] ?? "").trim())) {
+      const digits = row.slice(1).join(" ").replace(/\D/g, "");
+      return digits.length >= 4 ? digits.slice(-4) : undefined;
     }
   }
   return undefined;

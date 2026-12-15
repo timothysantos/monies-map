@@ -30,3 +30,37 @@ function countKinds(kindCounts = {}, kinds) {
     return total + (Number(counts.high) || 0) + (Number(counts.check) || 0);
   }, 0);
 }
+
+// Friction fix 2, the visit card's "things left": each finding of these
+// kinds that an evidence line ties to a file saved in this visit (same
+// account, inside that file's dates) becomes one item, with the file's chip
+// and the finding's own fix. This is the extension point for the other
+// after-import checks: a kind added here is listed with no other change
+// (friction fixes 3, "not in any bank file", and 5, "charged again", add
+// theirs when they merge). The check page's own wording is used as it is.
+export const AFTER_IMPORT_ITEM_KINDS = [...DOUBLE_KINDS, ...TRANSFER_KINDS];
+
+/**
+ * @param {{ findings?: object[] } | null} report the "Check my books" report
+ * @param {{ id: string, label: string, accounts: { name: string, firstDate?: string, lastDate?: string }[] }[]} files the visit's saved files
+ * @param {{ kinds?: string[] }} [options]
+ * @returns {{ id: string, kind: string, fileId: string, fileLabel: string, text: string, path: string }[]}
+ */
+export function listAfterImportItems(report, files = [], { kinds = AFTER_IMPORT_ITEM_KINDS } = {}) {
+  if (!report?.findings?.length || !files.length) {
+    return [];
+  }
+  const wanted = new Set(kinds);
+  return report.findings.flatMap((finding) => {
+    if (!wanted.has(finding.kind) || finding.dismissed || finding.tier === "note") {
+      return [];
+    }
+    const file = files.find((candidate) => (finding.evidence ?? []).some((line) => candidate.accounts.some((account) => (
+      line.accountName === account.name
+      && (!line.date || ((!account.firstDate || line.date >= account.firstDate) && (!account.lastDate || line.date <= account.lastDate)))
+    ))));
+    return file
+      ? [{ id: finding.id, kind: finding.kind, fileId: file.id, fileLabel: file.label, text: finding.title, path: finding.fix?.path ?? "/check" }]
+      : [];
+  });
+}

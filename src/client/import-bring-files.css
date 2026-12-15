@@ -461,3 +461,285 @@ button.import-upload-status.is-waiting {
   margin-top: 6px;
   accent-color: var(--accent-strong);
 }
+
+/* Friction fix 1 and 2: drop a whole folder, accounts remembered; one
+   summary for the whole visit. */
+.import-outline-button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgb(var(--accent-strong-rgb) / 0.35);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.import-outline-button:hover {
+  background: rgb(var(--accent-strong-rgb) / 0.06);
+}
+
+.import-drop-grid .import-dropzone.has-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  cursor: default;
+}
+
+.import-dropzone.has-choices:hover {
+  transform: none;
+}
+
+.import-dropzone-icon {
+  flex: none;
+  color: var(--pastel-mint-ink);
+}
+
+.import-dropzone-copy {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.import-dropzone-copy span {
+  color: var(--pastel-mint-ink);
+}
+
+.import-dropzone-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.import-intake-row.needs-account {
+  border-color: var(--pastel-butter-line);
+  background: var(--pastel-butter);
+}
+
+.import-intake-ask-account {
+  color: var(--pastel-butter-ink);
+}
+
+.import-intake-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.import-intake-accounts b {
+  color: var(--ink);
+}
+
+.import-intake-remembered {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--pastel-mint);
+  color: var(--pastel-mint-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.import-intake-main .import-intake-change {
+  min-height: 40px;
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.import-intake-left-out {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.import-intake-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.import-visit {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.import-visit-head {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--pastel-sky-line);
+  border-radius: 14px;
+  background: var(--pastel-sky);
+  color: var(--pastel-sky-ink);
+}
+
+.import-visit-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.import-visit-head h3,
+.import-visit-head p {
+  margin: 0;
+  color: var(--pastel-sky-ink);
+}
+
+.import-visit-head h3 {
+  font-size: 1.1rem;
+}
+
+.import-visit-time {
+  font-size: 0.85rem;
+}
+
+.import-visit-table,
+.import-visit-left {
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+
+.import-visit-table {
+  overflow: hidden;
+}
+
+.import-visit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr) minmax(0, 0.8fr) minmax(0, 1.6fr);
+  gap: 8px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.import-visit-row:last-child {
+  border-bottom: 0;
+}
+
+.import-visit-row.is-head {
+  padding-block: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.import-visit-account {
+  overflow-wrap: anywhere;
+}
+
+.import-visit-statement.is-quiet {
+  color: var(--muted);
+}
+
+.import-visit-left {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.import-visit-left h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.import-visit-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.import-visit-file-chip {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.import-visit-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.import-visit-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 4px;
+}
+
+.import-visit-skipped {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.import-visit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.import-visit-actions .subtle-action {
+  min-height: 44px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+@media (max-width: 620px) {
+  .import-dropzone-choices {
+    width: 100%;
+  }
+
+  .import-dropzone-choices .import-outline-button {
+    flex: 1 1 0;
+  }
+
+  /* A phone reads each account as a small block: its name, then the three
+     figures with their names. */
+  .import-visit-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 14px;
+  }
+
+  .import-visit-row.is-head {
+    display: none;
+  }
+
+  .import-visit-account,
+  .import-visit-statement {
+    grid-column: 1 / -1;
+  }
+
+  .import-visit-row [data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+  }
+
+  .import-visit-item {
+    flex-wrap: wrap;
+  }
+
+  .import-visit-item .import-outline-button {
+    margin-left: auto;
+  }
+}

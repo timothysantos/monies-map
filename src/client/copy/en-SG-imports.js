@@ -151,9 +151,9 @@ export const importMessages = {
   csvScreenedWhileHidden: "Raw source data is screened while money is hidden. You can still paste or drop a file; reveal money only when you need to inspect it.",
   csvPlaceholder: "Paste CSV rows here, or upload a CSV/PDF/XLS below.",
   uploadFile: "Upload CSV, PDF, or XLS",
-  dropzoneTitle: "Drop a CSV, PDF, or XLS here",
+  dropzoneTitle: "Drop your bank files, or the whole folder",
   dropMoreFiles: "Drop more files, or",
-  dropzoneDetail: "Click to browse, or drag a supported statement or current-transaction export onto this area.",
+  dropzoneDetail: "Files stay in this browser. Anything that isn't a bank file is left out.",
   uploadStatusWorking: "Working",
   uploadStatusReady: "Ready",
   uploadStatusWaiting: "Waiting for review",
@@ -882,6 +882,48 @@ export const importMessages = {
       ? `${subject} category, note and split move to the ${amount} charge, and ${personName}'s share becomes ${share}.`
       : `${subject} category and note move to the ${amount} charge.`;
   },
+  // Friction fix 1: drop a whole folder, accounts remembered.
+  chooseFiles: "Choose files",
+  chooseFolder: "Choose a folder",
+  queueHeader: (count, folderName) => folderName ? `${countOf(count, "file")} from “${folderName}”` : countOf(count, "file"),
+  queueAccounts: ({ rememberedCount, needsChoiceCount }) => [
+    rememberedCount ? `${rememberedCount} ${rememberedCount === 1 ? "goes to the account it" : "go to the account they"} went to last time.` : "",
+    needsChoiceCount ? `${needsChoiceCount} ${needsChoiceCount === 1 ? "needs" : "need"} an account once.` : ""
+  ].filter(Boolean).join(" "),
+  queueAccountArrow: "→",
+  queueAccountJoin: "and",
+  queueRemembered: "✓ remembered",
+  queueChangeAccount: "Change",
+  queueAskAccount: (kind, last4, isCard) => `${kind}${last4 ? `, ${isCard ? "card" : "account"} ending ${last4}` : ""}. Which account is this? We'll remember.`,
+  queueChooseAccount: "Choose account",
+  queueLeftOut: (names) => `Left out, not bank files: ${names.join(", ")}`,
+  queueFolderCut: (count) => `Only the first ${countOf(count, "file")} of the folder were read.`,
+  queueReviewFirst: "Review the first file",
+  // Friction fix 2: one summary for the whole visit.
+  visitTitle: (count) => `This visit: ${countOf(count, "file")} saved`,
+  visitTotals: ({ added, confirmed, left }) => [
+    `${countOf(added, "entry", "entries")} added, ${confirmed} of your own ${confirmed === 1 ? "entry" : "entries"} confirmed by the bank.`,
+    left ? `${countOf(left, "thing")} left, listed below.` : "Nothing left to look at."
+  ].join(" "),
+  visitTableLabel: "What each account got",
+  visitColumnAccount: "Account",
+  visitColumnAdded: "Added",
+  visitColumnConfirmed: "Confirmed",
+  visitColumnStatement: "Statement",
+  visitAddsUpTo: (date) => `✓ Adds up to ${date}`,
+  visitOffBy: (amount) => `Off by ${amount}`,
+  visitActivityOnly: "Activity only, no statement",
+  visitLeftTitle: (left, files) => `${countOf(left, "thing")} left, from all ${countOf(files, "file")}`,
+  visitStatementOff: (account, amount) => `${account} is off by ${amount}`,
+  visitLookAtIt: "Look at it",
+  visitSkipped: (files) => `Skipped: ${files.map((file) => `${file.fileName} (${file.reason})`).join(", ")}`,
+  visitSkipReasons: {
+    locked: "locked, no password",
+    copy: "a copy of another file",
+    unreadable: "could not be read"
+  },
+  visitRecentImports: "Recent imports",
+  visitDone: "Done",
   table: {
     row: "Row",
     date: "Date",

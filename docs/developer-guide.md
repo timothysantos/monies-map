@@ -3842,7 +3842,32 @@ month chart's CSS keys on `data-chart-motion` of any ancestor.
 - **Account source** (`ParsedStatementImport.accountSource`): a reader sets
   `"file_name"` or `"selected_account"` only when the file does not name its
   account. The preview keeps the account choice in view and words the reason.
-  A new activity reader must set it.
+  A new activity reader must set it. A remembered account (below) sets
+  `"remembered"` on the client so Change still finds the choice.
+- **Folders** (`import-folder-files.js`): a dropped folder is walked through
+  `webkitGetAsEntry` (entries taken while the drop event runs, then
+  `readDroppedEntries`), "Choose a folder" makes a one-off
+  `webkitdirectory` input (the page keeps a single `input[type=file]`). The
+  walk stops at `FOLDER_DEPTH_LIMIT` levels and `FOLDER_FILE_LIMIT` files;
+  files that are not CSV, PDF, XLS or TSV are named in "Left out, not bank
+  files", system files (`.DS_Store`) are skipped silently.
+- **Remembered accounts** (DOMAIN.md "Remembered Account"): keys from
+  `buildImportAccountIdentities` (`src/domain/import-account-memory.ts`,
+  shared), resolution order and the preview/commit hand-off in
+  `import-account-memory-model.js`, storage in
+  `app-repository-import-account-memory.ts`. `GET
+  /api/imports/account-memory` is read once per visit when the first file
+  is read; the commit sends `accountMemory: [{ key, accountId }]`, checked by
+  `readImportAccountMemoryWrites` and written in the commit's own batch
+  (`tests/atomic-writes-import-account-memory.test.mjs`). An activity reader
+  that names its account by number should set `accountLast4` (OCBC does).
+- **Visit summary** (`import-visit-model.js`, `import-visit-card.jsx`): each
+  commit keeps a `visit` record on its batch file; with two or more and no
+  file waiting the card replaces the Done card. Its "things left" are
+  statements off (from the records) and `listAfterImportItems` over the
+  "Check my books" report read after the save. To list another check's
+  findings, add its kind to `AFTER_IMPORT_ITEM_KINDS`
+  (`import-after-check-model.js`).
 - **A statement that does not add up** throws `StatementDoesNotAddUpError`
   (`statementTotalsError`, `statementRowError` in
   `src/lib/statement-import/shared.ts`). Its message is what the person

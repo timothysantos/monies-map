@@ -7,6 +7,8 @@ import { buildInboxChecklistProgress, filterAccountChecksForView, groupInboxFile
 import { getPersonColourVars } from "./person-colour";
 import { ImportAskFirst } from "./import-batch-bar";
 import { ImportAccountCheck } from "./import-account-check";
+import { countQueueAccounts } from "./import-account-memory-model";
+import { ImportQueueAccountLine, queueRowAccounts } from "./import-queue-accounts";
 import { useFollowingFold } from "./use-following-fold";
 import { messages } from "./copy/en-SG";
 import { importMessages } from "./copy/en-SG-imports";
@@ -190,14 +192,28 @@ export function ImportIntakeQueueSection({
   onLoadItem,
   onRemoveItem,
   onClear,
-  onChooseFiles = undefined
+  onChooseFiles = undefined,
+  // Friction fix 1: the folder the files came from, the files left out,
+  // each file's account resolutions (id -> list), and opening a file at its
+  // account choice.
+  folderName = "",
+  leftOut = [],
+  folderCutCount = 0,
+  accountResolutions = undefined,
+  accounts = [],
+  onChangeAccount = undefined
 }) {
+  const ordered = orderIntakeQueue(items);
+  const resolutionsOf = (item) => accountResolutions?.get(item.id) ?? [];
+  const accountCounts = countQueueAccounts(items.map((item) => ({ accountResolutions: resolutionsOf(item) })));
+  const firstReviewable = ordered.find((item) => !item.duplicate && !item.unreadable && item.id !== activeItemId);
+  const hasFolderView = Boolean(folderName || leftOut.length || accountCounts.rememberedCount || accountCounts.needsChoiceCount);
   return (
     <section className="panel-subsection import-intake-section" data-import-target="intake-queue">
       <div className="import-inbox-header">
         <div className="section-head">
-          <h3>{importMessages.intakeTitle}</h3>
-          <span className="panel-context">{importMessages.intakeDetail}</span>
+          <h3>{items.length && hasFolderView ? importMessages.queueHeader(items.length, folderName) : importMessages.intakeTitle}</h3>
+          <span className="panel-context">{items.length && importMessages.queueAccounts(accountCounts) ? importMessages.queueAccounts(accountCounts) : importMessages.intakeDetail}</span>
         </div>
         {items.length ? (
           <button type="button" className="subtle-action" onClick={onClear}>
@@ -212,11 +228,13 @@ export function ImportIntakeQueueSection({
             <span>{importMessages.intakeSummary(summary)}</span>
           </div>
           <div className="import-intake-list">
-            {orderIntakeQueue(items).map((item, index) => {
+            {ordered.map((item, index) => {
               const coverage = describeIntakeCoverage(item, items);
               const isNext = index === 0 && !item.duplicate && !item.unreadable && item.id !== activeItemId;
+              const rowAccounts = queueRowAccounts(resolutionsOf(item));
+              const needsAccount = rowAccounts?.state === "needs_choice";
               return (
-              <div key={item.id} className={`import-intake-row is-${item.matchStatus}${item.duplicate ? " is-duplicate" : ""}${item.id === activeItemId ? " is-active" : ""}`}>
+              <div key={item.id} className={`import-intake-row is-${item.matchStatus}${item.duplicate ? " is-duplicate" : ""}${item.id === activeItemId ? " is-active" : ""}${needsAccount ? " needs-account" : ""}`}>
                 <div className="import-intake-main">
                   <strong>{item.fileName}</strong>
                   <span>{importMessages.intakeRowDetail({
@@ -230,22 +248,29 @@ export function ImportIntakeQueueSection({
                   {item.waitingFile ? <span className="import-intake-arrival">{describeWaitingFileArrival(item.waitingFile)}</span> : null}
                   <span>{item.id === activeItemId ? importMessages.intakeInReview : isNext && !item.unreadable ? importMessages.intakeReviewFirst : getIntakeStatusLabel(item)}</span>
                   {coverage ? <span className="import-intake-coverage">{importMessages.intakeCoverage(coverage)}</span> : null}
+                  <ImportQueueAccountLine
+                    item={item}
+                    kindLabel={describeIntakeSourceLabel(item)}
+                    resolutions={resolutionsOf(item)}
+                    accounts={accounts}
+                    onChangeAccount={(changed) => onChangeAccount?.(changed)}
+                  />
                 </div>
                 <div className="import-intake-actions">
                   {/* Opening it drops the changes to the file in review, so
                       it asks first, like the file chips. */}
                   <ImportAskFirst
                     question={hasUnsavedReviewWork ? importMessages.batchSwitchWarning(item.fileName) : null}
-                    onConfirm={() => onLoadItem(item)}
+                    onConfirm={() => (needsAccount && onChangeAccount ? onChangeAccount(item) : onLoadItem(item))}
                   >
                     {({ onClick }) => (
                       <button
                         type="button"
-                        className={isNext ? "import-commit-button" : "subtle-action"}
+                        className={isNext && !hasFolderView ? "import-commit-button" : needsAccount ? "import-outline-button" : "subtle-action"}
                         onClick={onClick}
                         disabled={item.duplicate || item.unreadable || item.id === activeItemId}
                       >
-                        {importMessages.intakeLoad}
+                        {needsAccount ? importMessages.queueChooseAccount : importMessages.intakeLoad}
                       </button>
                     )}
                   </ImportAskFirst>
@@ -257,6 +282,23 @@ export function ImportIntakeQueueSection({
               );
             })}
           </div>
+          {leftOut.length ? <p className="import-intake-left-out">{importMessages.queueLeftOut(leftOut)}</p> : null}
+          {folderCutCount ? <p className="import-intake-left-out">{importMessages.queueFolderCut(folderCutCount)}</p> : null}
+          {/* With a folder's view, one button opens the first file. */}
+          {hasFolderView && firstReviewable ? (
+            <div className="import-intake-foot">
+              <ImportAskFirst
+                question={hasUnsavedReviewWork ? importMessages.batchSwitchWarning(firstReviewable.fileName) : null}
+                onConfirm={() => onLoadItem(firstReviewable)}
+              >
+                {({ onClick }) => (
+                  <button type="button" className="import-commit-button" onClick={onClick}>
+                    {importMessages.queueReviewFirst}
+                  </button>
+                )}
+              </ImportAskFirst>
+            </div>
+          ) : null}
         </>
       ) : (
         <EmptyState

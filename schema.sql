@@ -1219,3 +1219,19 @@ CREATE TABLE IF NOT EXISTS unlisted_entry_moves (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   undone_at TEXT
 );
+
+-- Remembered accounts for import files (DOMAIN.md "Remembered Account";
+-- friction fix 1): which account a kind of bank file went to when one was
+-- last saved. memory_key is the parser and the account identity the file
+-- carries ("ocbc_360_activity_csv|last4:0001", "uob_credit_card_pdf|name:uob
+-- lady s card"), never a full number and never a file name. Written in the
+-- import commit's own batch; additive, every reader tolerates it missing,
+-- and reads join accounts so an archived or deleted account is never offered.
+CREATE TABLE IF NOT EXISTS import_account_memory (
+  household_id TEXT NOT NULL,
+  memory_key TEXT NOT NULL CHECK (length(memory_key) <= 140),
+  account_id TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (household_id, memory_key),
+  FOREIGN KEY (household_id) REFERENCES households(id)
+);

@@ -11,6 +11,16 @@ import "./import-select-file-stage.css";
 
 const { accounts: accountService } = moniesClient;
 
+// A folder with an arrow up, in the drop zone's own green.
+function FolderIcon() {
+  return (
+    <svg className="import-dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" />
+    </svg>
+  );
+}
+
 // Stage 1 hands file/paste events back to ImportsPanel. The drop zone, the
 // upload status and the AI consent stay in view; the pasted rows and the
 // defaults (source label, account, owner, batch note) sit behind one link
@@ -33,6 +43,7 @@ export function ImportSelectFileStage({
   onCsvTextChange,
   fileInputRef,
   onUploadImportFile,
+  onUploadImportFolder = undefined,
   isDragActive,
   isParsingStatement,
   onDragOverImportFile,
@@ -69,6 +80,16 @@ export function ImportSelectFileStage({
     </>
   ) : null;
   const openFilePicker = () => fileInputRef.current?.click();
+  // "Choose a folder": a folder input made for the one choice, so the page
+  // keeps one file input.
+  const openFolderPicker = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.setAttribute("webkitdirectory", "");
+    input.addEventListener("change", (event) => onUploadImportFolder?.(event), { once: true });
+    input.click();
+  };
   const dropHandlers = {
     onDragEnter: onDragOverImportFile,
     onDragOver: onDragOverImportFile,
@@ -126,21 +147,22 @@ export function ImportSelectFileStage({
             </button>
           </div>
         ) : (
-          <div
-            className={dropzoneClassName}
-            role="button"
-            tabIndex={0}
-            onClick={openFilePicker}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                openFilePicker();
-              }
-            }}
-            {...dropHandlers}
-          >
-            <strong>{importMessages.dropzoneTitle}</strong>
-            <span>{importMessages.dropzoneDetail}</span>
+          <div className={`${dropzoneClassName} has-choices`} {...dropHandlers}>
+            <FolderIcon />
+            <div className="import-dropzone-copy">
+              <strong>{importMessages.dropzoneTitle}</strong>
+              <span>{importMessages.dropzoneDetail}</span>
+            </div>
+            <div className="import-dropzone-choices">
+              <button type="button" className="import-outline-button" onClick={openFilePicker}>
+                {importMessages.chooseFiles}
+              </button>
+              {onUploadImportFolder ? (
+                <button type="button" className="import-outline-button" onClick={openFolderPicker}>
+                  {importMessages.chooseFolder}
+                </button>
+              ) : null}
+            </div>
           </div>
         )}
         <div className="import-sidecar">
