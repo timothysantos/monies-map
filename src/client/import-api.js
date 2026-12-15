@@ -147,6 +147,7 @@ export function previewImportBatch({
   ownerName,
   statementCheckpoints,
   statementFixes = [],
+  chargedAgainReplacedIds = [],
   diagnosticContext
 }) {
   return postJson(
@@ -160,7 +161,10 @@ export function previewImportBatch({
       ownerName,
       splitBasisPoints: 10000,
       statementCheckpoints: normalizeStatementCheckpoints(statementCheckpoints),
-      statementFixes
+      statementFixes,
+      // Entries charged again that the person replaced with the bank's
+      // charge: a statement's check leaves them out of its balance.
+      ...(chargedAgainReplacedIds.length ? { chargedAgainReplacedIds } : {})
     },
     "Import preview failed.",
     diagnosticContext
@@ -179,6 +183,7 @@ export function commitImportBatch({
   noLongerListedEntries = [],
   reopenedEstimates = [],
   wrongCardDuplicates = [],
+  chargedAgainReplacements = [],
   reviewedRows,
   rows,
   waitingFileId,
@@ -206,6 +211,7 @@ export function commitImportBatch({
         wrongCardDuplicates: wrongCardDuplicates.map((item) => ({ transactionId: item.transactionId, twinKind: item.twin.kind, twinId: item.twin.id })),
         reviewedRows: reviewedRows?.map((row) => ({ ...row, splitBasisPoints: Number(row.splitBasisPoints ?? 10000) }))
       } : {}),
+      ...(chargedAgainReplacements.length ? { chargedAgainReplacements } : {}),
       rows: rows.map((row) => ({
         ...row,
         splitBasisPoints: Number(row.splitBasisPoints ?? 10000)

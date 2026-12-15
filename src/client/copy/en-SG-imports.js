@@ -843,6 +843,34 @@ export const importMessages = {
   rollbackConfirm: "Confirm rollback",
   statementRollbackLocked: "Statement locked",
   statementRollbackLockedDetail: "PDF statement imports are locked after they certify existing rows or when a later statement exists for the same account.",
+  // Friction fix 5: charged again at a different amount (import-charged-again.jsx).
+  chargedAgainTitle: "Charged again at a different amount",
+  chargedAgainListLabel: "Entries charged again at a different amount",
+  chargedAgainYourEntry: {
+    apple_pay_shortcut: "Your Apple Pay tap · not in this file",
+    ask: "Your entry from Ask · not in this file",
+    receipt: "Your purchase from another app · not in this file",
+    manual: "Your entry · not in this file"
+  },
+  chargedAgainBankCharge: "The bank's charge",
+  chargedAgainEntryLine: (description, amount) => `${description} · ${amount}`,
+  chargedAgainSplitWith: (personName) => `split with ${personName}`,
+  chargedAgainSentence: ({ dayGap, difference, isMore }) => {
+    const when = dayGap === 0
+      ? "the same day"
+      : dayGap === 1 ? "a day later"
+        : dayGap === -1 ? "a day earlier"
+          : dayGap > 1 ? `${dayGap} days later` : `${-dayGap} days earlier`;
+    return `Same shop, ${when}, ${difference} ${isMore ? "more" : "less"}. The shop probably cancelled the first charge and charged again.`;
+  },
+  chargedAgainUseBank: "Use the bank's charge",
+  chargedAgainKeepBoth: "Keep both",
+  chargedAgainMoves: ({ isTap, hasSplit, amount, personName, share }) => {
+    const subject = isTap ? "The tap's" : "The entry's";
+    return hasSplit
+      ? `${subject} category, note and split move to the ${amount} charge, and ${personName}'s share becomes ${share}.`
+      : `${subject} category and note move to the ${amount} charge.`;
+  },
   table: {
     row: "Row",
     date: "Date",

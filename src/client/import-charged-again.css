@@ -1,0 +1,121 @@
+/* Friction fix 5: charged again at a different amount
+   (import-charged-again.jsx), loaded with the Imports route instead of the
+   first-screen stylesheet. A neutral card: the person's entry beside the
+   bank's charge, one sentence, the choice and what it moves. */
+.import-card.charged-again-card {
+  display: grid;
+  gap: 12px;
+  align-items: stretch;
+  flex-basis: 100%;
+  width: 100%;
+  min-width: 0;
+  background: var(--card);
+  border-color: var(--card-border);
+}
+
+.charged-again-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.charged-again-head .chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.charged-again-list {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.charged-again-item {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.charged-again-item + .charged-again-item {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.charged-again-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.charged-again-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.charged-again-side strong {
+  font-size: 15px;
+}
+
+.charged-again-arrow {
+  color: var(--muted);
+}
+
+.charged-again-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.charged-again-sentence {
+  margin: 0;
+  font-size: 14px;
+}
+
+.charged-again-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.charged-again-actions button {
+  min-height: 44px;
+}
+
+.charged-again-use-bank[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent-strong);
+}
+
+.charged-again-actions .charged-again-keep-both {
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* On a phone the two sides stack, the arrow pointing down between them. */
+@media (max-width: 560px) {
+  .charged-again-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .charged-again-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}

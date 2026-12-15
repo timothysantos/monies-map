@@ -15,6 +15,7 @@ import { entryTypeLabel } from "./enum-labels";
 import { moniesClient } from "./monies-client-service";
 import { StatementFixSuggestions } from "./statement-fix-suggestions";
 import { WrongCardDuplicates } from "./wrong-card-duplicates";
+import { ChargedAgainEntries } from "./import-charged-again";
 import { addDaysToIsoDate } from "./app-dates";
 import { InlineError } from "./ui-states";
 import { moneyToneClass } from "./money-tone-class";
@@ -99,6 +100,8 @@ export function ImportPreviewReview({
   onConfirmWrongCard,
   onKeepWrongCard,
   onUndoWrongCard,
+  chargedAgainChoices = {},
+  onChooseChargedAgain,
   onClearPairTickChange
 }) {
   // Card payments that match a payment already in the books: one strip line
@@ -114,6 +117,10 @@ export function ImportPreviewReview({
   if (!preview) {
     return null;
   }
+  // The person's entries the shop charged again at another amount.
+  const chargedAgain = (
+    <ChargedAgainEntries preview={preview} choices={chargedAgainChoices} isSubmitting={isSubmitting} onChoose={onChooseChargedAgain} />
+  );
 
   // An official statement is reviewed card by card: the statement header,
   // one section per card with its outcome and fixes, and the rest behind
@@ -174,6 +181,7 @@ export function ImportPreviewReview({
           />
         )}
         hasDuplicateCheckpointAccounts={hasDuplicateCheckpointAccounts}
+        chargedAgain={chargedAgain}
         clearPairs={clearPairsItem ? (
           <>
             <div className="import-summary-strip">{clearPairsItem}</div>
@@ -288,6 +296,9 @@ export function ImportPreviewReview({
           onUndo={onUndoWrongCard}
         />
       ) : null}
+
+      {/* The person's own entries the shop charged again at another amount. */}
+      {chargedAgain}
 
       {/* Estimates whose bank row this file no longer lists: link the final charge or put them back. */}
       {(preview.unlistedEstimates ?? []).map((estimate) => (
@@ -1816,6 +1827,7 @@ function StatementReview({
   certifiedConflicts,
   statementDetails,
   hasDuplicateCheckpointAccounts,
+  chargedAgain = null,
   clearPairs = null,
   moreChecks
 }) {
@@ -1877,6 +1889,7 @@ function StatementReview({
         </p>
       ))}
       {certifiedConflicts}
+      {chargedAgain}
       {autoAppliedStatementFixCount && isAutomaticStatementFixes ? (
         <div className="statement-auto-applied">
           <span>{importMessages.statementAutoApplied(autoAppliedStatementFixCount)}</span>
