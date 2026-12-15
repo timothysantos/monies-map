@@ -3,8 +3,9 @@
 // with the rest of the checkpoint through POST /api/accounts/reconcile, read
 // through limited-body, checked first (zero or more, a real date, this
 // household's account), and written with their audit event in one batch.
-// The answer carries what the checkpoint was before, and Undo
-// (POST /api/accounts/checkpoints/restore) puts exactly that back. Real
+// The answer carries what the checkpoint was before and what the save
+// wrote, and Undo (POST /api/accounts/checkpoints/restore) puts the before
+// back only while the row still holds exactly what that save wrote. Real
 // Worker, real local D1, demo household.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -36,6 +37,32 @@ async function readCheckpoint(db, accountId = CARD, month = MONTH) {
     FROM account_balance_checkpoints WHERE account_id = ? AND checkpoint_month = ?
   `, accountId, month);
   return row ?? null;
+}
+
+// What Undo sends back for a save: its answer's before, written and marker.
+const undoOf = (accountId, checkpointMonth, payload) => ({
+  accountId, checkpointMonth, previous: payload.previous, written: payload.written, savedAt: payload.savedAt
+});
+
+// An import committing that month's statement for the account: the import
+// commit's own upsert (app-repository-import-commit.ts), straight into D1.
+async function importStatement(db, accountId, month, { balanceMinor, minimumMinor, dueDate }) {
+  const [household] = await rows(db, "SELECT household_id FROM accounts WHERE id = ?", accountId);
+  await db.prepare(`
+    INSERT INTO account_balance_checkpoints (
+      id, household_id, account_id, checkpoint_month, statement_start_date, statement_end_date, statement_balance_minor,
+      payment_due_date, minimum_payment_minor, statement_notices_json, note
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(account_id, checkpoint_month) DO UPDATE SET
+      statement_start_date = excluded.statement_start_date,
+      statement_end_date = excluded.statement_end_date,
+      statement_balance_minor = excluded.statement_balance_minor,
+      payment_due_date = excluded.payment_due_date,
+      minimum_payment_minor = excluded.minimum_payment_minor,
+      statement_notices_json = excluded.statement_notices_json,
+      note = excluded.note,
+      updated_at = CURRENT_TIMESTAMP
+  `).bind(`checkpoint-${crypto.randomUUID()}`, household.household_id, accountId, month, `${month}-01`, `${month}-12`, balanceMinor, dueDate, minimumMinor, null, null).run();
 }
 
 // The statement as the import read it: a wrong minimum of 4,912.30.
@@ -163,7 +190,7 @@ test("Undo puts the checkpoint back exactly, minimum and due date included; Undo
     statementBalanceMinor: 90000, minimumPaymentMinor: 0, paymentDueDate: null, note: "By hand"
   });
   assert.equal(edited.status, 200);
-  const undone = await api("/api/accounts/checkpoints/restore", { accountId: CARD, checkpointMonth: MONTH, previous: edited.payload.previous });
+  const undone = await api("/api/accounts/checkpoints/restore", undoOf(CARD, MONTH, edited.payload));
   assert.equal(undone.status, 200, JSON.stringify(undone.payload));
   assert.equal(undone.payload.restored, true);
   assert.deepEqual(await readCheckpoint(db), asImported);
@@ -173,22 +200,86 @@ test("Undo puts the checkpoint back exactly, minimum and due date included; Undo
   // A checkpoint that did not exist before the save: Undo removes it.
   const fresh = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: "2027-01", statementBalanceMinor: 100 });
   assert.equal(fresh.payload.previous, null);
-  const removed = await api("/api/accounts/checkpoints/restore", { accountId: CARD, checkpointMonth: "2027-01", previous: null });
+  const removed = await api("/api/accounts/checkpoints/restore", undoOf(CARD, "2027-01", fresh.payload));
   assert.equal(removed.status, 200);
   assert.equal(await readCheckpoint(db, CARD, "2027-01"), null);
 
   // Negative: a broken snapshot or another account is refused, and changes nothing.
   const before = await dumpDatabase(db);
+  const latest = undoOf(CARD, MONTH, edited.payload);
   for (const body of [
-    { accountId: CARD, checkpointMonth: MONTH, previous: { statementBalanceMinor: 1, paymentDueDate: "2027-02-30" } },
-    { accountId: CARD, checkpointMonth: MONTH, previous: { statementBalanceMinor: "lots" } },
+    { ...latest, previous: { statementBalanceMinor: 1, paymentDueDate: "2027-02-30" } },
+    { ...latest, previous: { statementBalanceMinor: "lots" } },
     { accountId: CARD, checkpointMonth: MONTH },
-    { accountId: "acct-not-here", checkpointMonth: MONTH, previous: null }
+    // The older request shape: no record of what the save wrote.
+    { accountId: CARD, checkpointMonth: MONTH, previous: edited.payload.previous },
+    { ...latest, savedAt: 42 },
+    { ...latest, accountId: "acct-not-here" }
   ]) {
     const refused = await api("/api/accounts/checkpoints/restore", body);
     assert.equal(refused.status, 400, JSON.stringify(body));
   }
   assertSameDatabase(await dumpDatabase(db), before);
+});
+
+test("Undo after an import saved that month: a new checkpoint's Undo is refused (409) and the imported checkpoint stays", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  const saved = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: "2027-02", statementBalanceMinor: 100 });
+  assert.equal(saved.payload.previous, null);
+  await importStatement(db, CARD, "2027-02", { balanceMinor: -55500, minimumMinor: 5000, dueDate: "2027-03-05" });
+  const before = await dumpDatabase(db);
+  const refused = await api("/api/accounts/checkpoints/restore", undoOf(CARD, "2027-02", saved.payload));
+  assert.equal(refused.status, 409, JSON.stringify(refused.payload));
+  assert.equal(refused.payload.ok, false);
+  assert.match(refused.payload.error, /changed since/);
+  assertSameDatabase(await dumpDatabase(db), before);
+  assert.equal((await readCheckpoint(db, CARD, "2027-02")).statement_balance_minor, -55500);
+});
+
+test("Undo after an import saved that month: an older snapshot does not overwrite the imported values (409)", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await saveImported(api);
+  const edited = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: MONTH, statementBalanceMinor: 84216, minimumPaymentMinor: 0, paymentDueDate: "2027-01-05" });
+  assert.equal(edited.status, 200);
+  // The statement imported again, with its own figures.
+  await importStatement(db, CARD, MONTH, { balanceMinor: -90000, minimumMinor: 7000, dueDate: "2027-01-07" });
+  const before = await dumpDatabase(db);
+  const refused = await api("/api/accounts/checkpoints/restore", undoOf(CARD, MONTH, edited.payload));
+  assert.equal(refused.status, 409);
+  assertSameDatabase(await dumpDatabase(db), before);
+  const row = await readCheckpoint(db);
+  assert.deepEqual([row.statement_balance_minor, row.minimum_payment_minor, row.payment_due_date], [-90000, 7000, "2027-01-07"]);
+});
+
+test("Undo after a later save by hand is refused (409): it would undo someone else's change", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await saveImported(api);
+  const first = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: MONTH, statementBalanceMinor: 84216, minimumPaymentMinor: 0 });
+  // The same values saved again (another device): only the marker differs.
+  const second = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: MONTH, statementBalanceMinor: 84216, minimumPaymentMinor: 0 });
+  assert.equal(second.status, 200);
+  const before = await dumpDatabase(db);
+  const refused = await api("/api/accounts/checkpoints/restore", undoOf(CARD, MONTH, first.payload));
+  assert.equal(refused.status, 409);
+  assertSameDatabase(await dumpDatabase(db), before);
+});
+
+test("Undo replayed: the second request is refused (409) and changes nothing, for an edit and for a new checkpoint", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await saveImported(api);
+  const edited = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: MONTH, statementBalanceMinor: 84216, minimumPaymentMinor: 0 });
+  const undo = undoOf(CARD, MONTH, edited.payload);
+  assert.equal((await api("/api/accounts/checkpoints/restore", undo)).status, 200);
+  const fresh = await api("/api/accounts/reconcile", { accountId: CARD, checkpointMonth: "2027-03", statementBalanceMinor: 100 });
+  const freshUndo = undoOf(CARD, "2027-03", fresh.payload);
+  assert.equal((await api("/api/accounts/checkpoints/restore", freshUndo)).status, 200);
+  const before = await dumpDatabase(db);
+  for (const body of [undo, freshUndo]) {
+    const replay = await api("/api/accounts/checkpoints/restore", body);
+    assert.equal(replay.status, 409, JSON.stringify(body));
+  }
+  assertSameDatabase(await dumpDatabase(db), before);
+  assert.equal((await rows(db, "SELECT COUNT(*) AS count FROM audit_events WHERE action = 'checkpoint_restored'"))[0].count, 2);
 });
 
 test("a reader shows the edited values: the card bill reminder follows the corrected due date and minimum", async (t) => {
