@@ -547,6 +547,21 @@ button.import-upload-status.is-waiting {
   font-weight: 600;
 }
 
+/* The queue's own rule makes every span in a row a block line; the account
+   line is one wrapping line of text, chip and Change. */
+.import-intake-main .import-intake-accounts {
+  display: flex;
+}
+
+.import-intake-main .import-intake-accounts span {
+  display: inline;
+  margin-top: 0;
+}
+
+.import-intake-main .import-intake-accounts .import-intake-remembered {
+  display: inline-flex;
+}
+
 .import-intake-main .import-intake-change {
   min-height: 40px;
   padding: 0 4px;
