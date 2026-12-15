@@ -64,6 +64,7 @@ const SHOWCASE_CLEAR_TABLES = [
   "import_transfer_links",
   "import_no_longer_listed_entries",
   "import_wrong_card_duplicates",
+  "import_charged_again_entries",
   "statement_corrections",
   "import_rows",
   "imports",

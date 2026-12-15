@@ -2573,6 +2573,7 @@ export default {
           note?: string;
         }[];
         statementFixes?: StatementFixDto[];
+        chargedAgainReplacedIds?: string[];
       }>();
 
       const rows = body.rows ?? parseCsv(body.csv ?? "");
@@ -2588,7 +2589,10 @@ export default {
             splitBasisPoints: body.splitBasisPoints,
             sourceType: body.sourceType ?? "csv",
             statementCheckpoints: body.statementCheckpoints ?? [],
-            statementFixes: Array.isArray(body.statementFixes) ? body.statementFixes : []
+            statementFixes: Array.isArray(body.statementFixes) ? body.statementFixes : [],
+            chargedAgainReplacedIds: Array.isArray(body.chargedAgainReplacedIds)
+              ? body.chargedAgainReplacedIds.filter((id): id is string => typeof id === "string").slice(0, 200)
+              : []
           })
         });
       } catch (error) {
@@ -2702,6 +2706,7 @@ export default {
         noLongerListedEntries?: { transactionId: string; importId: string }[];
         reopenedEstimates?: { transactionId: string; importId: string }[];
         wrongCardDuplicates?: { transactionId: string; twinKind: string; twinId: string }[];
+        chargedAgainReplacements?: { transactionId: string; rowId: string }[];
         reviewedRows?: ImportPreviewRowDto[];
         // The waiting file this import was read from (DOMAIN.md "Waiting
         // File"): it leaves the store in the commit's own batch.
@@ -2738,6 +2743,13 @@ export default {
               ? body.wrongCardDuplicates.flatMap((request) => (
                 typeof request?.transactionId === "string" && typeof request?.twinId === "string" && (request.twinKind === "ledger" || request.twinKind === "this_file")
                   ? [{ transactionId: request.transactionId, twinKind: request.twinKind, twinId: request.twinId }]
+                  : []
+              ))
+              : [],
+            chargedAgainReplacements: Array.isArray(body.chargedAgainReplacements)
+              ? body.chargedAgainReplacements.flatMap((request) => (
+                typeof request?.transactionId === "string" && typeof request?.rowId === "string"
+                  ? [{ transactionId: request.transactionId, rowId: request.rowId }]
                   : []
               ))
               : [],

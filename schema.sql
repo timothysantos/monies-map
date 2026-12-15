@@ -209,6 +209,25 @@ CREATE TABLE IF NOT EXISTS import_wrong_card_duplicates (
 CREATE INDEX IF NOT EXISTS idx_import_wrong_card_duplicates_import
   ON import_wrong_card_duplicates (household_id, import_id);
 
+-- The person's own entries an import replaced with the bank's charge (the
+-- shop charged again at a different amount, DOMAIN.md "Charged Again"),
+-- saved whole with their split links for the import's rollback.
+CREATE TABLE IF NOT EXISTS import_charged_again_entries (
+  id TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL,
+  import_id TEXT NOT NULL,
+  transaction_id TEXT NOT NULL,
+  -- The preview row of this import that is the bank's charge.
+  row_id TEXT NOT NULL,
+  entry_snapshot_json TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (household_id) REFERENCES households(id),
+  FOREIGN KEY (import_id) REFERENCES imports(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_import_charged_again_entries_import
+  ON import_charged_again_entries (household_id, import_id);
+
 -- Corrections applied from a Settings statement comparison after the
 -- statement was saved, for their undo. A removed entry keeps its row here.
 CREATE TABLE IF NOT EXISTS statement_corrections (

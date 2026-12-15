@@ -872,6 +872,39 @@ export interface ImportNoLongerListedEntryDto {
   replacedByRowId?: string;
 }
 
+// Charged again at a different amount (DOMAIN.md "Charged Again"): an
+// entry the person made (an Apple Pay tap, Ask, by hand, or a purchase from
+// another app), still provisional, that this file covers and does not list,
+// while exactly one new row of the file is the same purchase at another
+// amount (the shop cancelled the first charge and charged again). The person
+// chooses: "use_bank" replaces the entry with the row at commit and moves
+// its category, note, split and trip to it; "keep_both" (the default, which
+// is what an import did before) leaves the entry and adds the row.
+export type ImportChargedAgainChoice = "use_bank" | "keep_both";
+
+export interface ImportChargedAgainEntryDto {
+  transactionId: string;
+  accountId: string;
+  accountName: string;
+  // Which tool saved it; absent for an entry made by hand.
+  addedBy?: EntryAddedBy;
+  date: string;
+  description: string;
+  amountMinor: number;
+  entryType: EntryType;
+  categoryName?: string;
+  hasNote: boolean;
+  // The other person on the entry's split, with their share now and after
+  // the split follows the bank's amount (the app's own share rule).
+  split?: { personName: string; shareMinor: number; nextShareMinor: number };
+  // The new row of this file that is the same purchase.
+  row: { rowId: string; date: string; description: string; amountMinor: number };
+  defaultChoice: ImportChargedAgainChoice;
+  // The choice this preview's statement check was worked out with
+  // (statements only: "use_bank" leaves the entry out of the balance).
+  choice: ImportChargedAgainChoice;
+}
+
 // An Apple Pay entry this file's card should list and does not, whose
 // purchase is a bank row on another card: it was paid with the other card
 // and is counted twice. HIGH is offered for removal (the user confirms, the
@@ -944,6 +977,9 @@ export interface ImportPreviewDto {
   unlistedEstimates?: ImportUnlistedEstimateDto[];
   // Activity exports only, and only when there is one to mention.
   wrongCardDuplicates?: ImportWrongCardDuplicateDto[];
+  // Activity exports and statements, only when there is one: the person's
+  // own entries the shop charged again at another amount.
+  chargedAgainEntries?: ImportChargedAgainEntryDto[];
   statementAccountMatches?: {
     detectedAccountName: string;
     accountId: string;
