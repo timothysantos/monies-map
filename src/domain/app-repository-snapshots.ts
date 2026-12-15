@@ -148,15 +148,21 @@ async function loadRefreshMarkers(db: D1Database) {
 // Recalculates the marked months and clears their markers in one batch, so a
 // month is never half refreshed. A month without a marker is already current
 // (another refresh finished it) and is skipped.
+const MONTHS_READ_TOGETHER = 4;
+
 async function refreshMarkedMonths(db: D1Database, markers: RefreshMarker[]) {
   if (!markers.length) {
     return;
   }
 
-  // Each month's reads are independent, so the months are read together
-  // (each sequential read is a network trip in production); the batch keeps
+  // Each month's reads are independent, so a few months are read at a time
+  // (each sequential read is a network trip in production; a repair of a
+  // hundred months must not send a thousand reads at once). The batch keeps
   // them in marker order.
-  const built = await Promise.all(markers.map((marker) => buildMonthlySnapshotStatements(db, marker.month_key, marker)));
+  const built: D1PreparedStatement[][] = [];
+  for (let start = 0; start < markers.length; start += MONTHS_READ_TOGETHER) {
+    built.push(...await Promise.all(markers.slice(start, start + MONTHS_READ_TOGETHER).map((marker) => buildMonthlySnapshotStatements(db, marker.month_key, marker))));
+  }
   const statements: D1PreparedStatement[] = [];
   markers.forEach((marker, index) => {
     statements.push(
