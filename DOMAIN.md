@@ -371,8 +371,15 @@ Important distinctions:
 - A card statement checkpoint may keep what the statement asked for: its
   `payment due date` (`payment_due_date`) and `minimum payment`
   (`minimum_payment_minor`). OCBC prints "IMMEDIATE" for an account already
-  past due; the due date is then the statement date. A manual Settings
-  checkpoint leaves them as they were.
+  past due; the due date is then the statement date. A Settings save that
+  does not send them leaves them as they were.
+- A person corrects a term the import read wrongly in Settings › Accounts ›
+  Reconcile › Edit checkpoint (shown for a card, or any checkpoint that
+  already has either value). A minimum of 0 is a value (the statement asks
+  for nothing by the due date); a cleared field is no value. Each save is
+  one batch with its `checkpoint_saved` audit event, and its Undo
+  (`checkpoint_restored`) puts back the whole checkpoint as the save found
+  it, or takes away one the save made (`src/domain/checkpoint-edit.ts`).
 - A statement's `notices` (OCBC's "past due" reminder and its "penalty
   interest rate") are saved with it (`statement_notices_json`), keeping only
   the notices the app knows how to say (`src/domain/statement-notices.ts`).

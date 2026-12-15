@@ -3206,6 +3206,13 @@ To save a balance by hand (for example, a bank the app cannot read):
 
 ![Reconcile: save a statement closing balance for an account](/faq/guide/desktop/thumbs/settings-reconcile.webp)
 
+For a card, the same form shows the statement's **Minimum payment** and
+**Payment due** date. If the import read one wrongly, type the right figure
+from the statement: the line under it says what it was, and an empty field
+means the statement has no figure for it. After **Save checkpoint**, the
+Accounts section says the statement was saved, with **Undo** to put it back
+as it was. Card bill reminders and Summary use the corrected figures.
+
 The account then says "Reconciled to <month> statement", or how far off it
 is. If it is off, use **Compare statement** to upload the PDF and see which
 rows match, which are missing and which are extra, without importing
