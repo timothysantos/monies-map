@@ -33,7 +33,7 @@ test("Move to the bank row's card carries the category, note and split, removes 
   assert.ok(found, "the check names the tap");
   assert.equal(found.tier, "note");
   assert.equal(found.summary.startsWith("Test One Card's statement has $60.17 at SABAI SABAI on "), true, found.summary);
-  assert.deepEqual(found.unlisted, { entryId: seeded.tapId, bankEntryId: seeded.bankId, bankAccountName: "Test One Card" });
+  assert.deepEqual(found.unlisted, { entryId: seeded.tapId, description: "Sabai Sabai", date: `${seeded.month}-10`, bankEntryId: seeded.bankId, bankAccountName: "Test One Card" });
   assert.match(found.evidence[0].label, /^Apple Pay, on Test Lady's Card · Food & Drinks · split with Joyce$/);
 
   const tapBefore = (await rows(db, "SELECT * FROM transactions WHERE id = ?", seeded.tapId))[0];

@@ -388,3 +388,66 @@ test("dates read as day and month, with the year only when it is not this year's
   assert.equal(formatShortDay("2025-12-02", 2026), "2 Dec 2025");
   assert.equal(formatShortDay("", 2026), "");
 });
+
+// ---- Friction fix 3: Not in any bank file ---------------------------------------------------
+
+function unlisted(overrides = {}) {
+  return finding({
+    id: "unlisted_entry:txn-sabai",
+    kind: "unlisted_entry",
+    tier: "note",
+    title: "Sabai Sabai · $6.05 · 14 Nov",
+    summary: "One Card's statement has $6.05 at SABAI SABAI on 14 Nov.",
+    evidence: [{ role: "fact", label: "Apple Pay, on Lady's Card · Food & Drinks · split with Joyce" }],
+    amountMinor: 605,
+    fix: { label: "Move to another card", path: "/entries?view=household&month=2026-11&editing_entry=txn-sabai" },
+    unlisted: { entryId: "txn-sabai", description: "Sabai Sabai", date: "2026-11-14", bankEntryId: "txn-bank", bankAccountName: "One Card" },
+    ...overrides
+  });
+}
+
+test("Not in any bank file: Good to know, its own heading and line, and Move to the named card only with a bank row", () => {
+  const view = buildCheckView({
+    ...base,
+    report: report({
+      tierCounts: { high: 0, check: 0, note: 2 },
+      kindCounts: { unlisted_entry: { high: 0, check: 0, note: 2 } },
+      findings: [
+        unlisted(),
+        unlisted({ id: "unlisted_entry:txn-kopi", title: "Kopi Tiam · $4.20 · 2 Dec", summary: "No other file lists $4.20 near that day.", unlisted: { entryId: "txn-kopi", description: "Kopi Tiam", date: "2026-12-02", bankEntryId: null, bankAccountName: null } })
+      ]
+    }),
+    openState: { "note:unlisted": true }
+  });
+  assert.equal(headingIdForKind("unlisted_entry"), "unlisted");
+  const [section] = view.tiers;
+  assert.equal(section.tier, "note");
+  const [group] = section.groups;
+  assert.equal(group.heading, "Not in any bank file");
+  assert.equal(group.count, 2);
+  assert.equal(group.intro, "These came from Apple Pay or were added by hand. The statement for that card and date is in, and it doesn't list them. Usually the tap was on another card, or the shop cancelled it.");
+  const [withRow, without] = group.rows;
+  assert.deepEqual(withRow.unlisted, {
+    entryId: "txn-sabai", description: "Sabai Sabai", date: "2026-11-14", amountMinor: 605, bankEntryId: "txn-bank", accountName: "One Card",
+    moveLabel: "Move to One Card", moveNote: "Moving keeps its category, note and split, and confirms it against One Card's row.", canRemove: false
+  });
+  assert.equal(without.unlisted.moveLabel, null);
+  assert.equal(without.unlisted.bankEntryId, null);
+  assert.equal(without.unlisted.canRemove, true);
+  assert.equal(without.fix.label, "Move to another card");
+});
+
+test("Not in any bank file with money hidden: no amount in the title, the bank line or the evidence", () => {
+  const view = buildCheckView({
+    ...base,
+    areTotalsVisible: false,
+    report: report({ tierCounts: { high: 0, check: 0, note: 1 }, kindCounts: { unlisted_entry: { high: 0, check: 0, note: 1 } }, findings: [unlisted()] })
+  });
+  const [row] = view.tiers[0].groups[0].rows;
+  assert.equal(row.title, "Sabai Sabai · •••• · 14 Nov");
+  assert.equal(row.summary, "One Card's statement has •••• at SABAI SABAI on 14 Nov.");
+  assert.equal(row.money, null);
+  // Another kind's title is never masked (none of them name an amount).
+  const other = buildCheckView({ ...base, areTotalsVisible: false, report: report({ tierCounts: { high: 1, check: 0, note: 0 }, findings: [finding({ title: "Paid $5" })] }) });
+  assert.equal(other.tiers[0].groups[0].rows[0].title, "Paid $5");
+});

@@ -33,7 +33,8 @@ const HEADING_BY_KIND = {
   other_category: "tidy",
   odd_entry: "tidy",
   quiet_account: "tidy",
-  sent_purchase_look: "sent"
+  sent_purchase_look: "sent",
+  unlisted_entry: "unlisted"
 };
 
 export function headingIdForKind(kind) {
@@ -85,7 +86,10 @@ function rowFor(finding, context) {
     kind: finding.kind,
     headingId: headingIdForKind(finding.kind),
     tier: finding.tier,
-    title: signRevealing && finding.kind === "plan_overspent" ? checkCopy.item.planNeutralTitle : finding.title,
+    title: signRevealing && finding.kind === "plan_overspent"
+      ? checkCopy.item.planNeutralTitle
+      // "Not in any bank file" names the amount in its title.
+      : finding.unlisted && !areTotalsVisible ? maskAmounts(finding.title) : finding.title,
     summary: areTotalsVisible ? finding.summary : signRevealing ? checkCopy.item.moneyHidden : maskAmounts(finding.summary),
     evidence: signRevealing ? [] : (finding.evidence ?? []).map((line) => evidenceLine(line, context)),
     money: areTotalsVisible && Number.isFinite(finding.amountMinor) && finding.amountMinor > 0
@@ -99,7 +103,30 @@ function rowFor(finding, context) {
     openLabel: inPlace && finding.fix ? (finding.fix.path.startsWith("/splits") ? checkCopy.inPlace.openInSplits : checkCopy.inPlace.openInEntries) : null,
     fixNote: finding.fix ? null : finding.fixNote ?? null,
     evidenceKey: finding.evidenceKey,
-    dismissed: Boolean(finding.dismissed)
+    dismissed: Boolean(finding.dismissed),
+    unlisted: unlistedFor(finding)
+  };
+}
+
+// "Not in any bank file": the row's own buttons (docs/flows/check-flow.md).
+// "Move to {account}" and its note only with the one bank row; "Remove" only
+// without one (the approved mockup).
+function unlistedFor(finding) {
+  const item = finding.unlisted;
+  if (!item) {
+    return null;
+  }
+  const account = item.bankEntryId && item.bankAccountName ? item.bankAccountName : null;
+  return {
+    entryId: item.entryId,
+    description: item.description,
+    date: item.date,
+    amountMinor: finding.amountMinor,
+    bankEntryId: account ? item.bankEntryId : null,
+    accountName: account,
+    moveLabel: account ? checkCopy.unlisted.moveTo(account) : null,
+    moveNote: account ? checkCopy.unlisted.moveNote(account) : null,
+    canRemove: !account
   };
 }
 
@@ -115,6 +142,8 @@ function groupFor({ key, headingId, tier, count, rows, expanded, openState, defa
     key,
     headingId,
     heading: checkCopy.headings[headingId],
+    // The line under the heading, for the groups that have one.
+    intro: headingId === "unlisted" ? checkCopy.unlisted.intro : null,
     tier,
     count,
     rows,

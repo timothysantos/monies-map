@@ -135,6 +135,9 @@ const SOURCE_WORDS: Record<UnlistedEntrySource, string> = {
 // What the page needs to act on the entry (the finding's words say the rest).
 export interface UnlistedEntryAction {
   entryId: string;
+  // The entry's own words and day, for the delete question before Remove.
+  description: string;
+  date: string;
   bankEntryId: string | null;
   bankAccountName: string | null;
 }
@@ -156,7 +159,7 @@ export function detectUnlistedEntries(facts: UnlistedEntryFacts, context: Checku
       : ambiguous
         ? `More than one other file lists ${amount} near that day.`
         : `No other file lists ${amount} near that day.`;
-    const action: UnlistedEntryAction = { entryId: entry.id, bankEntryId: candidate?.id ?? null, bankAccountName: bankCard };
+    const action: UnlistedEntryAction = { entryId: entry.id, description: entry.description, date: entry.date, bankEntryId: candidate?.id ?? null, bankAccountName: bankCard };
     return {
       ...finding({
         kind: "unlisted_entry",

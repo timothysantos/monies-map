@@ -72,7 +72,7 @@ export interface CheckupFinding {
   evidenceKey: string;
   dismissed: boolean;
   // "Not in any bank file" only: the entry and the one bank row it can move to.
-  unlisted?: { entryId: string; bankEntryId: string | null; bankAccountName: string | null };
+  unlisted?: { entryId: string; description: string; date: string; bankEntryId: string | null; bankAccountName: string | null };
 }
 
 // What a detector hands the runner: everything but the dismissal flag and the
