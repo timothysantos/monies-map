@@ -6,6 +6,26 @@
 
 export class CheckpointChangeRefused extends Error {}
 
+// Undo of a save whose checkpoint is no longer what that save wrote (an
+// import saved the month since, another save, or this Undo already ran).
+export class CheckpointUndoConflict extends Error {
+  constructor() {
+    super("This statement checkpoint has changed since it was saved, so it was not put back.");
+  }
+}
+
+// The marker a save or Undo writes as the row's updated_at: a millisecond
+// time, never the database's second-only CURRENT_TIMESTAMP, so a later
+// write by anything else (an import) never carries the same marker.
+export const newCheckpointMarker = () => new Date().toISOString();
+
+export function readCheckpointMarker(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
+    throw new CheckpointChangeRefused("That checkpoint could not be put back.");
+  }
+  return value;
+}
+
 // A checkpoint as stored, for Undo: exactly what the save replaced.
 export type CheckpointSnapshot = {
   statementStartDate: string | null;
