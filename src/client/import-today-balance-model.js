@@ -4,7 +4,7 @@
 // typed figure is never saved, sent or kept in the URL or on the device.
 import { addDaysToIsoDate } from "./app-dates";
 import { buildEntriesFilterSearch } from "./entry-filter-params";
-import { parseMoneyInput } from "./formatters";
+import { formatDateOnly, parseMoneyInput } from "./formatters";
 
 const MONEY_TEXT = /^-?\d[\d,]*(\.\d*)?$|^-?\.\d+$/;
 
@@ -68,4 +68,13 @@ export function buildEntriesSinceHref({ accountId, sinceDate, today, viewId }) {
     dayTo: today
   }, { fromAsk: false });
   return `/entries?${params.toString()}`;
+}
+
+/**
+ * "12 Dec", or "12 Dec 2025" outside this year: a statement's last day in
+ * the account check.
+ */
+export function statementDayLabel(date, today) {
+  const label = formatDateOnly(date);
+  return date.slice(0, 4) === today.slice(0, 4) ? label.replace(` ${date.slice(0, 4)}`, "") : label;
 }
