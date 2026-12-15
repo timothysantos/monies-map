@@ -318,7 +318,6 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // remembered accounts (read once per visit, when the first file is read),
   // the file in review's account resolutions, and a jump to the account
   // choice once the file opened by Change or Choose account is previewed.
-  const folderInputRef = useRef(null);
   const [intakeFolderName, setIntakeFolderName] = useState("");
   const [intakeLeftOut, setIntakeLeftOut] = useState([]);
   const [isIntakeFolderCut, setIsIntakeFolderCut] = useState(false);
@@ -2827,7 +2826,6 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
               onCsvTextChange={handleCsvTextChange}
               fileInputRef={fileInputRef}
               onUploadImportFile={handleUploadImportFile}
-              folderInputRef={folderInputRef}
               onUploadImportFolder={handleUploadImportFolder}
               isDragActive={isDragActive}
               isParsingStatement={isParsingStatement}

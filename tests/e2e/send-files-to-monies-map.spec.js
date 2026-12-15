@@ -97,7 +97,8 @@ test("files sent from the phone wait in the queue, Remove deletes one, and each 
   await expect(page.locator(".import-done-card.is-compact")).toBeVisible({ timeout: 60_000 });
   expect((await waitingFiles(page)).map((file) => file.fileName)).toEqual([ACTIVITY.name]);
   await commitInReview(page, /^Commit/);
-  await expect(page.locator(".import-done-card:not(.is-compact)")).toBeVisible({ timeout: 60_000 });
+  // Two files saved in this visit: one card sums up the visit.
+  await expect(page.locator(".import-visit")).toBeVisible({ timeout: 60_000 });
   expect(await waitingFiles(page)).toEqual([]);
 
   // Opening Imports again finds nothing waiting.

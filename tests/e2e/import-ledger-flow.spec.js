@@ -2189,7 +2189,8 @@ test.describe("import flow", () => {
       );
       await importFlowPage.getByRole("button", { name: /Commit import/ }).first().click();
       await commitResponse;
-      await expect(importFlowPage.locator(".import-done-card").first()).toBeVisible({ timeout: 60_000 });
+      // The Done card, or the visit card once two files were saved in one visit.
+      await expect(importFlowPage.locator(".import-done-card, .import-visit").first()).toBeVisible({ timeout: 60_000 });
       await expect(importFlowPage.locator(".import-commit-bar")).toHaveCount(0);
     };
 

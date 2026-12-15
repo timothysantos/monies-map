@@ -99,9 +99,16 @@ export function applyRememberedAccounts(parsed, resolutions = [], accounts = [])
   if (!parsed || !toApply.size) {
     return parsed;
   }
+  // The section's rows go with it, as the account chooser moves them.
+  const rows = parsed.rows.map((row) => {
+    const label = row.statementAccountName ?? row.account ?? row.accountName;
+    const account = toApply.get(label);
+    return account ? { ...row, statementAccountName: label, accountId: account.id, account: account.name } : row;
+  });
   if (parsed.checkpoints?.length) {
     return {
       ...parsed,
+      rows,
       checkpoints: parsed.checkpoints.map((checkpoint) => {
         const label = checkpoint.detectedAccountName ?? checkpoint.accountName;
         const account = toApply.get(label);
@@ -109,16 +116,8 @@ export function applyRememberedAccounts(parsed, resolutions = [], accounts = [])
       })
     };
   }
-  return {
-    ...parsed,
-    // The chooser stays in view so the person can change it.
-    accountSource: "remembered",
-    rows: parsed.rows.map((row) => {
-      const label = row.statementAccountName ?? row.account ?? row.accountName;
-      const account = toApply.get(label);
-      return account ? { ...row, statementAccountName: label, accountId: account.id, account: account.name } : row;
-    })
-  };
+  // The chooser stays in view so the person can change it.
+  return { ...parsed, accountSource: "remembered", rows };
 }
 
 /**

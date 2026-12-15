@@ -11,9 +11,6 @@ import "./import-select-file-stage.css";
 
 const { accounts: accountService } = moniesClient;
 
-// webkitdirectory is not in React's attribute types; set as written.
-const FOLDER_INPUT_ATTRIBUTES = { webkitdirectory: "", directory: "" };
-
 // A folder with an arrow up, in the drop zone's own green.
 function FolderIcon() {
   return (
@@ -46,7 +43,6 @@ export function ImportSelectFileStage({
   onCsvTextChange,
   fileInputRef,
   onUploadImportFile,
-  folderInputRef = undefined,
   onUploadImportFolder = undefined,
   isDragActive,
   isParsingStatement,
@@ -84,7 +80,16 @@ export function ImportSelectFileStage({
     </>
   ) : null;
   const openFilePicker = () => fileInputRef.current?.click();
-  const openFolderPicker = () => folderInputRef?.current?.click();
+  // "Choose a folder": a folder input made for the one choice, so the page
+  // keeps one file input.
+  const openFolderPicker = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.setAttribute("webkitdirectory", "");
+    input.addEventListener("change", (event) => onUploadImportFolder?.(event), { once: true });
+    input.click();
+  };
   const dropHandlers = {
     onDragEnter: onDragOverImportFile,
     onDragOver: onDragOverImportFile,
@@ -134,10 +139,6 @@ export function ImportSelectFileStage({
 
       <div className={`import-drop-grid${isSlim ? " is-slim" : ""}`}>
         <input ref={fileInputRef} type="file" accept=".csv,text/csv,.pdf,application/pdf,.xls,application/vnd.ms-excel,.hsbc-ocr.tsv,.tsv,text/tab-separated-values" hidden multiple onChange={onUploadImportFile} />
-        {/* "Choose a folder": every file under it; the bank files are kept. */}
-        {onUploadImportFolder ? (
-          <input ref={folderInputRef} type="file" hidden multiple data-folder-input="" onChange={onUploadImportFolder} {...FOLDER_INPUT_ATTRIBUTES} />
-        ) : null}
         {isSlim ? (
           <div className={`${dropzoneClassName} is-slim`} {...dropHandlers}>
             <span>{importMessages.dropMoreFiles}</span>{" "}

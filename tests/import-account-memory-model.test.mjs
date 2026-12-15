@@ -112,6 +112,12 @@ test("negative: an archived account is never offered, and two accounts of one na
 test("the preview gets the remembered accounts; a statement's card-number match is left to the server", () => {
   const memory = { remembered: [{ key: "uob_credit_card_pdf|name:uob lady s card 4417", accountId: "acct-ladys" }] };
   const resolutions = resolveImportAccounts({ parsed: STATEMENT, accounts: ACCOUNTS, memory });
+  const withRows = { ...STATEMENT, rows: [{ date: "2026-12-01", account: "UOB LADY'S CARD 5500-0000-0000-4417" }, { date: "2026-12-02", account: "UOB One Card" }] };
+  // The remembered section's rows go with it; the other section's stay.
+  assert.deepEqual(applyRememberedAccounts(withRows, resolutions, ACCOUNTS).rows, [
+    { date: "2026-12-01", account: "UOB Lady's Card", statementAccountName: "UOB LADY'S CARD 5500-0000-0000-4417", accountId: "acct-ladys" },
+    { date: "2026-12-02", account: "UOB One Card" }
+  ]);
   const applied = applyRememberedAccounts(STATEMENT, resolutions, ACCOUNTS);
   assert.deepEqual(applied.checkpoints, [
     { accountName: "UOB One Card", checkpointMonth: "2026-12" },
