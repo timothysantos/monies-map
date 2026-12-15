@@ -498,18 +498,22 @@ export async function applyRememberedTransferPurposes(
 // The same, for the transfers out an import just committed and the earlier
 // transfers out its rows were matched with.
 export async function applyRememberedTransferPurposesForImport(db: D1Database, importId: string): Promise<string[]> {
+  // Two halves joined with UNION so each uses an index (import, transfer
+  // group); one OR across them scanned every transaction on each commit.
   const rows = await db
     .prepare(`
       SELECT id FROM transactions
-      WHERE household_id = ? AND entry_type = 'transfer' AND transfer_direction = 'out' AND transfer_purpose_category_id IS NULL
-        AND (
-          import_id = ?
-          OR transfer_group_id IN (
-            SELECT transfer_group_id FROM transactions WHERE household_id = ? AND import_id = ? AND transfer_group_id IS NOT NULL
-          )
+      WHERE import_id = ? AND household_id = ?
+        AND entry_type = 'transfer' AND transfer_direction = 'out' AND transfer_purpose_category_id IS NULL
+      UNION
+      SELECT id FROM transactions
+      WHERE transfer_group_id IN (
+          SELECT transfer_group_id FROM transactions WHERE import_id = ? AND household_id = ? AND transfer_group_id IS NOT NULL
         )
+        AND household_id = ?
+        AND entry_type = 'transfer' AND transfer_direction = 'out' AND transfer_purpose_category_id IS NULL
     `)
-    .bind(DEFAULT_HOUSEHOLD_ID, importId, DEFAULT_HOUSEHOLD_ID, importId)
+    .bind(importId, DEFAULT_HOUSEHOLD_ID, importId, DEFAULT_HOUSEHOLD_ID, DEFAULT_HOUSEHOLD_ID)
     .all<{ id: string }>();
   return applyRememberedTransferPurposes(db, rows.results.map((row) => row.id));
 }
