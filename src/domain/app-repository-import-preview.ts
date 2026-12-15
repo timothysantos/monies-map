@@ -310,6 +310,13 @@ export async function buildImportPreview(
     if (previewRow.reconciliationTargetTransactionId) {
       claimedReconciliationTargetIds.add(previewRow.reconciliationTargetTransactionId);
     }
+    // One ledger entry absorbs at most one file row. Genuine repeats (three
+    // S$6.35 charges on one day, each with its own bank reference) are
+    // identical rows, so without this every one of them was skipped against
+    // the single entry an earlier export had already added.
+    if (exactDuplicateMatch) {
+      claimedReconciliationTargetIds.add(exactDuplicateMatch.existingTransactionId);
+    }
     applyCertifiedStatementCoverage({
       previewRow,
       previewRowDateContext,
