@@ -82,7 +82,6 @@ export const settingsMessages = {
   // Friction fix 6: correct a saved statement in the app.
   checkpointMinimumPayment: "Minimum payment",
   checkpointPaymentDue: "Payment due",
-  checkpointTermsFromStatement: "From the statement",
   checkpointTermsWas: (value) => `Was ${value}`,
   checkpointHistoryUndo: "Saved in this account's history, with Undo.",
   checkpointSavedNotice: (accountName, month) => `${accountName}: ${month} statement saved.`,

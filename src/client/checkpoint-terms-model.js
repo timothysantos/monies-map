@@ -37,10 +37,11 @@ export function showsCheckpointTerms(dialog) {
 }
 
 /**
- * The line under each field: "From the statement" while it holds what was
- * saved, "Was {old value}" once changed; nothing when nothing was saved.
+ * The line under each field: "Was {old value}" once changed in the field;
+ * nothing while it holds what was saved, or when nothing was saved. (No
+ * "from the statement" line: after a hand correction it would be untrue.)
  * @param {any} dialog
- * @param {{ fromStatement: string, was: (value: string) => string }} copy
+ * @param {{ was: (value: string) => string }} copy
  * @param {{ money: (minor: number) => string, date: (value: string) => string }} format
  */
 export function describeCheckpointTermsHints(dialog, copy, format) {
@@ -50,7 +51,7 @@ export function describeCheckpointTermsHints(dialog, copy, format) {
     if (savedValue == null) {
       return null;
     }
-    return savedValue === draftValue ? copy.fromStatement : copy.was(shown(savedValue));
+    return savedValue === draftValue ? null : copy.was(shown(savedValue));
   };
   return {
     minimum: hint(saved.minimumPaymentMinor, draft.minimumPaymentMinor, format.money),

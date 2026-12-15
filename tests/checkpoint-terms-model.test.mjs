@@ -12,7 +12,7 @@ import {
 } from "../src/client/checkpoint-terms-model.js";
 import { buildReconciliationDialog } from "../src/client/settings-workflow.js";
 
-const copy = { fromStatement: "From the statement", was: (value) => `Was ${value}` };
+const copy = { was: (value) => `Was ${value}` };
 const format = { money: (minor) => `$${(minor / 100).toFixed(2)}`, date: (value) => `on ${value}` };
 
 test("the dialog opens on the latest checkpoint's minimum and due date", () => {
@@ -28,11 +28,11 @@ test("the dialog opens on the latest checkpoint's minimum and due date", () => {
   assert.deepEqual(dialog.savedTerms, { minimumPaymentMinor: 491230, paymentDueDate: "2027-01-05" });
 });
 
-test("unchanged fields say From the statement; a changed one says what it was", () => {
+test("an unchanged field has no line under it; a changed one says what it was", () => {
   const dialog = { accountKind: "credit_card", ...buildCheckpointTermsDraft({ minimumPaymentMinor: 491230, paymentDueDate: "2027-01-05" }) };
-  assert.deepEqual(describeCheckpointTermsHints(dialog, copy, format), { minimum: "From the statement", due: "From the statement" });
+  assert.deepEqual(describeCheckpointTermsHints(dialog, copy, format), { minimum: null, due: null });
   // The same amount typed differently is unchanged.
-  assert.equal(describeCheckpointTermsHints({ ...dialog, minimumPayment: "4912.3" }, copy, format).minimum, "From the statement");
+  assert.equal(describeCheckpointTermsHints({ ...dialog, minimumPayment: "4912.3" }, copy, format).minimum, null);
   assert.deepEqual(describeCheckpointTermsHints({ ...dialog, minimumPayment: "0.00", paymentDue: "2027-01-06" }, copy, format), {
     minimum: "Was $4912.30",
     due: "Was on 2027-01-05"

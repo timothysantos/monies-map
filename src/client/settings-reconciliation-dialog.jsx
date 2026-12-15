@@ -46,7 +46,7 @@ export function SettingsReconciliationDialog({
   const showsTerms = showsCheckpointTerms(dialog);
   const termsHints = describeCheckpointTermsHints(
     dialog,
-    { fromStatement: settingsMessages.checkpointTermsFromStatement, was: settingsMessages.checkpointTermsWas },
+    { was: settingsMessages.checkpointTermsWas },
     { money, date: formatDateOnly }
   );
 
@@ -181,7 +181,7 @@ export function SettingsReconciliationDialog({
 }
 
 // A statement term (minimum payment, payment due) with the line under it:
-// "From the statement" or what it was before this edit.
+// what it was before this edit, once changed in the field.
 function CheckpointTermsRow({ rowKey, label, hint, value = null, children }) {
   return (
     <div className="checkpoint-terms-field" data-row={rowKey}>

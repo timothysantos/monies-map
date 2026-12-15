@@ -61,13 +61,14 @@ test.describe("Correct a saved statement", () => {
     const due = dialog.getByLabel("Payment due");
     await expect(minimum).toHaveValue("4912.30");
     await expect(due).toHaveValue(`${month}-28`);
-    await expect(dialog.locator(".checkpoint-terms-hint")).toHaveText(["From the statement", "From the statement"]);
+    // Unchanged fields have no line under them.
+    await expect(dialog.locator(".checkpoint-terms-hint")).toHaveCount(0);
     await expect(dialog.getByText("Saved in this account's history, with Undo.")).toBeVisible();
 
     // Changed in the field: the line under it says what it was.
     await minimum.fill("0.00");
     await expect(dialog.locator("#checkpoint-terms-hint-minimum")).toHaveText("Was $4,912.30");
-    await expect(dialog.locator("#checkpoint-terms-hint-due")).toHaveText("From the statement");
+    await expect(dialog.locator("#checkpoint-terms-hint-due")).toHaveCount(0);
     await shot(page, "edit-checkpoint-desktop");
 
     // Negative: a minimum below zero is refused in the dialog, and nothing is saved.

@@ -3208,7 +3208,8 @@ To save a balance by hand (for example, a bank the app cannot read):
 
 For a card, the same form shows the statement's **Minimum payment** and
 **Payment due** date. If the import read one wrongly, type the right figure
-from the statement: the line under it says what it was, and an empty field
+from the statement: once you change it, a line under it says what it was,
+and an empty field
 means the statement has no figure for it. After **Save checkpoint**, the
 Accounts section says the statement was saved, with **Undo** to put it back
 as it was. Card bill reminders and Summary use the corrected figures.
