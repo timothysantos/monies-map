@@ -3687,9 +3687,10 @@ Rules:
 ### Account Check
 
 The Imports page's line per active bank or card account, inside the
-`import inbox`: the latest saved statement's last day, whether it balances
-(with its `statement difference` when it does not), the newest entry's date
-and the statement months still to bring in.
+`import inbox`, in three columns: the account; whether the latest saved
+statement adds up to its last day (with its `statement difference` when it
+does not); and `today's balance` against the figure the person types from
+their bank app. Below them, the statement months still to bring in.
 
 Canonical term:
 - `account check`
@@ -3697,6 +3698,33 @@ Canonical term:
 Code:
 - `buildImportInbox` (`src/domain/import-inbox.ts`), DTO
   `ImportInboxAccountCheckDto`
+
+### Today's Balance
+
+An account's balance as of today (the household's day in Singapore): the
+opening balance plus every counted entry cleared up to today, the same sum a
+`statement checkpoint` makes with today as its end date. It is separate from
+the statement: "Adds up" checks the statement period only, "Matches" checks
+today.
+
+Rules:
+- compare only (owner decision, 2026-12-15): the figure the person types
+  from their bank app is never saved, sent to the server, kept on the
+  device or put in a URL, and changes no entry
+- read as the bank app shows it: a card's amount owed is plus there and
+  minus inside the app (the opening and statement balances' convention)
+- a match is to the cent; when off, the account check says what the
+  entries since the latest statement come to (or the opening balance and
+  entries, with no statement) and links to Entries for that account from
+  the day after the statement to today
+- it costs no read: `loadAccounts`' `balanceOn` totals the per-day ledger
+  fold it already reads
+
+Code:
+- `loadAccounts(db, { balanceOn })` (`src/domain/app-repository-settings.ts`),
+  `AccountDto.balanceOnDateMinor`, `ImportInboxAccountCheckDto.todayBalanceMinor`
+- `compareTodayBalance` (`src/client/import-today-balance-model.js`),
+  `TodayBalanceCell` (`src/client/import-today-balance.jsx`)
 
 ### Statement Mismatch Diagnosis
 

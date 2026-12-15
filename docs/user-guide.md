@@ -2024,9 +2024,20 @@ leave Ask.
 - **Check every account**: inside the **Import inbox**, one line for each
   bank account and card. In a person view, it shows that person’s accounts
   and joint accounts; Household shows everyone’s. The view control stays
-  on screen while you scroll, so you can check or change whose accounts you see. It shows the last day of the latest statement you
-  saved, whether that statement matches your entries (**Matched**, or
-  **Off by** an amount), and the date of the newest entry. When a statement
+  on screen while you scroll, so you can check or change whose accounts you see. Each line has three
+  columns. **Statement** says whether the latest statement you saved adds
+  up with your entries up to its last day (**✓ Adds up to 12 Dec**, or
+  **Off by** an amount), or **No statement yet**. **Today, against your
+  bank app** is a small box: type the balance your bank app shows now (for
+  a card, the amount you owe, as the bank shows it). It says **✓ Matches**
+  when your entries up to today come to the same, or **Off by** the
+  difference, with what your entries since the statement come to and
+  **See entries since 12 Dec**, which opens Entries for that account from
+  the day after the statement to today. Something since then is missing or
+  still pending at the bank. With no statement yet, the box still works and
+  counts from the account's opening balance. The figure you type is only
+  compared: it is not saved anywhere and changes none of your entries, and
+  with money hidden it shows as dots. When a statement
   is off and one entry you added by hand is exactly the difference, the line
   names it ("... is not on the statement.") with **Remove this entry**,
   which asks you to confirm first. Each line also says which statements are
