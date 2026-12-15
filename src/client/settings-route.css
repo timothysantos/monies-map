@@ -1330,3 +1330,8 @@
   font-size: 0.86rem;
   line-height: 1.4;
 }
+
+/* With the keyboard up, the field scrolls into view with its hint. */
+.statement-checkpoint-dialog .checkpoint-terms-field input {
+  scroll-margin-bottom: 40px;
+}
