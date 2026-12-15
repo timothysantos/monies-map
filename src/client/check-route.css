@@ -471,6 +471,8 @@
   opacity: 0.7;
 }
 
-.check-moved {
-  margin-bottom: 8px;
+.check-moved-alone {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
 }

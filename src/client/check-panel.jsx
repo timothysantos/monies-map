@@ -402,6 +402,23 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
     }), 0);
   }, []);
 
+  // "Moved to {card}. Undo" stands where the row was, in its group; when that
+  // was the group's last row it stands above the list.
+  const hasUnlistedGroup = Boolean(checkView?.tiers.some((section) => section.groups.some((group) => group.headingId === "unlisted" && group.isOpen)));
+  const movedNotice = moved ? (
+    <li className="check-item check-item-hidden check-moved" data-moved-now={moved.moveId}>
+      <span role="status">{checkCopy.unlisted.moved(moved.accountName)}</span>
+      <button type="button" className="lsd-quiet" aria-label={checkCopy.unlisted.undoFor(moved.accountName)} onClick={() => void undoMove()}>{checkCopy.unlisted.undo}</button>
+    </li>
+  ) : null;
+  // Focus goes to that Undo, as it does after "This is fine".
+  const movedId = moved?.moveId ?? "";
+  useEffect(() => {
+    if (movedId) {
+      window.setTimeout(() => panelRef.current?.querySelector(`[data-moved-now="${CSS.escape(movedId)}"] button`)?.focus(), 0);
+    }
+  }, [movedId]);
+
   const viewing = view.id === "household" ? checkCopy.viewingHousehold : checkCopy.viewingPerson(view.label);
   const hasReport = Boolean(checkView);
   const firstFailure = state.failed && !hasReport;
@@ -446,12 +463,7 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
               actions={[{ label: checkCopy.errors.retry, onClick: checkAgain, primary: true }]}
             />
           ) : null}
-          {moved ? (
-            <div className="check-item-hidden check-moved" role="status">
-              <span>{checkCopy.unlisted.moved(moved.accountName)}</span>
-              <button type="button" className="lsd-quiet" aria-label={checkCopy.unlisted.undoFor(moved.accountName)} onClick={() => void undoMove()}>{checkCopy.unlisted.undo}</button>
-            </div>
-          ) : null}
+          {movedNotice && !hasUnlistedGroup ? <ul className="check-items check-moved-alone">{movedNotice}</ul> : null}
           {unlistedError ? <InlineError message={unlistedError} className="check-write-error" /> : null}
           {state.writeError ? (
             <InlineError message={state.writeError === "hide" ? checkCopy.hidden.hideFailed : state.writeError === "fix" ? checkCopy.inPlace.fixFailed : checkCopy.hidden.restoreFailed} className="check-write-error" />
@@ -488,6 +500,7 @@ export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, cat
                   onToggle={toggleGroup}
                   onToggleExpanded={toggleExpanded}
                   onLinkPairs={openLinkPairs}
+                  notice={group.headingId === "unlisted" ? movedNotice : null}
                   renderRow={(row) => (row.unlisted && !row.justHidden ? (
                     <CheckUnlistedRow
                       key={row.id}
@@ -639,7 +652,7 @@ function CheckSkeleton() {
   );
 }
 
-function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs = undefined }) {
+function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs = undefined, notice = null }) {
   const id = groupDomId(group.key);
   return (
     <div className="check-group" data-group={group.key} data-open={group.isOpen ? "true" : "false"}>
@@ -657,6 +670,7 @@ function CheckGroup({ group, onToggle, onToggleExpanded, renderRow, onLinkPairs 
             {group.incomplete ? <p className="check-note">{checkCopy.group.incomplete}</p> : null}
             {group.notListed ? <p className="check-note">{group.notListed}</p> : null}
             <ul className="check-items">
+              {notice}
               {group.clearPairs && onLinkPairs ? <ClearPairsItem line={group.clearPairs} onLinkPairs={onLinkPairs} /> : null}
               {group.shownRows.map(renderRow)}
             </ul>
