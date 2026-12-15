@@ -1,6 +1,8 @@
 // Settings page selectors and draft builders live here so the panel can stay
 // focused on rendering, local state wiring, and user events.
 
+import { buildCheckpointTermsDraft } from "./checkpoint-terms-model";
+
 export function buildSafeSettingsPage(settingsPage) {
   return settingsPage ?? {
     demo: { emptyState: false, lastSeededAt: new Date().toISOString() },
@@ -238,7 +240,11 @@ export function buildEditAccountDialog(account, formatMinorInput) {
 }
 
 export function buildReconciliationDialog(account, formatCheckpointStatementInputMinor) {
+  const latest = account.latestCheckpointMonth
+    ? account.checkpointHistory?.find((item) => item.month === account.latestCheckpointMonth)
+    : null;
   return {
+    ...buildCheckpointTermsDraft(latest),
     accountId: account.id,
     accountName: account.name,
     accountKind: account.kind,
