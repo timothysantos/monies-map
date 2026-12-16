@@ -13,7 +13,6 @@ import test from "node:test";
 
 import { createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
 import {
-  LADYS_CARD,
   LADYS_FILE,
   ONE_CARD,
   ONE_CARD_FILE,
