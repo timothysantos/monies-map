@@ -121,9 +121,24 @@ whose bank row was the twin is refused while the removal stands ("Roll back the
 later import first"). The import id includes the confirmed entry ids, so the same
 rows with and without a removal are different imports.
 
+Each saved copy also keeps its twin's own entry (`twin_transaction_id`, 2026-12-16):
+the ledger twin itself, or for a twin row of the file the entry the commit makes of
+that row (its id is chosen before the removal is built, and the commit stops if the
+row did not become that entry). The removing import's rollback is refused with "a
+later import updated one of its entries" while a later completed import replaced
+the twin: a statement superseded it with its own row, or a later export removed it
+as no longer listed. Without this, the rollback put the Apple Pay entry back beside
+the bank's newer row and the purchase counted twice. A copy saved before the column
+existed (NULL) uses `twin_id` for a ledger twin and, for a twin in the file, any row
+of the import a later statement superseded (refusing is the safe side).
+
 Tests: `tests/atomic-writes-wrong-card-duplicates.test.mjs` (a `failingStatement`
 at the saved copy, the audit event, the delete, the completed mark, and at the
-rollback's status flip and restore each leaves the database identical).
+rollback's status flip and restore each leaves the database identical; the same
+for a removal against twins in its own file) and
+`tests/wrong-card-later-statement-rollback.test.mjs` (the refusal for a ledger and
+an in-file twin, a later export's removal, copies saved before the column, and a
+statement that certifies the twin in place still allowing the rollback).
 
 ## Reads and measured budgets
 
@@ -175,7 +190,8 @@ with any card).
 
 - `tests/wrong-card-apple-pay-duplicate.test.mjs` (25 rules and adversarial cases)
 - `tests/wrong-card-apple-pay-duplicate-api.test.mjs` (13 preview, commit, rollback cases)
-- `tests/atomic-writes-wrong-card-duplicates.test.mjs` (8)
+- `tests/atomic-writes-wrong-card-duplicates.test.mjs` (12)
+- `tests/wrong-card-later-statement-rollback.test.mjs` (7)
 - `tests/wrong-card-duplicates-query-budget.test.mjs` (5)
 - `tests/e2e/wrong-card-apple-pay-duplicate.spec.js` (9, desktop and 390 px)
 - The API, atomic and rules tests were run against `origin/master`'s source: 21 of 23

@@ -4678,7 +4678,8 @@ Code and storage:
   present only when there is one to mention); the commit takes the confirmed
   ones as `wrongCardDuplicates` with every previewed row as `reviewedRows`
 - `import_wrong_card_duplicates` (one row per removed entry, the whole
-  `transactions` row in `entry_snapshot_json`)
+  `transactions` row in `entry_snapshot_json`, the twin's entry in
+  `twin_transaction_id`)
 - audit events `entry_removed_as_wrong_card_duplicate` (at commit) and
   `entry_restored_by_import_rollback` (at rollback)
 
@@ -4730,7 +4731,12 @@ Important distinctions:
   marker and is never offered.
 - Rolling the import back restores each entry whole (same id, dates, note,
   category, owner and reference). Rolling back the import whose bank row was
-  the twin is refused while the removal stands.
+  the twin is refused while the removal stands. Rolling back the removing
+  import is refused ("a later import updated one of its entries") while a
+  later import replaced the twin (a statement superseded it, or an export
+  removed it as no longer listed): the entry would come back beside the
+  bank's newer row and the purchase would count twice. Each removal keeps
+  its twin's entry for this (`twin_transaction_id`).
 
 ### Statement Correction
 

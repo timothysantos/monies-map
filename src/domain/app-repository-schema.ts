@@ -607,6 +607,10 @@ async function ensureDemoSchemaOnce(rawDb: D1Database) {
         account_id TEXT NOT NULL,
         twin_kind TEXT NOT NULL CHECK (twin_kind IN ('ledger', 'this_file')),
         twin_id TEXT NOT NULL,
+        -- The twin's own entry: twin_id itself for a ledger twin, the entry
+        -- the file's row became for a this_file twin. NULL on removals
+        -- saved before it was kept.
+        twin_transaction_id TEXT,
         entry_snapshot_json TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (household_id) REFERENCES households(id),
@@ -614,6 +618,10 @@ async function ensureDemoSchemaOnce(rawDb: D1Database) {
       )
     `)
     .run();
+  const wrongCardColumns = await db.prepare("PRAGMA table_info(import_wrong_card_duplicates)").all<{ name: string }>();
+  if (!wrongCardColumns.results.some((column) => column.name === "twin_transaction_id")) {
+    await db.prepare("ALTER TABLE import_wrong_card_duplicates ADD COLUMN twin_transaction_id TEXT").run();
+  }
   await db
     .prepare(`
       CREATE INDEX IF NOT EXISTS idx_import_wrong_card_duplicates_import
@@ -1124,7 +1132,7 @@ const TABLE_CHANGE_PATTERN = /^\s*(?:ALTER\s+TABLE|DROP\s+TABLE(?:\s+IF\s+EXISTS
 // this list is still checked with its own PRAGMA.
 const COLUMN_CHECKED_TABLES = [
   "ai_provider_status", "categories", "accounts", "transactions", "people", "login_identities",
-  "import_no_longer_listed_entries", "account_balance_checkpoints", "statement_reconciliation_certificates",
+  "import_no_longer_listed_entries", "import_wrong_card_duplicates", "account_balance_checkpoints", "statement_reconciliation_certificates",
   "import_rows", "split_groups", "monthly_snapshots", "split_expenses", "split_settlements",
   "split_settlement_checkpoints", "split_settlement_checkpoint_matches"
 ] as const;

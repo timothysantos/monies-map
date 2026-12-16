@@ -59,7 +59,7 @@ import { buildUnlistedMoveRollbackRestore } from "./unlisted-entry-move-statemen
 import { SplitSettlementLockedError } from "./split-settlement-lock";
 import { buildIntakeFollowBackStatements, buildIntakeFollowStatements } from "./app-repository-assistant-intake-follow";
 import { buildEstimateReopen, buildNoLongerListedEntryRemoval, buildNoLongerListedEntryRestore, findLaterNoLongerListedChange } from "./import-no-longer-listed-entries";
-import { buildWrongCardDuplicateRemoval, buildWrongCardDuplicateRestore, hasLaterWrongCardRemovalCovering, type WrongCardRemovalRequest } from "./import-wrong-card-duplicates";
+import { buildWrongCardDuplicateRemoval, buildWrongCardDuplicateRestore, hasLaterWrongCardRemovalCovering, hasLaterWrongCardTwinChange, type WrongCardRemovalRequest } from "./import-wrong-card-duplicates";
 import { buildChargedAgainRemoval, buildChargedAgainRestore, hasLaterChargedAgainSurvivorChange, type ChargedAgainReplacementRequest } from "./import-charged-again";
 import {
   assertStatementFixesMatchCertification,
@@ -722,12 +722,21 @@ export async function commitImportBatch(
     removal.statements.forEach(write);
     removal.months.forEach((month) => monthsToRecalculate.add(month));
   }
+  // A wrong-card twin that is a row of this file gets its entry's id now,
+  // so the removal can keep it for the rollback's check.
+  const plannedTwinTransactionIdByRowId = new Map<string, string>();
   if (!isOfficialStatementImport && input.wrongCardDuplicates?.length) {
+    for (const request of input.wrongCardDuplicates) {
+      if (request.twinKind === "this_file" && !plannedTwinTransactionIdByRowId.has(request.twinId)) {
+        plannedTwinTransactionIdByRowId.set(request.twinId, `txn-${crypto.randomUUID()}`);
+      }
+    }
     const removal = await buildWrongCardDuplicateRemoval(db, importId, {
       requests: input.wrongCardDuplicates,
       reviewedRows: input.reviewedRows ?? input.rows,
       committedRows: input.rows,
-      sourceLabel: input.sourceLabel
+      sourceLabel: input.sourceLabel,
+      twinTransactionIdFor: (request) => request.twinKind === "ledger" ? request.twinId : plannedTwinTransactionIdByRowId.get(request.twinId)!
     });
     removal.statements.forEach(write);
     removal.months.forEach((month) => monthsToRecalculate.add(month));
@@ -769,11 +778,15 @@ export async function commitImportBatch(
 
   // The transaction each new row becomes, for a wrong-card twin's trip below.
   const insertedTransactionIdByRowId = new Map<string, string>();
+  const usedPlannedRowIds = new Set<string>();
   for (const row of input.rows) {
     assertImportDescriptionQuality(row.description, row.rowIndex);
 
     const rowId = `import-row-${crypto.randomUUID()}`;
-    const transactionId = `txn-${crypto.randomUUID()}`;
+    // A planned id is used once: a second row with the same row id gets its own.
+    const plannedTransactionId = usedPlannedRowIds.has(row.rowId) ? undefined : plannedTwinTransactionIdByRowId.get(row.rowId);
+    usedPlannedRowIds.add(row.rowId);
+    const transactionId = plannedTransactionId ?? `txn-${crypto.randomUUID()}`;
     const account = resolveImportAccount(accountsById, accountRowsByName, row.accountId, row.accountName);
     const accountId = account?.id ?? null;
 
@@ -1059,6 +1072,10 @@ export async function commitImportBatch(
   // A removed wrong-card Apple Pay copy's trip or event moves to its twin
   // (the bank's row in the ledger or in this file), after the twin's insert.
   if (!isOfficialStatementImport && input.wrongCardDuplicates?.length) {
+    // A twin row of this file must have become the entry the removal kept.
+    if ([...plannedTwinTransactionIdByRowId].some(([rowId, transactionId]) => insertedTransactionIdByRowId.get(rowId) !== transactionId)) {
+      throw new Error("A purchase you chose to remove has changed since the preview. Refresh the import preview and try again.");
+    }
     const survivors = input.wrongCardDuplicates.flatMap((request) => {
       const survivorEntryId = request.twinKind === "ledger" ? request.twinId : insertedTransactionIdByRowId.get(request.twinId);
       return survivorEntryId ? [{ removedEntryId: request.transactionId, survivorEntryId }] : [];
@@ -1692,7 +1709,8 @@ export async function rollbackImportBatch(
     throw new Error("This import cannot be rolled back yet: a later import updated one of its entries. Roll back the later import first.");
   }
   const laterChange = await findLaterNoLongerListedChange(db, input.importId)
-    ?? (await hasLaterChargedAgainSurvivorChange(db, input.importId) ? "updated" : undefined);
+    ?? (await hasLaterChargedAgainSurvivorChange(db, input.importId) ? "updated" : undefined)
+    ?? (await hasLaterWrongCardTwinChange(db, input.importId) ? "updated" : undefined);
   if (laterChange) {
     throw new Error(laterChange === "removed"
       ? "This import cannot be rolled back yet: a later import removed one of its entries. Roll back the later import first."

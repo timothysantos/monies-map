@@ -200,6 +200,10 @@ CREATE TABLE IF NOT EXISTS import_wrong_card_duplicates (
   -- (then its preview row id).
   twin_kind TEXT NOT NULL CHECK (twin_kind IN ('ledger', 'this_file')),
   twin_id TEXT NOT NULL,
+  -- The twin's own entry: twin_id itself for a ledger twin, the entry the
+  -- file's row became for a this_file twin. NULL on removals saved before it
+  -- was kept (added in place by ensureDemoSchema on older databases).
+  twin_transaction_id TEXT,
   entry_snapshot_json TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (household_id) REFERENCES households(id),
