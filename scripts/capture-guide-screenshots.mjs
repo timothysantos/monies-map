@@ -1124,7 +1124,9 @@ const SHOTS = [
       await sendSampleFiles(page);
       await open(page, `/imports?view=household&month=${MONTH}`);
       await page.locator(".import-intake-arrival").first().waitFor({ timeout: 60_000 });
-      await scrollToLocator(page, page.getByRole("heading", { name: "File intake queue" }), 20);
+      // The queue's heading names the files once they are waiting ("2 files"),
+      // so scroll to the queue itself.
+      await scrollToLocator(page, page.locator('[data-import-target="intake-queue"]'), 20);
       await capture("imports-sent-files");
       const listed = await (await page.request.get("/api/imports-page")).json();
       for (const file of listed.importsPage.waitingFiles ?? []) {
