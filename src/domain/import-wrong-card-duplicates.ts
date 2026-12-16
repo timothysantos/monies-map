@@ -378,6 +378,9 @@ export async function buildWrongCardDuplicateRemoval(db: D1Database, importId: s
   reviewedRows: ImportPreviewRowDto[];
   committedRows: ImportPreviewRowDto[];
   sourceLabel: string;
+  // The twin's own entry, kept for the rollback's check: the ledger twin
+  // itself, or the entry this commit makes of the file's row.
+  twinTransactionIdFor: (request: WrongCardRemovalRequest) => string;
 }) {
   const statements: D1PreparedStatement[] = [];
   const months = new Set<string>();
@@ -436,11 +439,14 @@ export async function buildWrongCardDuplicateRemoval(db: D1Database, importId: s
       db
         .prepare(`
           INSERT INTO import_wrong_card_duplicates (
-            id, household_id, import_id, transaction_id, account_id, twin_kind, twin_id, entry_snapshot_json
+            id, household_id, import_id, transaction_id, account_id, twin_kind, twin_id, twin_transaction_id, entry_snapshot_json
           )
-          SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${stillThere}
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${stillThere}
         `)
-        .bind(`wrongcard-${crypto.randomUUID()}`, DEFAULT_HOUSEHOLD_ID, importId, guard.id, guard.accountId, request.twinKind, request.twinId, JSON.stringify(snapshot), ...guardBinds),
+        .bind(
+          `wrongcard-${crypto.randomUUID()}`, DEFAULT_HOUSEHOLD_ID, importId, guard.id, guard.accountId, request.twinKind, request.twinId,
+          input.twinTransactionIdFor(request), JSON.stringify(snapshot), ...guardBinds
+        ),
       db
         .prepare(`
           INSERT INTO audit_events (id, household_id, entity_type, entity_id, action, detail)
@@ -484,6 +490,47 @@ export async function hasLaterWrongCardRemovalCovering(db: D1Database, importId:
       LIMIT 1
     `)
     .bind(DEFAULT_HOUSEHOLD_ID, importId, importId)
+    .first<{ found: number }>();
+  return Boolean(found);
+}
+
+// A later import replaced the twin of a removal this import made: a later
+// statement superseded it with its own row, or a later export removed it as
+// no longer listed. Rolling this import back first would put the Apple Pay
+// entry back beside the bank's newer row, and the purchase would count
+// twice. A removal saved before the twin's entry was kept (no
+// twin_transaction_id) with its twin in this file falls back to any
+// superseded row of this import: refusing is the safe side.
+export async function hasLaterWrongCardTwinChange(db: D1Database, importId: string) {
+  const found = await db
+    .prepare(`
+      WITH twins AS (
+        SELECT COALESCE(twin_transaction_id, CASE WHEN twin_kind = 'ledger' THEN twin_id END) AS twin_transaction_id
+        FROM import_wrong_card_duplicates
+        WHERE household_id = ? AND import_id = ?
+      )
+      SELECT 1 AS found
+      FROM twins
+      WHERE EXISTS (
+          SELECT 1
+          FROM statement_reconciliation_certificates AS certificate
+          INNER JOIN imports ON imports.id = certificate.import_id AND imports.status = 'completed'
+          WHERE certificate.household_id = ?
+            AND certificate.import_id != ?
+            AND certificate.superseded_ledger_rows_json IS NOT NULL
+            AND instr(certificate.superseded_ledger_rows_json, COALESCE(twins.twin_transaction_id, ?)) > 0
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM import_no_longer_listed_entries AS removed
+          INNER JOIN imports ON imports.id = removed.import_id AND imports.status = 'completed'
+          WHERE removed.household_id = ?
+            AND removed.import_id != ?
+            AND removed.transaction_id = twins.twin_transaction_id
+        )
+      LIMIT 1
+    `)
+    .bind(DEFAULT_HOUSEHOLD_ID, importId, DEFAULT_HOUSEHOLD_ID, importId, importId, DEFAULT_HOUSEHOLD_ID, importId)
     .first<{ found: number }>();
   return Boolean(found);
 }
