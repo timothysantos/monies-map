@@ -102,19 +102,25 @@ for (const [name, viewport] of [["desktop", { width: 1280, height: 800 }], ["pho
     const header = page.locator(".split-date-header").first();
     await header.scrollIntoViewIfNeeded();
     const box = await header.boundingBox();
-    const panel = await page.locator(".panel-splits").boundingBox();
     expect(box).not.toBeNull();
-    // A pixel in the header's top padding, and one in the panel's own side
-    // padding level with it: the same colour to within 2 per channel.
+    // A pixel in the header's top padding against the panel's own colour,
+    // the same to within 2 per channel. (Not against a pixel of the panel
+    // beside it: on a phone that side padding is 12px, inside the cards'
+    // soft shadow, which darkens it slightly.)
     const pixel = async (x, y) => {
       const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
       const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
       return [data[0], data[1], data[2]];
     };
+    const panelColour = await page.locator(".panel-splits").evaluate((panel) => {
+      const context = document.createElement("canvas").getContext("2d");
+      context.fillStyle = getComputedStyle(panel).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    });
     const inHeader = await pixel(box.x + box.width / 2, box.y + 3);
-    const besideHeader = await pixel(Math.max(panel.x + 2, box.x - 6), box.y + 3);
     for (let channel = 0; channel < 3; channel += 1) {
-      expect(Math.abs(inHeader[channel] - besideHeader[channel]), `channel ${channel}: ${inHeader} vs ${besideHeader}`).toBeLessThanOrEqual(2);
+      expect(Math.abs(inHeader[channel] - panelColour[channel]), `channel ${channel}: ${inHeader} vs panel ${panelColour}`).toBeLessThanOrEqual(2);
     }
   });
 }
