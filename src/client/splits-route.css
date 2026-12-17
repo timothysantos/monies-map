@@ -1061,3 +1061,10 @@ button.split-activity-card:hover {
 .split-checks[open] > summary {
   margin-bottom: 4px;
 }
+
+/* Fix: the "Things to check" fold is a card inside the orange Splits panel,
+   which sets the on-strong ink; its label takes the card's own ink so it
+   reads on the card. */
+.split-checks > summary {
+  color: var(--text);
+}

@@ -275,3 +275,39 @@ test("archived linked split history can still open the linked entry", async ({ p
   await expect(page).toHaveURL(/editing_entry=txn-import-split-okaeri-linked/);
   await expect(page.getByLabel("Description")).toHaveValue("October dining imported from Citi");
 });
+
+// The "Things to check" line sits on the white card inside the orange
+// Splits panel, so its label takes the card's ink, not the panel's
+// on-strong ink (which is near-white on the card).
+function rgbOf(value) {
+  const srgb = value.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/);
+  if (srgb) return [srgb[1], srgb[2], srgb[3]].map((channel) => Number(channel) * 255);
+  return value.match(/[\d.]+/g).slice(0, 3).map(Number);
+}
+function contrastRatio(a, b) {
+  const luminance = (rgb) => {
+    const [r, g, bl] = rgb.map((channel) => {
+      const c = channel / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+test("the Things to check label reads on its card", async ({ page }) => {
+  await page.goto("/");
+  await reseedDemo(page);
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/splits?view=person-tim&month=2025-10");
+    const summary = page.locator(".split-checks > summary");
+    await expect(summary).toBeVisible();
+    const [color, background] = await summary.evaluate((element) => [
+      getComputedStyle(element).color,
+      getComputedStyle(element.closest(".split-checks")).backgroundColor
+    ]);
+    expect(contrastRatio(rgbOf(color), rgbOf(background)), `${color} on ${background} at ${viewport.width}px`).toBeGreaterThanOrEqual(4.5);
+  }
+});
