@@ -10,6 +10,9 @@ const appShellDtoPath = path.join(repoRoot, "src/domain/app-shell-dto.ts");
 const appShellPath = path.join(repoRoot, "src/domain/app-shell.ts");
 const allowedExports = [
   "loadRoutePageContext",
+  // Starts a read with the month and view the request asked for, and reads
+  // again only when the page context falls back (docs/code-spec.md).
+  "readAsRequested",
   "resolveEffectiveMonth",
   "resolvePageViewId"
 ];
