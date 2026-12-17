@@ -54,7 +54,10 @@ export const FILE_LINES = [
   `${MONTH}-14,KOPI CORNER,15.00,UOB One,Other - Income,`
 ];
 
-export async function commitFile(api, lines, sourceLabel = "UOB activity") {
+// Previews and commits a file, then (unless `fill: false`) asks for the
+// fill-in as the Imports page does after its commit. `editRows` may change
+// the previewed rows first, as the review does.
+export async function commitFile(api, lines, sourceLabel = "UOB activity", { fill = true, editRows = (rows) => rows } = {}) {
   const preview = await api("/api/imports/preview", {
     sourceLabel,
     sourceType: "csv",
@@ -67,9 +70,18 @@ export async function commitFile(api, lines, sourceLabel = "UOB activity") {
     sourceLabel,
     sourceType: "csv",
     parserKey: "generic_csv",
-    rows: preview.payload.preview.previewRows
+    rows: editRows(preview.payload.preview.previewRows)
   });
   assert.equal(commit.status, 200, JSON.stringify(commit.payload));
-  return { preview: preview.payload.preview, commit: commit.payload };
+  if (!fill) return { preview: preview.payload.preview, commit: commit.payload, fill: null };
+  const filled = await api("/api/ask/done/fill-import", { importId: commit.payload.importId });
+  assert.equal(filled.status, 200, JSON.stringify(filled.payload));
+  return { preview: preview.payload.preview, commit: commit.payload, fill: filled.payload };
 }
 
+// One import's Done for you lines, as its opened row reads them.
+export async function groupLines(api, groupId) {
+  const { status, payload } = await api(`/api/ask/done/group?id=${encodeURIComponent(groupId)}`);
+  assert.equal(status, 200, JSON.stringify(payload));
+  return payload.items;
+}

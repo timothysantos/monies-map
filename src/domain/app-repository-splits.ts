@@ -2679,6 +2679,15 @@ export async function buildSplitExpenseRemovalStatements(
   for (const row of rows) {
     await assertSplitSettlementUnchanged(db, { recordKind: "expense", recordId: row.id, next: () => "deleted" });
   }
+  return buildSplitExpenseArchiveWrites(db, rows);
+}
+
+// The same writes for splits the caller has already checked are in no
+// settled period (Undo all reads every lock in one query, ask-import-fill-in.ts).
+export function buildSplitExpenseArchiveWrites(
+  db: D1Database,
+  rows: Array<{ id: string; split_group_id: string | null; group_name: string | null; description: string; total_amount_minor: number; currency: string | null; linked_date: string | null }>
+) {
   const months = [...new Set(rows.flatMap((row) => row.linked_date ? [row.linked_date.slice(0, 7)] : []))].sort();
   const statements = [
     ...rows.map((row) => archiveStatePrecondition(db, "split_expenses", row.id, false, "Some of these splits are already in activity history.").guard),

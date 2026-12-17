@@ -46,10 +46,11 @@ const LOG_ENTITY = "ask_auto";
 // An import's fill-ins (ask-import-fill-in.ts) are lines like any other,
 // each carrying its import's groupId, plus one line for the import.
 const IMPORT_APPLIED_ACTION = "ask_auto_import_applied";
+const IMPORT_UNDONE_ACTION = "ask_auto_import_undone";
 export const DONE_LOG_ENTITY = LOG_ENTITY;
-export const DONE_LOG_ACTIONS = Object.freeze({ applied: APPLIED_ACTION, undone: UNDONE_ACTION, importApplied: IMPORT_APPLIED_ACTION });
-// Imports listed at most; each lists every line it filled in (at most 200
-// entries, so 400 lines).
+export const DONE_LOG_ACTIONS = Object.freeze({ applied: APPLIED_ACTION, undone: UNDONE_ACTION, importApplied: IMPORT_APPLIED_ACTION, importUndone: IMPORT_UNDONE_ACTION });
+// Imports listed at most. Their lines are sent only when one is opened
+// (loadDoneForYouGroupLines).
 const DONE_GROUPS_LIMIT = 10;
 
 export type DoneKind = "category" | "split" | "note";
@@ -84,9 +85,10 @@ export interface DoneForYouGroup {
   categoryCount: number;
   splitCount: number;
   at: string;
-  // Every line is undone.
+  // Undo all ran, or every line is undone: nothing to Undo all. A line Undo
+  // all left (changed since) keeps its own Undo.
   undone: boolean;
-  items: DoneForYouItem[];
+  lineCount: number;
 }
 
 interface LogDetail {
@@ -228,46 +230,51 @@ function toItem(row: { entity_id: string; detail: string; created_at: string }, 
 }
 
 // The log for the last 30 days, newest first: one entry's lines, and each
-// import's fill-ins as one group with its own lines. Four reads at once.
+// import's fill-ins as one group (its lines come when it is opened). Reads
+// run together.
 export async function loadDoneForYou(db: D1Database): Promise<{ items: DoneForYouItem[]; groups: DoneForYouGroup[] }> {
   try {
     type EventRow = { action: string; entity_id: string; detail: string; created_at: string };
     const since = `-${DONE_FOR_YOU_DAYS} days`;
-    const select = (action: string, grouped: "single" | "grouped" | "any", limit: number) => db
-      .prepare(`
-        SELECT action, entity_id, detail, created_at FROM audit_events
-        WHERE household_id = ? AND entity_type = ? AND action = ?
-          AND created_at >= datetime('now', ?)
-          AND json_valid(detail)
-          ${grouped === "single" ? "AND json_extract(detail, '$.groupId') IS NULL" : grouped === "grouped" ? "AND json_extract(detail, '$.groupId') IS NOT NULL" : ""}
-        ORDER BY created_at DESC, rowid DESC
-        LIMIT ${limit}
-      `)
+    const recent = `household_id = ? AND entity_type = ? AND action = ? AND created_at >= datetime('now', ?) AND json_valid(detail)`;
+    const select = (action: string, extra: string, limit: number) => db
+      .prepare(`SELECT action, entity_id, detail, created_at FROM audit_events WHERE ${recent} ${extra} ORDER BY created_at DESC, rowid DESC LIMIT ${limit}`)
       .bind(DEFAULT_HOUSEHOLD_ID, LOG_ENTITY, action, since)
       .all<EventRow>();
-    const [single, groupRows, groupedLines, undone] = await Promise.all([
-      select(APPLIED_ACTION, "single", 100),
-      select(IMPORT_APPLIED_ACTION, "any", DONE_GROUPS_LIMIT),
-      select(APPLIED_ACTION, "grouped", DONE_GROUPS_LIMIT * 400),
-      select(UNDONE_ACTION, "any", DONE_GROUPS_LIMIT * 400 + 100)
+    const countByGroup = (action: string) => db
+      .prepare(`
+        SELECT json_extract(detail, '$.groupId') AS group_id, COUNT(*) AS n FROM audit_events
+        WHERE ${recent} AND json_extract(detail, '$.groupId') IS NOT NULL
+        GROUP BY group_id
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, LOG_ENTITY, action, since)
+      .all<{ group_id: string; n: number }>();
+    const single = "AND json_extract(detail, '$.groupId') IS NULL";
+    const [singles, undoneSingles, groupRows, appliedCounts, undoneCounts, groupsUndone] = await Promise.all([
+      select(APPLIED_ACTION, single, 100),
+      select(UNDONE_ACTION, single, 200),
+      select(IMPORT_APPLIED_ACTION, "", DONE_GROUPS_LIMIT),
+      countByGroup(APPLIED_ACTION),
+      countByGroup(UNDONE_ACTION),
+      select(IMPORT_UNDONE_ACTION, "", 100)
     ]);
     const undoneIds = new Set<string>();
-    for (const event of undone.results) {
+    for (const event of undoneSingles.results) {
       try { undoneIds.add((JSON.parse(event.detail) as { doneId: string }).doneId); } catch { /* skip */ }
     }
-    const items = single.results
+    const items = singles.results
       .map((event) => toItem(event, undoneIds))
       .filter((item): item is DoneForYouItem => item !== null);
-    const linesByGroup = new Map<string, DoneForYouItem[]>();
-    for (const event of groupedLines.results) {
-      const item = toItem(event, undoneIds);
-      if (item?.groupId) linesByGroup.set(item.groupId, [...(linesByGroup.get(item.groupId) ?? []), item]);
-    }
+    const applied = new Map(appliedCounts.results.map((row) => [row.group_id, Number(row.n)]));
+    const undone = new Map(undoneCounts.results.map((row) => [row.group_id, Number(row.n)]));
+    const undoneAll = new Set(groupsUndone.results.flatMap((event) => {
+      try { return [(JSON.parse(event.detail) as { groupId: string }).groupId]; } catch { return []; }
+    }));
     const groups = groupRows.results.flatMap((event): DoneForYouGroup[] => {
       try {
         const detail = JSON.parse(event.detail) as { groupId: string; importId: string; label: string; entryCount: number; categoryCount: number; splitCount: number };
-        const lines = linesByGroup.get(detail.groupId) ?? [];
-        if (!lines.length) return [];
+        const lineCount = applied.get(detail.groupId) ?? 0;
+        if (!lineCount) return [];
         return [{
           id: detail.groupId,
           importId: detail.importId,
@@ -276,8 +283,8 @@ export async function loadDoneForYou(db: D1Database): Promise<{ items: DoneForYo
           categoryCount: Number(detail.categoryCount) || 0,
           splitCount: Number(detail.splitCount) || 0,
           at: `${event.created_at.replace(" ", "T")}Z`,
-          undone: lines.every((line) => line.undone),
-          items: lines
+          undone: undoneAll.has(detail.groupId) || (undone.get(detail.groupId) ?? 0) >= lineCount,
+          lineCount
         }];
       } catch {
         return [];
@@ -286,6 +293,31 @@ export async function loadDoneForYou(db: D1Database): Promise<{ items: DoneForYo
     return { items, groups };
   } catch {
     return { items: [], groups: [] };
+  }
+}
+
+// One import's lines, for its opened group in Done for you (at most 400:
+// 200 entries, a category and a split each).
+export async function loadDoneForYouGroupLines(db: D1Database, groupId: string): Promise<DoneForYouItem[]> {
+  try {
+    type EventRow = { action: string; entity_id: string; detail: string; created_at: string };
+    const query = (action: string) => db
+      .prepare(`
+        SELECT action, entity_id, detail, created_at FROM audit_events
+        WHERE household_id = ? AND entity_type = ? AND action = ? AND json_valid(detail) AND json_extract(detail, '$.groupId') = ?
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT 500
+      `)
+      .bind(DEFAULT_HOUSEHOLD_ID, LOG_ENTITY, action, groupId)
+      .all<EventRow>();
+    const [lines, undone] = await Promise.all([query(APPLIED_ACTION), query(UNDONE_ACTION)]);
+    const undoneIds = new Set<string>();
+    for (const event of undone.results) {
+      try { undoneIds.add((JSON.parse(event.detail) as { doneId: string }).doneId); } catch { /* skip */ }
+    }
+    return lines.results.map((event) => toItem(event, undoneIds)).filter((item): item is DoneForYouItem => item !== null);
+  } catch {
+    return [];
   }
 }
 

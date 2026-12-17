@@ -849,6 +849,9 @@ export interface ImportPreviewRowDto {
   // A payment the person said what it is before ("Who you pay", DOMAIN.md
   // "Payee Rule"): the row is filed that way and says "as before".
   filedAsBefore?: ImportFiledAsBeforeDto;
+  // The person picked this row's category in review: habits never fill it
+  // in after the commit (ask-import-fill-in.ts).
+  categoryChosen?: boolean;
 }
 
 export interface ImportFiledAsBeforeDto {
