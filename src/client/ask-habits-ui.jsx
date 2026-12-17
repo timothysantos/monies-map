@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronRight, Undo2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { askHabitsCopy } from "./copy/ask-habits-copy";
+import { askHabitsCopy, fillInCounts } from "./copy/ask-habits-copy";
 
 const copy = askHabitsCopy;
 
@@ -71,51 +71,103 @@ export function AskDoneInline({ items, busy, error, onUndo }) {
 }
 
 // The last 30 days of what Ask did by itself: what, which entry, when, Undo,
-// and Stop doing this for the habit behind it. Folded until opened.
-export function AskDoneForYou({ items, busy, error, onUndo, onStop }) {
-  const [open, setOpen] = useState(false);
-  if (!items.length) {
+// and Stop doing this for the habit behind it. Folded until opened. A saved
+// file's fill-ins are one row ("18 entries from UOB activity") with Undo all;
+// tapping it opens its lines, each with its own Undo. `openGroupId` (the
+// Imports done card's "See them") opens the list on that file's row.
+export function AskDoneForYou({ items, groups = [], busy, error, onUndo, onUndoGroup = undefined, onStop, openGroupId = "" }) {
+  const [open, setOpen] = useState(Boolean(openGroupId));
+  const [openGroups, setOpenGroups] = useState(() => new Set(openGroupId ? [openGroupId] : []));
+  const sectionRef = useRef(/** @type {HTMLElement | null} */ (null));
+  const hasTarget = groups.some((group) => group.id === openGroupId);
+  useEffect(() => {
+    if (!openGroupId || !hasTarget) return;
+    setOpen(true);
+    setOpenGroups((current) => (current.has(openGroupId) ? current : new Set([...current, openGroupId])));
+    sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [hasTarget, openGroupId]);
+  if (!items.length && !groups.length) {
     return null;
   }
   const Chevron = open ? ChevronDown : ChevronRight;
+  const rows = [
+    ...groups.map((group) => ({ type: "group", at: group.at, group })),
+    ...items.map((item) => ({ type: "item", at: item.at, item }))
+  ].sort((left, right) => right.at.localeCompare(left.at));
+  const toggleGroup = (id) => setOpenGroups((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   return (
-    <section className="ask-done" aria-label={copy.done.title} data-ask-done-list>
+    <section ref={sectionRef} className="ask-done" aria-label={copy.done.title} data-ask-done-list>
       <button type="button" className="ask-done-toggle" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
         <span className="ask-done-title">{copy.done.title}</span>
-        <span className="ask-done-count">{copy.done.count(items.length)}</span>
+        <span className="ask-done-count">{copy.done.count(items.length + groups.length)}</span>
         <Chevron size={16} aria-hidden="true" />
       </button>
       {open ? (
         <div className="ask-done-body">
           <p className="ask-done-hint">{copy.done.hint}</p>
           <ul className="ask-done-items">
-            {items.map((item) => (
-              <li key={item.id} className={`ask-done-item${item.undone ? " is-undone" : ""}`} data-done-kind={item.kind}>
-                <div className="ask-done-main">
-                  <strong>{item.summary}</strong>
-                  <small>{item.entryDescription} · {formatDoneWhen(item.at)}</small>
-                </div>
-                {item.undone ? (
-                  <span className="ask-done-state">{copy.done.undone}</span>
-                ) : (
-                  <div className="ask-done-actions">
-                    <button type="button" className="ask-habit-undo" disabled={Boolean(busy)} onClick={() => void onUndo(item)}>
-                      <Undo2 size={14} aria-hidden="true" />
-                      {busy === item.id ? copy.done.undoing : copy.done.undo}
-                    </button>
-                    {item.habitId ? (
-                      <button type="button" className="ask-habit-stop" disabled={Boolean(busy)} onClick={() => void onStop(item)}>
-                        {copy.done.stop}
+            {rows.map((row) => (row.type === "item" ? (
+              <DoneLine key={row.item.id} item={row.item} busy={busy} onUndo={onUndo} onStop={onStop} />
+            ) : (
+              <li key={row.group.id} className={`ask-done-item is-group${row.group.undone ? " is-undone" : ""}`} data-done-group={row.group.id}>
+                <div className="ask-done-group-head">
+                  <button type="button" className="ask-done-main ask-done-group-toggle" aria-expanded={openGroups.has(row.group.id)} onClick={() => toggleGroup(row.group.id)}>
+                    <strong>{copy.done.groupTitle(row.group.entryCount, row.group.label)}</strong>
+                    <small>{fillInCounts(row.group.categoryCount, row.group.splitCount)} · {formatDoneWhen(row.group.at)}</small>
+                  </button>
+                  {row.group.undone ? (
+                    <span className="ask-done-state">{copy.done.undone}</span>
+                  ) : (
+                    <div className="ask-done-actions">
+                      <button type="button" className="ask-habit-undo" disabled={Boolean(busy)} onClick={() => void onUndoGroup?.(row.group)}>
+                        <Undo2 size={14} aria-hidden="true" />
+                        {busy === row.group.id ? copy.done.undoing : copy.done.undoAll}
                       </button>
-                    ) : null}
-                  </div>
-                )}
+                    </div>
+                  )}
+                </div>
+                {openGroups.has(row.group.id) ? (
+                  <ul className="ask-done-items ask-done-group-lines">
+                    {row.group.items.map((item) => <DoneLine key={item.id} item={item} busy={busy} onUndo={onUndo} onStop={onStop} />)}
+                  </ul>
+                ) : null}
               </li>
-            ))}
+            )))}
           </ul>
           {error ? <p className="ask-habit-error" role="alert">{error}</p> : null}
         </div>
       ) : null}
     </section>
+  );
+}
+
+function DoneLine({ item, busy, onUndo, onStop }) {
+  return (
+    <li className={`ask-done-item${item.undone ? " is-undone" : ""}`} data-done-kind={item.kind}>
+      <div className="ask-done-main">
+        <strong>{item.summary}</strong>
+        <small>{item.entryDescription} · {formatDoneWhen(item.at)}</small>
+      </div>
+      {item.undone ? (
+        <span className="ask-done-state">{copy.done.undone}</span>
+      ) : (
+        <div className="ask-done-actions">
+          <button type="button" className="ask-habit-undo" disabled={Boolean(busy)} onClick={() => void onUndo(item)}>
+            <Undo2 size={14} aria-hidden="true" />
+            {busy === item.id ? copy.done.undoing : copy.done.undo}
+          </button>
+          {item.habitId ? (
+            <button type="button" className="ask-habit-stop" disabled={Boolean(busy)} onClick={() => void onStop(item)}>
+              {copy.done.stop}
+            </button>
+          ) : null}
+        </div>
+      )}
+    </li>
   );
 }

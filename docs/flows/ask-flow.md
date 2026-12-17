@@ -1708,6 +1708,25 @@ as the last line above the chips) with Undo and Stop doing this; an Undo
 refuses an entry changed since. The change is reversed if its log row cannot
 be written.
 
+**Imports (owner decision, 2026-12-17).** After `/api/imports/commit` saves
+a file, `applyHabitsToImport` (`src/server/ask-import-fill-in.ts`) fills in
+the entries that commit's own inserts created (`createdEntryIds`; not a
+match, a promoted hand-made entry, a certified existing one, a row filed "as
+before", or a row that took over an entry it replaced): an expense in a
+catch-all category gets its `high` category habit and, off Splits, its `high`
+split habit (`importFillInRefusal`). A statement-created entry may get them:
+category and split are not bank facts. Splits are written first with Other
+and follow their entry to the new category. Every fill-in, both commands'
+audit events, the group line, each change's line and the month markers are
+one `db.batch()`; on failure nothing is filled in and the saved import is
+untouched (the commit still answers ok, without `habitFillIns`). More than
+200 eligible: none. The reply's `habitFillIns` (`groupId`, `entryCount`,
+`categoryCount`, `splitCount`) drives the Imports done card's sky line, its
+**See them** (`/ask?done=<groupId>` opens Done for you on that group) and
+**Undo all** (`POST /api/ask/done/undo-all`, one batch). Done for you lists
+the import as one row with Undo all; tapping it opens its lines, each with
+its own Undo.
+
 **Settings.** "What Ask remembers": the switch, the habits (change, forget
 with an in-app confirm), Forget everything. Reseeding the demo clears habits
 and resets the switch.

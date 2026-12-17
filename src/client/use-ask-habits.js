@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { declineHabit, requestDoneForYou, requestEntryHabits, stopHabit, undoDoneForYou } from "./ask-habits-api";
+import { declineHabit, requestDoneForYou, requestEntryHabits, stopHabit, undoDoneForYou, undoImportFillIns } from "./ask-habits-api";
 import { askHabitsCopy } from "./copy/ask-habits-copy";
 
 // Ask's habits for the saved card (docs/flows/ask-flow.md "Hands-off"): one
 // request when a saved entry's card opens (Ask applies what the safe set
 // allows and says what is left to suggest), and the "Done for you" list for
-// the last 30 days. No AI; nothing here is a notification, and a failed
+// the last 30 days (one entry's lines, and each saved file's fill-ins as a
+// group with Undo all). No AI; nothing here is a notification, and a failed
 // request is simply no row.
 //
 // `applyCategory(name)` and `applyShare(groupId, firstPersonBasisPoints)` are
@@ -16,6 +17,7 @@ import { askHabitsCopy } from "./copy/ask-habits-copy";
 export function useAskHabits({ entryId, applyCategory, applyShare, onChanged, onApplied = undefined, onUndone = undefined }) {
   const [suggestion, setSuggestion] = useState(null);
   const [items, setItems] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const asked = useRef(new Set());
@@ -27,7 +29,8 @@ export function useAskHabits({ entryId, applyCategory, applyShare, onChanged, on
   const reloadDone = useCallback(async (signal) => {
     const next = await requestDoneForYou({ signal });
     if (!signal?.aborted) {
-      setItems(next);
+      setItems(next.items);
+      setGroups(next.groups);
     }
   }, []);
 
@@ -103,6 +106,7 @@ export function useAskHabits({ entryId, applyCategory, applyShare, onChanged, on
         return false;
       }
       setItems((current) => current.map((candidate) => (candidate.id === item.id ? { ...candidate, undone: true } : candidate)));
+      setGroups((current) => current.map((group) => markGroupUndone(group, (line) => line.id === item.id)));
       onUndone?.(item);
       changed.current?.();
       return true;
@@ -110,6 +114,30 @@ export function useAskHabits({ entryId, applyCategory, applyShare, onChanged, on
       setBusy("");
     }
   }, [busy, onUndone]);
+
+  // Undo all for one saved file's fill-ins: one request, all or nothing.
+  // Afterwards the list is read again, since a line the person had changed
+  // since stays as it is.
+  const undoGroup = useCallback(async (group) => {
+    if (busy) {
+      return false;
+    }
+    setBusy(group.id);
+    setError("");
+    try {
+      const result = await undoImportFillIns(group.id);
+      if (!result.ok) {
+        setError(result.error);
+        return false;
+      }
+      setGroups((current) => current.map((candidate) => (candidate.id === group.id ? markGroupUndone(candidate, () => true) : candidate)));
+      changed.current?.();
+      void reloadDone();
+      return true;
+    } finally {
+      setBusy("");
+    }
+  }, [busy, reloadDone]);
 
   const stop = useCallback(async (item) => {
     if (busy || !item.habitId) {
@@ -124,6 +152,7 @@ export function useAskHabits({ entryId, applyCategory, applyShare, onChanged, on
         return false;
       }
       setItems((current) => current.map((candidate) => (candidate.habitId === item.habitId ? { ...candidate, habitId: "" } : candidate)));
+      setGroups((current) => current.map((group) => ({ ...group, items: group.items.map((line) => (line.habitId === item.habitId ? { ...line, habitId: "" } : line)) })));
       return true;
     } finally {
       setBusy("");
@@ -132,5 +161,10 @@ export function useAskHabits({ entryId, applyCategory, applyShare, onChanged, on
 
   const reload = useCallback(() => void reloadDone(), [reloadDone]);
 
-  return { suggestion, items, busy, error, apply, dismiss, undo, stop, reload };
+  return { suggestion, items, groups, busy, error, apply, dismiss, undo, undoGroup, stop, reload };
+}
+
+function markGroupUndone(group, matches) {
+  const items = group.items.map((line) => (matches(line) ? { ...line, undone: true } : line));
+  return { ...group, items, undone: items.every((line) => line.undone) };
 }

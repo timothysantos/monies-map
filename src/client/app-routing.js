@@ -43,14 +43,14 @@ export function sanitizeTabParams(params, tabId) {
   }
 
   if (tabId !== "ask") {
-    ["mode", "from", "saved_entry", "ask_text"].forEach((key) => params.delete(key));
+    ["mode", "from", "saved_entry", "ask_text", "done"].forEach((key) => params.delete(key));
   }
 }
 
 // The Ask page's way in from another page: the new entry card from the
 // Entries + button (mode "add") or the Splits receipt button (mode
 // "expense", with the open split group). The view, month and scope stay.
-export function buildAskLocation(currentParams, { mode = "", from = "", splitGroup = "" } = {}) {
+export function buildAskLocation(currentParams, { mode = "", from = "", splitGroup = "", done = "" } = {}) {
   const params = new URLSearchParams();
   for (const key of ["view", "month", "scope"]) {
     const value = currentParams.get(key);
@@ -61,6 +61,8 @@ export function buildAskLocation(currentParams, { mode = "", from = "", splitGro
   if (mode) params.set("mode", mode);
   if (from) params.set("from", from);
   if (splitGroup) params.set("split_group", splitGroup);
+  // Done for you opened on one saved file's fill-ins (Imports' "See them").
+  if (done) params.set("done", done);
   return { pathname: "/ask", search: `?${params.toString()}` };
 }
 

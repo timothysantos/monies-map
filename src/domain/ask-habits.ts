@@ -19,7 +19,8 @@
 // - `timesOverridden` is the lifetime count of times the person did
 //   something different, or undid what Ask did.
 // A habit is "high" at 3 or more consistent confirmations (Ask may apply a
-// safe action by itself), "suggest" at 2 (Ask only offers it), else "none".
+// safe action by itself, and fill in a saved file's new entries), "suggest"
+// at 2 (Ask only offers it), else "none".
 // A habit not used for a year is "none": what a household does changes.
 
 import { payNowMerchantCode } from "../lib/paynow-reference";
@@ -171,7 +172,9 @@ export function payerShareBasisPoints(firstPersonShare: number, payerIsFirstPers
 // The only things Ask may do without the person's Save, and only when every
 // condition below holds. Everything else (settle-ups, bulk edits, deletes,
 // transfer links, plan changes, amounts, dates, wallets, owners, anything
-// on a certified entry) always needs the person.
+// on a certified entry) always needs the person. The one other hands-off
+// path is the import fill-in at the end of this file: the same category and
+// split habits, for the entries a saved file created (importFillInRefusal).
 export const ASK_SAFE_ACTIONS = ["set_category", "add_note", "add_to_splits"] as const;
 export type AskSafeAction = typeof ASK_SAFE_ACTIONS[number];
 
@@ -227,4 +230,50 @@ export function autoApplyRefusal(input: AutoApplyInput): AutoApplyRefusal | null
   if (input.action === "add_note") return null;
   if (input.entry.entryType !== "expense") return "not_expense";
   return input.confidence === "high" ? null : "low_confidence";
+}
+
+// ---- Habits fill in a bank file's new entries -------------------------------
+
+// Owner decision, 2026-12-17 (AGENTS.md "Hands-off for safe things"): after
+// an import is saved, a confirmed habit also fills in an entry that file
+// CREATED, when it is an expense that would otherwise sit in Other. The
+// category comes from the shop's category habit and the split from its
+// split habit, through the existing commands; nothing else changes. Amount,
+// date, description, account and owner are bank facts and never change.
+// Category and split are not bank facts, so an entry a statement created
+// (statement-confirmed) can still get them. An entry the file only matched
+// or confirmed, a category the rules or the person chose, and a purchase
+// another app sent are left alone. No AI: deterministic counted habits.
+export const IMPORT_FILL_IN_MAX = 200;
+
+export interface ImportFillInEntryFacts {
+  // The import's own insert made this entry (not a match, a promotion of a
+  // hand-made entry, or a certification of an existing one).
+  createdByImport: boolean;
+  externalReference: string | null;
+  entryType: string;
+  // The entry's category just after the import was saved.
+  categoryName: string | null;
+}
+
+export type ImportFillInRefusal = "setting_off" | "not_created" | "receipt" | "not_expense" | "not_catch_all" | "low_confidence";
+
+// Whether a habit may fill in this entry by itself: null when it may.
+export function importFillInRefusal(input: {
+  settingOn: boolean;
+  entry: ImportFillInEntryFacts;
+  confidence: AskHabitConfidence;
+}): ImportFillInRefusal | null {
+  if (!input.settingOn) return "setting_off";
+  if (!input.entry.createdByImport) return "not_created";
+  if ((input.entry.externalReference ?? "").startsWith("receipt")) return "receipt";
+  if (input.entry.entryType !== "expense") return "not_expense";
+  if (input.entry.categoryName === null || !ASK_CATCH_ALL_CATEGORIES.has(input.entry.categoryName)) return "not_catch_all";
+  return input.confidence === "high" ? null : "low_confidence";
+}
+
+// More eligible entries than this in one file and none are filled in: a
+// file that large is the person's to review, not the habits'.
+export function importFillInTooMany(eligibleCount: number) {
+  return eligibleCount > IMPORT_FILL_IN_MAX;
 }

@@ -94,3 +94,44 @@
     justify-content: flex-start;
   }
 }
+
+/* Habits fill in imports (2026-12-17): what confirmed habits filled in when
+   the file was saved, a sky line under the file's notice. */
+.import-history-section > .import-habit-fill-ins {
+  margin: 0 14px 12px;
+}
+
+.import-habit-fill-ins {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--pastel-sky-line);
+  border-radius: 10px;
+  background: var(--pastel-sky);
+  color: var(--pastel-sky-ink);
+  font-size: 0.88rem;
+}
+
+.import-habit-fill-ins strong {
+  font-weight: 700;
+}
+
+.import-habit-fill-ins-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.import-habit-fill-ins-links .subtle-action {
+  min-height: 44px;
+  color: var(--pastel-sky-ink);
+}
+
+.import-habit-fill-ins-state {
+  font-weight: 600;
+}
+
+.import-habit-fill-ins-error {
+  margin: 0;
+  color: var(--pastel-rose-ink);
+}

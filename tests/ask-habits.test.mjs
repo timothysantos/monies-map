@@ -15,6 +15,9 @@ import {
   habitAliasKey,
   habitConfidence,
   habitMerchantKey,
+  IMPORT_FILL_IN_MAX,
+  importFillInRefusal,
+  importFillInTooMany,
   overrideHabit,
   payerShareBasisPoints
 } from "../src/domain/ask-habits.ts";
@@ -122,4 +125,34 @@ test("every excluded case is refused with its reason", () => {
 test("the setting wins over everything else, and an entry from the future is not new", () => {
   assert.equal(autoApplyRefusal({ ...allowed, settingOn: false, action: "settle_up", entryCount: 9 }), "setting_off");
   assert.equal(autoApplyRefusal({ ...allowed, entry: { ...freshEntry, createdAt: "2026-10-14 12:00:00" } }), "not_new");
+});
+
+// ---- Habits fill in a bank file's new entries (owner decision 2026-12-17) --
+
+const fileEntry = { createdByImport: true, externalReference: null, entryType: "expense", categoryName: "Other" };
+const fillIn = { settingOn: true, entry: fileEntry, confidence: "high" };
+
+test("an expense the file just created, sitting in Other, with a confirmed habit is filled in", () => {
+  assert.equal(importFillInRefusal(fillIn), null);
+});
+
+test("a bank file's entry is left alone unless every rule holds", () => {
+  const refuse = (change) => importFillInRefusal({ ...fillIn, ...change, entry: { ...fileEntry, ...(change.entry ?? {}) } });
+  assert.equal(refuse({ settingOn: false }), "setting_off");
+  assert.equal(refuse({ entry: { createdByImport: false } }), "not_created", "an entry the file only matched or confirmed");
+  assert.equal(refuse({ entry: { categoryName: "Groceries" } }), "not_catch_all", "a category from the rules, or one the person picked");
+  assert.equal(refuse({ entry: { categoryName: "Food & Drinks" } }), "not_catch_all");
+  assert.equal(refuse({ entry: { categoryName: null } }), "not_catch_all", "an import always files a category; none is not Other");
+  assert.equal(refuse({ entry: { entryType: "income", categoryName: "Other - Income" } }), "not_expense");
+  assert.equal(refuse({ entry: { entryType: "transfer", categoryName: "Transfer" } }), "not_expense");
+  assert.equal(refuse({ entry: { externalReference: "receipt:abc" } }), "receipt", "a purchase another app sent keeps what its receipt said");
+  assert.equal(refuse({ confidence: "suggest" }), "low_confidence");
+  assert.equal(refuse({ confidence: "none" }), "low_confidence");
+  assert.equal(importFillInRefusal({ ...fillIn, settingOn: false, confidence: "none", entry: { ...fileEntry, entryType: "income" } }), "setting_off");
+});
+
+test("at most 200 entries of one file are filled in; above that, none", () => {
+  assert.equal(IMPORT_FILL_IN_MAX, 200);
+  assert.equal(importFillInTooMany(200), false);
+  assert.equal(importFillInTooMany(201), true);
 });

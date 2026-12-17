@@ -557,7 +557,7 @@ export async function commitImportBatch(
     .first<{ status: string }>();
 
   if (existingImport?.status === "completed") {
-    return { importId, created: false, importedRows: input.rows.length };
+    return { importId, created: false, importedRows: input.rows.length, createdEntryIds: [] as string[] };
   }
 
   const commitStatements: ImportCommitStatement[] = [];
@@ -778,6 +778,10 @@ export async function commitImportBatch(
 
   // The transaction each new row becomes, for a wrong-card twin's trip below.
   const insertedTransactionIdByRowId = new Map<string, string>();
+  // The entries this commit's own inserts create, for the habits that may
+  // fill them in after it is saved (ask-import-fill-in.ts). An entry that
+  // takes over what the person added to an entry it replaces is not one.
+  const habitFillInCandidateIds = new Set<string>();
   const usedPlannedRowIds = new Set<string>();
   for (const row of input.rows) {
     assertImportDescriptionQuality(row.description, row.rowIndex);
@@ -1000,6 +1004,10 @@ export async function commitImportBatch(
     const storedPostDate = resolveActivityPostDate(closedStatementPeriods, accountId, row.date);
 
     insertedTransactionIdByRowId.set(row.rowId, transactionId);
+    // A row the person filed "as before" carries their own answer.
+    if (!row.filedAsBefore) {
+      habitFillInCandidateIds.add(transactionId);
+    }
     stage(db
       .prepare(`
         INSERT INTO transactions (
@@ -1080,6 +1088,7 @@ export async function commitImportBatch(
       const survivorEntryId = request.twinKind === "ledger" ? request.twinId : insertedTransactionIdByRowId.get(request.twinId);
       return survivorEntryId ? [{ removedEntryId: request.transactionId, survivorEntryId }] : [];
     });
+    survivors.forEach(({ survivorEntryId }) => habitFillInCandidateIds.delete(survivorEntryId));
     const carry = await buildTripEventCarryStatements(db, survivors);
     carry.forEach(write);
     // A purchase another app sent for a removed copy follows it to its twin,
@@ -1125,6 +1134,7 @@ export async function commitImportBatch(
     if (chargedAgainReplacements.length !== chargedAgain.pairs.length) {
       throw new Error("An entry you chose to replace with the bank's charge has changed since the preview. Refresh the import preview and try again.");
     }
+    [...replacements, ...chargedAgainReplacements].forEach(({ survivorEntryId }) => habitFillInCandidateIds.delete(survivorEntryId));
     for (const statement of await buildReplacedEntryCarryStatements(db, [...replacements, ...chargedAgainReplacements])) {
       write(statement);
     }
@@ -1312,7 +1322,7 @@ export async function commitImportBatch(
     console.error("Removing unfinished draft imports failed", error);
   });
 
-  return { importId, created: true, importedRows: input.rows.length };
+  return { importId, created: true, importedRows: input.rows.length, createdEntryIds: [...habitFillInCandidateIds] };
 }
 
 // Runs a commit's statements. Normally that is one batch, so a failure at
