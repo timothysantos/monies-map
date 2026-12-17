@@ -123,10 +123,11 @@ export async function applyHabitsToImport(
   input: { importId: string; sourceLabel: string; entryIds: string[] }
 ): Promise<ImportFillInSummary | null> {
   try {
-    if (!input.entryIds.length || !(await loadAskHandlesSafeThings(db))) return null;
+    if (!input.entryIds.length) return null;
     const today = todayInAppTimeZone();
-    const { available, habits } = await loadAskHabits(db);
-    if (!available || !habits.some((habit) => habit.kind !== "alias" && habitConfidence(habit, today) === "high")) return null;
+    // One trip: the switch and the habits together.
+    const [settingOn, { available, habits }] = await Promise.all([loadAskHandlesSafeThings(db), loadAskHabits(db)]);
+    if (!settingOn || !available || !habits.some((habit) => habit.kind !== "alias" && habitConfidence(habit, today) === "high")) return null;
 
     const [candidates, categories, groups, sharePeople] = await Promise.all([
       loadCandidates(db, input.entryIds),
