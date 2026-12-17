@@ -2483,6 +2483,47 @@ export async function addEntriesToSplitsRecord(
     }
   }
 
+  const plan = await planEntriesToSplits(db, items);
+  const { refused, months } = plan;
+  if (!plan.added.length) return { added: [], refused, addedCount: 0, months: [] };
+  const statements = [
+    ...plan.statements,
+    buildAuditEventStatement(db, {
+      entityType: "split_expense",
+      entityId: plan.added[0].splitExpenseId,
+      action: input.source === "chosen" ? "split_expenses_added_chosen" : "split_expenses_added_usual",
+      detail: input.source === "chosen"
+        ? `Added ${plan.added.length} picked ${plan.added.length === 1 ? "entry" : "entries"} to Splits with the split chosen in Entries.`
+        : `Added ${plan.added.length} ${plan.added.length === 1 ? "entry" : "entries"} to Splits with their usual split.`
+    }),
+    ...buildMonthlySnapshotRefreshMarkers(db, months)
+  ];
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    if (isActiveSplitLinkConflict(error)) {
+      throw new Error("Some of these entries were added to Splits meanwhile. Open the list again to see what is left.");
+    }
+    throw error;
+  }
+  await refreshMonthlySnapshotsAfterWrite(db, months);
+  return { added: plan.added, refused, addedCount: plan.added.length, months };
+}
+
+// The reads, checks and split rows of an add to Splits for many entries, for
+// a caller's own batch (addEntriesToSplitsRecord above; habits filling in an
+// import's new entries, ask-import-fill-in.ts). Items are already validated
+// (unique ids, shares in range). An entry that cannot be added is refused
+// with its reason. `statements` holds each group's open-batch writes and the
+// split rows; the caller adds its audit event and month refresh markers and
+// treats an active-link conflict as "added meanwhile".
+export async function planEntriesToSplits(db: D1Database, items: AddEntriesToSplitsItem[]): Promise<{
+  added: AddEntriesToSplitsResult["added"];
+  refused: AddEntriesToSplitsResult["refused"];
+  statements: D1PreparedStatement[];
+  months: string[];
+}> {
+  const ids = items.map((item) => item.entryId);
   const sharePeople = await loadSplitSharePeople(db);
   const entries = new Map<string, BulkEntryRow>();
   const linked = new Set<string>();
@@ -2547,7 +2588,7 @@ export async function addEntriesToSplitsRecord(
       throw error;
     }
   }
-  if (!accepted.length) return { added: [], refused, addedCount: 0, months: [] };
+  if (!accepted.length) return { added: [], refused, statements: [], months: [] };
 
   const usedBatches = new Set(accepted.map(({ item }) => item.splitGroupId ?? ""));
   const months = [...new Set(accepted.map(({ entry }) => entry.transaction_date.slice(0, 7)))].sort();
@@ -2563,30 +2604,12 @@ export async function addEntriesToSplitsRecord(
       sharePeople,
       // splitBasisPoints is the first person's share.
       splitBasisPoints: payerPersonId === sharePeople[0].id ? item.payerShareBasisPoints : 10_000 - item.payerShareBasisPoints
-    })),
-    buildAuditEventStatement(db, {
-      entityType: "split_expense",
-      entityId: accepted[0].id,
-      action: input.source === "chosen" ? "split_expenses_added_chosen" : "split_expenses_added_usual",
-      detail: input.source === "chosen"
-        ? `Added ${accepted.length} picked ${accepted.length === 1 ? "entry" : "entries"} to Splits with the split chosen in Entries.`
-        : `Added ${accepted.length} ${accepted.length === 1 ? "entry" : "entries"} to Splits with their usual split.`
-    }),
-    ...buildMonthlySnapshotRefreshMarkers(db, months)
+    }))
   ];
-  try {
-    await db.batch(statements);
-  } catch (error) {
-    if (isActiveSplitLinkConflict(error)) {
-      throw new Error("Some of these entries were added to Splits meanwhile. Open the list again to see what is left.");
-    }
-    throw error;
-  }
-  await refreshMonthlySnapshotsAfterWrite(db, months);
   return {
     added: accepted.map(({ item, entry, id }) => ({ entryId: entry.id, splitExpenseId: id, splitGroupId: item.splitGroupId || "split-group-none" })),
     refused,
-    addedCount: accepted.length,
+    statements,
     months
   };
 }
@@ -2618,16 +2641,9 @@ export async function removeSplitExpensesRecord(db: D1Database, input: { splitEx
   }
   if (rows.length !== ids.length) throw new Error("Split expense not found.");
   if (rows.some((row) => row.deleted_at)) throw new Error("Some of these splits are already in activity history.");
-  for (const row of rows) {
-    await assertSplitSettlementUnchanged(db, { recordKind: "expense", recordId: row.id, next: () => "deleted" });
-  }
-  const months = [...new Set(rows.flatMap((row) => row.linked_date ? [row.linked_date.slice(0, 7)] : []))].sort();
+  const { statements: removals, months } = await buildSplitExpenseRemovalStatements(db, rows);
   const statements = [
-    ...rows.map((row) => archiveStatePrecondition(db, "split_expenses", row.id, false, "Some of these splits are already in activity history.").guard),
-    ...rows.map((row) => db
-      .prepare("UPDATE split_expenses SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND household_id = ? AND deleted_at IS NULL")
-      .bind(row.id, DEFAULT_HOUSEHOLD_ID)),
-    ...rows.map((row) => buildSplitHistoryStatement(db, { recordKind: "expense", recordId: row.id, action: "deleted", groupId: row.split_group_id, groupName: row.group_name, description: row.description, amountMinor: row.total_amount_minor, currency: row.currency })),
+    ...removals,
     buildAuditEventStatement(db, {
       entityType: "split_expense",
       entityId: rows[0].id,
@@ -2648,6 +2664,30 @@ export async function removeSplitExpensesRecord(db: D1Database, input: { splitEx
   }
   await refreshMonthlySnapshotsAfterWrite(db, months);
   return { removedCount: rows.length, months };
+}
+
+// The writes that take active splits off Splits (each as Delete split does,
+// with its history line), for a caller's own batch (removeSplitExpensesRecord
+// above; Undo all for an import's fill-ins, ask-import-fill-in.ts). A split in
+// a settled period refuses the whole removal with the reason; guards fail the
+// batch when one was removed meanwhile. The caller adds its audit event and
+// month refresh markers.
+export async function buildSplitExpenseRemovalStatements(
+  db: D1Database,
+  rows: Array<{ id: string; split_group_id: string | null; group_name: string | null; description: string; total_amount_minor: number; currency: string | null; linked_date: string | null }>
+) {
+  for (const row of rows) {
+    await assertSplitSettlementUnchanged(db, { recordKind: "expense", recordId: row.id, next: () => "deleted" });
+  }
+  const months = [...new Set(rows.flatMap((row) => row.linked_date ? [row.linked_date.slice(0, 7)] : []))].sort();
+  const statements = [
+    ...rows.map((row) => archiveStatePrecondition(db, "split_expenses", row.id, false, "Some of these splits are already in activity history.").guard),
+    ...rows.map((row) => db
+      .prepare("UPDATE split_expenses SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND household_id = ? AND deleted_at IS NULL")
+      .bind(row.id, DEFAULT_HOUSEHOLD_ID)),
+    ...rows.map((row) => buildSplitHistoryStatement(db, { recordKind: "expense", recordId: row.id, action: "deleted", groupId: row.split_group_id, groupName: row.group_name, description: row.description, amountMinor: row.total_amount_minor, currency: row.currency }))
+  ];
+  return { statements, months };
 }
 
 // Statements that move the split expense linked to a ledger entry onto the

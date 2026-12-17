@@ -616,14 +616,7 @@ export async function updateEntryCategoriesRecord(
   const moving = changes.filter((change) => change.categoryName !== change.fromCategoryName);
   const targets = [...new Set(changes.map((change) => change.categoryName))];
   const statements = [
-    ...buildCategoryGuards(db, changes, categoryIdByName),
-    // After the guards and before the moves: each split follows while it
-    // still has its entry's previous category, so the Undo (the same
-    // changes reversed) puts it back by the same rule.
-    ...buildLinkedSplitCategoryFollowStatements(db, moving.map((change) => ({ entryId: change.entryId, categoryId: categoryIdByName.get(change.categoryName) ?? "" }))),
-    ...moving.map((change) => db
-      .prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
-      .bind(categoryIdByName.get(change.categoryName), DEFAULT_HOUSEHOLD_ID, change.entryId)),
+    ...buildEntryCategoryChangeStatements(db, changes, categoryIdByName),
     buildAuditEventStatement(db, {
       entityType: "transaction",
       entityId: ids[0],
@@ -645,6 +638,30 @@ export async function updateEntryCategoriesRecord(
   await refreshMonthlySnapshotsAfterWrite(db, months);
 
   return { updatedCount: moving.length, months };
+}
+
+// The writes of a category change for many entries, for a caller's own
+// batch (updateEntryCategoriesRecord here; habits filling in an import's new
+// entries, ask-import-fill-in.ts): guards that fail the whole batch when an
+// entry left the category it was read in, each linked split following its
+// entry, then the moves. The caller has checked the changes and adds its
+// audit event and month refresh markers.
+export function buildEntryCategoryChangeStatements(
+  db: D1Database,
+  changes: Array<{ entryId: string; fromCategoryName: string; categoryName: string }>,
+  categoryIdByName: Map<string, string>
+): D1PreparedStatement[] {
+  const moving = changes.filter((change) => change.categoryName !== change.fromCategoryName);
+  return [
+    ...buildCategoryGuards(db, changes, categoryIdByName),
+    // After the guards and before the moves: each split follows while it
+    // still has its entry's previous category, so the Undo (the same
+    // changes reversed) puts it back by the same rule.
+    ...buildLinkedSplitCategoryFollowStatements(db, moving.map((change) => ({ entryId: change.entryId, categoryId: categoryIdByName.get(change.categoryName) ?? "" }))),
+    ...moving.map((change) => db
+      .prepare("UPDATE transactions SET category_id = ?, updated_at = CURRENT_TIMESTAMP WHERE household_id = ? AND id = ?")
+      .bind(categoryIdByName.get(change.categoryName), DEFAULT_HOUSEHOLD_ID, change.entryId))
+  ];
 }
 
 const BULK_STALE_MESSAGE = "Some of these entries were changed meanwhile. Ask again to see them as they are now.";
