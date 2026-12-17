@@ -15,6 +15,9 @@
       // phone, also when it switches while the app is open.
       (function () {
         var root = document.documentElement;
+        // The build points this at the sheets' fingerprinted copies.
+        var PALETTE_DIR = "/palettes/";
+        window.__MONIES_MAP_PALETTE_DIR__ = PALETTE_DIR;
         var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
         function stored(key) {
           try { return localStorage.getItem(key); } catch (error) { return null; }
@@ -32,12 +35,12 @@
           }
           if (sheet === "70s-light" || document.querySelector('link[data-palette-sheet="' + sheet + '"]')) return show();
           if (firstPaint) {
-            document.write('<link rel="stylesheet" href="/palettes/' + sheet + '.css" data-palette-sheet="' + sheet + '" />');
+            document.write('<link rel="stylesheet" href="' + PALETTE_DIR + sheet + '.css" data-palette-sheet="' + sheet + '" />');
             return show();
           }
           var link = document.createElement("link");
           link.rel = "stylesheet";
-          link.href = "/palettes/" + sheet + ".css";
+          link.href = PALETTE_DIR + sheet + ".css";
           link.setAttribute("data-palette-sheet", sheet);
           link.onload = link.onerror = show;
           document.head.appendChild(link);

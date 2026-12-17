@@ -385,6 +385,7 @@ function runInlineScript({ stored = {}, prefersDark = false, blocked = false } =
   context.window.localStorage = context.localStorage;
   vm.runInNewContext(INLINE_SCRIPT, context);
   return {
+    window: context.window,
     attributes,
     written,
     appended,
@@ -547,4 +548,33 @@ test("a palette colour is drawn as the preset's token, falling back to the 70s c
   assert.equal(paletteColour("#566432"), "var(--cat-566432, #566432)");
   assert.equal(paletteColour("var(--accent-strong)"), "var(--accent-strong)");
   assert.equal(paletteColour(undefined), undefined);
+});
+
+// The build fingerprints the preset sheets (vite.config.js) and index.html's
+// first-paint script names their folder; a later choice loads from the same
+// folder, and anything that is not a same-site folder falls back to /palettes/.
+test("a chosen sheet loads from the folder the page named, and only a same-site folder", async () => {
+  const hadWindow = "window" in globalThis;
+  const savedWindow = globalThis.window;
+  try {
+    globalThis.window = /** @type {any} */ ({ __MONIES_MAP_PALETTE_DIR__: "/assets/palettes-Ab12Cd34Ef/" });
+    const page = fakePage();
+    await applyColours({ presetId: "code", mode: "dark" }, { ...page, prefersDark: false });
+    assert.deepEqual(page.links.map((link) => link.href), ["/assets/palettes-Ab12Cd34Ef/code-dark.css"]);
+    for (const bad of ["https://example.test/", "//example.test/", "//evil/", "/assets/palettes", 42]) {
+      globalThis.window = /** @type {any} */ ({ __MONIES_MAP_PALETTE_DIR__: bad });
+      const other = fakePage();
+      await applyColours({ presetId: "mono", mode: "light" }, { ...other, prefersDark: false });
+      assert.deepEqual(other.links.map((link) => link.href), ["/palettes/mono-light.css"], `refuses ${bad}`);
+    }
+  } finally {
+    if (hadWindow) globalThis.window = savedWindow;
+    else delete globalThis.window;
+  }
+});
+
+test("the first-paint script names the sheets' folder for later choices", () => {
+  assert.match(INLINE_SCRIPT, /var PALETTE_DIR = "\/palettes\/";/);
+  const page = runInlineScript({ stored: { [PALETTE_STORAGE_KEY]: "60s", [MODE_STORAGE_KEY]: "dark" } });
+  assert.equal(page.window.__MONIES_MAP_PALETTE_DIR__, "/palettes/");
 });
