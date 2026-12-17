@@ -1708,24 +1708,33 @@ as the last line above the chips) with Undo and Stop doing this; an Undo
 refuses an entry changed since. The change is reversed if its log row cannot
 be written.
 
-**Imports (owner decision, 2026-12-17).** After `/api/imports/commit` saves
-a file, `applyHabitsToImport` (`src/server/ask-import-fill-in.ts`) fills in
-the entries that commit's own inserts created (`createdEntryIds`; not a
-match, a promoted hand-made entry, a certified existing one, a row filed "as
-before", or a row that took over an entry it replaced): an expense in a
-catch-all category gets its `high` category habit and, off Splits, its `high`
-split habit (`importFillInRefusal`). A statement-created entry may get them:
+**Imports (owner decision, 2026-12-17).** `/api/imports/commit` records,
+in its own batch, the entries its inserts created that may be filled in
+(`import-fill-in-candidates.ts`: an expense filed in a catch-all category;
+not a match, a promoted hand-made entry, a certified existing one, a row
+filed "as before", a row whose category the person picked in review (the
+page sends `categoryChosen`, kept in the raw row across previews), or a row
+that took over an entry it replaced). The Imports page then asks once,
+`POST /api/ask/done/fill-import { importId }`, a separate Worker invocation
+so the commit's queries do not count against it; a second request does
+nothing. `applyHabitsToImport` (`src/server/ask-import-fill-in.ts`) gives
+each candidate its `high` category habit and, off Splits, its `high` split
+habit (`importFillInRefusal`). A statement-created entry may get them:
 category and split are not bank facts. Splits are written first with Other
 and follow their entry to the new category. Every fill-in, both commands'
 audit events, the group line, each change's line and the month markers are
-one `db.batch()`; on failure nothing is filled in and the saved import is
-untouched (the commit still answers ok, without `habitFillIns`). More than
-200 eligible: none. The reply's `habitFillIns` (`groupId`, `entryCount`,
+one `db.batch()` of at most 450 statements (`FILL_IN_MAX_STATEMENTS`, about
+73 entries with both); on failure nothing is filled in and the saved import
+is untouched (the request still answers ok, without `habitFillIns`). More
+than 200 eligible, or more than fits: none. The reply's `habitFillIns` (`groupId`, `entryCount`,
 `categoryCount`, `splitCount`) drives the Imports done card's sky line, its
 **See them** (`/ask?done=<groupId>` opens Done for you on that group) and
-**Undo all** (`POST /api/ask/done/undo-all`, one batch). Done for you lists
-the import as one row with Undo all; tapping it opens its lines, each with
-its own Undo.
+**Undo all** (`POST /api/ask/done/undo-all`, one batch; a line changed
+since, including a split now settled or with another group or share, is
+skipped and keeps its own Undo; lock states are read in one query). Done for
+you lists the import as one row with Undo all, "Undone" once Undo all ran or
+every line is undone; tapping it loads its lines (`GET /api/ask/done/group`),
+each with its own Undo.
 
 **Settings.** "What Ask remembers": the switch, the habits (change, forget
 with an in-app confirm), Forget everything. Reseeding the demo clears habits

@@ -4223,10 +4223,13 @@ Canonical terms:
   the person chose, money in, a transfer, or a purchase another app sent.
   Amount, date, description, account and owner are bank facts and never
   change; category and split are not, so a statement-confirmed entry the
-  import created can get them. One import's fill-ins, their log and the
-  month markers are one batch after the import's own; a failure fills in
-  nothing and leaves the import as it was. More than 200 eligible entries in
-  one file: none. No AI (`importFillInRefusal`,
+  import created can get them. A category the person picked in review, even
+  Other, is theirs and never filled in. The commit records its candidates;
+  the fill-in is the page's own request after it, once per import. One
+  import's fill-ins, their log and the month markers are one batch of at most
+  450 statements; a failure fills in nothing and leaves the import as it
+  was. More than 200 eligible entries, or more than fits one batch: none. No
+  AI (`importFillInRefusal`, `import-fill-in-candidates.ts`,
   `src/server/ask-import-fill-in.ts`)
 - `Let Ask handle safe things`: the Settings switch (default on)
 - `suggestion row`: the one quiet line under a saved entry in Ask, "Food &
@@ -4262,9 +4265,12 @@ override. An entry changed since cannot be undone from here.
 An import's fill-ins are one group ("18 entries from UOB activity", "14
 categories, 4 added to Splits") with **Undo all**, opening to its lines, each
 with its own Undo. The group is an `ask_auto_import_applied` event; its lines
-carry its `groupId`. Undo all puts back, in one batch, every line not yet
-undone whose change is still in place (a category the person changed since
-stays), and each habit it followed counts one override. The Imports done card
+carry its `groupId`; the lines are sent only when the row opens
+(`GET /api/ask/done/group`). Undo all puts back, in one batch, every line not
+yet undone whose change is still in place (a category the person changed
+since, a split in a settled period or with another group or share, stays and
+keeps its own Undo), and each habit it followed counts one override. After
+Undo all, or once every line is undone, the group reads "Undone". The Imports done card
 shows the same counts with **See them** (Ask, opened on that group:
 `/ask?done=<groupId>`) and **Undo all**.
 

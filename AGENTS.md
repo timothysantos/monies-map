@@ -326,12 +326,17 @@ Details and the reasons are in `docs/code-spec.md` and
   chose, money in, a transfer, or a receipt/assistant-intake entry; never a
   bank fact (amount, date, description, account, owner). Category and split
   are not bank facts, so a statement-certified entry the import created may
-  get them. Deterministic, no AI. All of one import's fill-ins, their Done
-  for you lines (one group per import, with Undo all; each line with its own
-  Undo) and the month markers commit in ONE `db.batch()` after the import's
-  own; a failure fills in nothing and leaves the import as it was. More than
-  200 eligible in one file: none. Undo all is one batch and counts as an
-  override of each habit it followed.
+  get them, but a category the person picked in review (even Other) never.
+  Deterministic, no AI. The commit only records its candidates; the fill-in
+  is its own request (`POST /api/ask/done/fill-import`, once per import)
+  so it has its own D1 query budget. All of one import's fill-ins, their
+  Done for you lines (one group per import, with Undo all; each line with
+  its own Undo) and the month markers commit in ONE `db.batch()` of at most
+  450 statements (`FILL_IN_MAX_STATEMENTS`, about 73 entries with a
+  category and a split each); a failure fills in nothing and leaves the
+  import as it was. Over that, or more than 200 eligible: none. Undo all is
+  one batch, skips a line changed since (category, split share or group, a
+  settled split) and counts as an override of each habit it followed.
 - Usually shared (owner decision, 2026-11-10; DOMAIN.md "Usually Shared"):
   Splits' "Usually shared, not on Splits yet" list and Ask's "add the usual
   shared ones to Splits" are a sweep over the SAME single-entry rule

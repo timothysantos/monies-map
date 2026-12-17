@@ -1786,12 +1786,14 @@ what you type in the chat.
   in its new spending that would otherwise sit in **Other**: the usual
   category, and Splits the usual way. Only shops you've confirmed 3 times or
   more, and never an entry the file only matched or confirmed, or a category
-  your rules or you picked. Right after the import, a line says how many,
+  your rules or you picked (even if you picked Other while checking the
+  file). Right after the import, a line says how many,
   for example *Filled in from your habits: 14 categories, 4 added to
   Splits.* Tap **See them** to open the list in Ask, or **Undo all** to put
   them all back. In **Done for you** the file is one row, such as *18
   entries from UOB activity*; tap it to see each one with its own **Undo**.
-  A file with more than 200 of them is left for you.
+  A very large file (more than about 70 of them) is left for you. **Undo
+  all** leaves anything you have changed since; it keeps its own **Undo**.
 - **What it never does by itself.** Ask never changes an amount, date,
   description, wallet or person, never settles up, deletes or links
   anything, and never touches an entry older than an hour. An entry from a
