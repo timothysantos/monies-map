@@ -16,6 +16,7 @@ import type { SettledSectionSummary } from "../split-open-period";
 import type { EntryDto } from "../../types/dto";
 import {
   loadRoutePageContext,
+  readAsRequested,
   resolveEffectiveMonth
 } from "../route-context";
 
@@ -46,19 +47,27 @@ export async function buildSplitsPageDto(
   selectedViewId = "household",
   selectedMonth = getCurrentMonthKey()
 ): Promise<{ viewId: string; label: string; monthPage: { month: string; entries: EntryDto[] }; splitsPage: SplitsPageWithSettledSummaries }> {
-  const { categories, trackedMonths, viewId, label, personNameById } = await loadRoutePageContext(db, selectedViewId);
-  const effectiveSelectedMonth = resolveEffectiveMonth(trackedMonths, selectedMonth);
+  // Every read starts with the page context. The split records do not
+  // depend on the month (the loaders' month argument reads nothing), so
+  // only the month's transfers wait for it, and the settled summaries for
+  // the view; both start as requested and are read again only for a
+  // fallback month or view (readAsRequested).
+  const contextRead = loadRoutePageContext(db, selectedViewId);
+  const monthRead = contextRead.then(({ trackedMonths }) => resolveEffectiveMonth(trackedMonths, selectedMonth));
+  const viewRead = contextRead.then((context) => context.viewId);
   const outsideSettledSections = { kind: "outside-settled-sections" } as const;
-  const [splitGroups, splitExpenses, splitSettlements, matchData, settlementCheckpoints, activityHistory, monthEntries, settledSectionRows, facetsByGroup] = await Promise.all([
+  const [{ categories, viewId, label, personNameById }, effectiveSelectedMonth, splitGroups, splitExpenses, splitSettlements, matchData, settlementCheckpoints, activityHistory, monthEntries, settledSectionRows, facetsByGroup] = await Promise.all([
+    contextRead,
+    monthRead,
     loadSplitGroups(db),
-    loadSplitExpenses(db, effectiveSelectedMonth, outsideSettledSections),
-    loadSplitSettlements(db, effectiveSelectedMonth, outsideSettledSections),
-    loadSplitMatchCandidatesWithRecords(db, effectiveSelectedMonth),
+    loadSplitExpenses(db, selectedMonth, outsideSettledSections),
+    loadSplitSettlements(db, selectedMonth, outsideSettledSections),
+    loadSplitMatchCandidatesWithRecords(db, selectedMonth),
     loadSplitSettlementCheckpoints(db),
     loadSplitActivityHistory(db),
-    loadEntries(db, effectiveSelectedMonth),
-    loadSettledSectionSummaries(db, viewId),
-    loadSplitGroupFacets(db, viewId)
+    readAsRequested(selectedMonth, monthRead, (month) => loadEntries(db, month)),
+    readAsRequested(selectedViewId, viewRead, (view) => loadSettledSectionSummaries(db, view)),
+    readAsRequested(selectedViewId, viewRead, (view) => loadSplitGroupFacets(db, view))
   ]);
   const { sections: settledSections, groups: settledGroups } = summariseSettledSections(settledSectionRows, settlementCheckpoints);
   const monthTransfers = adjustEntriesForList(monthEntries, viewId).filter((entry) => entry.entryType === "transfer");
