@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { reseedDemo } from "./helpers";
+import { postJson, reseedDemo } from "./helpers";
+import { expectFits } from "./fit-check.js";
+import { STRESS, seedStressHousehold } from "./fit-stress-fixture.js";
 
-// Reminders in Ask (docs/flows/reminders-flow.md; docs/audits/reminders.md).
+// To do in Ask (docs/flows/reminders-flow.md; docs/audits/reminders.md; the
+// section was "Reminders" until 2026-12-18).
 // The reminders route is stubbed per test with the facts the fixed rules would
 // raise, so these never depend on today's date or the demo household; the
 // rules themselves are proved on a real Worker and D1 in
@@ -10,8 +13,10 @@ import { reseedDemo } from "./helpers";
 // what a person sees and does: cards on top of the Ask chat (2 on a phone, 3
 // in the docked panel, "N more"), their words and money, Later (a sheet on a
 // phone, a menu on a wide screen) and what it remembers on this device, the
-// card's action opening the right page, hidden money, nothing when there is
-// nothing (and no shift), none in add mode, and the Ask tab's dot.
+// card's action opening the right page, hidden money, "Nothing needs you"
+// when there is nothing (nothing at all on a failed read), none in add mode,
+// and the Ask tab's dot. The To do kinds (owner decision, 2026-12-18) are
+// proved at the end, the transfers card on the real route.
 //
 // Phone tests are tagged @webkit as the Ask specs are.
 
@@ -39,8 +44,8 @@ function singaporeToday(offsetDays = 0) {
 }
 
 // Stubs the route; `current.reminders` can change mid-test, `current.status` too.
-async function stubReminders(page, reminders, { status = 200, delayMs = 0 } = {}) {
-  const current = { reminders, status, reads: 0 };
+async function stubReminders(page, reminders, { status = 200, delayMs = 0, waitingOnBankCount = 0 } = {}) {
+  const current = { reminders, status, reads: 0, waitingOnBankCount };
   await page.route("**/api/reminders**", async (route) => {
     current.reads += 1;
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -50,7 +55,7 @@ async function stubReminders(page, reminders, { status = 200, delayMs = 0 } = {}
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ viewId: "person-tim", today: singaporeToday(), reminders: current.reminders })
+      body: JSON.stringify({ viewId: "person-tim", today: singaporeToday(), reminders: current.reminders, waitingOnBankCount: current.waitingOnBankCount })
     });
   });
   return current;
@@ -65,7 +70,7 @@ async function openAsk(page, path = ASK) {
   await expect(page.getByRole("heading", { name: "Ask", exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
-const region = (page) => page.getByRole("region", { name: "Reminders", exact: true });
+const region = (page) => page.getByRole("region", { name: "To do", exact: true });
 const card = (page, title) => region(page).locator("article", { hasText: title });
 // To Summary, once Ask has gone from the screen (a page keeps showing until the next one is ready).
 async function leaveAsk(page) {
@@ -74,17 +79,18 @@ async function leaveAsk(page) {
 }
 const storedState = (page) => page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "null"), STORAGE_KEY);
 
-test.describe("reminders in Ask on a phone @webkit", () => {
+test.describe("To do in Ask on a phone @webkit", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(PHONE);
     await reseedDemo(page);
     await setMoneyVisible(page, true);
   });
 
-  test("two cards and '1 more reminder' sit above Since you last looked, and the third opens in place", async ({ page }) => {
+  test("two cards and '1 more' sit under the To do label above Since you last looked, and the third opens in place", async ({ page }) => {
     await stubReminders(page, [cardBill, statement, settleUp]);
     await openAsk(page);
     await expect(region(page)).toBeVisible();
+    await expect(region(page).locator(".reminders-k")).toHaveText(/^To do\s*3$/);
     await expect(region(page).locator("article")).toHaveCount(2);
     await expect(card(page, "UOB PRVI Miles bill due in 6 days")).toContainText("Due Sun 18 Oct. Nothing paid to it since the statement.");
     await expect(card(page, "UOB PRVI Miles bill due in 6 days")).toContainText("$527.73");
@@ -100,7 +106,7 @@ test.describe("reminders in Ask on a phone @webkit", () => {
     });
     expect(order.before || !order.hasBrief).toBe(true);
 
-    const more = page.getByRole("button", { name: "1 more reminder" });
+    const more = page.getByRole("button", { name: "1 more", exact: true });
     await expect(more).toBeVisible();
     const box = await more.boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(44);
@@ -159,7 +165,8 @@ test.describe("reminders in Ask on a phone @webkit", () => {
     expect(state.items[cardBill.key].skip).toBe(true);
     expect(state.items[statement.key].skip).toBe(true);
     await openAsk(page);
-    await expect(region(page)).toHaveCount(0);
+    await expect(region(page).getByText("Nothing needs you")).toBeVisible();
+    await expect(region(page).locator("article")).toHaveCount(0);
   });
 
   test("each card's main action opens the page that settles it", async ({ page }) => {
@@ -217,15 +224,15 @@ test.describe("reminders in Ask on a phone @webkit", () => {
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Ask", exact: true })).toBeVisible();
-    await page.waitForTimeout(600);
-    await expect(region(page)).toHaveCount(0);
+    await expect(region(page).getByText("Nothing needs you")).toBeVisible();
+    await expect(region(page).getByText("September is all in")).toHaveCount(0);
   });
 
   test("with money hidden the amounts are masked and no sentence says who owes whom", async ({ page }) => {
     await stubReminders(page, [cardBill, settleUp, price]);
     await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "false"));
     await openAsk(page);
-    await page.getByRole("button", { name: "1 more reminder" }).click();
+    await page.getByRole("button", { name: "1 more", exact: true }).click();
     const text = await region(page).innerText();
     expect(text).toContain("••••");
     expect(text).not.toMatch(/\$\d/);
@@ -235,19 +242,19 @@ test.describe("reminders in Ask on a phone @webkit", () => {
     expect(text).toContain("Spotify's price changed");
   });
 
-  test("nothing shows, and nothing moves, when there is nothing to remind", async ({ page }) => {
-    const current = await stubReminders(page, [], { delayMs: 1500 });
+  // Owner decision, 2026-12-18: an empty list says so in one mint line
+  // (until then nothing showed). It lands with the answer, so the thread
+  // below it moves down once by the line's height.
+  test("with nothing to do the phone page says Nothing needs you, the dot stays off, and the waiting line alone does not count", async ({ page }) => {
+    const current = await stubReminders(page, [], { waitingOnBankCount: 1 });
     await openAsk(page);
-    // The thread's first block (the greeting, opened straight onto Ask) is on screen before the answer lands.
-    const label = page.locator(".ask-thread > *").first();
-    await expect(label).toBeVisible({ timeout: 30_000 });
-    await page.evaluate(() => document.fonts.ready);
-    const top = () => label.evaluate((node) => Math.round(node.getBoundingClientRect().top * 10) / 10);
-    const before = await top();
+    await expect(region(page).getByText("Nothing needs you")).toBeVisible();
+    await expect(region(page).locator("article")).toHaveCount(0);
+    await expect(region(page).locator(".reminders-k")).toHaveCount(0);
+    await expect(region(page).getByText("Waiting on the bank: 1 card payment will fill in when its statement comes in.")).toBeVisible();
     await expect.poll(() => current.reads).toBeGreaterThan(0);
-    await page.waitForTimeout(2200);
-    await expect(region(page)).toHaveCount(0);
-    expect(await top()).toBe(before);
+    await leaveAsk(page);
+    await expect(page.locator("nav.tab-strip a.tab-phone-only .tab-dot")).toHaveCount(0);
   });
 
   test("a failed read shows nothing and Ask still works", async ({ page }) => {
@@ -300,10 +307,10 @@ test.describe("reminders in Ask on a phone @webkit", () => {
     }, { key: STORAGE_KEY, yesterday: singaporeToday(-1) });
     const dot = page.locator("nav.tab-strip a.tab-phone-only .tab-dot");
     await expect(dot).toHaveCount(1);
-    await expect(page.getByRole("link", { name: "Ask, 1 reminder" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ask, 1 thing to do" })).toBeVisible();
 
     // Opening Ask shows it again and the dot clears.
-    await page.getByRole("link", { name: "Ask, 1 reminder" }).click();
+    await page.getByRole("link", { name: "Ask, 1 thing to do" }).click();
     await expect(card(page, "OCBC 365 Card")).toBeVisible();
     await leaveAsk(page);
     await expect(page.locator("nav.tab-strip a.tab-phone-only .tab-dot")).toHaveCount(0);
@@ -331,7 +338,7 @@ test.describe("reminders in Ask on a phone @webkit", () => {
   });
 });
 
-test.describe("reminders in the docked Ask panel (1440 wide)", () => {
+test.describe("To do in the docked Ask panel (1440 wide)", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await reseedDemo(page);
@@ -345,12 +352,12 @@ test.describe("reminders in the docked Ask panel (1440 wide)", () => {
     await expect(page.locator(".ask-dock .ask-thread")).toBeVisible({ timeout: 30_000 });
   }
 
-  test("three cards and '1 more reminder' in the panel; Later is a small menu under the button", async ({ page }) => {
+  test("three cards and '1 more' in the panel; Later is a small menu under the button", async ({ page }) => {
     await stubReminders(page, [cardBill, statement, settleUp, price]);
     await openDock(page);
-    const inDock = page.locator(".ask-dock").getByRole("region", { name: "Reminders", exact: true });
+    const inDock = page.locator(".ask-dock").getByRole("region", { name: "To do", exact: true });
     await expect(inDock.locator("article")).toHaveCount(3);
-    await expect(inDock.getByRole("button", { name: "1 more reminder" })).toBeVisible();
+    await expect(inDock.getByRole("button", { name: "1 more", exact: true })).toBeVisible();
 
     await inDock.locator("article", { hasText: "OCBC 365 Card" }).getByRole("button", { name: "Later" }).click();
     const menu = page.locator(".reminder-later-popover");
@@ -369,7 +376,7 @@ test.describe("reminders in the docked Ask panel (1440 wide)", () => {
   test("a card's action opens the page beside the panel, and the Ask field's dot appears for a returning reminder and clears when it is seen", async ({ page }) => {
     await stubReminders(page, [cardBill, statement]);
     await openDock(page);
-    const inDock = page.locator(".ask-dock").getByRole("region", { name: "Reminders", exact: true });
+    const inDock = page.locator(".ask-dock").getByRole("region", { name: "To do", exact: true });
     await inDock.locator("article", { hasText: "OCBC 365 Card" }).getByRole("button", { name: "Later" }).click();
     await page.locator(".reminder-later-popover").getByRole("button", { name: /^Tomorrow/ }).click();
     await inDock.locator("article", { hasText: "UOB PRVI Miles" }).getByRole("button", { name: "Open card" }).click();
@@ -390,14 +397,28 @@ test.describe("reminders in the docked Ask panel (1440 wide)", () => {
       window.dispatchEvent(new StorageEvent("storage", { key }));
     }, { key: STORAGE_KEY, yesterday: singaporeToday(-1) });
     await expect(field.locator(".ask-dock-field-dot")).toHaveCount(1);
-    await expect(page.getByRole("textbox", { name: "Ask, 1 reminder" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Ask, 1 thing to do" })).toBeVisible();
 
     // Opening Ask with it on show clears the dot.
-    await page.getByRole("textbox", { name: "Ask, 1 reminder" }).click();
-    await expect(page.locator(".ask-dock").getByRole("region", { name: "Reminders", exact: true }).locator("article", { hasText: "OCBC 365 Card" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Ask, 1 thing to do" }).click();
+    await expect(page.locator(".ask-dock").getByRole("region", { name: "To do", exact: true }).locator("article", { hasText: "OCBC 365 Card" })).toBeVisible();
     await page.getByRole("button", { name: "Close Ask" }).click();
     await expect(page.locator(".ask-dock-field")).toBeVisible();
     await expect(page.locator(".ask-dock-field .tab-dot")).toHaveCount(0);
+  });
+
+  test("with nothing to do the docked panel says Nothing needs you; the popup below 1,280 px says nothing", async ({ page }) => {
+    await stubReminders(page, []);
+    await openDock(page);
+    const inDock = page.locator(".ask-dock").getByRole("region", { name: "To do", exact: true });
+    await expect(inDock.getByText("Nothing needs you")).toBeVisible();
+
+    await page.getByRole("button", { name: "Close Ask" }).click();
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.getByRole("textbox", { name: "Ask", exact: true }).click();
+    await expect(page.locator(".ask-dock.is-popup .ask-thread")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    await expect(page.locator(".ask-dock").getByRole("region", { name: "To do", exact: true })).toHaveCount(0);
   });
 
   test("the cards stay inside the panel and nothing reaches under it", async ({ page }) => {
@@ -424,4 +445,174 @@ test("the real route answers the demo household with a list the screen can read"
   expect(body.viewId).toBe("household");
   expect(body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect((await page.request.post("/api/reminders", { data: {} })).status()).toBe(405);
+});
+
+// ---------------------------------------------------------------------------
+// The To do kinds (owner decision, 2026-12-18).
+
+const fixingStub = { key: "needs_fixing:transfers:abc", kind: "needs_fixing", group: "transfers", count: 2, clearPairCount: 0, findings: [{ id: "unmatched_transfer:a+b", evidenceKey: "k1" }, { id: "unmatched_transfer:c+d", evidenceKey: "k2" }] };
+const filesStub = { key: "waiting_files:wf-3", kind: "waiting_files", count: 3, newestDate: singaporeToday(-1) };
+const linksStub = { key: "split_links:abc", kind: "split_links", count: 2 };
+const suggestionsStub = { key: "category_suggestions:abc", kind: "category_suggestions", count: 1 };
+const scheduledStub = {
+  key: "scheduled_check:acct-dbs:2026-10-20", kind: "scheduled_check", accountId: "acct-dbs", accountName: "DBS Multiplier", currency: "SGD",
+  statementEndDate: "2026-09-30", shortMinor: 3000, firstShortDate: "2026-10-20", payees: ["Ifast Financial"]
+};
+
+// Opens every card in place when the list is longer than the phone shows.
+async function showAll(page) {
+  await expect(region(page).locator("article").first()).toBeVisible({ timeout: 30_000 });
+  const more = region(page).getByRole("button", { name: /^\d+ more$/ });
+  if (await more.count()) await more.click();
+}
+
+test.describe("the To do kinds @webkit", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await reseedDemo(page);
+    await setMoneyVisible(page, true);
+  });
+
+  test("each new card's Open, Review and Open them go to the page that settles it", async ({ page }) => {
+    await stubReminders(page, [scheduledStub, fixingStub, filesStub, linksStub, suggestionsStub]);
+    const steps = [
+      ["DBS Multiplier won't cover October's Ifast Financial payments", "Open", /\/summary/],
+      ["2 transfers are missing their other side", "Open", /\/check/],
+      ["3 bank files you sent are waiting", "Open them", /\/imports/],
+      ["2 bank rows may already be on Splits", "Review", /\/splits\?.*split_mode=matches/],
+      ["1 category suggestion to look at", "Review", /\/settings\?.*settings_section=categoryRules/]
+    ];
+    for (const [title, label, url] of steps) {
+      await openAsk(page);
+      await showAll(page);
+      const target = card(page, title);
+      await expect(target).toBeVisible();
+      await target.getByRole("button", { name: label, exact: true }).click();
+      await expect(page).toHaveURL(url);
+    }
+  });
+
+  test("the cards read as the mock-up, with the waiting line last, uncounted, and the eyebrow counting the cards only", async ({ page }) => {
+    await stubReminders(page, [fixingStub, filesStub, linksStub], { waitingOnBankCount: 1 });
+    await openAsk(page);
+    await expect(region(page).locator(".reminders-k")).toHaveText(/^To do\s*3$/);
+    await showAll(page);
+    await expect(card(page, "2 transfers are missing their other side")).toContainText("Money left one account and arrived in another. Linking keeps them out of spending.");
+    await expect(card(page, "2 transfers are missing their other side").getByRole("button", { name: "This is fine" })).toBeVisible();
+    await expect(card(page, "3 bank files you sent are waiting")).toContainText("Sent from your phone yesterday");
+    await expect(card(page, "2 bank rows may already be on Splits")).toContainText("Check them before they're added twice");
+    const waiting = region(page).locator(".reminders-waiting");
+    await expect(waiting).toHaveText("Waiting on the bank: 1 card payment will fill in when its statement comes in.");
+    await expect(waiting.locator("button, a")).toHaveCount(0);
+    const isLast = await region(page).evaluate((node) => node.lastElementChild?.classList.contains("reminders-waiting"));
+    expect(isLast).toBe(true);
+  });
+
+  test("the scheduled check masks its amount with money hidden", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "false"));
+    await stubReminders(page, [scheduledStub]);
+    await openAsk(page);
+    const text = await card(page, "DBS Multiplier won't cover").innerText();
+    expect(text).toContain("••••");
+    expect(text).not.toMatch(/\$\d/);
+  });
+
+  test("the Settings tab carries no badge: category suggestions are a To do now", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings?view=person-tim", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__MONIES_MAP_ROUTE_WORK__?.usable === true, null, { timeout: 60_000 });
+    await page.goto("/summary?view=person-tim", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__MONIES_MAP_ROUTE_WORK__?.usable === true, null, { timeout: 60_000 });
+    await expect(page.locator(".tab-badge")).toHaveCount(0);
+    const settingsLinks = page.locator("a[href^='/settings']");
+    for (let index = 0; index < (await settingsLinks.count()); index += 1) {
+      expect(await settingsLinks.nth(index).getAttribute("href")).not.toContain("settings_section");
+    }
+  });
+});
+
+// On the real route: two transfers of Tim's, 10 days ago, are the same money
+// moving between his own accounts and nothing else could be either side.
+async function seedUnlinkedTransfer(page) {
+  const amountMinor = 43_219;
+  const accounts = [];
+  for (const name of ["To do Everyday Account", "To do Savings Account"]) {
+    const created = await postJson(page, "/api/accounts/create", { name, institution: "Synthetic Test Bank", kind: "bank", currency: "SGD", openingBalanceMinor: 0, ownerPersonId: "person-tim", isJoint: false });
+    accounts.push(created.accountId);
+  }
+  const entry = (fields) => postJson(page, "/api/entries/create", {
+    categoryName: "Transfer", amountMinor, entryType: "transfer", ownershipType: "direct", ownerName: "Tim", ...fields
+  });
+  await entry({ date: singaporeToday(-10), description: "TO DO TRANSFER OUT", accountName: "To do Everyday Account", transferDirection: "out" });
+  await entry({ date: singaporeToday(-9), description: "TO DO TRANSFER IN", accountName: "To do Savings Account", transferDirection: "in" });
+}
+
+async function transfersCard(page) {
+  await openAsk(page);
+  await showAll(page);
+  return region(page).locator("article[data-reminder-kind='needs_fixing']");
+}
+
+test.describe("the transfers card on the real route @webkit", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await reseedDemo(page);
+    await setMoneyVisible(page, true);
+    await seedUnlinkedTransfer(page);
+  });
+
+  test("Link it opens Check my books' clear pairs dialog, saves through its command, and the card goes", async ({ page }) => {
+    const fixing = await transfersCard(page);
+    await expect(fixing).toContainText(/transfers? (is|are) missing (its|their) other side/);
+    const before = (await (await page.request.get("/api/reminders?view=person-tim")).json()).reminders.find((item) => item.kind === "needs_fixing");
+    expect(before.clearPairCount).toBeGreaterThanOrEqual(1);
+    await fixing.getByRole("button", { name: /^Link (it|both|all \d+)$/ }).click();
+    const dialog = page.getByRole("dialog", { name: /^Link \d+ clear pairs?$/ });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("To do Everyday Account");
+    await dialog.getByRole("button", { name: /^Link \d+ pairs?$/ }).click();
+    await expect(dialog.getByText(/^Linked \d+ pairs?\. 0 skipped\.$/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(region(page).locator("article[data-reminder-kind='needs_fixing']")).toHaveCount(0);
+    const after = (await (await page.request.get("/api/reminders?view=person-tim")).json()).reminders;
+    expect(after.some((item) => item.kind === "needs_fixing")).toBe(false);
+  });
+
+  test("This is fine records the check page's own choice and the card stays away", async ({ page }) => {
+    const fixing = await transfersCard(page);
+    await fixing.getByRole("button", { name: "This is fine" }).click();
+    await expect(region(page).locator("article[data-reminder-kind='needs_fixing']")).toHaveCount(0);
+    await expect.poll(async () => (await (await page.request.get("/api/reminders?view=person-tim")).json()).reminders.some((item) => item.kind === "needs_fixing")).toBe(false);
+    await openAsk(page);
+    await showAll(page);
+    await expect(region(page).locator("article[data-reminder-kind='needs_fixing']")).toHaveCount(0);
+  });
+});
+
+// Phone fit check (docs/code-spec.md "Phone fit check") with every To do kind
+// on the heavy household's long names.
+test.describe("To do fits a phone @webkit", () => {
+  for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+    test(`every kind fits at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await seedStressHousehold(page);
+      await setMoneyVisible(page, true);
+      const long = STRESS.wallets[0];
+      await stubReminders(page, [
+        { ...cardBill, accountName: STRESS.wallets[1] },
+        { ...scheduledStub, accountName: long, payees: [STRESS.longShop] },
+        { ...fixingStub, clearPairCount: 2 },
+        filesStub,
+        linksStub,
+        { ...suggestionsStub, count: 12 },
+        { ...statement, accountName: STRESS.wallets[3] },
+        { ...monthClose, checks: monthClose.checks.map((check) => (check.id === "splits" ? { ...check, withName: STRESS.joyce } : check)) }
+      ], { waitingOnBankCount: 3 });
+      await openAsk(page);
+      await showAll(page);
+      await expect(region(page).locator("article")).toHaveCount(8);
+      await expect(region(page).locator(".reminders-waiting")).toBeVisible();
+      await expectFits(page);
+    });
+  }
 });
