@@ -63,7 +63,9 @@ const SCREENS = [
   {
     name: "Splits",
     path: "/splits?view=person-tim&month=2026-05",
-    required: [".context-block .pill:not(.pill-disabled)", ".split-date-refresh-button"],
+    // On a phone the view pills give way to the floating bar's person
+    // trigger ("Tim ▾"), so that is the view control measured here.
+    required: [".mobile-context-trigger", ".split-date-refresh-button"],
     optional: [".split-matches-link", ".panel-splits .dialog-primary", ".search-filter-input", ".summary-chevron", ".checkin-action"]
   },
   {
@@ -89,7 +91,7 @@ const SCREENS = [
   {
     name: "Imports",
     path: "/imports?view=person-tim&month=2026-05",
-    required: [".context-block .pill:not(.pill-disabled)"],
+    required: [".mobile-context-trigger"],
     optional: ["details > summary", "button.subtle-action"]
   },
   {
