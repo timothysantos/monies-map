@@ -1,6 +1,7 @@
 import { devices, expect, test } from "@playwright/test";
 
 import { loadSummaryPage, reseedDemo } from "./helpers";
+import { isInvestmentsCategoryName, isSavingsCategoryName, splitMoneyUse } from "../../src/domain/money-jobs.ts";
 
 // One Summary tab: All months is the Summary page (/summary), a picked month
 // is the Month page (/month?month=...). The header picks the range, a phone
@@ -177,17 +178,38 @@ test.describe("Summary tab month choice on a phone", () => {
     const trigger = page.locator(".mobile-context-sticky-wrap").getByRole("button", { name: /All months/ });
     await trigger.click();
     const sheet = page.getByRole("dialog", { name: "Pick a month" });
-    const actual = summary.months.reduce((sum, month) => sum + month.realExpensesMinor, 0);
-    const planned = summary.months.reduce((sum, month) => sum + month.estimatedExpensesMinor, 0);
+    // The All months card shows the hero's own spend and spend plan (the
+    // savings target and investment plan are not spend plan).
+    const hero = page.locator(".summary-lead-group").first();
+    const heroSpent = (await hero.locator(".summary-lead-spent").innerText()).trim();
+    const heroPlan = (await hero.locator(".summary-lead-plan").innerText()).match(/\$[\d,.]+/)[0];
     const card = sheet.locator(".summary-month-all");
-    await expect(card).toContainText(moneyFormatter.format(actual / 100));
-    await expect(card).toContainText(`of ${moneyFormatter.format(planned / 100)} plan`);
+    await expect(card.locator(".summary-month-all-amount strong")).toHaveText(heroSpent);
+    await expect(card).toContainText(`of ${heroPlan} plan`);
+    const fullPlan = summary.months.reduce((sum, month) => sum + month.estimatedExpensesMinor, 0);
+    expect(heroPlan, "the seed plans saving or investing in the range").not.toBe(moneyFormatter.format(fullPlan / 100));
     await expect(sheet.locator(".summary-month-sheet-range")).toContainText(`${monthLabel(summary.rangeStartMonth)} – ${monthLabel(summary.rangeEndMonth)}`);
 
+    // Each tile is that month's spend against its spend plan, by the same split.
+    const shareByMonth = new Map((summary.categoryShareByMonth ?? []).map((item) => [item.month, item.data ?? []]));
+    const movesByMonth = new Map((summary.investmentMovesByMonth ?? []).map((item) => [item.month, item]));
+    const investPlanByMonth = new Map((summary.plannedInvestByMonth ?? []).map((item) => [item.month, item.plannedInvestMinor]));
     for (const month of summary.months) {
+      const slices = shareByMonth.get(month.month) ?? [];
+      const figures = splitMoneyUse({
+        incomeMinor: month.actualIncomeMinor,
+        spentMinor: month.realExpensesMinor,
+        investedMinor: slices.filter((slice) => isInvestmentsCategoryName(slice.label)).reduce((sum, slice) => sum + slice.valueMinor, 0),
+        savedMovedMinor: slices.filter((slice) => isSavingsCategoryName(slice.label)).reduce((sum, slice) => sum + slice.valueMinor, 0),
+        movedIntoInvestmentsMinor: movesByMonth.get(month.month)?.intoMinor ?? 0,
+        takenFromInvestmentsMinor: movesByMonth.get(month.month)?.outOfMinor ?? 0,
+        plannedSpendMinor: month.estimatedExpensesMinor,
+        savingsTargetMinor: month.savingsGoalMinor,
+        plannedInvestMinor: investPlanByMonth.get(month.month) ?? 0
+      });
       const tile = sheet.getByRole("button", { name: new RegExp(`^${monthLabel(month.month)}`) });
-      await expect(tile).toContainText(wholeMoneyFormatter.format(month.realExpensesMinor / 100));
-      const isOver = month.realExpensesMinor > month.estimatedExpensesMinor;
+      await expect(tile).toContainText(wholeMoneyFormatter.format(figures.spending / 100));
+      const isOver = figures.spending > figures.spendPlan;
       const amount = tile.locator(".summary-month-tile-amount");
       if (isOver) {
         await expect(amount).toHaveClass(/money-short/);

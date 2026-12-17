@@ -3516,7 +3516,7 @@ export function App() {
               onOpenChange={setMonthSheetOpen}
               rangeStartMonth={summaryRangePage?.rangeStartMonth ?? ""}
               rangeEndMonth={summaryRangePage?.rangeEndMonth ?? ""}
-              months={summaryRangePage?.months ?? []}
+              summaryPage={summaryRangePage}
               pickedMonth={pickedSummaryMonth}
               onPick={selectSummaryMonth}
               onChangeRange={openHeaderRangePicker}
