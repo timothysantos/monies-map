@@ -280,6 +280,11 @@ over plan.
 
 ## Summary
 
+Summary opens on this month. To see more months at once, change the range
+at the top (for example **Jan 2026 - Dec 2026**); Summary keeps the range
+you chose while you move around the app, and a link that names a range
+opens on that range.
+
 ### What you see
 
 - **Spent**: what you spent over the selected range against what you planned
@@ -606,8 +611,9 @@ over plan.
 ### Common tasks
 
 1. To see one person: select their name at the top left.
-2. To check last year: select **‹** next to the range until the months you
-   want are shown.
+2. To check last month: select **‹** next to the range; each tap moves back
+   one month. To see a whole year, pick the first and last month in the
+   range.
 3. To find what drove spending: select the Spent figure, then **View
    entries**, or select **›** next to the biggest category in Spending mix,
    or pick a month to see its plan.

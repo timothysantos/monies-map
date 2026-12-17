@@ -210,6 +210,12 @@ Decision (owner-approved, 2026-10-11):
 - With a month picked, the range's Summary page loads beside the Month page
   through the Summary owner; it is optional for the Month page (never its
   error screen), and from All months it is already cached.
+- The range nobody chose is this month alone (2026-12-18, "every screen
+  opens on its answer"; it was the 12 months ending this month). Continuity
+  is unchanged: a chosen range lives in the URL and wins over the default.
+  Rejected for it: opening the Summary tab on the Month page (`/month`),
+  which would land the first screen on a lazy route the bundle budget does
+  not measure and break "the Summary tab link always opens `/summary`".
 
 Rejected:
 

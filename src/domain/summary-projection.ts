@@ -280,11 +280,17 @@ export function buildSummaryMonthsForView(personId: string, summaryMonthsByView:
   return summaryMonthsByView[personId] ?? summaryMonthsByView.household;
 }
 
+// How many months a Summary range nobody chose covers: this month alone
+// (owner decision, 2026-12-18, "every screen opens on its answer"). A range
+// the person picks, or a URL that names one, still wins; the header's ‹ ›
+// then step one month at a time.
+export const SUMMARY_DEFAULT_RANGE_MONTHS = 1;
+
 export function buildSummaryRange(
   availableMonths: string[],
   summaryStartMonth?: string,
   summaryEndMonth?: string,
-  count = 12
+  count = SUMMARY_DEFAULT_RANGE_MONTHS
 ) {
   const sortedMonths = [...availableMonths].sort();
   if (!sortedMonths.length) {
@@ -295,8 +301,11 @@ export function buildSummaryRange(
     ? summaryEndMonth
     : sortedMonths[sortedMonths.length - 1];
   const anchorIndex = sortedMonths.indexOf(resolvedEndMonth);
-  const requestedStartIndex = summaryStartMonth && sortedMonths.includes(summaryStartMonth)
-    ? sortedMonths.indexOf(summaryStartMonth)
+  // A start the household has no data for begins at its next month with
+  // data, so a named range never shrinks to the one-month default.
+  const firstFromStart = summaryStartMonth ? sortedMonths.findIndex((month) => month >= summaryStartMonth) : -1;
+  const requestedStartIndex = firstFromStart !== -1
+    ? firstFromStart
     : Math.max(0, anchorIndex - (count - 1));
   const startIndex = Math.min(requestedStartIndex, anchorIndex);
   return sortedMonths.slice(startIndex, anchorIndex + 1);

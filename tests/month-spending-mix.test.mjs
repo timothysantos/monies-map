@@ -71,7 +71,10 @@ test("the Month page's category share equals the Summary page's share for that m
     assert.equal(response.status, 200, JSON.stringify(response.payload));
     return response.payload;
   };
-  const start = "2026-02";
+  // The seed's months with data from June 2025 (a start with no data used to
+  // fall back to the 12-month default; it now begins at the next month with
+  // data, so the range is named in full).
+  const start = "2025-06";
   const end = "2026-05";
   let comparedMonths = 0;
   let emptyMonths = 0;

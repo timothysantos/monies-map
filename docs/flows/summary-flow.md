@@ -36,6 +36,15 @@ the Summary page already loaded under the pinned key
 (`seedPinnedSummaryPage`), so no request repeats. The Summary tab link
 always opens `/summary`. Design: design.md, "Summary Tab Month Choice".
 
+Opening on its answer (owner decision, 2026-12-18): a Summary request with
+no range bounds covers the anchor month alone (`SUMMARY_DEFAULT_RANGE_MONTHS`
+in `summary-projection.ts`, the latest month with data when this month has
+none), not the 12 months ending it. A range the person picks is written to
+the URL (`summary_start`, `summary_end`) and wins, as does a link that names
+one; the header's ‹ › move a one-month range one month at a time. A start
+month without data begins at the next month with data, so a named range
+never shrinks to the default (`tests/summary-default-range.test.mjs`).
+
 The route may include view, scope and range parameters (`summary_focus`, the
 old Spending mix month chip, is ignored). `App.jsx` reads
 the URL and keeps the selected Summary view in sync with browser location. In a
