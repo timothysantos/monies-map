@@ -174,6 +174,17 @@ async function sendSampleFiles(page) {
 
 const splitsUrl = (view = "person-ethan", extra = "") => `/splits?view=${view}&month=${MONTH}${extra}`;
 
+// "Usually shared, not on Splits yet". While split links wait for review it
+// sits inside the folded "Things to check" line, so open that line first.
+async function openUsuallyShared(page) {
+  const section = page.getByRole("region", { name: "Usually shared, not on Splits yet" });
+  const checks = page.locator(".split-checks > summary");
+  await section.or(checks).first().waitFor({ timeout: 30_000 });
+  if (!(await section.isVisible())) await checks.click();
+  await section.waitFor({ timeout: 30_000 });
+  return section;
+}
+
 // ---------------------------------------------------------------------------
 // The problems the Check my books shots show, made through the public routes
 // on the showcase household (today is the real today, so dates are relative).
@@ -183,10 +194,14 @@ async function seedCheckProblems(page) {
     const response = await page.request.post("/api/entries/create", { data: { ownershipType: "direct", ...entry } });
     if (!response.ok()) throw new Error(`Could not add "${entry.description}": ${await response.text()}`);
   };
-  for (const [index, amountMinor] of [[1, 80_000], [2, 45_000]]) {
+  for (const [index, amountMinor] of [[1, 80_000], [2, 45_000], [3, 32_000]]) {
     await create({ date: day(-(20 + index)), description: `FAST to Serene ${index}`, accountName: "UOB One Account", categoryName: "Transfer", entryType: "transfer", transferDirection: "out", amountMinor, ownerName: "Ethan" });
     await create({ date: day(-(20 + index)), description: `FAST from Ethan ${index}`, accountName: "OCBC 360 Account", categoryName: "Transfer", entryType: "transfer", transferDirection: "in", amountMinor, ownerName: "Serene" });
   }
+  // A purchase of the first pair's amount two days before it, on a third
+  // account: that pair is no longer a clear pair, so it keeps its own card
+  // with "Link these two", while the other two make the clear-pairs line.
+  await create({ date: day(-23), description: "Sofa deposit", accountName: "Citi Rewards Card", categoryName: "Shopping", entryType: "expense", amountMinor: 80_000, ownerName: "Ethan" });
   for (let copy = 0; copy < 2; copy += 1) {
     await create({ date: day(-12), description: "Kopi and kaya toast", accountName: "UOB One Account", categoryName: "Other", entryType: "expense", amountMinor: 680, ownerName: "Ethan" });
   }
@@ -255,7 +270,8 @@ const SHOTS = [
     name: "summary-wallets", device: "desktop",
     run: async (page) => {
       await open(page, `/summary?view=household&month=${MONTH}`);
-      await scrollToLocator(page, page.getByText("The accounts shown", { exact: true }), 120);
+      // The card is titled "Accounts" (DOMAIN.md, the Summary "wallets" row group).
+      await scrollToLocator(page, page.getByRole("heading", { name: "Accounts", exact: true }), 120);
     }
   },
   // Month
@@ -416,13 +432,14 @@ const SHOTS = [
     run: (page) => open(page, splitsUrl("person-ethan", "&split_mode=matches"))
   },
   {
-    // Serene's FairPrice top-ups of the last months wait in "Usually shared,
-    // not on Splits yet" (the showcase leaves them off Splits on purpose).
+    // "Usually shared, not on Splits yet" lists shops Serene usually shares.
+    // It reads the last 90 days before today, so which shops it shows
+    // depends on how far today is from SEED_MONTH (with the current month
+    // as the seed month, her FairPrice top-ups the showcase leaves off).
     name: "splits-usually-shared", device: "desktop",
     run: async (page) => {
       await open(page, splitsUrl());
-      const section = page.getByRole("region", { name: "Usually shared, not on Splits yet" });
-      await section.waitFor({ timeout: 30_000 });
+      const section = await openUsuallyShared(page);
       await section.getByRole("button", { name: "Review" }).click();
       await section.locator(".split-usually-group").first().waitFor();
       await scrollToLocator(page, section, 90);
@@ -730,8 +747,7 @@ const SHOTS = [
     name: "phone-splits-usually-shared", device: "phone", also: ["phone-splits-usually-shared-sheet"],
     run: async (page, capture) => {
       await open(page, splitsUrl());
-      const section = page.getByRole("region", { name: "Usually shared, not on Splits yet" });
-      await section.waitFor({ timeout: 30_000 });
+      const section = await openUsuallyShared(page);
       await scrollToLocator(page, section, 120);
       await capture("phone-splits-usually-shared");
       await section.getByRole("button", { name: "Review" }).click();
@@ -1016,9 +1032,11 @@ const SHOTS = [
       await page.locator("#check-summary-title").waitFor({ timeout: 60_000 });
       await page.getByRole("button", { name: /^Open in Entries/ }).first().click();
       await page.locator("a.return-to-check").waitFor({ timeout: 60_000 });
-      // The entry's sheet covers the page while it is open; close it to show the way back.
+      // The entry's sheet covers the page while it is open; close it, then
+      // scroll up to the way back the caption names.
       await page.keyboard.press("Escape");
       await page.waitForTimeout(500);
+      await scrollToLocator(page, page.locator("a.return-to-check"), 20);
     }
   },
   {
