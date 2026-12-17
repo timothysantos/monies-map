@@ -112,6 +112,65 @@ test.describe("route tabs and the More pages menu", () => {
   });
 });
 
+// The overlays' code (Radix popover and dialog) loads after the first screen
+// (shell-overlays-loader.js). A trigger used before it arrives reads the same
+// and opens its overlay the moment the code is in.
+test.describe("shell overlays that load after the first screen", () => {
+  const OVERLAYS_CHUNK = /\/shell-overlays(?:-[\w-]{8})?\.jsx?(?:\?|$)/;
+
+  async function holdOverlays(page) {
+    let release;
+    const released = new Promise((resolve) => { release = resolve; });
+    let requested = false;
+    await page.route(OVERLAYS_CHUNK, async (route) => {
+      requested = true;
+      await released;
+      await route.continue();
+    });
+    return { release: () => release(), wasRequested: () => requested };
+  }
+
+  test("More pages tapped before its code arrives opens once it does, then works as before", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reseedDemo(page);
+    const hold = await holdOverlays(page);
+    await page.goto("/summary?view=household&month=2026-05");
+    await waitUsable(page);
+    await expect.poll(hold.wasRequested, { message: "the overlays load once the page is usable" }).toBe(true);
+    const trigger = page.getByRole("button", { name: "More pages" });
+    await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.click();
+    const menu = page.locator(".tab-overflow-popover");
+    // Negative: nothing to show until the code is in.
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    hold.release();
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("link")).toHaveText(["Imports", "Settings", "FAQ", "Check my books"]);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "More pages" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("View and scope tapped before its code arrives opens once it does", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reseedDemo(page);
+    const hold = await holdOverlays(page);
+    await page.goto("/summary?view=household&month=2026-05");
+    await waitUsable(page);
+    const trigger = page.locator(".mobile-context-sticky-wrap .mobile-context-trigger");
+    await trigger.click();
+    const dialog = page.locator(".mobile-context-dialog");
+    await expect(dialog).toHaveCount(0);
+    hold.release();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "View and scope" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+});
+
 test.describe("month and range pickers", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

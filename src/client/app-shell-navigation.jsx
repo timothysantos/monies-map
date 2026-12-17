@@ -1,9 +1,9 @@
-import * as Popover from "@radix-ui/react-popover";
 import { Ellipsis, Sparkles } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { messages } from "./copy/en-SG";
+import { useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
 
 // A tab is active on every route it stands for: Summary covers /summary
 // (All months) and /month (one month picked), so it lists both route ids.
@@ -87,22 +87,32 @@ export function ShellRouteTabs({
     >
       {primaryTabs.map((tab) => renderTabLink(tab, tab.phoneOnly && !showPhoneOnly ? "tab tab-phone-only" : "tab"))}
       {secondaryTabs.map((tab) => renderTabLink(tab, "tab tab-secondary"))}
-      {includeOverflow ? <Popover.Root modal={selectedTabId === "month" || selectedTabId === "summary"}>
-        <Popover.Trigger asChild>
-          <button type="button" className={`tab tab-overflow-trigger ${secondaryTabs.some((tab) => isRouteTabActive(tab, selectedTabId)) ? "is-active" : ""}`} aria-label="More pages">
-            <Ellipsis size={18} />
-          </button>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content className="tab-overflow-popover" sideOffset={10} align="end">
-            <div className="tab-overflow-list">
-              {secondaryTabs.map((tab) => renderTabLink(tab, "tab-overflow-link"))}
-            </div>
-            <Popover.Arrow className="category-popover-arrow" />
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root> : null}
+      {includeOverflow ? (
+        <OverflowMenu modal={selectedTabId === "month" || selectedTabId === "summary"} isActive={secondaryTabs.some((tab) => isRouteTabActive(tab, selectedTabId))}>
+          {secondaryTabs.map((tab) => renderTabLink(tab, "tab-overflow-link"))}
+        </OverflowMenu>
+      ) : null}
     </nav>
+  );
+}
+
+// The ••• trigger and its "More pages" popover, which loads after the first
+// screen (shell-overlays-loader.js).
+function OverflowMenu({ modal, isActive, children }) {
+  const [open, setOpen] = useState(false);
+  const overlays = useShellOverlays(open);
+  const buttonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const fallbackProps = useOverlayTriggerFallback({ open, onOpen: () => setOpen(true), loaded: Boolean(overlays), buttonRef });
+  const trigger = (
+    <button ref={buttonRef} type="button" className={`tab tab-overflow-trigger ${isActive ? "is-active" : ""}`} aria-label="More pages" {...(overlays ? {} : fallbackProps)}>
+      <Ellipsis size={18} />
+    </button>
+  );
+  if (!overlays) return trigger;
+  return (
+    <overlays.ShellPopover open={open} onOpenChange={setOpen} modal={modal} trigger={trigger} className="tab-overflow-popover" align="end">
+      <div className="tab-overflow-list">{children}</div>
+    </overlays.ShellPopover>
   );
 }
 

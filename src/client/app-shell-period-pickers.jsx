@@ -1,4 +1,6 @@
-import * as Popover from "@radix-ui/react-popover";
+import { useRef, useState } from "react";
+
+import { useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
 
 const MONTH_PICKER_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -22,51 +24,53 @@ export function PeriodMonthPicker({
   closeOnSelect = false,
   onSelect
 }) {
+  const [open, setOpen] = useState(false);
+  const overlays = useShellOverlays(open);
+  const buttonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const fallbackProps = useOverlayTriggerFallback({ open, onOpen: () => setOpen(true), loaded: Boolean(overlays), buttonRef });
+  const trigger = (
+    <button ref={buttonRef} type="button" className="period-range-segment" disabled={disabled} {...(overlays ? {} : fallbackProps)}>
+      {triggerLabel}
+    </button>
+  );
+  if (!overlays) return trigger;
   return (
-    <Popover.Root modal={modal}>
-      <Popover.Trigger asChild>
-        <button type="button" className="period-range-segment" disabled={disabled}>
-          {triggerLabel}
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content className="period-picker-popover" sideOffset={10} align="center">
-          <div className="period-picker-head">
-            <strong>{title}</strong>
-            <span>{hint}</span>
-          </div>
-          <div className="period-picker-years" role="tablist" aria-label={yearsAriaLabel}>
-            {years.map((year) => (
-              <button
-                key={year}
-                type="button"
-                className={`period-picker-year ${activeYear === year ? "is-active" : ""}`}
-                onClick={() => onYearChange(year)}
-              >
-                {year}
-              </button>
-            ))}
-          </div>
-          <div className="period-picker-months">
-            {months.map((month) => {
-              const monthIndex = Number(month.slice(5, 7)) - 1;
-              const button = (
-                <button
-                  key={month}
-                  type="button"
-                  className={`period-picker-month ${month === selectedMonth ? "is-active" : ""}`}
-                  disabled={isMonthDisabled(month)}
-                  onClick={() => onSelect(month)}
-                >
-                  {MONTH_PICKER_LABELS[monthIndex]}
-                </button>
-              );
-              return closeOnSelect ? <Popover.Close key={month} asChild>{button}</Popover.Close> : button;
-            })}
-          </div>
-          <Popover.Arrow className="category-popover-arrow" />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <overlays.ShellPopover open={open} onOpenChange={setOpen} modal={modal} trigger={trigger} className="period-picker-popover" align="center">
+      <div className="period-picker-head">
+        <strong>{title}</strong>
+        <span>{hint}</span>
+      </div>
+      <div className="period-picker-years" role="tablist" aria-label={yearsAriaLabel}>
+        {years.map((year) => (
+          <button
+            key={year}
+            type="button"
+            className={`period-picker-year ${activeYear === year ? "is-active" : ""}`}
+            onClick={() => onYearChange(year)}
+          >
+            {year}
+          </button>
+        ))}
+      </div>
+      <div className="period-picker-months">
+        {months.map((month) => {
+          const monthIndex = Number(month.slice(5, 7)) - 1;
+          return (
+            <button
+              key={month}
+              type="button"
+              className={`period-picker-month ${month === selectedMonth ? "is-active" : ""}`}
+              disabled={isMonthDisabled(month)}
+              onClick={() => {
+                onSelect(month);
+                if (closeOnSelect) setOpen(false);
+              }}
+            >
+              {MONTH_PICKER_LABELS[monthIndex]}
+            </button>
+          );
+        })}
+      </div>
+    </overlays.ShellPopover>
   );
 }
