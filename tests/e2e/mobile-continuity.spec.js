@@ -82,15 +82,23 @@ test.describe("mobile continuity", () => {
       await expect(trigger.locator(".mobile-context-scope"), path).toHaveText("Direct + Shared");
       await expect(trigger, path).toHaveAccessibleName("Tim · Direct + Shared View and scope");
 
-      const fit = await trigger.evaluate((element) => {
-        // The hint beside the Summary tab's month control is screen-reader
-        // only on purpose; nothing visible may be cut short.
-        const clipped = [element, ...element.querySelectorAll("*:not(.is-screen-reader-only)")]
-          .filter((node) => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)
-          .map((node) => node.className);
-        const box = element.getBoundingClientRect();
-        return { clipped, height: box.height, left: box.left, right: box.right, viewport: window.innerWidth };
-      });
+      // The trigger is swapped for an identical one in one commit when the
+      // shell overlays' chunk arrives (shell-overlays-loader.js); a measure
+      // taken on the outgoing node reads 0, so measure until it is the
+      // connected one.
+      let fit;
+      await expect.poll(async () => {
+        fit = await trigger.evaluate((element) => {
+          // The hint beside the Summary tab's month control is screen-reader
+          // only on purpose; nothing visible may be cut short.
+          const clipped = [element, ...element.querySelectorAll("*:not(.is-screen-reader-only)")]
+            .filter((node) => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)
+            .map((node) => node.className);
+          const box = element.getBoundingClientRect();
+          return { clipped, height: box.height, left: box.left, right: box.right, viewport: window.innerWidth };
+        });
+        return fit.height;
+      }, { message: path }).toBeGreaterThan(0);
       expect(fit.clipped, path).toEqual([]);
       expect(fit.height, path).toBeGreaterThanOrEqual(44);
       expect(fit.left, path).toBeGreaterThanOrEqual(0);
