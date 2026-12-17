@@ -90,8 +90,9 @@ if (dbDir) {
 }
 
 const env = { DB: db, ...config.vars };
-async function get(pathname) {
-  const response = await worker.fetch(new Request(`http://127.0.0.1${pathname}`), env);
+async function get(pathname, body) {
+  const init = body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined;
+  const response = await worker.fetch(new Request(`http://127.0.0.1${pathname}`, init), env);
   const text = await response.text();
   if (!response.ok) throw new Error(`${pathname} answered ${response.status}`);
   return JSON.parse(text);
@@ -122,6 +123,16 @@ for (const view of views) {
     `/api/entries-page?view=${view}&month=${end}&from=${start6}`
   );
 }
+// The fallbacks a page resolves after its context: a view that is not a
+// person here (read as household) and a month with no entries (read as the
+// latest tracked one).
+requests.push(
+  "/api/splits-page?view=person-nobody&month=2026-08",
+  "/api/splits-page?view=household&month=1999-01",
+  `/api/splits-page?view=${views.at(-1)}&month=2099-12`,
+  "/api/reminders?view=person-nobody",
+  "/api/skew-candidates?view=person-nobody&month=1999-01&scope=direct_plus_shared"
+);
 if (history) {
   requests.push(`/api/splits/settled-rows?view=${views[1]}&checkpoint=${history.checkpointId}&group=${history.bigGroupId}`);
 }
@@ -130,6 +141,22 @@ const dump = {};
 for (const request of requests) {
   dump[request] = await get(request);
 }
+// Import previews (read-only): a sanitized Citi activity export and a
+// sanitized UOB two-card statement, as scripts/measure-page-reads.mjs reads.
+const { parseCitibankActivityCsv } = await import("../src/lib/statement-import.ts");
+const { parseUobTwoCardStatement, previewBody } = await import("../tests/support/uob-wrong-card-scenario.mjs");
+const citi = parseCitibankActivityCsv(
+  await readFile(path.join(root, "tests/fixtures/citibank-activity/ACCT_349_19_10_2026-sanitized.csv"), "utf8"),
+  "ACCT_349_19_10_2026.csv",
+  { accountName: "Citi Rewards", accountKind: "credit_card", institution: "Citibank" }
+);
+const previews = {
+  "POST /api/imports/preview csv": { sourceLabel: citi.sourceLabel, sourceType: "csv", parserKey: citi.parserKey, rows: citi.rows, ownershipType: "direct", ownerName: "Tim", statementCheckpoints: [] },
+  "POST /api/imports/preview statement": previewBody(parseUobTwoCardStatement())
+};
+for (const [name, body] of Object.entries(previews)) {
+  dump[name] = await get("/api/imports/preview", body);
+}
 await writeFile(outFile, `${JSON.stringify(dump)}\n`);
-console.log(`${requests.length} requests written to ${outFile}`);
+console.log(`${Object.keys(dump).length} requests written to ${outFile}`);
 await dispose();
