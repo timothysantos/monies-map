@@ -20,7 +20,7 @@ import { findRepeatedPreviewRows } from "./import-repeated-rows-model";
 import { createOcrProgressTracker } from "./import-ocr-progress";
 import { listAfterImportItems, summarizeAfterImportCheck } from "./import-after-check-model";
 import { requestCheckup } from "./check-api";
-import { readImportFillIns, undoImportFillIns } from "./ask-habits-api";
+import { requestImportFillIns, undoImportFillIns } from "./ask-habits-api";
 import { buildAskLocation } from "./app-routing";
 import { listOf } from "./copy/wording";
 import { buildIntakeQueueItem, summarizeIntakeQueue } from "./import-intake-model";
@@ -1713,11 +1713,16 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       setPendingNextItemId(nextIntakeItem.id);
     }
     const committedImportId = commitResult.importId;
-    // What confirmed habits filled in after the save (none: no line).
-    const habitFillIns = readImportFillIns(commitResult.habitFillIns);
-    const refreshAfterCommit = () => refreshRecentImportsUntilVisible({
+    // Confirmed habits fill in the new entries that would sit in Other: its
+    // own request after the save (none, or a failure: no line).
+    const habitFillInsRequest = requestImportFillIns(committedImportId);
+    const refreshAfterCommit = () => habitFillInsRequest.then((habitFillIns) => refreshRecentImportsUntilVisible({
       committedImportId,
-      refreshOptions: { broadcast: true, invalidateImports: true, ...(habitFillIns?.splitCount ? { invalidateSplits: true } : {}) }
+      refreshOptions: {
+        broadcast: true,
+        invalidateImports: true,
+        ...(habitFillIns ? { invalidateEntries: true, invalidateMonth: true, invalidateSummary: true, invalidateSplits: true } : {})
+      }
     }).then((latestPage) => {
       setPostImportSplitMatchCount(Number(latestPage?.importsPage?.pendingSplitMatchCount ?? 0));
       const commitMonths = rowsToCommit
@@ -1738,7 +1743,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         habitFillIns
       });
       return true;
-    });
+    }));
     // A failed refresh keeps the commit on screen and raises the shell's
     // refresh notice, whose retry runs it again; a superseded one is silent.
     await runBackgroundRefresh(refreshAfterCommit);
@@ -1993,6 +1998,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         ? {
           ...row,
           ...patch,
+          // The person's own category: habits leave it after the commit.
+          ...(Object.prototype.hasOwnProperty.call(patch, "categoryName") ? { categoryChosen: true } : {}),
           reconciliationMatches: shouldClearReconciliationMatches ? undefined : row.reconciliationMatches,
           reconciliationMatch: shouldClearReconciliationMatches ? undefined : row.reconciliationMatch,
           reconciliationMatchCount: shouldClearReconciliationMatches ? undefined : row.reconciliationMatchCount,

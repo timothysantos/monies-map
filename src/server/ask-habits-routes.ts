@@ -15,7 +15,10 @@
 //                                      one suggestion row left for it
 // - GET  /api/ask/done                 Done for you, the last 30 days
 // - POST /api/ask/done/undo            { id }
+// - GET  /api/ask/done/group?id=       one import's fill-in lines, when its row opens
 // - POST /api/ask/done/undo-all        { id }       Undo all for one import's fill-ins
+// - POST /api/ask/done/fill-import     { importId } habits fill in a saved import
+//                                      (once; the Imports page asks after its commit)
 //
 // A cross-site write never reaches here (cross-site-guard.ts).
 
@@ -34,8 +37,8 @@ import { habitConfidence, type AskAliasHabitValue, type AskCategoryHabitValue, t
 import { shareLabel, suggestionLine } from "../domain/ask-habit-plan";
 import { loadSharePeople } from "../domain/pages/split-suggestion";
 import { todayInAppTimeZone } from "../lib/app-calendar";
-import { applyHabitsToNewEntry, loadDoneForYou, loadEntryHabitPlan, undoDoneForYou, UndoRefused } from "./ask-auto-apply";
-import { undoImportFillIns } from "./ask-import-fill-in";
+import { applyHabitsToNewEntry, loadDoneForYou, loadDoneForYouGroupLines, loadEntryHabitPlan, undoDoneForYou, UndoRefused } from "./ask-auto-apply";
+import { applyHabitsToImport, FillInRefused, undoImportFillIns } from "./ask-import-fill-in";
 import { json } from "./json";
 import { readJsonObject, RequestBodyTooLargeError, SMALL_JSON_MAX_BYTES } from "./limited-body";
 
@@ -128,6 +131,10 @@ export async function handleAskHabitsRoute(request: Request, url: URL, env: { DB
     if (path === "/api/ask/done") {
       return json({ ok: true, ...(await loadDoneForYou(db)) });
     }
+    if (path === "/api/ask/done/group") {
+      const id = text(url.searchParams.get("id"), 80);
+      return id ? json({ ok: true, items: await loadDoneForYouGroupLines(db, id) }) : json({ ok: false, error: "Missing id" }, 400);
+    }
     return json({ ok: false, error: "That route does not answer GET." }, 405, { Allow: "POST" });
   }
   if (request.method !== "POST") {
@@ -187,12 +194,21 @@ export async function handleAskHabitsRoute(request: Request, url: URL, env: { DB
         return json({ ok: true, ...(await undoDoneForYou(db, text(body.id))) });
       case "/api/ask/done/undo-all":
         return json({ ok: true, ...(await undoImportFillIns(db, text(body.id))) });
+      case "/api/ask/done/fill-import": {
+        const importId = text(body.importId, 80);
+        if (!importId) return json({ ok: false, error: "Missing import id" }, 400);
+        const habitFillIns = await applyHabitsToImport(db, importId);
+        return json({ ok: true, ...(habitFillIns ? { habitFillIns } : {}) });
+      }
       default:
         return json({ ok: false, error: "Not found." }, 404);
     }
   } catch (error) {
     if (error instanceof UndoRefused) {
       return json({ ok: false, error: error.message }, 409);
+    }
+    if (error instanceof FillInRefused) {
+      return json({ ok: false, error: error.message }, 404);
     }
     return failure(error, "That could not be saved.");
   }

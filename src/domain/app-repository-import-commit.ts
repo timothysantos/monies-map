@@ -27,6 +27,7 @@ import {
   normalizeStatementDate
 } from "./app-repository-helpers";
 import { buildAuditEventStatement } from "./app-repository-audit";
+import { buildImportFillInCandidatesStatement, isHabitFillInCandidateRow } from "./import-fill-in-candidates";
 import {
   buildImportAccountMemoryStatements,
   hasImportAccountMemoryTable,
@@ -557,7 +558,7 @@ export async function commitImportBatch(
     .first<{ status: string }>();
 
   if (existingImport?.status === "completed") {
-    return { importId, created: false, importedRows: input.rows.length, createdEntryIds: [] as string[] };
+    return { importId, created: false, importedRows: input.rows.length };
   }
 
   const commitStatements: ImportCommitStatement[] = [];
@@ -778,9 +779,11 @@ export async function commitImportBatch(
 
   // The transaction each new row becomes, for a wrong-card twin's trip below.
   const insertedTransactionIdByRowId = new Map<string, string>();
-  // The entries this commit's own inserts create, for the habits that may
-  // fill them in after it is saved (ask-import-fill-in.ts). An entry that
-  // takes over what the person added to an entry it replaces is not one.
+  // The entries this commit's own inserts create that habits may fill in
+  // after it is saved (ask-import-fill-in.ts): expenses filed in a catch-all
+  // category the person did not choose. An entry that takes over what the
+  // person added to an entry it replaces is not one. Recorded in this
+  // commit's batch; the fill-in runs as its own request.
   const habitFillInCandidateIds = new Set<string>();
   const usedPlannedRowIds = new Set<string>();
   for (const row of input.rows) {
@@ -1004,8 +1007,9 @@ export async function commitImportBatch(
     const storedPostDate = resolveActivityPostDate(closedStatementPeriods, accountId, row.date);
 
     insertedTransactionIdByRowId.set(row.rowId, transactionId);
-    // A row the person filed "as before" carries their own answer.
-    if (!row.filedAsBefore) {
+    // A row the person filed "as before", or whose category they chose in
+    // review, carries their own answer.
+    if (isHabitFillInCandidateRow(row, categoryName)) {
       habitFillInCandidateIds.add(transactionId);
     }
     stage(db
@@ -1256,6 +1260,10 @@ export async function commitImportBatch(
     }
   }
 
+  const fillInCandidate = buildImportFillInCandidatesStatement(db, importId, [...habitFillInCandidateIds]);
+  if (fillInCandidate) {
+    write(fillInCandidate);
+  }
   write(db
     .prepare("UPDATE imports SET status = 'completed' WHERE household_id = ? AND id = ?")
     .bind(DEFAULT_HOUSEHOLD_ID, importId));
@@ -1322,7 +1330,7 @@ export async function commitImportBatch(
     console.error("Removing unfinished draft imports failed", error);
   });
 
-  return { importId, created: true, importedRows: input.rows.length, createdEntryIds: [...habitFillInCandidateIds] };
+  return { importId, created: true, importedRows: input.rows.length };
 }
 
 // Runs a commit's statements. Normally that is one batch, so a failure at

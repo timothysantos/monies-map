@@ -26,17 +26,12 @@ test.after(async () => {
   await template?.dispose();
 });
 
-// The file saved with the setting off (nothing filled in), then the setting
-// on: what the fill-in would now do to the same import.
+// The file saved; the fill-in (its own request) not yet asked for.
 async function savedImport(t) {
   const { db, api } = await openSeededDatabase(t, template);
   await seedHabits(db);
-  assert.equal((await api("/api/ask/habits/setting", { enabled: false })).status, 200);
-  const { commit } = await commitFile(api, FILE_LINES);
-  assert.equal(commit.habitFillIns, undefined);
-  assert.equal((await api("/api/ask/habits/setting", { enabled: true })).status, 200);
-  const entryIds = (await rows(db, "SELECT id FROM transactions WHERE import_id = ? ORDER BY transaction_date", commit.importId)).map((row) => row.id);
-  return { db, api, input: { importId: commit.importId, sourceLabel: "UOB activity", entryIds } };
+  const { commit } = await commitFile(api, FILE_LINES, "UOB activity", { fill: false });
+  return { db, api, importId: commit.importId };
 }
 
 const fillInWrites = [
@@ -49,20 +44,22 @@ const fillInWrites = [
 
 for (const [what, pattern, skip] of fillInWrites) {
   test(`fill-in: a failure on ${what} fills in nothing and leaves the import as it was`, async (t) => {
-    const { db, input } = await savedImport(t);
+    const { db, importId } = await savedImport(t);
     const before = await dumpDatabase(db);
     const faulty = failingStatement(db, pattern, { skip });
 
-    const summary = await applyHabitsToImport(faulty.db, input);
+    const summary = await applyHabitsToImport(faulty.db, importId);
 
     assert.equal(faulty.state.fired, true);
     assert.equal(summary, null);
     assertSameDatabase(await dumpDatabase(db), before);
+    // Not marked as checked: asking again fills it in.
+    assert.equal((await applyHabitsToImport(db, importId)).entryCount, 2);
   });
 }
 
 test("fill-in: success writes every change, both audit events, the log and the markers in one batch", async (t) => {
-  const { db, input } = await savedImport(t);
+  const { db, importId } = await savedImport(t);
   const batches = [];
   const counting = new Proxy(db, {
     get(target, property) {
@@ -72,7 +69,7 @@ test("fill-in: success writes every change, both audit events, the log and the m
     }
   });
 
-  const summary = await applyHabitsToImport(counting, input);
+  const summary = await applyHabitsToImport(counting, importId);
 
   assert.deepEqual({ ...summary, groupId: typeof summary.groupId }, { groupId: "string", entryCount: 2, categoryCount: 2, splitCount: 1 });
   const writes = batches.filter((sql) => sql.some((statement) => /INSERT INTO audit_events/.test(statement)));
@@ -80,8 +77,9 @@ test("fill-in: success writes every change, both audit events, the log and the m
   const count = (pattern) => writes[0].filter((statement) => pattern.test(statement)).length;
   assert.equal(count(/INSERT INTO split_expenses/), 1);
   assert.equal(count(/UPDATE transactions SET category_id = \?/), 2);
-  // The two commands' audit events, the import's line and three change lines.
-  assert.equal(count(/INSERT INTO audit_events/), 6);
+  // The two commands' audit events, the import's line, three change lines
+  // and the mark that this import was checked.
+  assert.equal(count(/INSERT INTO audit_events/), 7);
   assert.ok(count(/INSERT INTO monthly_snapshot_refreshes/) >= 1);
   assert.deepEqual(await rows(db, "SELECT month_key FROM monthly_snapshot_refreshes"), [], "the month totals were refreshed after");
 });
@@ -94,8 +92,8 @@ const undoWrites = [
 
 for (const [what, pattern, skip] of undoWrites) {
   test(`Undo all: a failure on ${what} puts nothing back`, async (t) => {
-    const { db, api, input } = await savedImport(t);
-    const summary = await applyHabitsToImport(db, input);
+    const { db, api, importId } = await savedImport(t);
+    const summary = await applyHabitsToImport(db, importId);
     const before = await dumpDatabase(db);
     const faulty = failingStatement(db, pattern, { skip });
 
@@ -109,19 +107,14 @@ for (const [what, pattern, skip] of undoWrites) {
   });
 }
 
-test("through the import route: a failed fill-in still saves the import, with no fill-ins and no error", async (t) => {
-  const { db, api } = await openSeededDatabase(t, template);
-  await seedHabits(db);
+test("through the page's request: a failed fill-in answers ok with no fill-ins, and the import is as it was", async (t) => {
+  const { db, api, importId } = await savedImport(t);
+  const before = await dumpDatabase(db);
   const faulty = failingStatement(db, /UPDATE transactions SET category_id = \?/);
 
-  const { commit } = await commitFile((path, body) => api(path, body, { database: faulty.db }), FILE_LINES);
+  const result = await api("/api/ask/done/fill-import", { importId }, { database: faulty.db });
 
   assert.equal(faulty.state.fired, true);
-  assert.equal(commit.ok, true);
-  assert.equal(commit.created, true);
-  assert.equal(commit.habitFillIns, undefined);
-  assert.deepEqual((await rows(db, "SELECT categories.name AS category FROM transactions JOIN categories ON categories.id = transactions.category_id WHERE import_id = ? ORDER BY transaction_date", commit.importId)).map((row) => row.category),
-    ["Other", "Other", "Other", "Food & Drinks", "Other - Income"]);
-  assert.equal((await rows(db, "SELECT COUNT(*) AS n FROM split_expenses WHERE linked_transaction_id IN (SELECT id FROM transactions WHERE import_id = ?)", commit.importId))[0].n, 0);
-  assert.equal((await rows(db, "SELECT COUNT(*) AS n FROM audit_events WHERE entity_type = 'ask_auto'"))[0].n, 0);
+  assert.deepEqual(result, { status: 200, payload: { ok: true } });
+  assertSameDatabase(await dumpDatabase(db), before);
 });
