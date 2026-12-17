@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { declineHabit, readDoneGroups, readDoneItems, readHabitSuggestion, readImportFillIns, requestDoneForYou, requestEntryHabits, undoDoneForYou, undoImportFillIns } from "../src/client/ask-habits-api.js";
+import { declineHabit, readDoneGroups, readDoneItems, readHabitSuggestion, readImportFillIns, requestDoneForYou, requestDoneGroupLines, requestEntryHabits, requestImportFillIns, undoDoneForYou, undoImportFillIns } from "../src/client/ask-habits-api.js";
 import { askHabitsCopy, fillInCounts } from "../src/client/copy/ask-habits-copy.js";
 import { importMessages } from "../src/client/copy/en-SG-imports.js";
 import { patchCardAfterAuto, patchCardAfterUndo } from "../src/client/ask-habits-card.js";
@@ -67,21 +67,33 @@ test("a failed request is no suggestion and no crash; a refused undo says why", 
 
 // ---- A saved file's fill-ins (owner decision 2026-12-17) --------------------
 
-const group = { id: "done-group-1", importId: "import-1", label: "UOB activity", entryCount: 18, categoryCount: 14, splitCount: 4, at: "2026-12-17T01:29:00Z", undone: false, items: [{ ...category, groupId: "done-group-1" }, { ...split, groupId: "done-group-1", undone: true }] };
+const group = { id: "done-group-1", importId: "import-1", label: "UOB activity", entryCount: 18, categoryCount: 14, splitCount: 4, at: "2026-12-17T01:29:00Z", undone: false, lineCount: 22 };
 
-test("a saved file's group keeps its counts and lines, and is undone only when every line is", () => {
-  const [read] = readDoneGroups({ ok: true, groups: [group, { id: "x" }, { ...group, id: "empty", items: [] }] });
-  assert.deepEqual([read.id, read.label, read.entryCount, read.categoryCount, read.splitCount, read.undone], ["done-group-1", "UOB activity", 18, 14, 4, false]);
-  assert.deepEqual(read.items.map((item) => [item.id, item.groupId, item.undone]), [["done-1", "done-group-1", false], ["done-2", "done-group-1", true]]);
-  assert.equal(readDoneGroups({ ok: true, groups: [{ ...group, items: group.items.map((item) => ({ ...item, undone: true })) }] })[0].undone, true);
+test("a saved file's group keeps its counts; its lines come only when it opens", () => {
+  const [read] = readDoneGroups({ ok: true, groups: [group, { id: "x" }, { ...group, id: "empty", lineCount: 0 }] });
+  assert.deepEqual(read, group);
+  assert.equal(readDoneGroups({ ok: true, groups: [{ ...group, undone: true }] })[0].undone, true);
   assert.deepEqual(readDoneGroups({ ok: true }), []);
   assert.deepEqual(readDoneGroups(null), []);
 });
 
-test("the Done for you request returns lines and groups, and nothing on failure", async () => {
+test("the Done for you request returns lines and groups, and a group's lines on their own", async () => {
   const ok = await requestDoneForYou({ fetchImpl: async () => new Response(JSON.stringify({ ok: true, items: [category], groups: [group] })) });
   assert.deepEqual([ok.items.length, ok.groups.length, ok.items[0].groupId], [1, 1, null]);
   assert.deepEqual(await requestDoneForYou({ fetchImpl: async () => { throw new Error("offline"); } }), { items: [], groups: [] });
+  const asked = [];
+  const lines = await requestDoneGroupLines("done-group-1", { fetchImpl: async (path) => { asked.push(path); return new Response(JSON.stringify({ ok: true, items: [{ ...category, groupId: "done-group-1" }] })); } });
+  assert.deepEqual([asked, lines.map((line) => line.groupId)], [["/api/ask/done/group?id=done-group-1"], ["done-group-1"]]);
+  assert.equal(await requestDoneGroupLines("x", { fetchImpl: async () => new Response("{}", { status: 500 }) }), null);
+});
+
+test("after a commit the page asks for the fill-in once, and reads none as null", async () => {
+  const calls = [];
+  const filled = await requestImportFillIns("import-1", { fetchImpl: async (path, init) => { calls.push([path, init.body]); return new Response(JSON.stringify({ ok: true, habitFillIns: { groupId: "g", entryCount: 1, categoryCount: 1, splitCount: 0 } })); } });
+  assert.deepEqual(calls, [["/api/ask/done/fill-import", JSON.stringify({ importId: "import-1" })]]);
+  assert.deepEqual(filled, { groupId: "g", entryCount: 1, categoryCount: 1, splitCount: 0 });
+  assert.equal(await requestImportFillIns("import-1", { fetchImpl: async () => new Response(JSON.stringify({ ok: true })) }), null);
+  assert.equal(await requestImportFillIns("import-1", { fetchImpl: async () => { throw new Error("offline"); } }), null);
 });
 
 test("the commit's fill-ins are read only when something was filled in", () => {

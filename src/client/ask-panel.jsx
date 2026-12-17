@@ -2697,7 +2697,7 @@ function AskConversation({
         ) : null}
         {/* What Ask did by itself sits with the reminders at the top, folded,
             never as the last line above the chips (Ask audit A24). */}
-        <AskDoneForYou items={habits.items} groups={habits.groups} busy={habits.busy} error={card?.status === "saved" ? "" : habits.error} onUndo={habits.undo} onUndoGroup={habits.undoGroup} onStop={habits.stop} openGroupId={doneGroupId} />
+        <AskDoneForYou items={habits.items} groups={habits.groups} groupLines={habits.groupLines} busy={habits.busy} error={card?.status === "saved" ? "" : habits.error} onUndo={habits.undo} onUndoGroup={habits.undoGroup} onOpenGroup={habits.loadGroupLines} onStop={habits.stop} openGroupId={doneGroupId} />
         {!isAddMode && !isShortcut && !card && !thread.length ? <EmptyState compact title={askCopy.greeting}>{askCopy.greetingHint}</EmptyState> : null}
         {settledThread.slice(0, card ? cardSlot : settledThread.length).map((item) => <ThreadItem key={item.id} item={item} settled={settledIds.has(item.id)} answerProps={answerProps} />)}
         {card ? (

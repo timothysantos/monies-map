@@ -29,7 +29,7 @@ async function postJson(path, body, fallbackError, fetchImpl) {
 
 /**
  * @typedef {{ id: string, kind: "category" | "split" | "note", entryId: string, entryDescription: string, summary: string, habitId: string, from: string | null, to: string | null, splitExpenseId: string | null, at: string, undone: boolean, groupId: string | null }} DoneItem
- * @typedef {{ id: string, importId: string, label: string, entryCount: number, categoryCount: number, splitCount: number, at: string, undone: boolean, items: DoneItem[] }} DoneGroup
+ * @typedef {{ id: string, importId: string, label: string, entryCount: number, categoryCount: number, splitCount: number, at: string, undone: boolean, lineCount: number }} DoneGroup
  * @typedef {{ groupId: string, entryCount: number, categoryCount: number, splitCount: number }} ImportFillIns
  * @typedef {{ entryId: string, text: string, category: { habitId: string, categoryName: string } | null, split: { habitId: string, groupId: string | null, firstPersonBasisPoints: number } | null }} HabitSuggestion
  */
@@ -61,24 +61,22 @@ function readDoneItem(item) {
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 
 /** @returns {DoneGroup | null} */
+// A saved file's row; its lines come when it is opened (requestDoneGroupLines).
 function readDoneGroup(group) {
-  if (!isObject(group) || typeof group.id !== "string" || typeof group.label !== "string" || typeof group.at !== "string" || !Array.isArray(group.items)) {
+  if (!isObject(group) || typeof group.id !== "string" || typeof group.label !== "string" || typeof group.at !== "string" || !count(group.lineCount)) {
     return null;
   }
-  const items = group.items.map(readDoneItem).filter((item) => item !== null);
-  return items.length
-    ? {
-      id: group.id,
-      importId: typeof group.importId === "string" ? group.importId : "",
-      label: group.label,
-      entryCount: count(group.entryCount),
-      categoryCount: count(group.categoryCount),
-      splitCount: count(group.splitCount),
-      at: group.at,
-      undone: items.every((item) => item.undone),
-      items
-    }
-    : null;
+  return {
+    id: group.id,
+    importId: typeof group.importId === "string" ? group.importId : "",
+    label: group.label,
+    entryCount: count(group.entryCount),
+    categoryCount: count(group.categoryCount),
+    splitCount: count(group.splitCount),
+    at: group.at,
+    undone: group.undone === true,
+    lineCount: count(group.lineCount)
+  };
 }
 
 /** @returns {DoneGroup[]} */
@@ -142,6 +140,25 @@ export async function requestDoneForYou({ signal = undefined, fetchImpl = fetch 
 
 export function undoDoneForYou(id, { fetchImpl = fetch } = {}) {
   return postJson("/api/ask/done/undo", { id }, "That could not be undone.", fetchImpl);
+}
+
+// One saved file's lines, when its row in Done for you opens.
+/** @returns {Promise<DoneItem[] | null>} */
+export async function requestDoneGroupLines(groupId, { signal = undefined, fetchImpl = fetch } = {}) {
+  try {
+    const response = await fetchImpl(`/api/ask/done/group?id=${encodeURIComponent(groupId)}`, { cache: "no-store", signal });
+    return response.ok ? readDoneItems(await readJson(response)) : null;
+  } catch {
+    return null;
+  }
+}
+
+// After a file is saved: habits fill in its new entries (once per import).
+// What was filled in, or null (nothing, or the request failed).
+/** @returns {Promise<ImportFillIns | null>} */
+export async function requestImportFillIns(importId, { fetchImpl = fetch } = {}) {
+  const result = await postJson("/api/ask/done/fill-import", { importId }, "", fetchImpl);
+  return result.ok ? readImportFillIns(result.habitFillIns) : null;
 }
 
 // Undo all for one saved file's fill-ins.

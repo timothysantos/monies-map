@@ -75,7 +75,7 @@ export function AskDoneInline({ items, busy, error, onUndo }) {
 // file's fill-ins are one row ("18 entries from UOB activity") with Undo all;
 // tapping it opens its lines, each with its own Undo. `openGroupId` (the
 // Imports done card's "See them") opens the list on that file's row.
-export function AskDoneForYou({ items, groups = [], busy, error, onUndo, onUndoGroup = undefined, onStop, openGroupId = "" }) {
+export function AskDoneForYou({ items, groups = [], groupLines = new Map(), busy, error, onUndo, onUndoGroup = undefined, onOpenGroup = undefined, onStop, openGroupId = "" }) {
   const [open, setOpen] = useState(Boolean(openGroupId));
   const [openGroups, setOpenGroups] = useState(() => new Set(openGroupId ? [openGroupId] : []));
   const sectionRef = useRef(/** @type {HTMLElement | null} */ (null));
@@ -84,7 +84,10 @@ export function AskDoneForYou({ items, groups = [], busy, error, onUndo, onUndoG
     if (!openGroupId || !hasTarget) return;
     setOpen(true);
     setOpenGroups((current) => (current.has(openGroupId) ? current : new Set([...current, openGroupId])));
+    void onOpenGroup?.(openGroupId);
     sectionRef.current?.scrollIntoView({ block: "start" });
+    // Once per way in; onOpenGroup is the hook's stable loader.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasTarget, openGroupId]);
   if (!items.length && !groups.length) {
     return null;
@@ -94,12 +97,15 @@ export function AskDoneForYou({ items, groups = [], busy, error, onUndo, onUndoG
     ...groups.map((group) => ({ type: "group", at: group.at, group })),
     ...items.map((item) => ({ type: "item", at: item.at, item }))
   ].sort((left, right) => right.at.localeCompare(left.at));
-  const toggleGroup = (id) => setOpenGroups((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
+  const toggleGroup = (id) => {
+    if (!openGroups.has(id) && !groupLines.has(id)) void onOpenGroup?.(id);
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   return (
     <section ref={sectionRef} className="ask-done" aria-label={copy.done.title} data-ask-done-list>
       <button type="button" className="ask-done-toggle" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
@@ -131,9 +137,9 @@ export function AskDoneForYou({ items, groups = [], busy, error, onUndo, onUndoG
                     </div>
                   )}
                 </div>
-                {openGroups.has(row.group.id) ? (
+                {openGroups.has(row.group.id) && groupLines.get(row.group.id)?.length ? (
                   <ul className="ask-done-items ask-done-group-lines">
-                    {row.group.items.map((item) => <DoneLine key={item.id} item={item} busy={busy} onUndo={onUndo} onStop={onStop} />)}
+                    {groupLines.get(row.group.id).map((item) => <DoneLine key={item.id} item={item} busy={busy} onUndo={onUndo} onStop={onStop} />)}
                   </ul>
                 ) : null}
               </li>

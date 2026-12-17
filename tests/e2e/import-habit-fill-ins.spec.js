@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { expectFits } from "./fit-check.js";
-import { fillImportField, postJson, reseedDemo } from "./helpers";
+import { categoryList, fillImportField, pickCategory, postJson, reseedDemo } from "./helpers";
 
 // Habits fill in a saved file's new entries (owner decision 2026-12-17;
 // docs/flows/ask-flow.md "Hands-off", "Imports"), in a real browser on a real
@@ -38,7 +38,7 @@ async function teachHabits(page) {
   }
 }
 
-async function commitFile(page) {
+async function commitFile(page, { beforeCommit = async () => {} } = {}) {
   await page.goto("/imports");
   await fillImportField(page, "Source label", LABEL);
   await fillImportField(page, "CSV content", [
@@ -50,6 +50,7 @@ async function commitFile(page) {
   await page.getByRole("button", { name: "Preview import" }).click();
   const commit = page.getByRole("button", { name: "Commit import" }).first();
   await expect(commit).toBeEnabled({ timeout: 30_000 });
+  await beforeCommit();
   await commit.click();
 }
 
@@ -122,6 +123,27 @@ test.describe("habits fill in a saved file", () => {
     expect(await entryFacts(page)).toEqual([
       ["NUMBAT NOOK", "Other", false],
       ["QUOLL KIOSK", "Other", false],
+      ["WOMBAT DEPOT", "Other", false]
+    ]);
+  });
+
+  test("a category the person picks in review, even Other, is never filled in", async ({ page }) => {
+    test.setTimeout(120_000);
+    await commitFile(page, {
+      // Wombat Depot's row: moved to Bills and back to Other in the review.
+      beforeCommit: async () => {
+        const row = page.getByRole("row", { name: /WOMBAT DEPOT/ });
+        await pickCategory(page, row.getByRole("button", { name: /^By category, Other/ }), "Bills");
+        await expect(categoryList(page)).toHaveCount(0);
+        await pickCategory(page, row.getByRole("button", { name: /^By category, Bills/ }), "Other");
+        await expect(row.getByRole("button", { name: /^By category, Other/ })).toBeVisible();
+      }
+    });
+
+    await expect(line(page).locator("strong")).toHaveText("Filled in from your habits: 1 category, 1 added to Splits.", { timeout: 30_000 });
+    expect(await entryFacts(page)).toEqual([
+      ["NUMBAT NOOK", "Other", false],
+      ["QUOLL KIOSK", "Food & Drinks", true],
       ["WOMBAT DEPOT", "Other", false]
     ]);
   });
