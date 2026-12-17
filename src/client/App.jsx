@@ -3375,7 +3375,7 @@ export function App() {
             selectedTabId={selectedTabId}
             buildTabTarget={buildTabTarget}
             getNavIntentProps={getNavIntentProps}
-                  askInProgress={askConversation.inProgress && selectedTabId !== "ask"}
+            askInProgress={askConversation.inProgress && selectedTabId !== "ask"}
             remindersCount={selectedTabId !== "ask" ? newReminderCount : 0}
           />
           <div className={`period-nav-cluster ${isPeriodPassive ? "is-passive" : ""}`} aria-disabled={isPeriodPassive || undefined}>
