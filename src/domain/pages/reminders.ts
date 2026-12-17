@@ -11,7 +11,7 @@ import { buildReminders } from "../reminders/build-reminders";
 import type { ReminderAccount, ReminderChargeRow, ReminderInputs, ReminderSplitGroup, ReminderSplitsFacts } from "../reminders/facts";
 import { monthsWithAllStatements } from "../reminders/month-close-reminder";
 import { REMINDERS_MAX, UNCATEGORISED_CATEGORY_NAMES } from "../reminders/thresholds";
-import { resolvePageViewId } from "../route-context";
+import { readAsRequested, resolvePageViewId } from "../route-context";
 import { buildSplitsPage } from "../splits-projection";
 import { loadTaxReliefsYear } from "./tax-reliefs";
 import type { RemindersDto } from "../../types/dto";
@@ -31,10 +31,14 @@ export async function buildRemindersDto(
 ): Promise<RemindersDto> {
   // Only the people: the app shell's context also reads categories and every
   // tracked month, which no reminder needs.
-  // Every read starts at once; the split facts wait only for the people and
-  // the month close only for the people and the accounts.
+  // Every read starts at once; only the month close waits, for the people
+  // and the accounts. The split records need no view (the people only pick
+  // whose side the balances are), and the waiting taps start with the view
+  // as requested, read again only when it is not a person here.
   const peopleRead = loadPeople(db);
   const accountsRead = loadReminderAccounts(db);
+  const viewRead = peopleRead.then((list) => resolvePageViewId(selectedViewId, list));
+  const splitRecordsRead = loadSplitRecords(db);
   const [people, accounts, cardPayments, charges, splits, monthClose, taxRelief, waitingTaps, quickWords] = await Promise.all([
     peopleRead,
     accountsRead,
@@ -42,7 +46,7 @@ export async function buildRemindersDto(
     // "Not a subscription or bill" keeps a series off the list, so the price
     // change reminder never reads it.
     findHouseholdRepeating(db, today, accountsRead.then((list) => Object.fromEntries(list.map((account) => [account.id, account.latestDate ?? ""])))).then(seriesCharges),
-    peopleRead.then((list) => loadSplitsFacts(db, resolvePageViewId(selectedViewId, list), list)),
+    Promise.all([peopleRead, viewRead, splitRecordsRead]).then(([list, view, records]) => buildSplitsFacts(view, list, records)),
     // Statements first: a month's entries and note are read only for a
     // month whose statements are all in (the only one a card can show for).
     Promise.all([peopleRead, accountsRead]).then(([list, accountList]) => {
@@ -52,7 +56,7 @@ export async function buildRemindersDto(
     // Tax relief room is a December reminder: no read in any other month.
     today.slice(5, 7) === "12" ? loadTaxReliefsYear(db, today).then((loaded) => loaded.reliefs) : Promise.resolve(undefined),
     // Apple Pay taps waiting for their amount (none when the table is missing).
-    peopleRead.then((list) => loadWaitingTapsForView(db, resolvePageViewId(selectedViewId, list))),
+    readAsRequested(selectedViewId, viewRead, (view) => loadWaitingTapsForView(db, view)),
     // Quick payments still waiting for a few words (the last few days only).
     loadUndescribedQuickEntries(db, { today })
   ]);
@@ -167,13 +171,21 @@ export function seriesCharges(result: RepeatingChargesResult): ReminderChargeRow
 // archived and nothing already inside a settle-up), reduced to what the
 // rules read. The household view reads the first person's side, so a
 // positive group balance means the second person owes the first.
-async function loadSplitsFacts(db: D1Database, viewId: string, people: Array<{ id: string; name: string }>): Promise<ReminderSplitsFacts> {
+async function loadSplitRecords(db: D1Database) {
   const [groups, expenses, settlements, checkpoints] = await Promise.all([
     loadSplitGroups(db),
     loadSplitExpenses(db),
     loadSplitSettlements(db),
     loadSplitSettlementCheckpoints(db)
   ]);
+  return { groups, expenses, settlements, checkpoints };
+}
+
+function buildSplitsFacts(
+  viewId: string,
+  people: Array<{ id: string; name: string }>,
+  { groups, expenses, settlements, checkpoints }: Awaited<ReturnType<typeof loadSplitRecords>>
+): ReminderSplitsFacts {
   const perspective = viewId === "household" ? people[0]?.id ?? viewId : viewId;
   const personNameById = Object.fromEntries(people.map((person) => [person.id, person.name]));
   const page = buildSplitsPage(perspective, groups, expenses, settlements, [], [], "", personNameById, checkpoints);
