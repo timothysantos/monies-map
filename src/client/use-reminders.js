@@ -9,7 +9,8 @@
 //   read is passed in rather than imported (query-leases.js in a route chunk
 //   makes the bundler split the entry).
 // - Read again when a save that can clear a reminder invalidates a page
-//   (import, entry, Splits, month note), once it settles.
+//   (import, entry, Splits, month note, Settings), once it settles, and when
+//   a To do card's own fix lands (`refresh`).
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { hashKey } from "@tanstack/react-query";
@@ -20,7 +21,7 @@ import { requestReminders } from "./reminders-api";
 export const REMINDERS_MAX_AGE_MS = 60 * 1000;
 const REFRESH_AFTER_SAVE_MS = 400;
 // A page invalidated by a save: something a reminder reads may have changed.
-const SAVE_QUERY_ROOTS = new Set(["entries-page", "splits-page", "imports-page", "month-page", "summary-page", "summary-account-pills", "app-shell"]);
+const SAVE_QUERY_ROOTS = new Set(["entries-page", "splits-page", "imports-page", "month-page", "summary-page", "summary-account-pills", "app-shell", "settings-page"]);
 
 export function shouldFetchReminders({ enabled, hasData, updatedAt, now }) {
   return enabled && (!hasData || now - updatedAt > REMINDERS_MAX_AGE_MS);
@@ -90,5 +91,10 @@ export function useReminders({ queryClient, viewId, enabled, fetchRequiredQuery,
     };
   }, [enabled, queryClient, read]);
 
-  return answer;
+  // Read again now (a fix made from a To do card); a failure keeps the answer.
+  const refresh = useCallback(() => {
+    read(undefined).catch(() => {});
+  }, [read]);
+
+  return { answer, refresh };
 }

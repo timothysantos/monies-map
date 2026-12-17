@@ -217,7 +217,7 @@ async function addSuggestion(db, householdId, id, pattern, sourceCount = 2) {
 test("To do: unlinked transfers, waiting files, split links and category suggestions come in the same answer, household-scoped", async (t) => {
   pinClock(t, today);
   const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
-  const ids = await setUpHousehold({ db, api });
+  await setUpHousehold({ db, api });
   const [household] = await rows(db, "SELECT id FROM households LIMIT 1");
   const other = await addOtherHousehold(db);
 

@@ -1,4 +1,4 @@
-/* The reminder cards at the top of Ask (reminders-block.jsx; design.md
+/* The To do cards at the top of Ask (reminders-block.jsx; design.md
    "Reminders in Ask"). Shipped with the Ask route. Tokens only: the pastel
    pairs for the icon bubbles, the brief card's paper and edge, the
    person's own colour (--person-*) for a Splits card, text-only money tones. */
@@ -277,6 +277,25 @@ button.reminder-row {
   color: var(--pastel-mint-ink);
   font-size: 0.92rem;
   font-weight: 700;
+}
+
+/* Card payments the bank will fill in: one quiet line after the cards, with
+   no action, never a card. */
+.reminders-waiting {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+/* "This is fine" or a link that could not be saved. */
+.reminders-error {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--pastel-rose-ink);
+  font-size: 0.86rem;
+  font-weight: 600;
 }
 
 /* Later: the choices in a sheet (phone) or a small menu (wide). */

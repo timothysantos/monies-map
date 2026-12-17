@@ -98,7 +98,7 @@ import {
   invalidateImportsPageQueries,
   invalidateMonthQueries
 } from "./query-mutations";
-import { describeSettingsRefreshPlan, SETTINGS_ROUTE_REQUEST } from "./settings-refresh-request";
+import { describeSettingsRefreshPlan } from "./settings-refresh-request";
 import {
   buildSummaryAccountPillsParams,
   buildSummaryPageParams,
@@ -2927,10 +2927,6 @@ export function App() {
             ? `${formatMonthLabel(selectedSummaryStart)} - ${formatMonthLabel(selectedSummaryEnd)}`
             : formatMonthLabel(selectedMonth)
           : pageView.label;
-  // The settings badge reads from the settings page cache so the shell stays a
-  // reference-data payload instead of reabsorbing settings-page state.
-  const cachedSettingsPage = /** @type {any} */ (queryClient.getQueryData(queryKeys.routeRequestKey(SETTINGS_ROUTE_REQUEST)));
-  const pendingCategorySuggestionCount = cachedSettingsPage?.settingsPage?.categoryMatchRuleSuggestions?.length ?? 0;
   const buildTabTarget = (tab) => {
     // Each nav link preserves the relevant route query while stripping
     // parameters that belong to another tab.
@@ -2946,11 +2942,9 @@ export function App() {
       if (resumeAsk.from) params.set("from", resumeAsk.from);
       if (resumeAsk.splitGroupId) params.set("split_group", resumeAsk.splitGroupId);
     }
-    if (tab.id === "settings" && pendingCategorySuggestionCount) {
-      params.set("settings_section", "categoryRules");
-    } else {
-      params.delete("settings_section");
-    }
+    // Category suggestions are a To do in Ask (owner decision, 2026-12-18):
+    // the Settings tab opens Settings plainly.
+    params.delete("settings_section");
 
     return { pathname: tab.path, search: params.toString() ? `?${params.toString()}` : "" };
   };
@@ -2965,7 +2959,6 @@ export function App() {
       selectedTabId={selectedTabId}
       buildTabTarget={buildTabTarget}
       getNavIntentProps={getNavIntentProps}
-      pendingCategorySuggestionCount={pendingCategorySuggestionCount}
       askInProgress={askConversation.inProgress && selectedTabId !== "ask"}
       remindersCount={selectedTabId !== "ask" ? newReminderCount : 0}
       showPhoneOnly
@@ -3382,8 +3375,7 @@ export function App() {
             selectedTabId={selectedTabId}
             buildTabTarget={buildTabTarget}
             getNavIntentProps={getNavIntentProps}
-            pendingCategorySuggestionCount={pendingCategorySuggestionCount}
-            askInProgress={askConversation.inProgress && selectedTabId !== "ask"}
+                  askInProgress={askConversation.inProgress && selectedTabId !== "ask"}
             remindersCount={selectedTabId !== "ask" ? newReminderCount : 0}
           />
           <div className={`period-nav-cluster ${isPeriodPassive ? "is-passive" : ""}`} aria-disabled={isPeriodPassive || undefined}>

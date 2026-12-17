@@ -1,10 +1,10 @@
 import "./reminders.css";
 import * as Popover from "@radix-ui/react-popover";
-import { CalendarCheck, Check, ChevronRight, CircleDashed, Clock, CreditCard, FileText, Repeat, Users } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowLeftRight, CalendarCheck, Check, ChevronRight, CircleDashed, Clock, CreditCard, FileText, Repeat, Tag, Users } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { remindersCopy as copy } from "./copy/reminders-copy";
-import { unmaskedMoneyWithCurrency } from "./formatters";
+import { moneyWithCurrency, unmaskedMoneyWithCurrency } from "./formatters";
 import { useMoneyPrivacy } from "./money-privacy";
 import { moneyToneClass } from "./money-tone-class";
 import { getPersonColourVars } from "./person-colour";
@@ -16,25 +16,32 @@ import { useReminders } from "./use-reminders";
 import { useIsMobileLayout } from "./use-viewport";
 import { todayInAppTimeZone } from "../lib/app-calendar";
 
-const ICONS = { card: CreditCard, file: FileText, people: Users, repeat: Repeat, calendar: CalendarCheck };
+const ICONS = { card: CreditCard, file: FileText, people: Users, repeat: Repeat, calendar: CalendarCheck, transfer: ArrowLeftRight, tag: Tag };
+// Check my books' clear pairs dialog, loaded only when "Link both" is pressed.
+const TodoLinkPairs = lazy(() => import("./todo-link-pairs"));
+const formatDialogMoney = (minor, currency) => moneyWithCurrency(minor, currency);
 
-// The reminder cards at the top of the Ask conversation (docs/flows/
+// The To do cards at the top of the Ask conversation (docs/flows/
 // reminders-flow.md; design.md "Reminders in Ask"): chat mode only, above
 // "Since you last looked". Up to 2 cards on a phone and 3 in the wide docked
-// panel, then "N more reminders" (one text button that opens the rest in
-// place). Each card's main action opens the page that settles it; Later (or
-// Got it) puts it away on this device. Shows nothing while there is nothing
-// to show, and nothing at all when the read fails.
+// panel, then "N more" (one text button that opens the rest in place). Each
+// card's main action opens the page that settles it, or (transfers that are
+// clear pairs) fixes it here through Check my books' own dialog; Later (or Got
+// it, or This is fine) puts it away. After the cards, one muted line for card
+// payments the bank will fill in. With nothing to do, the phone page and the
+// docked panel say "Nothing needs you" (never the popup, never on a failed
+// read); a failed read shows nothing at all.
 /**
  * @param {{
  *   queryClient: any, view: { id: string }, enabled: boolean, placement: string,
  *   fetchRequiredQuery: (options: any) => Promise<any>,
- *   onOpen: (target: { pathname: string, extra: Record<string, string>, hash?: string, pad?: string, personId?: string }) => void
+ *   onOpen: (target: { pathname: string, extra: Record<string, string>, hash?: string, pad?: string, personId?: string }) => void,
+ *   onLinked?: () => void
  * }} props
  */
-export function RemindersBlock({ queryClient, view, enabled, placement, fetchRequiredQuery, onOpen }) {
+export function RemindersBlock({ queryClient, view, enabled, placement, fetchRequiredQuery, onOpen, onLinked = undefined }) {
   const { areTotalsVisible } = useMoneyPrivacy();
-  const answer = useReminders({ queryClient, viewId: view.id, enabled, fetchRequiredQuery });
+  const { answer, refresh } = useReminders({ queryClient, viewId: view.id, enabled, fetchRequiredQuery });
   const state = useSyncExternalStore(reminderDeviceState.subscribe, reminderDeviceState.getSnapshot, reminderDeviceState.getSnapshot);
   const [today] = useState(todayInAppTimeZone);
   const [expanded, setExpanded] = useState(false);
@@ -58,8 +65,9 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
     folded,
     allInKeys: allInRef.current,
     expanded,
-    limit: cardLimitFor(placement)
-  }) : null), [areTotalsVisible, expanded, folded, placement, reminders, state, today]);
+    limit: cardLimitFor(placement),
+    waitingOnBankCount: answer?.waitingOnBankCount ?? 0
+  }) : null), [answer?.waitingOnBankCount, areTotalsVisible, expanded, folded, placement, reminders, state, today]);
 
   // Opening Ask with reminders on show marks them seen, so the dot only comes
   // back for a new reminder or one returning from Later; and a checklist
@@ -88,14 +96,64 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
     });
   }, [today]);
 
-  if (!list || !list.entries.length) {
+  // "This is fine" on a Needs fixing card: the check page's own write, once
+  // per problem on the card. The card goes at once; it comes back with a line
+  // if the save fails.
+  const [fineKeys, setFineKeys] = useState(() => new Set());
+  const [saveError, setSaveError] = useState("");
+  const markFine = useCallback(async (card) => {
+    setSaveError("");
+    setFineKeys((current) => new Set(current).add(card.key));
+    let ok = true;
+    try {
+      const { postHide } = await import("./check-api");
+      for (const finding of card.findings) {
+        ok = (await postHide(finding)).ok && ok;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      setFineKeys((current) => {
+        const next = new Set(current);
+        next.delete(card.key);
+        return next;
+      });
+      setSaveError(copy.saveFailed);
+    }
+    refresh();
+  }, [refresh]);
+  const [linking, setLinking] = useState(/** @type {any} */ (null));
+  const afterLinked = useCallback(() => {
+    // The pages that show these entries refresh, and so does this list.
+    onLinked?.();
+    refresh();
+  }, [onLinked, refresh]);
+
+  if (!list) {
     return null;
+  }
+  const entries = list.entries.filter((/** @type {any} */ entry) => !fineKeys.has(entry.key));
+  const isEmpty = list.isEmpty || (entries.length === 0 && list.more === 0);
+  if (isEmpty) {
+    // Nothing to do: one mint line where there is room for it (the phone page
+    // and the docked panel), plus the waiting line when there is one.
+    if (placement === "popup") {
+      return null;
+    }
+    return (
+      <section className="reminders" aria-label={copy.headingLabel}>
+        <p className="reminders-all-in reminders-empty"><Check size={18} aria-hidden="true" />{copy.empty}</p>
+        {list.waitingLine ? <p className="reminders-waiting">{list.waitingLine}</p> : null}
+      </section>
+    );
   }
   return (
     <section className="reminders" aria-label={copy.headingLabel}>
-      <p className="ask-k reminders-k"><span>{copy.heading}</span><span>{list.total}</span></p>
+      <p className="ask-k reminders-k"><span>{copy.heading}</span><span>{list.total - (list.entries.length - entries.length)}</span></p>
+      {saveError ? <p className="reminders-error" role="alert">{saveError}</p> : null}
       <div className="reminders-list">
-        {list.entries.map((/** @type {any} */ entry) => {
+        {entries.map((/** @type {any} */ entry) => {
           if (entry.kind === "folded") {
             return <FoldedLine key={entry.key} entry={entry} onUndo={() => undo(entry.key)} />;
           }
@@ -103,7 +161,16 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
             return <p key={entry.key} className="reminders-all-in"><Check size={18} aria-hidden="true" />{entry.title}</p>;
           }
           const reminder = reminders.find((item) => item.key === entry.key);
-          return <ReminderCard key={entry.key} card={entry} onOpen={onOpen} onChoose={(change) => choose(reminder, change)} />;
+          return (
+            <ReminderCard
+              key={entry.key}
+              card={entry}
+              onOpen={onOpen}
+              onChoose={(change) => choose(reminder, change)}
+              onLinkPairs={() => setLinking(entry)}
+              onFine={() => void markFine(entry)}
+            />
+          );
         })}
       </div>
       {list.more > 0 ? (
@@ -111,6 +178,19 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
           {copy.more(list.more)}
           <ChevronRight size={16} aria-hidden="true" />
         </button>
+      ) : null}
+      {list.waitingLine ? <p className="reminders-waiting">{list.waitingLine}</p> : null}
+      {linking ? (
+        <Suspense fallback={null}>
+          <TodoLinkPairs
+            viewId={view.id}
+            pairCount={linking.clearPairCount}
+            areTotalsVisible={areTotalsVisible}
+            formatMoney={formatDialogMoney}
+            onClose={() => setLinking(null)}
+            onLinked={afterLinked}
+          />
+        </Suspense>
       ) : null}
     </section>
   );
@@ -125,7 +205,7 @@ function FoldedLine({ entry, onUndo }) {
   );
 }
 
-function ReminderCard({ card, onOpen, onChoose }) {
+function ReminderCard({ card, onOpen, onChoose, onLinkPairs, onFine }) {
   const Icon = ICONS[card.icon] ?? CreditCard;
   const style = card.personName ? getPersonColourVars(card.personName) : undefined;
   return (
@@ -141,11 +221,21 @@ function ReminderCard({ card, onOpen, onChoose }) {
       {card.progress ? <Progress progress={card.progress} /> : null}
       {card.rows ? <CheckRows rows={card.rows} onOpen={onOpen} /> : null}
       <div className="reminder-actions">
-        <button type="button" className="reminder-button" onClick={() => onOpen(card.target)}>
-          {card.primaryLabel}
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-        {card.quiet === "got-it" ? (
+        {card.primaryAction === "link-pairs" ? (
+          <button type="button" className="reminder-button" aria-haspopup="dialog" onClick={onLinkPairs}>
+            {card.primaryLabel}
+          </button>
+        ) : (
+          <button type="button" className="reminder-button" onClick={() => onOpen(card.target)}>
+            {card.primaryLabel}
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        )}
+        {card.quiet === "fine" ? (
+          <button type="button" className="reminder-button is-quiet" onClick={onFine}>
+            {copy.needsFixing.thisIsFine}
+          </button>
+        ) : card.quiet === "got-it" ? (
           <button type="button" className="reminder-button is-quiet" onClick={() => onChoose({ gotIt: true })}>
             <Check size={16} aria-hidden="true" />
             {copy.gotIt}

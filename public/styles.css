@@ -425,21 +425,6 @@ html[data-money-privacy="hidden"] input[inputmode="decimal"] {
   }
 }
 
-.tab-badge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--pastel-rose);
-  color: var(--negative);
-  font-size: 0.68rem;
-  font-weight: 800;
-  line-height: 1;
-  transform: translateY(-0.35em);
-}
-
 /* An Ask conversation in progress, seen from another tab. */
 .tab-dot {
   position: absolute;

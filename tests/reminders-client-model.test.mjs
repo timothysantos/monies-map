@@ -78,7 +78,7 @@ test.afterEach(() => {
   reminderDeviceState.reset();
 });
 
-test("a phone shows 2 cards and '1 more reminder', the docked panel 3; 'N more' opens the rest in place", () => {
+test("a phone shows 2 cards and '1 more', the docked panel 3; 'N more' opens the rest in place", () => {
   const all = [cardBill(), statement(), settleUp(), price()];
   assert.equal(cardLimitFor("page"), PHONE_CARD_LIMIT);
   assert.equal(cardLimitFor("popup"), PHONE_CARD_LIMIT);
@@ -111,8 +111,8 @@ test("payments that need a few words: one card, its count and day in words, no f
   assert.equal(later.days.length, 3);
 });
 
-test("no reminders, or only ones put away, shows nothing", () => {
-  assert.deepEqual(list([]), { entries: [], total: 0, more: 0 });
+test("no To do, or only ones put away, is an empty list", () => {
+  assert.deepEqual(list([]), { entries: [], total: 0, more: 0, isEmpty: true, waitingLine: null });
   const state = { v: 1, items: { "card_bill:uob:2026-09": { skip: true, at: TODAY }, "statement:ocbc:2026-09": { until: "2026-10-13", at: TODAY } } };
   assert.equal(list([cardBill(), statement()], { state }).total, 0);
   // A Later that has come due shows again.
@@ -415,4 +415,105 @@ test("with money hidden the tax relief card shows no amount, and a skipped one s
   const [card] = list([taxRelief()], { hidden: true }).entries;
   assert.doesNotMatch(card.sentence, /\$|\d{3}/);
   assert.equal(list([taxRelief()], { state: { v: 1, items: { "tax_relief:2026": { skip: true, at: TODAY } } } }).total, 0);
+});
+
+// ---------------------------------------------------------------------------
+// To do (owner decision, 2026-12-18): the new kinds, the waiting line and the
+// empty list.
+
+const fixing = (extra = {}) => ({
+  key: "needs_fixing:transfers:abc", kind: "needs_fixing", group: "transfers", count: 2, clearPairCount: 2,
+  findings: [{ id: "unmatched_transfer:a+b", evidenceKey: "k1" }, { id: "unmatched_transfer:c+d", evidenceKey: "k2" }], ...extra
+});
+const files = (extra = {}) => ({ key: "waiting_files:wf-3", kind: "waiting_files", count: 3, newestDate: "2026-10-11", ...extra });
+const links = (extra = {}) => ({ key: "split_links:abc", kind: "split_links", count: 2, ...extra });
+const suggestions = (extra = {}) => ({ key: "category_suggestions:abc", kind: "category_suggestions", count: 1, ...extra });
+const scheduled = (extra = {}) => ({
+  key: "scheduled_check:dbs:2026-10-20", kind: "scheduled_check", accountId: "dbs", accountName: "DBS Account", currency: "SGD",
+  statementEndDate: "2026-09-30", shortMinor: 3000, firstShortDate: "2026-10-20", payees: ["Ifast Financial"], ...extra
+});
+
+test("Needs fixing: the transfers card links clear pairs here (Link it, Link both, Link all N), else opens Check my books; its quiet action is This is fine", () => {
+  const [card] = list([fixing()]).entries;
+  assert.deepEqual([card.title, card.sentence, card.primaryLabel, card.primaryAction, card.quiet, card.later, card.clearPairCount], [
+    "2 transfers are missing their other side",
+    "Money left one account and arrived in another. Linking keeps them out of spending.",
+    "Link both", "link-pairs", "fine", null, 2
+  ]);
+  assert.deepEqual(card.findings, fixing().findings);
+  assert.equal(list([fixing({ count: 1, clearPairCount: 1 })]).entries[0].primaryLabel, "Link it");
+  assert.equal(list([fixing({ count: 1, clearPairCount: 1 })]).entries[0].title, "1 transfer is missing its other side");
+  assert.equal(list([fixing({ count: 4, clearPairCount: 3 })]).entries[0].primaryLabel, "Link all 3");
+  // No clear pair: open the check page instead of a dialog.
+  const open = list([fixing({ clearPairCount: 0 })]).entries[0];
+  assert.deepEqual([open.primaryLabel, open.primaryAction, open.target], ["Open", "open", { pathname: "/check", extra: {} }]);
+  assert.equal(laterChoices(fixing(), TODAY), null);
+});
+
+test("waiting files, split links and category suggestions: plural titles, the newest file's day in words, and where each opens", () => {
+  const [three] = list([files()]).entries;
+  assert.deepEqual([three.title, three.sentence, three.primaryLabel, three.target], [
+    "3 bank files you sent are waiting", "Sent from your phone yesterday", "Open them", { pathname: "/imports", extra: {} }
+  ]);
+  const one = list([files({ count: 1, newestDate: TODAY })]).entries[0];
+  assert.deepEqual([one.title, one.sentence, one.primaryLabel], ["1 bank file you sent is waiting", "Sent from your phone today", "Open it"]);
+  assert.equal(list([files({ newestDate: "2026-10-05" })]).entries[0].sentence, "Sent from your phone on Mon 5 Oct");
+
+  const [split] = list([links()]).entries;
+  assert.deepEqual([split.title, split.sentence, split.primaryLabel, split.target], [
+    "2 bank rows may already be on Splits", "Check them before they're added twice", "Review", { pathname: "/splits", extra: { split_mode: "matches" } }
+  ]);
+  assert.equal(list([links({ count: 1 })]).entries[0].title, "1 bank row may already be on Splits");
+
+  const [category] = list([suggestions()]).entries;
+  assert.deepEqual([category.title, category.sentence, category.primaryLabel, category.target], [
+    "1 category suggestion to look at", "From entries you've changed", "Review", { pathname: "/settings", extra: { settings_section: "categoryRules" } }
+  ]);
+  assert.equal(list([suggestions({ count: 4 })]).entries[0].title, "4 category suggestions to look at");
+
+  // Later: only the dated choices, no "not for this one".
+  for (const reminder of [files(), links(), suggestions(), scheduled()]) {
+    const later = laterChoices(reminder, TODAY);
+    assert.deepEqual([later.days.length, later.skips.length], [3, 0], reminder.kind);
+    assert.ok(later.note.startsWith("This only hides it on this device."), reminder.kind);
+  }
+});
+
+test("the scheduled check names the account and the payments, shows the gap in rose, opens Summary, and with money hidden shows no amount", () => {
+  const [card] = list([scheduled()]).entries;
+  assert.deepEqual([card.title, card.sentence, card.amountText, card.amountTone, card.primaryLabel, card.target], [
+    "DBS Account won't cover October's Ifast Financial payments",
+    "Going by the 30 Sep statement, it is $30.00 short for the payments due by 20 Oct.",
+    "$30.00", "short", "Open", { pathname: "/summary", extra: {} }
+  ]);
+  assert.equal(list([scheduled({ payees: ["Ifast Financial", "Singtel"] })]).entries[0].title, "DBS Account won't cover October's regular payments");
+  const [hidden] = list([scheduled()], { hidden: true }).entries;
+  assert.deepEqual([hidden.amountText, hidden.amountTone], ["••••", "neutral"]);
+  assert.equal(hidden.sentence, "Going by the 30 Sep statement, it can't cover the payments due by 20 Oct.");
+  assert.doesNotMatch(`${hidden.title} ${hidden.sentence}`, /\$/);
+  // "Since you last looked" leaves out the insight the card already says.
+  assert.deepEqual(coveredSignalKeys([scheduled()], EMPTY_REMINDER_STATE, TODAY), ["upcoming-shortfall:dbs:2026-10-20"]);
+});
+
+test("the waiting line is never a card, never counted and never lights the dot; a list with only it is empty", () => {
+  const withLine = list([], { waitingOnBankCount: 2 });
+  assert.deepEqual([withLine.entries.length, withLine.total, withLine.isEmpty], [0, 0, true]);
+  assert.equal(withLine.waitingLine, "Waiting on the bank: 2 card payments will fill in when their statements come in.");
+  const withCard = list([files()], { waitingOnBankCount: 1 });
+  assert.deepEqual([withCard.total, withCard.isEmpty], [1, false]);
+  // The dot counts the reminders only: an answer with just waiting payments lights nothing.
+  const answer = readReminders({ viewId: "household", today: TODAY, reminders: [], waitingOnBankCount: 4 });
+  assert.equal(unseenReminders(answer.reminders, EMPTY_REMINDER_STATE, TODAY).length, 0);
+  assert.equal(unseenReminders([files(), links()], EMPTY_REMINDER_STATE, TODAY).length, 2);
+});
+
+test("empty list versus a failed read: an answer with nothing is empty (Nothing needs you), an unreadable answer is no answer at all", () => {
+  const answer = readReminders({ viewId: "household", today: TODAY, reminders: [] });
+  assert.equal(list(answer.reminders).isEmpty, true);
+  for (const bad of [null, {}, { today: TODAY }, { reminders: [] }, "nope"]) {
+    assert.equal(readReminders(bad), null);
+  }
+  // The new kinds are read; a kind this build does not know is still left out.
+  const read = readReminders({ today: TODAY, reminders: [fixing(), files(), links(), suggestions(), scheduled(), { key: "x", kind: "waiting_tap" }] });
+  assert.deepEqual(read.reminders.map((reminder) => reminder.kind), ["needs_fixing", "waiting_files", "split_links", "category_suggestions", "scheduled_check"]);
 });

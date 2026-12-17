@@ -1,5 +1,5 @@
-// The words on the reminder cards at the top of Ask (docs/flows/
-// reminders-flow.md). Fixed templates over the facts the rules found: no AI
+// The words on the To do cards at the top of Ask (docs/flows/
+// reminders-flow.md; the section was "Reminders" until 2026-12-18). Fixed templates over the facts the rules found: no AI
 // words anything here. It ships with the Ask route only, never the first
 // screen (the Ask tab's cue has no words but its label). Plain words, no app
 // jargon: AGENTS.md "Readability"; tests/reminders-copy-lint.test.mjs walks
@@ -47,20 +47,26 @@ const PRICE_EVERY = { monthly: "a month", quarterly: "every 3 months", half_year
 const PRICE_CHARGE = { quarterly: "charge", half_yearly: "charge", yearly: "yearly charge" };
 
 export const remindersCopy = {
-  heading: "Reminders",
-  headingLabel: "Reminders",
-  more: (count) => `${count} more ${count === 1 ? "reminder" : "reminders"}`,
+  heading: "To do",
+  headingLabel: "To do",
+  more: (count) => `${count} more`,
   fewer: "Show fewer",
   later: "Later",
   gotIt: "Got it",
   cancel: "Cancel",
   undo: "Undo",
 
-  // The Ask tab and the desktop Ask field while something new is waiting.
-  cue: {
-    tab: (count) => `Ask, ${plural(count, "reminder")}`,
-    tabWithConversation: (count) => `Ask, conversation in progress and ${plural(count, "reminder")}`
-  },
+  // When the list has nothing: one mint line (the waiting line alone is not something to do).
+  empty: "Nothing needs you",
+
+  // Card payments whose amount or shop the bank file will bring: never a To
+  // do, never counted, one muted line at the end of the list.
+  waitingOnBank: (count) => (count === 1
+    ? "Waiting on the bank: 1 card payment will fill in when its statement comes in."
+    : `Waiting on the bank: ${count} card payments will fill in when their statements come in.`),
+
+  // Said when "This is fine" or a link could not be saved.
+  saveFailed: "Could not save that. Nothing was changed. Try again.",
 
   cardBill: {
     title: (name, daysUntilDue) => {
@@ -83,20 +89,6 @@ export const remindersCopy = {
     laterNote: "This only hides it on this device. It goes away by itself once the payment shows in your records."
   },
 
-  // An Apple Pay payment that reached the app without its amount.
-  waitingTap: {
-    title: (merchant) => `${merchant}: the amount didn't come through`,
-    sentence: ({ dayText, time, accountName }) => `Paid ${[dayText, time].filter(Boolean).join(" ")}${accountName ? ` on ${accountName}` : ""}. Add the amount, or say it wasn't a payment.`,
-    open: "Add the amount",
-    laterTitle: (merchant) => `${merchant}, amount missing`,
-    // A bare tap (DOMAIN.md "Bare Tap"): no shop and no amount came through.
-    bareTitle: (accountName) => `Payment${accountName ? ` on ${accountName}` : ""}: no details came through`,
-    bareSentence: ({ dayText, time }) => `Paid ${[dayText, time].filter(Boolean).join(" ")}. Add the shop and amount, or say it wasn't a payment.`,
-    bareOpen: "Add the details",
-    bareLaterTitle: (accountName) => `Payment${accountName ? ` on ${accountName}` : ""}, details missing`,
-    laterNote: "This only hides it on this device. It goes away once the amount is added, it is marked not a payment, or the bank's statement brings it in."
-  },
-
   // Payments typed on the quick pad with only the amount, not described yet.
   quickWords: {
     title: (count, allToday) => `${count === 1 ? "1 payment" : `${count} payments`} from ${allToday ? "today" : "the last few days"} ${count === 1 ? "needs" : "need"} a few words`,
@@ -105,6 +97,60 @@ export const remindersCopy = {
     laterTitle: "Payments that need a few words",
     skip: { label: "Not for these", hint: "back for the next payment" },
     laterNote: "This only hides it on this device. It goes away once each payment has a few words, or after 3 days."
+  },
+
+  // The scheduled check, in Money insights' own words (DOMAIN.md "scheduled
+  // check"): the latest statement balance can't cover the payments that
+  // already repeat from the account. It never reassures.
+  scheduledCheck: {
+    title: ({ accountName, monthName, payee }) => `${accountName} won't cover ${monthName}'s ${payee} payments`,
+    sentence: ({ dateText, shortText, shortDateText, hidden }) => (hidden
+      ? `Going by the ${dateText} statement, it can't cover the payments due by ${shortDateText}.`
+      : `Going by the ${dateText} statement, it is ${shortText} short for the payments due by ${shortDateText}.`),
+    regular: "regular",
+    open: "Open",
+    laterTitle: (accountName) => `${accountName} payments`,
+    laterNote: "This only hides it on this device. It goes away by itself once the payments fit."
+  },
+
+  // Check my books' Needs fixing (owner decision, 2026-12-18): the transfers
+  // whose two sides are not linked, fixed here through the page's own dialog.
+  needsFixing: {
+    transfersTitle: (count) => (count === 1 ? "1 transfer is missing its other side" : `${count} transfers are missing their other side`),
+    transfersSentence: "Money left one account and arrived in another. Linking keeps them out of spending.",
+    link: (count) => (count === 1 ? "Link it" : count === 2 ? "Link both" : `Link all ${count}`),
+    thisIsFine: "This is fine",
+    open: "Open"
+  },
+
+  // Bank files sent from the share sheet that wait for Imports.
+  waitingFiles: {
+    title: (count) => (count === 1 ? "1 bank file you sent is waiting" : `${count} bank files you sent are waiting`),
+    sentence: (dayText) => `Sent from your phone ${dayText}`,
+    today: "today",
+    yesterday: "yesterday",
+    onDay: (dateText) => `on ${dateText}`,
+    open: (count) => (count === 1 ? "Open it" : "Open them"),
+    laterTitle: "Bank files you sent",
+    laterNote: "This only hides it on this device. It goes away once the files are imported or removed."
+  },
+
+  // The Splits page's possible split links.
+  splitLinks: {
+    title: (count) => (count === 1 ? "1 bank row may already be on Splits" : `${count} bank rows may already be on Splits`),
+    sentence: "Check them before they're added twice",
+    open: "Review",
+    laterTitle: "Bank rows that may be on Splits",
+    laterNote: "This only hides it on this device. It goes away once each one is linked or set aside on Splits."
+  },
+
+  // Category suggestions in Settings (they used to be a number on the Settings tab).
+  categorySuggestions: {
+    title: (count) => (count === 1 ? "1 category suggestion to look at" : `${count} category suggestions to look at`),
+    sentence: "From entries you've changed",
+    open: "Review",
+    laterTitle: "Category suggestions",
+    laterNote: "This only hides it on this device. It goes away once each suggestion is added or set aside."
   },
 
   statement: {

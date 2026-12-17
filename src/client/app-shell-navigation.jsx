@@ -24,7 +24,6 @@ export function ShellRouteTabs({
   selectedTabId,
   buildTabTarget,
   getNavIntentProps,
-  pendingCategorySuggestionCount,
   askInProgress = false,
   remindersCount = 0,
   className = "",
@@ -32,12 +31,7 @@ export function ShellRouteTabs({
   includeOverflow = true,
   ariaLabel = messages.tabs.ariaLabel
 }) {
-  const titleFor = (tab) => (
-    tab.id === "settings" && pendingCategorySuggestionCount
-      ? messages.shell.categorySuggestionBadgeTitle(pendingCategorySuggestionCount)
-      : undefined
-  );
-  // A conversation left in progress on Ask, or a reminder this device has not
+  // A conversation left in progress on Ask, or a To do this device has not
   // seen: one small accent dot on its tab (the same dot for both), named in
   // the link's label for screen readers.
   const showsAskDot = (tab) => tab.id === "ask" && (askInProgress || remindersCount > 0);
@@ -51,11 +45,6 @@ export function ShellRouteTabs({
       {tab.icon === "ask" ? <Sparkles size={15} aria-hidden="true" className="tab-icon" /> : null}
       <span>{tab.label}</span>
       {showsAskDot(tab) ? <span className="tab-dot" aria-hidden="true" /> : null}
-      {tab.id === "settings" && pendingCategorySuggestionCount ? (
-        <span className="tab-badge" title={messages.shell.categorySuggestionBadgeTitle(pendingCategorySuggestionCount)}>
-          {pendingCategorySuggestionCount}
-        </span>
-      ) : null}
     </span>
   );
   const renderTabLink = (tab, className) => {
@@ -67,7 +56,6 @@ export function ShellRouteTabs({
         className={`${className} ${isActive ? "is-active" : ""}`}
         aria-current={isActive ? "page" : undefined}
         to={buildTabTarget(tab)}
-        title={titleFor(tab)}
         aria-label={ariaLabelFor(tab)}
       >
         {renderTabLabel(tab)}

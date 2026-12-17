@@ -2690,6 +2690,8 @@ function AskConversation({
               }
               goTo(target.pathname, target.extra, params, undefined, target.hash);
             }}
+            // Transfers linked from To do: the pages that show them refresh.
+            onLinked={() => onEntryMutation?.({ month: today.slice(0, 7), invalidateEntries: true, invalidateMonth: true, invalidateSummary: true })}
           />
         ) : null}
         {!isAddMode && !isShortcut ? (

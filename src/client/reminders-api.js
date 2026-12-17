@@ -2,7 +2,11 @@
 // what it understands. The answer is read-only facts (kinds, dates, minor
 // amounts, names); the words come from copy/reminders-copy.js.
 
-const KINDS = new Set(["waiting_tap", "quick_words", "card_bill", "statement_missing", "splits_waiting", "price_change", "month_close", "tax_relief"]);
+const KINDS = new Set([
+  "quick_words", "card_bill", "statement_missing", "splits_waiting", "price_change", "month_close", "tax_relief",
+  // To do (owner decision, 2026-12-18).
+  "scheduled_check", "needs_fixing", "waiting_files", "split_links", "category_suggestions"
+]);
 
 export function remindersEndpoint(viewId) {
   return `/api/reminders?view=${encodeURIComponent(viewId || "household")}`;
@@ -19,7 +23,14 @@ export function readReminders(body) {
   const reminders = body.reminders.filter((item) => (
     item && typeof item === "object" && typeof item.key === "string" && KINDS.has(item.kind)
   ));
-  return { viewId: typeof body.viewId === "string" ? body.viewId : "household", today: body.today, reminders };
+  const waiting = Number(body.waitingOnBankCount);
+  return {
+    viewId: typeof body.viewId === "string" ? body.viewId : "household",
+    today: body.today,
+    reminders,
+    // Card payments the bank file will fill in: counted for one muted line only.
+    waitingOnBankCount: Number.isFinite(waiting) && waiting > 0 ? Math.trunc(waiting) : 0
+  };
 }
 
 // Throws on any failure, so a failed read is never kept as an answer.

@@ -1,4 +1,4 @@
-// What the reminder cards at the top of Ask show, as plain data (docs/flows/
+// What the To do cards at the top of Ask show, as plain data (docs/flows/
 // reminders-flow.md). Pure: the server's reminders (GET /api/reminders), what
 // this device remembers (reminders-device-state.js), the day, whether money is
 // hidden and a money formatter go in; cards, their words, their money tones,
@@ -10,7 +10,7 @@ import { isReminderHidden } from "./reminders-device-state";
 import { shiftIsoDate } from "./reminders-actions";
 import { remindersCopy as copy, reminderDate, reminderMonthName, reminderShortDate } from "./copy/reminders-copy";
 
-// At most this many cards before "N more reminders": a phone keeps the brief
+// At most this many cards before "N more": a phone keeps the brief
 // peeking above the chips, the wide docked panel has room for three.
 export const PHONE_CARD_LIMIT = 2;
 export const DOCK_CARD_LIMIT = 3;
@@ -40,9 +40,15 @@ export function laterChoices(reminder, today) {
     { id: "next-week", label: copy.laterSheet.nextWeek, date: nextMondayAfter(today) }
   ].map((choice) => ({ ...choice, dateText: reminderDate(choice.date) }));
   switch (reminder.kind) {
-    // A payment is never skipped for good: only later.
-    case "waiting_tap":
-      return { days, skips: [], note: copy.waitingTap.laterNote };
+    // No natural "not for this one" for these: only later.
+    case "scheduled_check":
+      return { days, skips: [], note: copy.scheduledCheck.laterNote };
+    case "waiting_files":
+      return { days, skips: [], note: copy.waitingFiles.laterNote };
+    case "split_links":
+      return { days, skips: [], note: copy.splitLinks.laterNote };
+    case "category_suggestions":
+      return { days, skips: [], note: copy.categorySuggestions.laterNote };
     case "quick_words":
       return { days, skips: [copy.quickWords.skip], note: copy.quickWords.laterNote };
     case "card_bill":
@@ -62,7 +68,10 @@ export function laterChoices(reminder, today) {
 
 function laterTitleFor(reminder) {
   switch (reminder.kind) {
-    case "waiting_tap": return reminder.merchant ? copy.waitingTap.laterTitle(reminder.merchant) : copy.waitingTap.bareLaterTitle(reminder.accountName);
+    case "scheduled_check": return copy.scheduledCheck.laterTitle(reminder.accountName);
+    case "waiting_files": return copy.waitingFiles.laterTitle;
+    case "split_links": return copy.splitLinks.laterTitle;
+    case "category_suggestions": return copy.categorySuggestions.laterTitle;
     case "quick_words": return copy.quickWords.laterTitle;
     case "card_bill": return copy.cardBill.laterTitle(reminder.accountName);
     case "statement_missing": return copy.statement.laterTitle(reminder.accountName, reminderMonthName(reminder.statementMonth));
@@ -78,6 +87,13 @@ function otherName(reminder) {
   return reminder.direction === "you_owe" ? reminder.toName : reminder.fromName;
 }
 
+// "today", "yesterday", or "on Mon 15 Dec".
+function dayWords(date, today) {
+  if (date === today) return copy.waitingFiles.today;
+  if (date === shiftIsoDate(today, -1)) return copy.waitingFiles.yesterday;
+  return copy.waitingFiles.onDay(reminderDate(date));
+}
+
 function moneyText(minor, currency, { hidden, formatMoney }) {
   return hidden ? copy.hiddenAmount : formatMoney(minor, currency);
 }
@@ -86,9 +102,19 @@ function moneyText(minor, currency, { hidden, formatMoney }) {
 // filters to put on it. The view, month and scope come from the Ask page.
 export function reminderTarget(reminder, row = null) {
   switch (reminder.kind) {
-    // The card at the top of Entries, with this tap's amount field ready.
-    case "waiting_tap":
-      return { pathname: "/entries", extra: { waiting_tap: reminder.tapId } };
+    case "scheduled_check":
+      return { pathname: "/summary", extra: {} };
+    // Check my books, where the full report runs.
+    case "needs_fixing":
+      return { pathname: "/check", extra: {} };
+    case "waiting_files":
+      return { pathname: "/imports", extra: {} };
+    // Splits in its review of possible links.
+    case "split_links":
+      return { pathname: "/splits", extra: { split_mode: "matches" } };
+    // Settings at its category suggestions.
+    case "category_suggestions":
+      return { pathname: "/settings", extra: { settings_section: "categoryRules" } };
     // The quick pad's list of payments that need a few words, opened in Ask.
     case "quick_words":
       return { pathname: "/ask", extra: {}, pad: "words", personId: reminder.personId };
@@ -156,14 +182,74 @@ function buildCard(reminder, options) {
   const { today, hidden, formatMoney } = options;
   const base = { key: reminder.key, kind: reminder.kind, hidden, target: reminderTarget(reminder), later: laterChoices(reminder, today), laterTitle: laterTitleFor(reminder), amountText: "", amountTone: "neutral" };
   switch (reminder.kind) {
-    case "waiting_tap":
+    case "scheduled_check": {
+      const monthName = reminderMonthName(reminder.firstShortDate.slice(0, 7));
       return {
         ...base,
-        icon: "card",
+        icon: "calendar",
         tone: "butter",
-        title: reminder.merchant ? copy.waitingTap.title(reminder.merchant) : copy.waitingTap.bareTitle(reminder.accountName),
-        sentence: (reminder.merchant ? copy.waitingTap.sentence : copy.waitingTap.bareSentence)({ dayText: reminder.date === today ? "today" : reminderDate(reminder.date), time: reminder.time, accountName: reminder.accountName }),
-        primaryLabel: reminder.merchant ? copy.waitingTap.open : copy.waitingTap.bareOpen,
+        title: copy.scheduledCheck.title({
+          accountName: reminder.accountName,
+          monthName,
+          payee: reminder.payees.length === 1 ? reminder.payees[0] : copy.scheduledCheck.regular
+        }),
+        sentence: copy.scheduledCheck.sentence({
+          dateText: reminderShortDate(reminder.statementEndDate),
+          shortText: hidden ? "" : moneyText(reminder.shortMinor, reminder.currency, options),
+          shortDateText: reminderShortDate(reminder.firstShortDate),
+          hidden
+        }),
+        // What the payments leave uncovered: a shortfall, so rose (never while hidden).
+        amountText: moneyText(reminder.shortMinor, reminder.currency, options),
+        amountTone: hidden ? "neutral" : "short",
+        primaryLabel: copy.scheduledCheck.open,
+        quiet: "later"
+      };
+    }
+    // The transfers whose two sides are not linked: "Link both" fixes them
+    // here when they are clear pairs; "This is fine" is the check page's own.
+    case "needs_fixing":
+      return {
+        ...base,
+        later: null,
+        icon: "transfer",
+        tone: "sky",
+        title: copy.needsFixing.transfersTitle(reminder.count),
+        sentence: copy.needsFixing.transfersSentence,
+        primaryLabel: reminder.clearPairCount > 0 ? copy.needsFixing.link(reminder.clearPairCount) : copy.needsFixing.open,
+        primaryAction: reminder.clearPairCount > 0 ? "link-pairs" : "open",
+        clearPairCount: reminder.clearPairCount,
+        findings: reminder.findings,
+        quiet: "fine"
+      };
+    case "waiting_files":
+      return {
+        ...base,
+        icon: "file",
+        tone: "sky",
+        title: copy.waitingFiles.title(reminder.count),
+        sentence: copy.waitingFiles.sentence(dayWords(reminder.newestDate, today)),
+        primaryLabel: copy.waitingFiles.open(reminder.count),
+        quiet: "later"
+      };
+    case "split_links":
+      return {
+        ...base,
+        icon: "people",
+        tone: "sky",
+        title: copy.splitLinks.title(reminder.count),
+        sentence: copy.splitLinks.sentence,
+        primaryLabel: copy.splitLinks.open,
+        quiet: "later"
+      };
+    case "category_suggestions":
+      return {
+        ...base,
+        icon: "tag",
+        tone: "lavender",
+        title: copy.categorySuggestions.title(reminder.count),
+        sentence: copy.categorySuggestions.sentence,
+        primaryLabel: copy.categorySuggestions.open,
         quiet: "later"
       };
     case "quick_words":
@@ -305,14 +391,16 @@ function foldedLine(key, choice) {
 }
 
 /**
- * The list Ask shows.
+ * The list Ask shows. `waitingOnBankCount` adds the one muted "Waiting on the
+ * bank" line: never a card, never counted, and not something to do, so a
+ * list with only that line is still empty ("Nothing needs you").
  * @param {{
  *   reminders: any[], state: import("./reminders-device-state").ReminderState, today: string, hidden: boolean,
  *   formatMoney: (minor: number, currency: string) => string, folded?: Record<string, { until?: string, gotIt?: boolean }>,
- *   allInKeys?: Set<string>, expanded?: boolean, limit: number
+ *   allInKeys?: Set<string>, expanded?: boolean, limit: number, waitingOnBankCount?: number
  * }} input
  */
-export function buildReminderList({ reminders, state, today, hidden, formatMoney, folded = {}, allInKeys = new Set(), expanded = false, limit }) {
+export function buildReminderList({ reminders, state, today, hidden, formatMoney, folded = {}, allInKeys = new Set(), expanded = false, limit, waitingOnBankCount = 0 }) {
   const options = { today, hidden, formatMoney };
   const entries = [];
   for (const reminder of reminders) {
@@ -327,16 +415,25 @@ export function buildReminderList({ reminders, state, today, hidden, formatMoney
     }
   }
   const shown = expanded ? entries : entries.slice(0, limit);
-  return { entries: shown, total: entries.length, more: entries.length - shown.length };
+  return {
+    entries: shown,
+    total: entries.length,
+    more: entries.length - shown.length,
+    isEmpty: entries.length === 0,
+    waitingLine: waitingOnBankCount > 0 ? copy.waitingOnBank(waitingOnBankCount) : null
+  };
 }
 
 // The check-in signals a visible reminder already says, so "Since you last
 // looked" skips them: a card bill with a reminder card is not also its
-// headline. (A Later or "not for this one" on the card gives the headline back.)
+// headline, nor is the scheduled check. (A Later or "not for this one" on the
+// card gives the headline back.)
 export function coveredSignalKeys(reminders, state, today) {
   return reminders
-    .filter((reminder) => reminder.kind === "card_bill" && !isReminderHidden(state.items[reminder.key], today))
-    .map((reminder) => `card-bill:${reminder.accountId}:${reminder.statementMonth}`);
+    .filter((reminder) => (reminder.kind === "card_bill" || reminder.kind === "scheduled_check") && !isReminderHidden(state.items[reminder.key], today))
+    .map((reminder) => (reminder.kind === "card_bill"
+      ? `card-bill:${reminder.accountId}:${reminder.statementMonth}`
+      : `upcoming-shortfall:${reminder.accountId}:${reminder.firstShortDate}`));
 }
 
 // The checklist's own keys that are finished and about to show their line:

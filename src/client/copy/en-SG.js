@@ -74,8 +74,8 @@ export const messages = {
     splits: "Splits",
     ask: "Ask",
     askInProgress: "Ask, conversation in progress",
-    askReminders: (count) => `Ask, ${count} ${count === 1 ? "reminder" : "reminders"}`,
-    askInProgressAndReminders: (count) => `Ask, conversation in progress and ${count} ${count === 1 ? "reminder" : "reminders"}`,
+    askReminders: (count) => `Ask, ${count} ${count === 1 ? "thing" : "things"} to do`,
+    askInProgressAndReminders: (count) => `Ask, conversation in progress and ${count} ${count === 1 ? "thing" : "things"} to do`,
     imports: "Imports",
     settings: "Settings",
     faq: "FAQ",
@@ -97,8 +97,7 @@ export const messages = {
     importInboxBannerAction: "Open import inbox",
     // The floating bar's two Add buttons (their pages' copy repeats these words).
     addEntry: "+ Add entry",
-    addSplitsExpense: "+ Add expense",
-    categorySuggestionBadgeTitle: (count) => `${count} pending category match suggestion${count === 1 ? "" : "s"}`
+    addSplitsExpense: "+ Add expense"
   },
   // An account's statement health: Summary's account pills and Settings.
   accountHealth: {

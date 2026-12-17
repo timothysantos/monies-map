@@ -63,7 +63,6 @@ test("status surfaces use the pastel fills and inks at AA", async ({ page }) => 
     const samples = {
       demoBanner: '<div class="environment-banner environment-banner-demo">demo</div>',
       localBanner: '<div class="environment-banner environment-banner-local">local</div>',
-      tabBadge: '<span class="tab-badge">3</span>',
       danger: '<button class="dialog-danger">Delete</button>',
       pillSuccess: '<span class="pill success">Ready</span>',
       pillWarning: '<span class="pill warning">Blocked</span>',
@@ -82,7 +81,6 @@ test("status surfaces use the pastel fills and inks at AA", async ({ page }) => 
   const SKY = { background: "rgb(216, 230, 227)", color: "rgb(45, 93, 94)" };
   expect(looks.demoBanner).toEqual(SKY);
   expect(looks.localBanner).toEqual(MINT);
-  expect(looks.tabBadge).toEqual(ROSE);
   expect(looks.danger).toEqual(ROSE);
   expect(looks.pillSuccess).toEqual(MINT);
   expect(looks.pillWarning).toEqual(ROSE);
