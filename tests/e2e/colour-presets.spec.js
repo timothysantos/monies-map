@@ -140,7 +140,7 @@ test("a chosen preset and mode are in place at the first frame after a reload", 
 
   // Hold the sheet back: if it did not block the first paint, the first
   // frame would show the 70s Warm light page.
-  await page.route("**/palettes/80s-dark.css", async (route) => {
+  await page.route("**/palettes*/80s-dark.css", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await route.continue();
   });

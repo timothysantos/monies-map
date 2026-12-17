@@ -4,6 +4,7 @@ import { createWarmupDataAdapter } from "./route-warmup-data.js";
 import { requiredTiming } from "./query-leases.js";
 import { ROUTE_IDS, getRouteModuleState, loadRouteModule } from "./route-modules.js";
 import { MOBILE_LAYOUT_QUERY } from "./use-viewport.js";
+import { loadShellOverlays } from "./shell-overlays-loader.js";
 
 // First-screen half of route warmup: the stable per-route handlers for the
 // tab links, and the effect that loads the engine. The engine itself (policy,
@@ -11,6 +12,7 @@ import { MOBILE_LAYOUT_QUERY } from "./use-viewport.js";
 // the first time the page is usable; it plugs its scheduler in here. Until
 // then a hover or focus offers nothing, which the policy would have refused
 // anyway on a page that is not usable yet.
+// The same moment loads the shell's overlays (shell-overlays-loader.js).
 // Test override: window.__MONIES_MAP_WARMUP_MODE__ = "off" | "intent-only".
 
 // A mouse sweeping across the tab strip is not intent; warm only after the
@@ -40,6 +42,9 @@ export function useRouteWarmupEngine(context) {
 
   useEffect(() => {
     if (!armed) return undefined;
+    // The shell's popovers and View and scope dialog are not optional, only
+    // late: they load once the page is usable, whatever the warmup mode.
+    loadShellOverlays().catch(() => {});
     let cancelled = false;
     import("./route-warmup-engine.js").then(({ createRouteWarmupEngine }) => {
       if (cancelled) return;

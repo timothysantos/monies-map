@@ -218,7 +218,13 @@ deploy had removed. Two rules keep it from coming back:
   parameter.
 
 `public/_headers` keeps `index.html` at `Cache-Control: no-cache` and the
-hashed files under `/assets/` immutable.
+hashed files under `/assets/` immutable. `styles.css` and the colour preset
+sheets live in `public/` under fixed names; the build (`vite.config.js`)
+also writes them as `/assets/styles-<hash>.css` and
+`/assets/palettes-<hash>/<sheet>.css` and points the built `index.html` at
+those, so a repeat visit uses its cached copy instead of asking the server
+again before the first paint. The plain copies stay for a page opened
+before a deploy.
 
 ## Which gates must pass before a merge?
 
@@ -2448,7 +2454,9 @@ choice (`localStorage["monies-map:palette"]` and
 `["monies-map:colour-mode"]`, nothing stored meaning 70s Warm and Auto),
 resolves Auto with `prefers-color-scheme`, and writes that sheet's
 `<link>` into the head before the page paints, so a reload never flashes
-the default. In Auto it also listens for the phone switching and loads the
+the default. It loads them from `PALETTE_DIR`, which the build rewrites to
+the sheets' fingerprinted folder and `colour-presets.js` reads back
+(`window.__MONIES_MAP_PALETTE_DIR__`) for a later choice. In Auto it also listens for the phone switching and loads the
 other sheet before flipping `data-mode`. To change a preset, edit its sheet and run
 `tests/colour-contrast.test.mjs` and `tests/colour-presets.test.mjs`: they
 fail on any unreadable pair or missing token. design.md, "Colour presets",

@@ -4082,11 +4082,16 @@ the plan-table redesign.
   The choices are unchanged: a person keeps the sheet open, a scope or the
   household closes it, Reset keeps it open; every one sets the same URL params
   (`view`, `scope` or `entries_scope`, `entry_*`).
-- Chunking: `App.jsx` keeps the dialog's Portal, Overlay, Content and head so
-  Radix stays in the entry chunk; only the inside is `lazy` (with the swipe
-  code and the filter stack). The lazy module must not import modules App
-  imports (it receives the person chip as an element): doing so makes Rollup
-  split the entry chunk and `check:bundle` fails on file count.
+- Chunking: the dialog itself (Radix Dialog, with the header's month
+  pickers and the "More pages" popover in `shell-overlays.jsx`) loads after
+  the first screen through `shell-overlays-loader.js`: once the page is
+  usable, or the moment its trigger is tapped. `App.jsx` always renders the
+  trigger button, with the attributes Radix would give it, and a tap before
+  the code arrives opens the dialog when it does. The inside is a further
+  `lazy` chunk (with the swipe code and the filter stack). Neither lazy
+  module may import modules App imports (the inside receives the person chip
+  as an element): doing so makes the bundler split the entry chunk and
+  `check:bundle` fails on file count.
 - The Ask tab has an identity of its own: its icon and label are `--accent`
   in semibold (600) even while another page is open, and open it is the same
   pill as the others with a stronger accent tint (18% `--accent-strong`, a 40%

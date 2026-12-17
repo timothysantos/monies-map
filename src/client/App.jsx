@@ -5,7 +5,6 @@ import "./account-display";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import { createPortal, flushSync } from "react-dom";
-import * as Dialog from "@radix-ui/react-dialog";
 import {
   ChevronLeft,
   ChevronRight,
@@ -56,6 +55,7 @@ import { askConversationPresence } from "./ask-conversation-presence";
 import { useRemindersCue } from "./reminders-cue";
 import { AskDock, openAskDock } from "./ask-dock";
 import { PeriodMonthPicker } from "./app-shell-period-pickers";
+import { useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
 import { slugify } from "./category-utils";
 import { formatMonthLabel } from "./formatters";
 import { TotalsVisibilityToggle, useMoneyPrivacy } from "./money-privacy";
@@ -266,6 +266,14 @@ export function App() {
   const openMobileContext = useCallback(() => {
     setMobileContextOpen(true);
   }, []);
+  const handleMobileContextOpenChange = useCallback((open) => {
+    setMobileContextOpen(open);
+    if (!open) setMobileContextToFilters(false);
+  }, []);
+  // View and scope's dialog code arrives after the first screen; asking it to
+  // open (the trigger, or the Entries Filters row) loads it.
+  const shellOverlays = useShellOverlays(mobileContextOpen);
+  const mobileContextFallbackProps = useOverlayTriggerFallback({ open: mobileContextOpen, onOpen: openMobileContext, loaded: Boolean(shellOverlays), buttonRef: islandTriggerRef });
   const openMobileFilters = useCallback(() => {
     flushSync(() => {
       setMobileContextToFilters(true);
@@ -3278,6 +3286,55 @@ export function App() {
     window.location.href = "/cdn-cgi/access/logout";
   }
 
+  // The floating bar's View and scope trigger, and its dialog once that has
+  // loaded (shell-overlays-loader.js).
+  function renderMobileContextControl() {
+    const trigger = (
+      <button
+        type="button"
+        ref={islandTriggerRef}
+        className={`mobile-context-trigger${islandInline ? " is-compact" : ""}`}
+        aria-label={mobileContextTriggerName}
+        {...(shellOverlays ? {} : mobileContextFallbackProps)}
+        onClick={(event) => {
+          event.currentTarget.blur();
+          if (!shellOverlays) mobileContextFallbackProps.onClick();
+        }}
+      >
+        <ContextPersonChip label={pageView?.label ?? ""} isHousehold={selectedViewId === "household"} />
+        {mobileContextScopeLabel && !islandInline ? <span className="mobile-context-scope">{mobileContextScopeLabel}</span> : null}
+        <span className="mobile-context-trigger-caret" aria-hidden="true">▾</span>
+      </button>
+    );
+    // The dialog loads after the first screen (shell-overlays-loader.js).
+    if (!shellOverlays) return trigger;
+    return (
+      <shellOverlays.MobileContextDialog open={mobileContextOpen} onOpenChange={handleMobileContextOpenChange} trigger={trigger}>
+        {/* The inside (and the swipe-down code) loads with the sheet, not the first screen. */}
+        <ScreenErrorBoundary level="section">
+          <Suspense fallback={null}>
+            <MobileContextSheet
+              viewLabel={pageView?.label ?? ""}
+              personChip={<ContextPersonChip label={pageView?.label ?? ""} isHousehold={selectedViewId === "household"} />}
+              people={appShell.household.people}
+              allowHousehold={renderedTabId !== "splits"}
+              selectedViewId={selectedViewId}
+              scopeLabel={mobileContextScopeLabel}
+              scopeHint={mobileContextScopeHint}
+              scopes={showMobileContextScopeSection ? mobileContextScopes : []}
+              selectedScopeKey={stickyScopeConfig.selectedKey}
+              scrollToFilters={mobileContextToFilters}
+              filterProps={renderedTabId === "entries" ? entriesMobileFilterProps : null}
+              onViewChange={handleViewChange}
+              onScopeChange={handleStickyScopeChange}
+              onClose={closeMobileContext}
+            />
+          </Suspense>
+        </ScreenErrorBoundary>
+      </shellOverlays.MobileContextDialog>
+    );
+  }
+
   // Render the shell chrome, the active route panel, and the login setup modal
   // in one place so the top-level orchestration stays explicit.
   return (
@@ -3405,60 +3462,7 @@ export function App() {
               <Suspense fallback={null}><MobileContextSheet contextLine stacked {...islandLineProps} /></Suspense>
             ) : null}
             <div className="mobile-context-main">
-            <Dialog.Root open={mobileContextOpen} onOpenChange={(open) => { setMobileContextOpen(open); if (!open) setMobileContextToFilters(false); }}>
-              <Dialog.Trigger asChild>
-                <button
-                  type="button"
-                  ref={islandTriggerRef}
-                  className={`mobile-context-trigger${islandInline ? " is-compact" : ""}`}
-                  aria-label={mobileContextTriggerName}
-                  onClick={(event) => {
-                    event.currentTarget.blur();
-                  }}
-                >
-                  <ContextPersonChip label={pageView?.label ?? ""} isHousehold={selectedViewId === "household"} />
-                  {mobileContextScopeLabel && !islandInline ? <span className="mobile-context-scope">{mobileContextScopeLabel}</span> : null}
-                  <span className="mobile-context-trigger-caret" aria-hidden="true">▾</span>
-                </button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="note-dialog-overlay" />
-                <Dialog.Content
-                  className="note-dialog-content split-dialog-content mobile-context-dialog"
-                  onOpenAutoFocus={(event) => event.preventDefault()}
-                >
-                  <div className="note-dialog-head mobile-context-dialog-head">
-                    <div>
-                      <Dialog.Title>View and scope</Dialog.Title>
-                      <Dialog.Description className="sr-only">
-                        Change the active household view without scrolling back to the top.
-                      </Dialog.Description>
-                    </div>
-                  </div>
-                  {/* The inside (and the swipe-down code) loads with the sheet, not the first screen. */}
-                  <ScreenErrorBoundary level="section">
-                    <Suspense fallback={null}>
-                      <MobileContextSheet
-                        viewLabel={pageView?.label ?? ""}
-                        personChip={<ContextPersonChip label={pageView?.label ?? ""} isHousehold={selectedViewId === "household"} />}
-                        people={appShell.household.people}
-                        allowHousehold={renderedTabId !== "splits"}
-                        selectedViewId={selectedViewId}
-                        scopeLabel={mobileContextScopeLabel}
-                        scopeHint={mobileContextScopeHint}
-                        scopes={showMobileContextScopeSection ? mobileContextScopes : []}
-                        selectedScopeKey={stickyScopeConfig.selectedKey}
-                        scrollToFilters={mobileContextToFilters}
-                        filterProps={renderedTabId === "entries" ? entriesMobileFilterProps : null}
-                        onViewChange={handleViewChange}
-                        onScopeChange={handleStickyScopeChange}
-                        onClose={closeMobileContext}
-                      />
-                    </Suspense>
-                  </ScreenErrorBoundary>
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+            {renderMobileContextControl()}
             <span id="mobile-plan-actions" />
             {islandInline ? <Suspense fallback={null}><MobileContextSheet contextLine {...islandLineProps} /></Suspense> : null}
             {desktopContextVisible && isSummaryTab ? (

@@ -1,4 +1,5 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -38,6 +39,7 @@ export function minifyPublicStylesheet() {
     },
     async writeBundle() {
       const outDir = path.resolve(config.root, config.build.outDir);
+      const minified = new Map();
       const palettes = (await readdir(path.join(outDir, "palettes")).catch(() => []))
         .filter((name) => name.endsWith(".css"))
         .map((name) => path.join("palettes", name));
@@ -52,9 +54,55 @@ export function minifyPublicStylesheet() {
         });
         for (const warning of warnings) config.logger.warn(`[${name} minify] ${warning.message}`);
         await writeFile(file, code);
+        minified.set(name, code);
       }
+      await fingerprintPublicStylesheets(outDir, minified);
     }
   };
+}
+
+// /styles.css and /palettes/*.css keep their names, so a browser had to
+// revalidate them (a round trip before the first paint) on every visit. The
+// build also writes them under /assets/, which public/_headers caches for a
+// year, with their content in the name: styles-<hash>.css and
+// palettes-<hash>/<sheet>.css (one hash over every preset sheet). The built
+// index.html links those; the plain copies stay for a page opened before a
+// deploy. colour-presets.js reads the palette folder the page set
+// (window.__MONIES_MAP_PALETTE_DIR__).
+export function contentHash(...parts) {
+  const hash = createHash("sha256");
+  for (const part of parts) hash.update(part);
+  return hash.digest("base64url").replace(/[-_]/g, "").slice(0, 10);
+}
+
+const STYLES_LINK = 'href="/styles.css"';
+const PALETTE_DIR_LINE = 'var PALETTE_DIR = "/palettes/";';
+
+export function fingerprintIndexHtml(html, { stylesHref, paletteDir }) {
+  for (const marker of [STYLES_LINK, PALETTE_DIR_LINE]) {
+    const count = html.split(marker).length - 1;
+    if (count !== 1) throw new Error(`index.html should hold ${marker} once, found ${count}; the stylesheets were not fingerprinted.`);
+  }
+  return html
+    .replace(STYLES_LINK, `href="${stylesHref}"`)
+    .replace(PALETTE_DIR_LINE, `var PALETTE_DIR = ${JSON.stringify(paletteDir)};`);
+}
+
+async function fingerprintPublicStylesheets(outDir, minified) {
+  const indexPath = path.join(outDir, "index.html");
+  // Only a full build has a page to point at the copies.
+  if (!(await access(indexPath).then(() => true, () => false))) return;
+  const styles = minified.get("styles.css");
+  const stylesHref = `/assets/styles-${contentHash(styles)}.css`;
+  await mkdir(path.join(outDir, "assets"), { recursive: true });
+  await writeFile(path.join(outDir, stylesHref), styles);
+  const sheets = [...minified.keys()].filter((name) => name.startsWith("palettes")).sort();
+  const paletteDir = `/assets/palettes-${contentHash(...sheets.flatMap((name) => [name, minified.get(name)]))}/`;
+  await mkdir(path.join(outDir, paletteDir), { recursive: true });
+  for (const name of sheets) {
+    await writeFile(path.join(outDir, paletteDir, path.basename(name)), minified.get(name));
+  }
+  await writeFile(indexPath, fingerprintIndexHtml(await readFile(indexPath, "utf8"), { stylesHref, paletteDir }));
 }
 
 export default defineConfig(({ command }) => ({

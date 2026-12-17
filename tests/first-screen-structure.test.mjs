@@ -81,6 +81,23 @@ test("the first screen's static imports hold no route copy and no route warmup e
   }
 });
 
+// Radix's popover and dialog (with their positioning and focus code) were a
+// seventh of the first screen's script; the shell's overlays load after it
+// (shell-overlays-loader.js), so no first-screen file may import them.
+test("the first screen's static imports pull in no Radix overlay code", () => {
+  const closure = firstScreenClosure();
+  assert.ok(closure.has(path.join(CLIENT, "app-shell-navigation.jsx")), "the closure walk reaches the shell tabs");
+  assert.ok(closure.has(path.join(CLIENT, "app-shell-period-pickers.jsx")), "the closure walk reaches the month pickers");
+  assert.equal(closure.has(path.join(CLIENT, "shell-overlays.jsx")), false, "shell-overlays.jsx loads with a dynamic import");
+  const offenders = [];
+  for (const file of closure.keys()) {
+    for (const match of readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)\s+(?:[^"'()]*?\sfrom\s+)?["'](@radix-ui\/[^"']+)["']/g)) {
+      offenders.push(`${path.relative(ROOT, file)} imports ${match[1]}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 test("the first-screen copy module imports no route copy", () => {
   const imports = staticImports(path.join(CLIENT, "copy/en-SG.js")).map((file) => path.basename(file));
   assert.deepEqual(imports.filter((name) => name.startsWith("en-SG-")), []);

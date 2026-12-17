@@ -3102,7 +3102,7 @@ map (gzip estimated at each chunk's own ratio).
 | Route warmup (`use-route-warmup`, policy, scheduler, costs) | about 4,300 | Lazy chunk `route-warmup-engine.js`, fetched when the page is first usable |
 | `copy/en-SG.js` | 5,700 | Month, Entries, Splits and Guide copy moved to `copy/en-SG-<route>.js`; 2,300 B stay |
 | `ui-components.jsx` barrel with `responsive-select`, `category-picker-host`, the selects | about 2,400 | Summary imports `DetailRow`, `SpendLeadGroup` from their own modules; the barrel is route code |
-| Radix dialog/popover, floating-ui, remove-scroll | about 15,000 | Stays: the tab bar's More menu, the period pickers and the View and scope sheet open them |
+| Radix dialog/popover, floating-ui, remove-scroll | about 15,000 | Stayed then; moved after the first screen on 2026-12-17 (below) |
 | `lucide-react` | 3,800 | Per-icon imports already; stays |
 
 Result: **JS 171,690 -> 161,519 B gzip (-10,171 B), 7 files**; CSS unchanged
@@ -3139,3 +3139,65 @@ cold isolate's schema check one up-front read, and pins both in the scale
 guard. Browser cohorts now run with `D1_COUNTER_LATENCY_MS=100` on the
 wrapped copy. Numbers, commits and equivalence proofs:
 `docs/audits/speed-pass-2026-10.md`.
+
+## First screen: shell overlays after it, stylesheets cached (2026-12-17)
+
+Branch `sweep/first-screen`. The phone's cold Summary was code-bound (server
+~19 ms) and `check:bundle` was failing on master (JS 170,125 B gzip against
+a 170,100 B limit). Attributing the entry chunk with a sourcemap build: React
+DOM 54 kB, `App.jsx` 15 kB, React Router 13 kB, and Radix Popover and Dialog
+with floating-ui, focus-scope, remove-scroll and aria-hidden about 21 kB,
+used only by three overlays that are closed on load: the header's month
+pickers, "More pages", and View and scope.
+
+**Change.** `shell-overlays.jsx` (Radix) loads through
+`shell-overlays-loader.js` when the page is first usable (the same moment as
+the warmup engine, whatever the warmup mode) or when a trigger is tapped,
+whichever is first. The owners render their trigger buttons themselves, with
+the attributes Radix gives a trigger, so nothing on screen changes; a tap
+before the code arrives opens the overlay as soon as it does, and focus moves
+to the loaded trigger if the plain one had it. `App.jsx` imports no Radix
+(`tests/first-screen-structure.test.mjs`); the before-arrival path is pinned
+in `tests/e2e/app-shell-chrome.spec.js`.
+
+**Bundle.** JS 170,125 -> **148,858 B gzip (-21,267 B, -12.5%)**; files 8 -> 9
+(the bundler splits React's `jsx-runtime`, 3.3 kB, out of the icon chunk once
+a lazy chunk shares it without lucide). Budget lowered to 149,000 B, files
+raised to 9 for that split; CSS unchanged (23,975 B, budget 23,136 B, limit
+24,293 B).
+
+**Cohorts.** `npm run test:performance`, three runs of base (`ad0c1e64`) and
+candidate interleaved on one machine, pooled with
+`scripts/compare-performance.mjs` (the first pair ran slower overall; the
+pooled table is what counts):
+
+| Pooled | Base | Candidate |
+| --- | ---: | ---: |
+| Phone cold Summary usable, median | 2,413 ms | 2,291 ms (-5.0%) |
+| Phone cold Summary usable, p95 | 2,493 ms | 2,549 ms (+2.3%, within noise) |
+| Phone JS before usable | 199,512 B | 178,813 B (-10.4%) |
+| Desktop cold Summary usable, median | 485 ms | 463 ms (-4.5%) |
+| Desktop JS before usable | 193,855 B | 173,100 B (-10.7%) |
+
+Page loads (phone, middle of three runs' medians): Summary 2,525 -> 2,285 ms,
+Month 3,614 -> 3,503, Entries 3,907 -> 3,805, Splits 3,746 -> 3,611, Settings
+3,427 -> 3,316, Ask 3,265 -> 3,208. Summary was faster in all three run
+pairs; the other routes in the first two pairs and level (within 1%) in the
+third. Desktop routes moved within run-to-run noise. Desktop Summary's own lazy
+sections still fetch Radix early (as separate chunks), so desktop saves bytes
+before usable but not round trips.
+
+**Stylesheets.** `/styles.css` and `/palettes/*.css` kept fixed names, so
+they had the default revalidating cache and every visit asked the server
+again for a render-blocking file. The build now also writes them as
+`/assets/styles-<hash>.css` and `/assets/palettes-<hash>/<sheet>.css` (one
+hash over every preset sheet), which `public/_headers` already caches for a
+year, and the built `index.html` links those (`PALETTE_DIR` in its
+first-paint script; `colour-presets.js` reads it back from
+`window.__MONIES_MAP_PALETTE_DIR__` and accepts only a same-site folder).
+The plain copies stay for a page opened before a deploy; the boot guard is
+untouched (it watches scripts). A cold-cache harness cannot show this; it
+saves one round trip before the first paint on every repeat visit (two with
+a colour preset). Tests: `tests/performance/public-stylesheet-minify.test.mjs`,
+`tests/colour-presets.test.mjs`.
+

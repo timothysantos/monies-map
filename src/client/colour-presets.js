@@ -125,13 +125,20 @@ function store(key, value, isDefault, storage) {
   }
 }
 
+// The folder index.html's first-paint script loads the sheets from: the
+// build's fingerprinted copies (vite.config.js), or /palettes/ in development.
+function paletteDir() {
+  const dir = /** @type {any} */ (globalThis).window?.__MONIES_MAP_PALETTE_DIR__;
+  return typeof dir === "string" && /^\/(?!\/)[\w/-]*\/$/.test(dir) ? dir : "/palettes/";
+}
+
 function loadSheet(sheetId, doc) {
   const existing = doc.querySelector(`link[data-palette-sheet="${sheetId}"]`);
   if (existing) return Promise.resolve();
   return new Promise((resolve) => {
     const link = doc.createElement("link");
     link.rel = "stylesheet";
-    link.href = `/palettes/${sheetId}.css`;
+    link.href = `${paletteDir()}${sheetId}.css`;
     link.dataset.paletteSheet = sheetId;
     // Switch only once the sheet is in, so the page never shows half a
     // scheme; a failed load leaves the attributes as they were.
