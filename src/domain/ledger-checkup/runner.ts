@@ -50,6 +50,22 @@ export function compareFindings(left: CheckupFinding, right: CheckupFinding) {
     || left.id.localeCompare(right.id);
 }
 
+// Detected findings as the report lists them: one per id (a pair found from
+// both sides is one), each with its evidence key and whether it was marked
+// fine for that key. Ask's To do judges its Needs fixing card with this too,
+// so the two can never disagree about a dismissal.
+export function checkupFindingsOf(detected: DetectedFinding[], dismissals: ReadonlyMap<string, string>): CheckupFinding[] {
+  const seen = new Set<string>();
+  const findings: CheckupFinding[] = [];
+  for (const { evidenceFacts, ...item } of detected) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const evidenceKey = hashFacts(evidenceFacts);
+    findings.push({ ...item, evidenceKey, dismissed: dismissals.get(item.id) === evidenceKey });
+  }
+  return findings;
+}
+
 // dismissals: finding id -> the evidence key it was dismissed for.
 export function runLedgerCheckup(facts: CheckupFacts, dismissals: ReadonlyMap<string, string>, options: CheckupOptions = {}): CheckupReport {
   const seen = new Set<string>();
@@ -71,12 +87,7 @@ export function runLedgerCheckup(facts: CheckupFacts, dismissals: ReadonlyMap<st
   }
 
   const view = options.view && options.view !== "household" ? options.view : null;
-  const all: CheckupFinding[] = detected
-    .filter((item) => !view || item.personIds.length === 0 || item.personIds.includes(view))
-    .map(({ evidenceFacts, ...item }) => {
-      const evidenceKey = hashFacts(evidenceFacts);
-      return { ...item, evidenceKey, dismissed: dismissals.get(item.id) === evidenceKey };
-    });
+  const all = checkupFindingsOf(detected.filter((item) => !view || item.personIds.length === 0 || item.personIds.includes(view)), dismissals);
 
   const tierCounts: Record<FindingTier, number> = { high: 0, check: 0, note: 0 };
   const kindCounts: CheckupReport["kindCounts"] = {};

@@ -12,9 +12,11 @@ import {
   createEntry,
   createSeededTemplate,
   dumpDatabase,
+  failingStatement,
   openSeededDatabase,
   rows
 } from "./support/d1-workspace.mjs";
+import { buildRemindersDto } from "../src/domain/pages/reminders.ts";
 
 let onTemplate;
 test.before(async () => {
@@ -304,6 +306,153 @@ test("To do reads tolerate a household with no waiting files table: the rest sti
   await db.prepare("DROP TABLE waiting_files").run();
   const { payload } = await getReminders(fetch, "household");
   assert.deepEqual(payload.reminders.map((reminder) => reminder.kind), ["category_suggestions"]);
+});
+
+// Pairs of Serene's transfers (DBS out, Visa in, a day apart), each its own
+// amount and 9 days from the next (inside the check-up's 800 days), so each is a clear pair.
+async function addTransferPairs(api, count, { from = 10 } = {}) {
+  const ids = [];
+  for (let index = 0; index < count; index += 1) {
+    const amountMinor = 10_000 + index * 137;
+    const date = addDays(today, -(from + index * 9));
+    const outId = await createEntry(api, {
+      date, description: `TRANSFER ${index}`, accountName: "Serene DBS Account", categoryName: "Transfer",
+      amountMinor, entryType: "transfer", transferDirection: "out", ownerName: "Serene"
+    });
+    const inId = await createEntry(api, {
+      date: addDays(date, 1), description: `RECEIVED ${index}`, accountName: "Serene Visa", categoryName: "Transfer",
+      amountMinor, entryType: "transfer", transferDirection: "in", ownerName: "Serene"
+    });
+    ids.push(`unmatched_transfer:${[outId, inId].sort().join("+")}`);
+  }
+  return ids;
+}
+
+test("Needs fixing counts every open transfer, past the report's 50 a kind and past what was marked fine, and agrees with Check my books and its clear pairs", async (t) => {
+  pinClock(t, today);
+  const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
+  await setUpHousehold({ db, api });
+  // 30 newer pairs (marked fine below) and 40 older ones still open. Clear
+  // pairs are one grouped line on Check my books (counted, not listed), so
+  // their keys come from the To do card.
+  const ids = await addTransferPairs(api, 70);
+  const all = (await getReminders(fetch, "household")).payload.reminders.find((reminder) => reminder.kind === "needs_fixing");
+  assert.equal(all.count, 70);
+  for (const id of ids.slice(0, 30)) {
+    const finding = all.findings.find((item) => item.id === id);
+    assert.equal((await api("/api/ledger-checkup/dismiss", finding)).status, 200);
+  }
+
+  const card = (await getReminders(fetch, "household")).payload.reminders.find((reminder) => reminder.kind === "needs_fixing");
+  const after = await fetch("/api/ledger-checkup?view=household").then((response) => response.json());
+  const preview = await fetch("/api/ledger-checkup/clear-pairs?view=household").then((response) => response.json());
+  assert.equal(card.count, 40);
+  assert.equal(card.count, after.kindCounts.unmatched_transfer.high);
+  assert.deepEqual(card.findings.map((item) => item.id).sort(), ids.slice(30).sort());
+  // "Link all 40": the same pairs the dialog lists and links.
+  assert.equal(card.clearPairCount, preview.total);
+  assert.equal(card.clearPairCount, 40);
+
+  // "This is fine" on all of them leaves nothing to come back as a new card.
+  for (const finding of card.findings) {
+    assert.equal((await api("/api/ledger-checkup/dismiss", finding)).status, 200);
+  }
+  assert.equal((await getReminders(fetch, "household")).payload.reminders.some((reminder) => reminder.kind === "needs_fixing"), false);
+  const cleared = await fetch("/api/ledger-checkup?view=household").then((response) => response.json());
+  assert.equal(cleared.kindCounts.unmatched_transfer?.high ?? 0, 0);
+});
+
+test("a This is fine made in To do hides the problem on Check my books, and one made on Check my books takes the To do card away", async (t) => {
+  pinClock(t, today);
+  const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
+  await setUpHousehold({ db, api });
+  const [first, second] = await addTransferPairs(api, 2);
+  // A purchase of the second pair's amount on a third card two days later
+  // keeps that pair from being a clear pair, so Check my books lists it on
+  // its own (it is still Needs fixing).
+  await createEntry(api, {
+    date: addDays(today, -10 - 9 + 2), description: "SOME SHOP", accountName: "Ethan Visa", categoryName: "Groceries",
+    amountMinor: 10_000 + 137, ownerName: "Ethan"
+  });
+
+  // In To do: the card's own id and evidence key.
+  const card = (await getReminders(fetch, "household")).payload.reminders.find((reminder) => reminder.kind === "needs_fixing");
+  assert.deepEqual([card.count, card.clearPairCount], [2, 1]);
+  const fromTodo = card.findings.find((item) => item.id === first);
+  assert.equal((await api("/api/ledger-checkup/dismiss", fromTodo)).status, 200);
+  const report = await fetch("/api/ledger-checkup?view=household&dismissed=1").then((response) => response.json());
+  assert.equal(report.findings.find((finding) => finding.id === first)?.dismissed, true);
+  assert.equal(report.findings.find((finding) => finding.id === first)?.evidenceKey, fromTodo.evidenceKey);
+
+  // On Check my books: the report's own id and evidence key.
+  const onCheck = report.findings.find((finding) => finding.id === second);
+  assert.equal(onCheck.dismissed, false);
+  assert.equal((await api("/api/ledger-checkup/dismiss", { id: onCheck.id, evidenceKey: onCheck.evidenceKey })).status, 200);
+  assert.equal((await getReminders(fetch, "household")).payload.reminders.some((reminder) => reminder.kind === "needs_fixing"), false);
+});
+
+test("a failed To do read keeps the other reminders and says To do is incomplete; a failed waiting files read does too", async (t) => {
+  pinClock(t, today);
+  const { db, api } = await openSeededDatabase(t, onTemplate);
+  const ids = await setUpHousehold({ db, api });
+  const [household] = await rows(db, "SELECT id FROM households LIMIT 1");
+  await addStatement(db, ids["Serene Visa"], lastMonth, { endDate: addDays(today, -12), balanceMinor: -52773, dueDate: addDays(today, 3) });
+  await addSuggestion(db, household.id, "sug-1", "TIONG BAHRU BAKERY");
+
+  const fine = await buildRemindersDto(db, "household", today);
+  const kindsOf = (dto) => dto.reminders.map((reminder) => reminder.kind);
+  assert.ok(kindsOf(fine).includes("card_bill") && kindsOf(fine).includes("category_suggestions"));
+  assert.equal(fine.todoIncomplete, undefined);
+
+  // The batch (its first statement is the check-up's transfer read) fails.
+  const batchFails = failingStatement(db, /WITH unmatched AS/);
+  const withoutTodo = await buildRemindersDto(batchFails.db, "household", today);
+  assert.equal(batchFails.state.fired, true);
+  assert.deepEqual(kindsOf(withoutTodo), kindsOf(fine).filter((kind) => kind !== "category_suggestions"));
+  assert.equal(withoutTodo.todoIncomplete, true);
+
+  // The waiting files read fails for another reason than a missing table: no throw.
+  const filesFail = failingStatement(db, /FROM waiting_files/);
+  const withoutFiles = await buildRemindersDto(filesFail.db, "household", today);
+  assert.equal(filesFail.state.fired, true);
+  assert.deepEqual(kindsOf(withoutFiles), kindsOf(fine));
+  assert.equal(withoutFiles.todoIncomplete, true);
+});
+
+test("the scheduled check: a bank account whose recent statement can't cover a payment that repeats from it, through the real reads; a stale statement says nothing", async (t) => {
+  pinClock(t, today);
+  const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
+  const ids = await setUpHousehold({ db, api });
+  // Ifast takes $500 on the 25th; three months in a row, the last before the statement.
+  for (const month of [addMonths(thisMonth, -3), addMonths(thisMonth, -2), addMonths(thisMonth, -1)]) {
+    await createEntry(api, {
+      date: `${month}-25`, description: "IBG GIRO IFAST FINANCIAL PL", accountName: "Serene DBS Account",
+      categoryName: "Investments", amountMinor: 50_000, ownerName: "Serene"
+    });
+  }
+  // The statement 10 days ago says $300 is in the account: the next $500 on the 25th won't fit.
+  await addStatement(db, ids["Serene DBS Account"], thisMonth, { endDate: addDays(today, -10), balanceMinor: 30_000 });
+
+  const kinds = async (view) => (await getReminders(fetch, view)).payload.reminders.filter((reminder) => reminder.kind === "scheduled_check");
+  const [card] = await kinds(JOYCE);
+  assert.deepEqual(card, {
+    key: `scheduled_check:${ids["Serene DBS Account"]}:${thisMonth}-25`,
+    kind: "scheduled_check",
+    accountId: ids["Serene DBS Account"],
+    accountName: "Serene DBS Account",
+    currency: "SGD",
+    statementEndDate: addDays(today, -10),
+    shortMinor: 20_000,
+    firstShortDate: `${thisMonth}-25`,
+    payees: [card.payees[0]]
+  });
+  assert.match(card.payees[0], /Ifast/i);
+  // Ethan's view does not see Serene's account.
+  assert.deepEqual(await kinds(TIM), []);
+
+  // A statement older than 40 days says nothing.
+  await db.prepare("UPDATE account_balance_checkpoints SET statement_end_date = ? WHERE account_id = ?").bind(addDays(today, -45), ids["Serene DBS Account"]).run();
+  assert.deepEqual(await kinds(JOYCE), []);
 });
 
 // The month-close rule depends on today: the last complete month, plus the one

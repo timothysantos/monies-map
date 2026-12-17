@@ -32,8 +32,7 @@ import { awaitingMatchIdsSql, matchSplitRecordsToRows, splitMatchRowsForWaitingS
 import { findClearTransferPairs } from "../ledger-checkup/clear-transfer-pairs";
 import { addDays } from "../ledger-checkup/helpers";
 import { TRANSFER_LOOKBACK_DAYS, UNMATCHED_TRANSFERS_SQL, buildUnmatchedTransferFacts } from "../ledger-checkup/loader";
-import { runLedgerCheckup } from "../ledger-checkup/runner";
-import type { CheckupFacts } from "../ledger-checkup/registry";
+import { checkupFindingsOf } from "../ledger-checkup/runner";
 import type { AccountFact, CheckupContext } from "../ledger-checkup/types";
 import { detectUnmatchedTransfers } from "../ledger-checkup/unmatched-transfers";
 import { splitMatchMatchesView } from "../splits-projection";
@@ -66,15 +65,19 @@ export const ROUTINE_BANK_ENTRIES_SQL = `
     )
 `;
 
-export type TodoFacts = Pick<ReminderInputs, "upcomingShortfalls" | "ledgerFindings" | "clearTransferPairs" | "waitingFiles" | "splitLinkIds" | "categorySuggestionIds">;
+export type TodoFacts = Pick<ReminderInputs, "upcomingShortfalls" | "ledgerFindings" | "clearTransferPairs" | "waitingFiles" | "splitLinkIds" | "categorySuggestionIds"> & {
+  // A To do read failed (not a missing additive table): what it would have
+  // raised is missing, so the list may not say "Nothing needs you".
+  incomplete: boolean;
+};
 
-const NO_TODO: TodoFacts = {};
-
-const isMissingTable = (error: unknown) => /no such table/i.test(String((error as Error)?.message ?? error));
+// Only the waiting files' own tables being missing is "the feature is off".
+const isMissingWaitingFilesTable = (error: unknown) => /no such table: waiting_file/i.test(String((error as Error)?.message ?? error));
 
 // The waiting files, counted (their bytes are never read). A missing table
-// is the feature switched off: none.
-async function loadWaitingFiles(db: D1Database, now: Date): Promise<ReminderInputs["waitingFiles"]> {
+// is the feature switched off: none. Any other failure is To do's like the
+// batch's: logged, the kind missing, the answer marked incomplete.
+async function loadWaitingFiles(db: D1Database, now: Date): Promise<{ files: ReminderInputs["waitingFiles"]; failed: boolean }> {
   const nowIso = now.toISOString();
   try {
     const row = await db.prepare(WAITING_FILES_TODO_SQL)
@@ -82,14 +85,15 @@ async function loadWaitingFiles(db: D1Database, now: Date): Promise<ReminderInpu
       .first<{ waiting: number; newest_at: string | null; newest_id: string | null }>();
     const count = Number(row?.waiting ?? 0);
     if (!count || !row?.newest_at || !row.newest_id) {
-      return undefined;
+      return { files: undefined, failed: false };
     }
-    return { count, newestId: row.newest_id, newestDate: isoDateInAppTimeZone(new Date(row.newest_at)) };
+    return { files: { count, newestId: row.newest_id, newestDate: isoDateInAppTimeZone(new Date(row.newest_at)) }, failed: false };
   } catch (error) {
-    if (isMissingTable(error)) {
-      return undefined;
+    if (isMissingWaitingFilesTable(error)) {
+      return { files: undefined, failed: false };
     }
-    throw error;
+    console.error("To do waiting files read failed", error instanceof Error ? error.name : "unknown");
+    return { files: undefined, failed: true };
   }
 }
 
@@ -152,7 +156,7 @@ export async function loadTodoFacts(
     db.prepare(splitRows.sql).bind(...splitRows.binds),
     db.prepare(ROUTINE_BANK_ENTRIES_SQL).bind(household, accountRoutineWindowStart(today), household, addDays(today, -SCHEDULED_BALANCE_MAX_AGE_DAYS))
   ]);
-  const [results, waitingFiles, accounts, people, viewId, splitRecords] = await Promise.all([
+  const [results, waitingRead, accounts, people, viewId, splitRecords] = await Promise.all([
     batchRead.catch((error) => {
       // To do is optional: a failed read leaves the reminders as they were.
       console.error("To do reads failed", error instanceof Error ? error.name : "unknown");
@@ -164,20 +168,21 @@ export async function loadTodoFacts(
     shared.viewId,
     shared.splitRecords
   ]);
+  const waitingFiles = waitingRead.files;
   if (!results) {
-    return { ...NO_TODO, waitingFiles };
+    return { waitingFiles, incomplete: true };
   }
   const [transferRows, dismissalRows, suggestionRows, ruleRows, expenseIdRows, settlementIdRows, matchRows, bankRows] = results.map((result) => (result.results ?? []) as Row[]);
 
-  // Needs fixing: the check-up's own detector, runner (dismissals, the
-  // per-kind cap) and clear pair rule over its own transfer read.
+  // Needs fixing: the check-up's own detector, evidence key and dismissals
+  // and its clear pair rule over its own transfer read. Every finding, not
+  // the report's first 50 of a kind: the card's count, what "This is fine"
+  // records and the pairs "Link both" links must be the same set
+  // (`checkupFindingsOf` is the runner's own key and dismissal step).
   const context: CheckupContext = { today, accounts: accountFacts(accounts), people: new Map(people.map((person) => [person.id, person.name])) };
   const transfers = buildUnmatchedTransferFacts(transferRows, new Set());
   const dismissals = dismissalsFrom(dismissalRows);
-  const report = runLedgerCheckup({ context, transfers, incomplete: [] } as unknown as CheckupFacts, dismissals, {
-    includeDismissed: true,
-    detectors: [{ id: "unmatched-transfers", kinds: ["unmatched_transfer"], run: (facts) => detectUnmatchedTransfers(facts.transfers, facts.context) }]
-  });
+  const findings = checkupFindingsOf(detectUnmatchedTransfers(transfers, context), dismissals);
   const clearPairs = findClearTransferPairs(transfers, context, { dismissals });
 
   // Possible split links, as the Splits page finds them for this view.
@@ -210,7 +215,8 @@ export async function loadTodoFacts(
 
   return {
     upcomingShortfalls,
-    ledgerFindings: report.findings.map((finding) => ({
+    incomplete: waitingRead.failed,
+    ledgerFindings: findings.map((finding) => ({
       id: finding.id,
       kind: finding.kind,
       tier: finding.tier,

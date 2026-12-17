@@ -2522,4 +2522,7 @@ export interface RemindersDto {
   // (DOMAIN.md "Waiting Tap"): the bank file fills them in, so they are not a
   // To do. Only counted, for the one muted "Waiting on the bank" line.
   waitingOnBankCount: number;
+  // Present (true) only when a To do read failed: some kinds may be missing,
+  // so the screen must not say "Nothing needs you".
+  todoIncomplete?: true;
 }

@@ -72,9 +72,16 @@ export async function buildRemindersDto(
     quickWords,
     ...todo
   };
+  const todoIncomplete = todo.incomplete;
   // A payment waiting for its amount is not a To do (the bank file fills it
   // in): it is only counted, for the one muted line.
-  return { viewId, today, reminders: buildReminders(inputs).slice(0, REMINDERS_MAX), waitingOnBankCount: waitingTaps.length };
+  return {
+    viewId,
+    today,
+    reminders: buildReminders(inputs).slice(0, REMINDERS_MAX),
+    waitingOnBankCount: waitingTaps.length,
+    ...(todoIncomplete ? { todoIncomplete: true } : {})
+  };
 }
 
 async function loadPeople(db: D1Database) {
