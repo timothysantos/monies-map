@@ -18,7 +18,6 @@ import {
 import { BARE_TAP_SECOND_RUN_SECONDS, BARE_TAPS_PER_PERSON_PER_DAY } from "../src/domain/waiting-taps-config.ts";
 import { readReceiptMatchResponse } from "../src/client/ask-receipt-batch.js";
 import { waitingTapCopy } from "../src/client/copy/waiting-tap-copy.js";
-import { remindersCopy } from "../src/client/copy/reminders-copy.js";
 import { tripPageCopy } from "../src/client/copy/en-SG-trip.js";
 
 const AT = "2026-11-20T09:54:00.000Z";
@@ -130,13 +129,9 @@ test("the trip page lists a bare tap like any payment with no amount, worded for
   assert.equal(tripPageCopy.lookBareAction, "Add the details");
 });
 
-test("the words for a bare tap on Entries' card and in Ask's reminder", () => {
+test("the words for a bare tap on Entries' card (Ask lists no card for a tap: it is only counted in To do's waiting line)", () => {
   assert.equal(waitingTapCopy.bareLine({ dayWord: "today", time: "6:54 pm", accountName: "Citi Rewards" }), "Payment on Citi Rewards, today 6:54 pm. No details came through.");
   assert.equal(waitingTapCopy.amountLabel(waitingTapCopy.bareName("Citi Rewards")), "Amount for the payment on Citi Rewards");
   assert.equal(waitingTapCopy.shopLabel("Citi Rewards"), "Shop for the payment on Citi Rewards");
   assert.equal(waitingTapCopy.bareRemoved("Citi Rewards"), "Removed the payment on Citi Rewards. Nothing was saved.");
-  const reminder = remindersCopy.waitingTap;
-  assert.equal(reminder.bareTitle("Citi Rewards"), "Payment on Citi Rewards: no details came through");
-  assert.equal(reminder.bareSentence({ dayText: "today", time: "18:54" }), "Paid today 18:54. Add the shop and amount, or say it wasn't a payment.");
-  assert.equal(reminder.bareLaterTitle("Citi Rewards"), "Payment on Citi Rewards, details missing");
 });
