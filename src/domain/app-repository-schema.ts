@@ -1338,6 +1338,10 @@ async function ensureHotReadIndexes(db: D1Database) {
     "CREATE INDEX IF NOT EXISTS idx_statement_reconciliation_certificates_account_period ON statement_reconciliation_certificates (account_id, statement_start_date, statement_end_date)",
     "CREATE INDEX IF NOT EXISTS idx_reconciliation_exceptions_household_status ON reconciliation_exceptions (household_id, status, updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_transactions_transfer_group ON transactions (transfer_group_id)",
+    // The account folds (loadAccounts): ledger order without a sort, and the
+    // transfer rows alone (schema.sql; docs/audits/speed-pass-2026-10.md).
+    "CREATE INDEX IF NOT EXISTS idx_transactions_household_account_cleared ON transactions (household_id, account_id, COALESCE(post_date, transaction_date), entry_type, transfer_direction, amount_minor, import_id, transaction_date, post_date, transfer_group_id)",
+    "CREATE INDEX IF NOT EXISTS idx_transactions_household_transfer_group ON transactions (household_id, transfer_group_id) WHERE transfer_group_id IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS idx_monthly_snapshots_household_month ON monthly_snapshots (household_id, year, month, person_scope)",
     "CREATE INDEX IF NOT EXISTS idx_monthly_snapshots_household_scope_month ON monthly_snapshots (household_id, person_scope, year, month)",
     "CREATE INDEX IF NOT EXISTS idx_monthly_plan_rows_household_month ON monthly_plan_rows (household_id, year, month, section_key)",

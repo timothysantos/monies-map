@@ -48,8 +48,10 @@ const MAX_WRAP_BYTES = 8_000_000;
 // any bound far below that proves they are not read.
 const PAGES = [
   { name: "imports-page", path: "/api/imports-page", maxStatements: 22, maxRowsRead: 250_000, maxRowBytes: 400_000, maxResponseBytes: 60_000 },
-  // Settings shows the latest 50 diagnostics with their bodies (50 x 20 KB), the one heavy read a page may make.
-  { name: "settings-page", path: "/api/settings-page", maxStatements: 34, maxRowsRead: 250_000, maxRowBytes: 1_700_000, maxResponseBytes: 1_700_000, mayReadDiagnostics: true },
+  // Settings lists the latest 50 diagnostics without their bodies (an opened
+  // row reads its own): it sent all 50 x 20 KB (1.1 MB) until 2026-12-17 and
+  // now sends ~140 KB, mostly the fixture's 2,000-character excerpts.
+  { name: "settings-page", path: "/api/settings-page", maxStatements: 34, maxRowsRead: 250_000, maxRowBytes: 450_000, maxResponseBytes: 280_000, mayReadDiagnostics: true },
   { name: "summary-account-pills", path: "/api/summary-account-pills?view=household", maxStatements: 20, maxRowsRead: 250_000, maxRowBytes: 1_100_000, maxResponseBytes: 12_000 },
   // The first screen and the two busiest pages (speed pass 2026-10): Summary
   // made 69 round trips (a plan read per month) and moved 5.3 MB of entry

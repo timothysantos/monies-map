@@ -45,6 +45,7 @@ import { buildTransferDraftCandidatesDto, readTransferDraftQuery } from "./domai
 import { buildSummaryAccountPillsDto } from "./domain/pages/summary-account-pills";
 import { buildSummaryPageDto } from "./domain/pages/summary-page";
 import { enterEmptyState, reseedDemoSettings, showcaseRefreshesItself } from "./domain/demo-settings";
+import { loadAppErrorDiagnosticBody } from "./domain/app-repository-error-diagnostics";
 import {
   archiveAccountRecord,
   loadTransferMatchCandidates,
@@ -864,6 +865,17 @@ export default {
         ok: true,
         ...(await retainLatestAppErrorDiagnostics(env.DB, body.keep ?? 50))
       });
+    }
+
+    // An opened Settings diagnostic row reads its saved response body here;
+    // the Settings page itself sends only whether there is one.
+    if (url.pathname === "/api/error-diagnostics/body" && request.method === "GET") {
+      const id = url.searchParams.get("id");
+      if (!id) {
+        return json({ ok: false, error: "Missing diagnostic id." }, 400);
+      }
+      const diagnostic = await loadAppErrorDiagnosticBody(env.DB, id);
+      return diagnostic ? json(diagnostic) : json({ ok: false, error: "Not found." }, 404);
     }
 
     if (url.pathname === "/api/settings/shortcuts/save" && request.method === "POST") {

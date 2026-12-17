@@ -2383,12 +2383,14 @@ test.describe("import flow", () => {
 
   test("import preview resource-limit failures link to settings diagnostics", async ({ page }) => {
     await reseedDemo(page);
+    const failedBody = "<html><body><h1>Worker exceeded resource limits</h1><style>body{margin:0;padding:0}</style></body></html>";
     await page.route("**/api/imports/preview", async (route) => {
-      await route.fulfill({
-        status: 503,
-        contentType: "text/html",
-        body: "<html><body><h1>Worker exceeded resource limits</h1><style>body{margin:0;padding:0}</style></body></html>"
-      });
+      await route.fulfill({ status: 503, contentType: "text/html", body: failedBody });
+    });
+    // Settings sends only whether a diagnostic has a body; the opened row reads it.
+    const settingsPageBodies = [];
+    page.on("response", async (response) => {
+      if (response.url().includes("/api/settings-page")) settingsPageBodies.push(await response.text().catch(() => ""));
     });
 
     await gotoImportsPage(page);
@@ -2408,7 +2410,9 @@ test.describe("import flow", () => {
     await expect(page.getByText("Previous action", { exact: true })).toBeVisible();
     const savedResponseBody = page.locator(".settings-diagnostic-block pre").filter({ hasText: "Worker exceeded resource limits" });
     await expect(savedResponseBody).toBeVisible();
-    await expect(savedResponseBody).toContainText("body{margin:0");
+    await expect(savedResponseBody).toHaveText(failedBody);
+    expect(settingsPageBodies.length).toBeGreaterThan(0);
+    expect(settingsPageBodies.some((text) => text.includes("<h1>Worker exceeded"))).toBe(false);
   });
 
   test("import commit resource-limit failures link recent status to settings diagnostics", async ({ page }) => {

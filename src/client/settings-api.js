@@ -161,6 +161,20 @@ export function retainLatestErrorDiagnostics(keep = 50) {
   );
 }
 
+// An opened diagnostic row's saved response body (the Settings page sends
+// only whether there is one). Null when it cannot be read.
+/** @param {string} id @param {{ signal?: AbortSignal }} [options] */
+export async function requestErrorDiagnosticBody(id, { signal } = {}) {
+  try {
+    const response = await fetch(`/api/error-diagnostics/body?id=${encodeURIComponent(id)}`, { signal });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return typeof data?.responseBody === "string" ? data.responseBody : null;
+  } catch {
+    return null;
+  }
+}
+
 // One person's Shortcut connection (the first person's when personId is left out).
 export function saveShortcutSettings({ personId, apiKey, defaultAccountPriorityIds, defaultParams, foreignCurrencyAccountId = "" }) {
   return postJson(

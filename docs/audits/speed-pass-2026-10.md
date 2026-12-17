@@ -321,7 +321,18 @@ household, Summary and the pills ≤ 250 ms warm.
 6. **Indexes for two whole-table reads.** The account folds behind the pills,
    Imports and Settings read every entry (30,435 + 22,315 rows, ~35 ms of D1
    time per load on production); a covering index on transactions(household,
-   account, dates, type, amount, import) would cut that. "Done for you" and
+   account, dates, type, amount, import) would cut that. Done 2026-12-17 for the folds:
+   `idx_transactions_household_account_cleared` (household, account,
+   cleared day, type, direction, amount, import, dates, transfer group) and
+   the partial `idx_transactions_household_transfer_group`. The folds still
+   read every entry (they total the whole ledger), but once instead of 3-4
+   times: no GROUP BY temp B-tree read-back, and the transfer count reads its
+   transfer rows only. 10k fixture, rows read per load: Summary pills
+   74,636 to 43,913, Settings 113,119 to 72,155 (its unresolved-transfers
+   read also halves, 20,492 to 10,251, on the transfer index), Imports
+   127,996 to 97,273.
+   What is left per fold is one row per entry plus its import's status
+   lookup. "Done for you" and
    Settings' audit list scan `audit_events` (1,701 and 3,400 rows); an index
    on (household_id, entity_type, created_at) would bound them. Both are
    additive schema (production and demo first).

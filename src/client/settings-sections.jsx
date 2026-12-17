@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronRight, ExternalLink, Eye, EyeOff, GripVertical, Receipt, RefreshCw, ShieldCheck, Smartphone, Sparkles, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { buildClaudeCreditLine } from "./claude-credit-model";
 import { ClaudeCreditActions, ClaudeTopUpForm } from "./claude-credit-notice";
@@ -14,6 +14,7 @@ import { EmptyState } from "./ui-states";
 import { moniesClient } from "./monies-client-service";
 import { describeAccountLine } from "./settings-account-line";
 import { AddRow } from "./settings-add-row";
+import { requestErrorDiagnosticBody } from "./settings-api";
 import { SettingsSection } from "./settings-section";
 import { describeAskAi } from "./settings-summary-model";
 import { buildSettingsTransferReviewModel, SETTINGS_TRANSFER_PAGE_SIZE } from "./settings-transfer-review-model";
@@ -1188,6 +1189,76 @@ export function SettingsActivitySection({ activityGroups, isOpen, summary, onTog
   );
 }
 
+// One saved diagnostic. Its full saved response body is read when the row is
+// first opened (the Settings page sends only whether there is one); until it
+// arrives nothing is shown in its place, and if it cannot be read the saved
+// excerpt shows, as for a row saved without a body.
+function SettingsDiagnosticRow({ diagnostic }) {
+  const [opened, setOpened] = useState(false);
+  const [body, setBody] = useState({ text: null, failed: false });
+
+  useEffect(() => {
+    if (!opened || !diagnostic.hasResponseBody || body.text !== null || body.failed) return undefined;
+    const controller = new AbortController();
+    void requestErrorDiagnosticBody(diagnostic.id, { signal: controller.signal }).then((text) => {
+      if (controller.signal.aborted) return;
+      setBody(text ? { text, failed: false } : { text: null, failed: true });
+    });
+    return () => controller.abort();
+  }, [opened, diagnostic.id, diagnostic.hasResponseBody, body.text, body.failed]);
+
+  const shownBody = body.text
+    ?? (diagnostic.hasResponseBody && !body.failed ? "" : diagnostic.responseExcerpt);
+
+  return (
+    <details className="settings-diagnostic-row" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
+      <summary>
+        <span>
+          <strong>{diagnostic.action}</strong>
+          <span>{formatService.formatDate(diagnostic.createdAt)}</span>
+        </span>
+        <span>{settingsMessages.errorDiagnosticsStatus(diagnostic)}</span>
+      </summary>
+      <div className="settings-diagnostic-body">
+        <dl className="settings-diagnostic-grid">
+          <div>
+            <dt>{settingsMessages.errorDiagnosticsPreviousAction}</dt>
+            <dd>{diagnostic.previousAction || messages.common.emptyValue}</dd>
+          </div>
+          <div>
+            <dt>{settingsMessages.errorDiagnosticsRoute}</dt>
+            <dd>{[diagnostic.method, diagnostic.route].filter(Boolean).join(" ") || messages.common.emptyValue}</dd>
+          </div>
+          <div>
+            <dt>{settingsMessages.errorDiagnosticsContentType}</dt>
+            <dd>{diagnostic.contentType || messages.common.emptyValue}</dd>
+          </div>
+          <div>
+            <dt>{settingsMessages.errorDiagnosticsPossibleReason}</dt>
+            <dd>{diagnostic.possibleReason || settingsMessages.errorDiagnosticsUnknownReason}</dd>
+          </div>
+        </dl>
+        <div className="settings-diagnostic-block">
+          <strong>{settingsMessages.errorDiagnosticsShownMessage}</strong>
+          <p>{diagnostic.errorMessage}</p>
+        </div>
+        {diagnostic.requestContextJson ? (
+          <div className="settings-diagnostic-block">
+            <strong>{settingsMessages.errorDiagnosticsRequestContext}</strong>
+            <pre>{diagnostic.requestContextJson}</pre>
+          </div>
+        ) : null}
+        {shownBody ? (
+          <div className="settings-diagnostic-block">
+            <strong>{settingsMessages.errorDiagnosticsResponseBody}</strong>
+            <pre>{shownBody}</pre>
+          </div>
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
 export function SettingsErrorDiagnosticsSection({ diagnostics, isOpen, summary, onToggle, isSubmitting, onRetainLatest }) {
   const pageSize = 10;
   const [page, setPage] = useState(1);
@@ -1202,56 +1273,7 @@ export function SettingsErrorDiagnosticsSection({ diagnostics, isOpen, summary, 
           <>
             <div className="settings-diagnostic-list">
               {visibleDiagnostics.map((diagnostic) => (
-                <details key={diagnostic.id} className="settings-diagnostic-row">
-                  <summary>
-                    <span>
-                      <strong>{diagnostic.action}</strong>
-                      <span>{formatService.formatDate(diagnostic.createdAt)}</span>
-                    </span>
-                    <span>{settingsMessages.errorDiagnosticsStatus(diagnostic)}</span>
-                  </summary>
-                  <div className="settings-diagnostic-body">
-                    <dl className="settings-diagnostic-grid">
-                      <div>
-                        <dt>{settingsMessages.errorDiagnosticsPreviousAction}</dt>
-                        <dd>{diagnostic.previousAction || messages.common.emptyValue}</dd>
-                      </div>
-                      <div>
-                        <dt>{settingsMessages.errorDiagnosticsRoute}</dt>
-                        <dd>{[diagnostic.method, diagnostic.route].filter(Boolean).join(" ") || messages.common.emptyValue}</dd>
-                      </div>
-                      <div>
-                        <dt>{settingsMessages.errorDiagnosticsContentType}</dt>
-                        <dd>{diagnostic.contentType || messages.common.emptyValue}</dd>
-                      </div>
-                      <div>
-                        <dt>{settingsMessages.errorDiagnosticsPossibleReason}</dt>
-                        <dd>{diagnostic.possibleReason || settingsMessages.errorDiagnosticsUnknownReason}</dd>
-                      </div>
-                    </dl>
-                    <div className="settings-diagnostic-block">
-                      <strong>{settingsMessages.errorDiagnosticsShownMessage}</strong>
-                      <p>{diagnostic.errorMessage}</p>
-                    </div>
-                    {diagnostic.requestContextJson ? (
-                      <div className="settings-diagnostic-block">
-                        <strong>{settingsMessages.errorDiagnosticsRequestContext}</strong>
-                        <pre>{diagnostic.requestContextJson}</pre>
-                      </div>
-                    ) : null}
-                    {diagnostic.responseBody ? (
-                      <div className="settings-diagnostic-block">
-                        <strong>{settingsMessages.errorDiagnosticsResponseBody}</strong>
-                        <pre>{diagnostic.responseBody}</pre>
-                      </div>
-                    ) : diagnostic.responseExcerpt ? (
-                      <div className="settings-diagnostic-block">
-                        <strong>{settingsMessages.errorDiagnosticsResponseBody}</strong>
-                        <pre>{diagnostic.responseExcerpt}</pre>
-                      </div>
-                    ) : null}
-                  </div>
-                </details>
+                <SettingsDiagnosticRow key={diagnostic.id} diagnostic={diagnostic} />
               ))}
             </div>
             <div className="import-history-pagination">

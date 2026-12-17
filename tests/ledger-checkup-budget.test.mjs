@@ -205,7 +205,8 @@ test("every read is answered from an index, never a scan of the ledger", async (
   assert.match((await plan(...reads.splitExpenses)).join(" | "), /SEARCH a USING INDEX idx_split_expenses_household_date/);
   assert.match((await plan(...reads.splitNearPairs)).join(" | "), /SEARCH a USING INDEX idx_split_expenses_household_date/);
   assert.match((await plan(...reads.splitNearPairs)).join(" | "), /SEARCH b USING INDEX idx_split_expenses_household_date/);
-  assert.match((await plan(...reads.segments)).join(" | "), /SEARCH t USING INDEX idx_transactions_account_date \(account_id=\?\)/);
+  // Each statement segment seeks its account's cleared-day range on the account folds' index (2026-12-17; before it read the account's whole history from idx_transactions_account_date).
+  assert.match((await plan(...reads.segments)).join(" | "), /SEARCH t USING (?:COVERING )?INDEX idx_transactions_household_account_cleared \(household_id=\? AND account_id=\? AND <expr>>\? AND <expr><\?\)/);
   // The accounts read is the one small-table scan (a household has a handful of accounts) and finds each account's last entry through the index.
   const accountsPlan = (await plan(ACCOUNTS_SQL, h)).join(" | ");
   assert.match(accountsPlan, /SCAN a/);

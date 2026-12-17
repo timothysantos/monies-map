@@ -931,6 +931,14 @@ CREATE INDEX IF NOT EXISTS idx_transactions_transfer_group
 CREATE INDEX IF NOT EXISTS idx_import_rows_import
   ON import_rows (import_id);
 
+-- The account folds (loadAccounts) count transfer groups from only the few
+-- transfer rows. Their other index, idx_transactions_household_account_cleared,
+-- names transactions.post_date, which ensureDemoSchema adds, so it is
+-- created there (ensureHotReadIndexes), not here.
+CREATE INDEX IF NOT EXISTS idx_transactions_household_transfer_group
+  ON transactions (household_id, transfer_group_id)
+  WHERE transfer_group_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_monthly_snapshots_household_month
   ON monthly_snapshots (household_id, year, month, person_scope);
 
