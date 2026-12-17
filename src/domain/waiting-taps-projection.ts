@@ -1,5 +1,6 @@
 // The waiting taps a page shows (DOMAIN.md "Waiting Tap"): Entries' card at
-// the top and Ask's reminder. Read-only. One read when nothing is waiting
+// the top and Ask's reminder, minus quiet bare taps at home. Read-only apart
+// from marking week-old taps expired. One read when nothing is waiting
 // (the usual case); with taps, one more for their currency choices. No table
 // means nothing is waiting.
 
@@ -96,7 +97,7 @@ export async function loadWaitingTapsForView(db: D1Database, viewId: string, now
       .then((result) => result.results)
   ]);
 
-  return visible.map((row) => {
+  const dtos = visible.map((row) => {
     const currency = (row.currency ?? "SGD").toUpperCase();
     const tripCurrencies = trips
       .filter((trip) => trip.start_date <= row.tap_date && (trip.end_date ?? trip.start_date) >= row.tap_date)
@@ -121,4 +122,9 @@ export async function loadWaitingTapsForView(db: D1Database, viewId: string, now
       otherCurrencies
     };
   });
+  // A bare tap at home (nothing paid in another currency, no trip that day)
+  // is nearly always a transit gate: the bank's alert or statement brings
+  // its shop and amount, so it stays waiting as a match candidate and shows
+  // nowhere (owner decision, 2026-12-17). Abroad it is the only record.
+  return dtos.filter((tap) => tap.merchant.trim() || tap.otherCurrencies.length);
 }

@@ -1222,6 +1222,11 @@ Rules (`waiting-taps.ts`, `BARE_TAP*` in `waiting-taps-config.ts`):
   it could be on (a bank row alone never clears it: there is no shop to
   compare)
 - never offered on the quick pad (it finishes a tap with an amount only)
+- quiet at home (owner decision, 2026-12-17): a bare tap shows on Entries'
+  card and in Ask's reminder only abroad (its day is in a trip with a
+  currency, or the person paid in another currency in the last 60 days);
+  at home, mostly transit gates, it stays waiting for the above to finish
+  it and expires after 7 days without a card
 
 ### Bank Alert
 

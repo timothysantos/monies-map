@@ -237,7 +237,9 @@ evidence.
 `src/domain/waiting-taps-projection.ts`) only when an Apple Pay tap is
 waiting for its amount in the view (household: everyone's; a person: their
 own). One read in the same wave as the entries; a tap past 7 days is put away
-on that read. The lazy `WaitingTapCards` posts `/api/waiting-taps/complete`
+on that read. A bare tap at home (no shop, nothing paid in another currency,
+no trip that day) is left out, so a transit gate adds no card (it stays a
+match candidate for the bank's alert and statement). The lazy `WaitingTapCards` posts `/api/waiting-taps/complete`
 or `/api/waiting-taps/remove`; on success Entries invalidates the tap's month
 (entries, month, summary) and refreshes the page through
 `runBackgroundRefresh`. `?waiting_tap=<id>` focuses that card. Not shown on

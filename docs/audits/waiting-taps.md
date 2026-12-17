@@ -237,6 +237,20 @@ else of the alert is kept.
 
 Cost: one more COUNT on a bare tap's hold; nothing on page loads.
 
+### Quiet at home (owner decision, 2026-12-17)
+
+Singapore MRT and bus gates run the automation with no shop and no amount, so
+every tap left a card with two fields nobody could fill; the bank's alert and
+the statement bring both the next day. `loadWaitingTapsForView` therefore
+drops a bare tap from Entries' card and Ask's reminder unless it is abroad:
+the tap's day is inside a trip with a currency, or the person paid in
+another currency in the last 60 days (the same `otherCurrencies` the card
+already computes). A quiet tap stays `waiting`, so the bank alert, a receipt,
+a later run and the statement clear it as before, and it expires after 7
+days on the same read. A tap with a shop always shows. Not changed: the trip
+page's Needs a look and the "exactly one bare tap" matching rule (a pile of
+quiet taps can still make an alert ambiguous; it fails safe).
+
 ## What was not tested
 
 A real two-tap terminal. The device test: tap, choose the currency, tap again

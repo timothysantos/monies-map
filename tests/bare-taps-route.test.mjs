@@ -282,3 +282,57 @@ test("the household scope: another household's key cannot read or finish a bare 
   const alertReply = await alert(fetchWorker);
   assert.deepEqual(alertReply.payload, { ok: true, completed: false, reason: "no_tap" });
 });
+
+// Quiet bare taps (owner decision, 2026-12-17: Singapore MRT and bus taps
+// each left a card with nothing to type). At home a bare tap stays a waiting
+// tap, so the bank's alert, a receipt, a statement or a later run can still
+// finish it, but Entries' card and Ask's reminder do not show it. On a trip
+// or after paying in another currency, today's card stays.
+const visibleTaps = async (api) => {
+  const page = await api("/api/entries-page?view=household&month=2026-11");
+  const reminders = await api("/api/reminders?view=household");
+  return {
+    card: (page.payload.waitingTaps ?? []).map((tap) => [tap.merchant, tap.accountName]),
+    reminder: (reminders.payload.reminders ?? []).filter((item) => item.kind === "waiting_tap").map((item) => [item.merchant, item.accountName])
+  };
+};
+
+test("at home a bare tap stays waiting but shows on neither Entries' card nor Ask's reminder", async (t) => {
+  const { db, api, fetch: fetchWorker } = await setUp(t);
+  await run(fetchWorker, { name: "UOB One" });
+  await run(fetchWorker, { name: "UOB One" });
+  assert.deepEqual((await tapRows(db)).map((row) => row.status), ["waiting", "waiting"]);
+  assert.deepEqual(await visibleTaps(api), { card: [], reminder: [] });
+});
+
+test("a tap with its shop but no amount still shows at home, beside the quiet bare tap", async (t) => {
+  const { api, fetch: fetchWorker } = await setUp(t);
+  await run(fetchWorker, { name: "UOB One" });
+  await run(fetchWorker, { name: "UOB One", description: "Toast Box" });
+  assert.deepEqual(await visibleTaps(api), { card: [["Toast Box", "UOB One"]], reminder: [["Toast Box", "UOB One"]] });
+});
+
+test("a bare tap still shows on a trip's day and after the person paid in another currency", async (t) => {
+  const trip = await setUp(t);
+  await trip.db.prepare("INSERT INTO trip_events (id, household_id, name, icon_key, start_date, end_date, currency) VALUES ('trip-nagoya', ?, 'Nagoya', 'plane', '2026-11-18', '2026-11-22', 'JPY')").bind(DEFAULT_HOUSEHOLD_ID).run();
+  await run(trip.fetch, { name: "Citibank Singapore" });
+  assert.deepEqual((await visibleTaps(trip.api)).card, [["", "UOB One"]]);
+
+  const abroad = await setUp(t);
+  const tim = (await rows(abroad.db, "SELECT id FROM people WHERE display_name = 'Tim'"))[0].id;
+  await abroad.db.prepare(`
+    UPDATE transactions SET original_currency = 'JPY', original_amount_minor = 96500, owner_person_id = ?, transaction_date = '2026-11-10'
+    WHERE id = (SELECT id FROM transactions WHERE household_id = ? LIMIT 1)`).bind(tim, DEFAULT_HOUSEHOLD_ID).run();
+  await run(abroad.fetch, { name: "Citibank Singapore" });
+  assert.equal((await visibleTaps(abroad.api)).card.length, 1);
+});
+
+test("a quiet bare tap still expires after a week, with no card shown", async (t) => {
+  const { db, api, fetch: fetchWorker } = await setUp(t);
+  await run(fetchWorker, { name: "Citibank Singapore" });
+  assert.deepEqual(await visibleTaps(api), { card: [], reminder: [] });
+  assert.deepEqual((await tapRows(db)).map((row) => row.status), ["waiting"]);
+  await ageAll(db, 7 * 86_400 + 60);
+  await visibleTaps(api);
+  assert.deepEqual((await tapRows(db)).map((row) => row.status), ["expired"]);
+});
