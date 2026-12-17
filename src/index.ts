@@ -90,6 +90,7 @@ import {
   restoreSplitRecord
 } from "./domain/app-repository";
 import { commitImportBatch, rollbackImportBatch } from "./domain/app-repository-import-commit";
+import { applyHabitsToImport, type ImportFillInSummary } from "./server/ask-import-fill-in";
 import { loadImportAccountMemory, readImportAccountMemoryWrites } from "./domain/app-repository-import-account-memory";
 import { buildStatementCompareDiagnosis, type StatementCompareSection } from "./domain/statement-compare-projection";
 import { applyStatementCorrections, StatementCorrectionRefusedError, undoStatementCorrections, type StatementCorrectionDto } from "./domain/app-repository-statement-corrections";
@@ -2751,17 +2752,23 @@ export default {
           });
         // A monthly transfer out gets what last month's said it was for
         // (transfer purpose learning). Best effort, never part of the import.
+        const { createdEntryIds, ...result } = committed;
+        let habitFillIns: ImportFillInSummary | null = null;
         if (committed.created) {
           await applyRememberedTransferPurposesForImport(env.DB, committed.importId).catch((error) => {
             console.error("Remembered transfer purposes failed", error);
           });
+          // Confirmed habits fill in the new entries that would sit in Other
+          // (owner decision 2026-12-17). Its own batch after the import; a
+          // failure fills in nothing and never touches the saved import.
+          habitFillIns = await applyHabitsToImport(env.DB, { importId: committed.importId, sourceLabel: body.sourceLabel, entryIds: createdEntryIds });
         } else if (waitingFile) {
           // The same file was committed before: its waiting copy goes now.
           await settleWaitingFileAfterImport(env.DB, waitingFile, committed.importId).catch((error) => {
             console.error("Waiting file settle failed", error instanceof Error ? error.name : "unknown");
           });
         }
-        return json({ ok: true, ...committed });
+        return json({ ok: true, ...result, ...(habitFillIns ? { habitFillIns } : {}) });
       } catch (error) {
         const message = describeError(error);
         console.error("Import commit failed", error);

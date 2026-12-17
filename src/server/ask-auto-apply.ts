@@ -38,6 +38,14 @@ export const DONE_FOR_YOU_DAYS = 30;
 const APPLIED_ACTION = "ask_auto_applied";
 const UNDONE_ACTION = "ask_auto_undone";
 const LOG_ENTITY = "ask_auto";
+// An import's fill-ins (ask-import-fill-in.ts) are lines like any other,
+// each carrying its import's groupId, plus one line for the import.
+const IMPORT_APPLIED_ACTION = "ask_auto_import_applied";
+export const DONE_LOG_ENTITY = LOG_ENTITY;
+export const DONE_LOG_ACTIONS = Object.freeze({ applied: APPLIED_ACTION, undone: UNDONE_ACTION, importApplied: IMPORT_APPLIED_ACTION });
+// Imports listed at most; each lists every line it filled in (at most 200
+// entries, so 400 lines).
+const DONE_GROUPS_LIMIT = 10;
 
 export type DoneKind = "category" | "split" | "note";
 
@@ -57,6 +65,23 @@ export interface DoneForYouItem {
   splitExpenseId: string | null;
   at: string;
   undone: boolean;
+  // The import whose fill-ins this line is part of (null for one entry's).
+  groupId: string | null;
+}
+
+// One import's fill-ins: "18 entries from UOB activity", "14 categories, 4
+// added to Splits", with Undo all, and its lines, each with its own Undo.
+export interface DoneForYouGroup {
+  id: string;
+  importId: string;
+  label: string;
+  entryCount: number;
+  categoryCount: number;
+  splitCount: number;
+  at: string;
+  // Every line is undone.
+  undone: boolean;
+  items: DoneForYouItem[];
 }
 
 interface LogDetail {
@@ -69,6 +94,7 @@ interface LogDetail {
   to?: string | null;
   splitExpenseId?: string;
   habitId?: string;
+  groupId?: string;
 }
 
 interface EntryRow {
@@ -188,39 +214,73 @@ function toItem(row: { entity_id: string; detail: string; created_at: string }, 
       to: detail.kind === "note" ? null : detail.to ?? null,
       splitExpenseId: detail.splitExpenseId ?? null,
       at: `${row.created_at.replace(" ", "T")}Z`,
-      undone: undoneIds.has(detail.doneId)
+      undone: undoneIds.has(detail.doneId),
+      groupId: typeof detail.groupId === "string" ? detail.groupId : null
     };
   } catch {
     return null;
   }
 }
 
-// The log for the last 30 days, newest first.
-export async function loadDoneForYou(db: D1Database): Promise<DoneForYouItem[]> {
+// The log for the last 30 days, newest first: one entry's lines, and each
+// import's fill-ins as one group with its own lines. Four reads at once.
+export async function loadDoneForYou(db: D1Database): Promise<{ items: DoneForYouItem[]; groups: DoneForYouGroup[] }> {
   try {
-    const events = await db
+    type EventRow = { action: string; entity_id: string; detail: string; created_at: string };
+    const since = `-${DONE_FOR_YOU_DAYS} days`;
+    const select = (action: string, grouped: "single" | "grouped" | "any", limit: number) => db
       .prepare(`
         SELECT action, entity_id, detail, created_at FROM audit_events
-        WHERE household_id = ? AND entity_type = ? AND action IN (?, ?)
+        WHERE household_id = ? AND entity_type = ? AND action = ?
           AND created_at >= datetime('now', ?)
           AND json_valid(detail)
+          ${grouped === "single" ? "AND json_extract(detail, '$.groupId') IS NULL" : grouped === "grouped" ? "AND json_extract(detail, '$.groupId') IS NOT NULL" : ""}
         ORDER BY created_at DESC, rowid DESC
-        LIMIT 100
+        LIMIT ${limit}
       `)
-      .bind(DEFAULT_HOUSEHOLD_ID, LOG_ENTITY, APPLIED_ACTION, UNDONE_ACTION, `-${DONE_FOR_YOU_DAYS} days`)
-      .all<{ action: string; entity_id: string; detail: string; created_at: string }>();
+      .bind(DEFAULT_HOUSEHOLD_ID, LOG_ENTITY, action, since)
+      .all<EventRow>();
+    const [single, groupRows, groupedLines, undone] = await Promise.all([
+      select(APPLIED_ACTION, "single", 100),
+      select(IMPORT_APPLIED_ACTION, "any", DONE_GROUPS_LIMIT),
+      select(APPLIED_ACTION, "grouped", DONE_GROUPS_LIMIT * 400),
+      select(UNDONE_ACTION, "any", DONE_GROUPS_LIMIT * 400 + 100)
+    ]);
     const undoneIds = new Set<string>();
-    for (const event of events.results) {
-      if (event.action === UNDONE_ACTION) {
-        try { undoneIds.add((JSON.parse(event.detail) as { doneId: string }).doneId); } catch { /* skip */ }
-      }
+    for (const event of undone.results) {
+      try { undoneIds.add((JSON.parse(event.detail) as { doneId: string }).doneId); } catch { /* skip */ }
     }
-    return events.results
-      .filter((event) => event.action === APPLIED_ACTION)
+    const items = single.results
       .map((event) => toItem(event, undoneIds))
       .filter((item): item is DoneForYouItem => item !== null);
+    const linesByGroup = new Map<string, DoneForYouItem[]>();
+    for (const event of groupedLines.results) {
+      const item = toItem(event, undoneIds);
+      if (item?.groupId) linesByGroup.set(item.groupId, [...(linesByGroup.get(item.groupId) ?? []), item]);
+    }
+    const groups = groupRows.results.flatMap((event): DoneForYouGroup[] => {
+      try {
+        const detail = JSON.parse(event.detail) as { groupId: string; importId: string; label: string; entryCount: number; categoryCount: number; splitCount: number };
+        const lines = linesByGroup.get(detail.groupId) ?? [];
+        if (!lines.length) return [];
+        return [{
+          id: detail.groupId,
+          importId: detail.importId,
+          label: String(detail.label ?? ""),
+          entryCount: Number(detail.entryCount) || 0,
+          categoryCount: Number(detail.categoryCount) || 0,
+          splitCount: Number(detail.splitCount) || 0,
+          at: `${event.created_at.replace(" ", "T")}Z`,
+          undone: lines.every((line) => line.undone),
+          items: lines
+        }];
+      } catch {
+        return [];
+      }
+    });
+    return { items, groups };
   } catch {
-    return [];
+    return { items: [], groups: [] };
   }
 }
 
@@ -300,7 +360,7 @@ async function logOrRevert(db: D1Database, detail: LogDetail, revert: () => Prom
     await revert().catch(() => undefined);
     throw error;
   }
-  return { id: detail.doneId, kind: detail.kind, entryId: detail.entryId, entryDescription: detail.description, summary: detail.summary, habitId: detail.habitId ?? "", from: detail.kind === "note" ? null : detail.from ?? null, to: detail.kind === "note" ? null : detail.to ?? null, splitExpenseId: detail.splitExpenseId ?? null, at: new Date().toISOString(), undone: false };
+  return { id: detail.doneId, kind: detail.kind, entryId: detail.entryId, entryDescription: detail.description, summary: detail.summary, habitId: detail.habitId ?? "", from: detail.kind === "note" ? null : detail.from ?? null, to: detail.kind === "note" ? null : detail.to ?? null, splitExpenseId: detail.splitExpenseId ?? null, at: new Date().toISOString(), undone: false, groupId: null };
 }
 
 // A note from the person's own words, on a new entry (the one auto action
@@ -373,7 +433,8 @@ export async function undoDoneForYou(db: D1Database, doneId: string): Promise<{ 
     if ((entry.note ?? "") !== (detail.to ?? "")) throw new UndoRefused("This entry's note was changed since, so there is nothing to undo.");
     await updateEntryNoteRecord(db, { entryId: detail.entryId, note: detail.from ?? "" });
   }
-  await recordAuditEvent(db, { entityType: LOG_ENTITY, entityId: detail.entryId, action: UNDONE_ACTION, detail: JSON.stringify({ doneId, kind: detail.kind, entryId: detail.entryId }) });
+  // An import's line keeps its groupId, so Undo all knows it is done.
+  await recordAuditEvent(db, { entityType: LOG_ENTITY, entityId: detail.entryId, action: UNDONE_ACTION, detail: JSON.stringify({ doneId, kind: detail.kind, entryId: detail.entryId, ...(detail.groupId ? { groupId: detail.groupId } : {}) }) });
   if (detail.habitId) {
     const separator = detail.habitId.indexOf(":");
     await recordHabitOverride(db, detail.habitId.slice(0, separator) as "category" | "split" | "alias", detail.habitId.slice(separator + 1));

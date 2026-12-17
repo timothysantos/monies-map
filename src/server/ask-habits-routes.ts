@@ -15,6 +15,7 @@
 //                                      one suggestion row left for it
 // - GET  /api/ask/done                 Done for you, the last 30 days
 // - POST /api/ask/done/undo            { id }
+// - POST /api/ask/done/undo-all        { id }       Undo all for one import's fill-ins
 //
 // A cross-site write never reaches here (cross-site-guard.ts).
 
@@ -34,6 +35,7 @@ import { shareLabel, suggestionLine } from "../domain/ask-habit-plan";
 import { loadSharePeople } from "../domain/pages/split-suggestion";
 import { todayInAppTimeZone } from "../lib/app-calendar";
 import { applyHabitsToNewEntry, loadDoneForYou, loadEntryHabitPlan, undoDoneForYou, UndoRefused } from "./ask-auto-apply";
+import { undoImportFillIns } from "./ask-import-fill-in";
 import { json } from "./json";
 import { readJsonObject, RequestBodyTooLargeError, SMALL_JSON_MAX_BYTES } from "./limited-body";
 
@@ -124,7 +126,7 @@ export async function handleAskHabitsRoute(request: Request, url: URL, env: { DB
       return json({ ok: true, available, enabled, habits: built.habits, people: built.people });
     }
     if (path === "/api/ask/done") {
-      return json({ ok: true, items: await loadDoneForYou(db) });
+      return json({ ok: true, ...(await loadDoneForYou(db)) });
     }
     return json({ ok: false, error: "That route does not answer GET." }, 405, { Allow: "POST" });
   }
@@ -183,6 +185,8 @@ export async function handleAskHabitsRoute(request: Request, url: URL, env: { DB
       }
       case "/api/ask/done/undo":
         return json({ ok: true, ...(await undoDoneForYou(db, text(body.id))) });
+      case "/api/ask/done/undo-all":
+        return json({ ok: true, ...(await undoImportFillIns(db, text(body.id))) });
       default:
         return json({ ok: false, error: "Not found." }, 404);
     }
