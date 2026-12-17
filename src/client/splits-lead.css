@@ -151,3 +151,14 @@ html[data-money-privacy="hidden"] .panel-splits .splits-lead .lsd-amount {
 .panel-splits .splits-search .search-filter-input::placeholder {
   color: var(--muted);
 }
+
+/* Fix: on a phone the money-privacy eye and the receipt button float at the
+   right edge (44 and 54px wide, 12px in: styles.css), over the lead card at
+   rest. Like Money insights (money-checkin.css), the lead keeps its title,
+   balance and chips out of that column, so no figure reads under them. */
+@media (max-width: 760px) {
+  .panel-splits .splits-lead > .lsd-hero,
+  .panel-splits .splits-lead > .lsd-chips {
+    padding-inline-end: 56px;
+  }
+}

@@ -146,7 +146,11 @@ the chip. The slices are not openable figures in either mode. History (the `lsd-
 the bottom row; a wide screen adds "+ Add expense" between them, in a column
 at the card's right. Simplify settlement stays in the page head on a wide
 screen (with "Review matches (n)") and is a Detail row on the card on a phone,
-where the head is hidden and the receipt button adds expenses. A household
+where the head is hidden and the receipt button adds expenses. On a phone
+the card's top (bubble, name, balance) and its chips keep out of the column
+the floating eye and receipt buttons cover, as Money insights do, so the
+balance never reads under them (`tests/e2e/splits-floating-clear.spec.js`).
+A household
 view has no balance, so the spend is the figure and only History shows. In the
 bank-match review the card steps aside for the review's own lead. The search
 box is its own field under the card, its label kept for assistive tech and its
@@ -3434,11 +3438,15 @@ picking the range on both routes; the months offered are the range's months
   sheet's classes (bottom sheet, focus trapped, Escape and backdrop close,
   focus starts on the sheet itself). Its head shows the range and a `Change
   range` link that closes the sheet and opens the header's start picker. An
-  All months card shows the range's actual spend against planned spend with
-  a bar; then one tile per range month, grouped by year, newest first, with
-  the month, actual spend in whole dollars and a bar against that month's
-  plan. Figures are the Summary page months already loaded
-  (`realExpensesMinor`, `estimatedExpensesMinor`); no request. The bar track
+  All months card shows the range's spend against its spend plan with a
+  bar, the Summary lead's own figures; then one tile per range month,
+  grouped by year, newest first, with the month, its spend in whole dollars
+  and a bar against its spend plan. Spend and spend plan are the money jobs'
+  split (`splitMoneyUse`): money filed under Investments or Savings is not
+  spend, and the savings target and investment plan are not spend plan
+  (`summary-month-sheet-model.js`, from the Summary page already loaded:
+  metric cards, months, category share by month, `plannedInvestByMonth`); no
+  request. The bar track
   is sky (the plan), the fill a neutral grey; over plan the amount and fill
   take the rose money tone (`spendTone`, so spending with no plan is over)
   and the amount adds `· over`. The current choice has the terracotta border

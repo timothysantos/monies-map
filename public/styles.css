@@ -2243,8 +2243,10 @@ html[data-money-privacy="hidden"] input[inputmode="decimal"] {
 /* A sheet's close X and money eye keep their look and reach 44 px for a
    thumb (phone fit audit F10): the X's box grows by padding its margin takes
    back, the eye's reach is an invisible layer, each stopping short of the
-   other. The lead and import row sheets already draw a 44 px round X. */
-.entry-composer-head-actions .icon-action.subtle-cancel:not(.is-lead-sheet *, .import-row-sheet *) {
+   other. The lead, import row, dialog (sheet-dialog.css) and Month plan
+   sheets already draw a 44 px round X: padding it out would paint its tint
+   past the sheet's edge, where the sheet clips it. */
+.entry-composer-head-actions .icon-action.subtle-cancel:not(.is-lead-sheet *, .import-row-sheet *, .is-dialog-sheet *, .month-plan-sheet-dialog *) {
   box-sizing: content-box;
   padding: 10px 12px 10px 5px;
   margin: -10px -12px -10px -5px;

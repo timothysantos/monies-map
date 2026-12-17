@@ -5,7 +5,7 @@ import { messages } from "./copy/en-SG";
 import { formatMonthLabel, money } from "./formatters";
 import { PrivateMoney, useMoneyPrivacy } from "./money-privacy";
 import { SheetSwipeDismiss } from "./sheet-swipe";
-import { buildMonthSheetModel, PLAN_TONE_CLASS } from "./summary-month-choice";
+import { buildMonthSheetModel, PLAN_TONE_CLASS } from "./summary-month-sheet-model";
 import "./mobile-sheet-head.css";
 import "./summary-month-sheet.css";
 import { shortMonthText } from "../lib/short-month";
@@ -50,7 +50,8 @@ function CheckMark() {
 // The phone's "Pick a month" sheet, opened from the floating island on the
 // Summary tab: All months (the range's spend against its plan) and one tile
 // per range month, grouped by year, newest first. Figures come from the
-// Summary page months already loaded (estimated and real spend). A modal
+// Summary page already loaded: the hero's spend and spend plan
+// (summary-month-sheet-model.js). A modal
 // Radix dialog, like the View and scope sheet: focus stays inside, Escape or
 // a backdrop tap closes it, and focus returns to the island control. It
 // swipes down to close too (sheet-swipe.jsx; nothing to lose, so a swipe
@@ -61,13 +62,13 @@ export default function SummaryMonthSheet({
   onOpenChange,
   rangeStartMonth,
   rangeEndMonth,
-  months,
+  summaryPage,
   pickedMonth,
   onPick,
   onChangeRange
 }) {
   const { areTotalsVisible } = useMoneyPrivacy();
-  const model = useMemo(() => buildMonthSheetModel(months), [months]);
+  const model = useMemo(() => buildMonthSheetModel(summaryPage), [summaryPage]);
   const { total } = model;
 
   return (
