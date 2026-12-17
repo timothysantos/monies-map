@@ -285,6 +285,63 @@ household, Summary and the pills ≤ 250 ms warm.
 - Entries on a phone stays slow (6.0 s on the 2,000-entry month): the
   remaining time is creating the rows on a slow phone (proposal 3).
 
+## December: the remaining chains (2026-12-17)
+
+Proposal 5 below, and the same for the other page reads still above two
+steps on the 10k household (`scripts/measure-page-reads.mjs`, 7 warm runs).
+
+- `readAsRequested` (`src/domain/route-context.ts`): a read that needs only
+  the month or view the page context settles starts beside the context with
+  the requested value and is read again only for a fallback (a view that is
+  not a person here, a month with nothing in it). Splits (the month's
+  transfers, the settled summaries and group facts) and the skew candidates
+  (the month's entries) use it; the split records never depended on the
+  month (the loaders' month argument reads nothing).
+- The split loaders send their reads together: the records and their
+  shares, a settle-up's checkpoints with their records and matched
+  transfers, the history with the live ids. Only a settle-up's payment
+  candidate still waits for its checkpoint.
+- Reminders start the split records and the waiting taps without waiting
+  for the people; only the month close waits (for the accounts).
+- The import preview reads the payee rules, the closed statement periods
+  and (when a section names its card's last four digits) the accounts' card
+  digits with the ledger, and starts the overlapping imports, the statement
+  chain breaks, the investment values and the wrong-card Apple Pay read
+  beside the clear pairs' read; each is still used where it was. A
+  statement whose sections all match an account by name now reads the card
+  digits once for nothing (one small read in the first step).
+
+| Page read (10k) | Round trips | Steps | Rows read |
+| --- | --- | --- | --- |
+| splits-page (household / person) | 22 | 4 → 2 | 50,779 / 55,847 |
+| reminders | 18 | 3 → 1 | 68,082 |
+| imports-page | 14 | 3 → 2 | 127,996 |
+| skew-candidates | 16 | 3 → 1 | 12,955 |
+| import preview (Citi CSV) | 11 | 6 → 2 | 10,993 |
+| import preview (UOB statement) | 8 | 3 → 1 | 490 |
+
+At ~100 to 180 ms a step in production that is about 0.2 to 0.35 s off
+Splits, Reminders and the skew candidates, 0.1 to 0.2 s off Imports and
+0.4 to 0.7 s off a CSV preview. Wall times were not compared: the machine
+ran other builds (load ~20 per core) during this measurement.
+
+Imports keeps two steps: its import history lookups take the ids of the
+recent imports, and the split match read takes the dates of the unlinked
+records. A step remains wherever a read is built from another's rows
+(a settle-up's payment candidate, Reminders' month close, the wrong-card
+evidence after its Apple Pay read, the charged-again details).
+
+Equivalence: `scripts/page-dto-dump.mjs` (now with the two import previews
+and the Splits, Reminders and skew fallbacks: an unknown view, a month
+before and after the tracked ones) compares 188 responses identical on the
+scale fixture, apart from Entries' `splitGroups[].lastAddedAt`, which
+differs between any two builds of the fixture (two dumps of the old tree
+differ in the same 21 places). `tests/page-reads-as-requested.test.mjs`
+checks the fallbacks answer as the page they fall back to, and
+`tests/page-load-scale-guard.test.mjs` pins the new steps (it failed on
+the old tree: Splits 4, Reminders 3, Imports 3, skew 3, CSV preview 6,
+statement preview 3).
+
 ## Proposals (not built)
 
 1. **Run the Worker next to D1.** Every remaining step still costs a
@@ -315,9 +372,8 @@ household, Summary and the pills ≤ 250 ms warm.
    rows, ~7 ms of D1 time) to add them up by month and category in the
    Worker. Grouping in SQL would need the person-view share, payback and
    investment-move rules in SQL with an equivalence proof per rule.
-5. **Splits in two steps.** Its month reads wait for the page context only
-   to learn the month; starting them with the requested month (and again
-   only if the month is not tracked) saves a step (~100 ms).
+5. **Splits in two steps.** Built 2026-12-17 (above, "December: the
+   remaining chains").
 6. **Indexes for two whole-table reads.** The account folds behind the pills,
    Imports and Settings read every entry (30,435 + 22,315 rows, ~35 ms of D1
    time per load on production); a covering index on transactions(household,
