@@ -265,7 +265,7 @@ export function importFillInRefusal(input: {
   if (!input.entry.createdByImport) return "not_created";
   if ((input.entry.externalReference ?? "").startsWith("receipt")) return "receipt";
   if (input.entry.entryType !== "expense") return "not_expense";
-  if (input.entry.categoryName !== null && !ASK_CATCH_ALL_CATEGORIES.has(input.entry.categoryName)) return "not_catch_all";
+  if (input.entry.categoryName === null || !ASK_CATCH_ALL_CATEGORIES.has(input.entry.categoryName)) return "not_catch_all";
   return input.confidence === "high" ? null : "low_confidence";
 }
 

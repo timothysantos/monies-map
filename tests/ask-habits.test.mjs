@@ -134,7 +134,6 @@ const fillIn = { settingOn: true, entry: fileEntry, confidence: "high" };
 
 test("an expense the file just created, sitting in Other, with a confirmed habit is filled in", () => {
   assert.equal(importFillInRefusal(fillIn), null);
-  assert.equal(importFillInRefusal({ ...fillIn, entry: { ...fileEntry, categoryName: null } }), null, "no category at all is the same as Other");
 });
 
 test("a bank file's entry is left alone unless every rule holds", () => {
@@ -143,6 +142,7 @@ test("a bank file's entry is left alone unless every rule holds", () => {
   assert.equal(refuse({ entry: { createdByImport: false } }), "not_created", "an entry the file only matched or confirmed");
   assert.equal(refuse({ entry: { categoryName: "Groceries" } }), "not_catch_all", "a category from the rules, or one the person picked");
   assert.equal(refuse({ entry: { categoryName: "Food & Drinks" } }), "not_catch_all");
+  assert.equal(refuse({ entry: { categoryName: null } }), "not_catch_all", "an import always files a category; none is not Other");
   assert.equal(refuse({ entry: { entryType: "income", categoryName: "Other - Income" } }), "not_expense");
   assert.equal(refuse({ entry: { entryType: "transfer", categoryName: "Transfer" } }), "not_expense");
   assert.equal(refuse({ entry: { externalReference: "receipt:abc" } }), "receipt", "a purchase another app sent keeps what its receipt said");
