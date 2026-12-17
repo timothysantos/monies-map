@@ -73,7 +73,15 @@ probes answered in milliseconds. Measured on a copy of production:
 - Every page that builds account health (`loadAccounts`: Imports, Settings,
   Summary pills) moved every transaction (7k rows, 1.7 MB) to the Worker and
   folded it in JS. The fold is now two grouped SQL reads (per account, and per
-  account and cleared day: ~150 KB).
+  account and cleared day: ~150 KB). They still add up every counted entry,
+  but read each one once: `idx_transactions_household_account_cleared`
+  (household, account, cleared day, then every column the folds read) walks
+  the ledger in GROUP BY order with no temp B-tree, and the partial
+  `idx_transactions_household_transfer_group` gives the transfer-group count
+  only the transfer rows (71k to 40k rows read per load on the 10k fixture;
+  `tests/account-fold-index.test.mjs`). Both are created by
+  `ensureHotReadIndexes` at cold start (the first names `post_date`, which
+  `schema.sql` does not have).
 - `loadSplitMatchCandidates` (Imports counts possible split links) read every
   imported transaction. It now reads none when no split record is waiting for
   a match, and otherwise only the date windows within a week of those records.
