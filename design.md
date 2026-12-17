@@ -146,7 +146,11 @@ the chip. The slices are not openable figures in either mode. History (the `lsd-
 the bottom row; a wide screen adds "+ Add expense" between them, in a column
 at the card's right. Simplify settlement stays in the page head on a wide
 screen (with "Review matches (n)") and is a Detail row on the card on a phone,
-where the head is hidden and the receipt button adds expenses. A household
+where the head is hidden and the receipt button adds expenses. On a phone
+the card's top (bubble, name, balance) and its chips keep out of the column
+the floating eye and receipt buttons cover, as Money insights do, so the
+balance never reads under them (`tests/e2e/splits-floating-clear.spec.js`).
+A household
 view has no balance, so the spend is the figure and only History shows. In the
 bank-match review the card steps aside for the review's own lead. The search
 box is its own field under the card, its label kept for assistive tech and its
