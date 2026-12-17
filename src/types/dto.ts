@@ -2334,7 +2334,11 @@ export interface TransferOptionDto {
 // rule says is worth a look today, as keys, kinds, dates and minor amounts
 // only. The words come from a fixed template file on the client. Read-only
 // and deterministic; no AI decides anything (docs/flows/reminders-flow.md).
-export type ReminderKind = "card_bill" | "statement_missing" | "splits_waiting" | "price_change" | "month_close" | "tax_relief" | "waiting_tap" | "quick_words";
+export type ReminderKind =
+  | "card_bill" | "statement_missing" | "splits_waiting" | "price_change" | "month_close" | "tax_relief" | "quick_words"
+  // To do (owner decision, 2026-12-18): what needs the person from the other
+  // places that asked for something, in the same list.
+  | "scheduled_check" | "needs_fixing" | "waiting_files" | "split_links" | "category_suggestions";
 
 interface ReminderBaseDto {
   // Stable per occurrence (kind, subject, occurrence): snoozing and "seen"
@@ -2427,15 +2431,55 @@ export interface TaxReliefReminderDto extends ReminderBaseDto {
   items: Array<{ personId: string; personName: string; relief: "srs" | "cpf_self" | "cpf_family"; roomMinor: number }>;
 }
 
-// An Apple Pay tap waiting for its amount (DOMAIN.md "Waiting Tap"); it opens
-// the card at the top of Entries.
-export interface WaitingTapReminderDto extends ReminderBaseDto {
-  kind: "waiting_tap";
-  tapId: string;
-  merchant: string;
-  date: string;
-  time: string;
+// The scheduled check (DOMAIN.md "scheduled check", Money insights' warning):
+// a bank account's latest statement balance, plus what is recorded since,
+// can't cover the payments that already repeat from it, due within a month.
+// The account with the largest gap in this view.
+export interface ScheduledCheckReminderDto extends ReminderBaseDto {
+  kind: "scheduled_check";
+  accountId: string;
   accountName: string;
+  currency: string;
+  statementEndDate: string;
+  // What the payments due by firstShortDate leave uncovered.
+  shortMinor: number;
+  firstShortDate: string;
+  // The payees of those payments (one name, or several).
+  payees: string[];
+}
+
+// Check my books' "Needs fixing" for one group of problems, from the cheap
+// checks only (src/domain/reminders/todo-reminders.ts): today the transfers
+// whose two sides are not linked. The findings' ids and evidence keys are
+// what "This is fine" records (POST /api/ledger-checkup/dismiss, one each).
+export interface NeedsFixingReminderDto extends ReminderBaseDto {
+  kind: "needs_fixing";
+  group: "transfers";
+  count: number;
+  // How many of them are clear pairs ("Link both" opens the clear pairs dialog).
+  clearPairCount: number;
+  findings: Array<{ id: string; evidenceKey: string }>;
+}
+
+// Bank files the person sent from the share sheet that wait for Imports
+// (DOMAIN.md "Waiting File"): how many, and the day the newest arrived.
+export interface WaitingFilesReminderDto extends ReminderBaseDto {
+  kind: "waiting_files";
+  count: number;
+  newestDate: string;
+}
+
+// Bank rows that may already be on Splits (the Splits page's possible split
+// links for this view).
+export interface SplitLinksReminderDto extends ReminderBaseDto {
+  kind: "split_links";
+  count: number;
+}
+
+// Category rule suggestions waiting in Settings (from entries the person changed).
+export interface CategorySuggestionsReminderDto extends ReminderBaseDto {
+  kind: "category_suggestions";
+  count: number;
 }
 
 // Quick payments one person typed with only the amount and has not
@@ -2451,8 +2495,12 @@ export interface QuickWordsReminderDto extends ReminderBaseDto {
 }
 
 export type ReminderDto =
-  | WaitingTapReminderDto
   | QuickWordsReminderDto
+  | ScheduledCheckReminderDto
+  | NeedsFixingReminderDto
+  | WaitingFilesReminderDto
+  | SplitLinksReminderDto
+  | CategorySuggestionsReminderDto
   | CardBillReminderDto
   | StatementMissingReminderDto
   | SplitsWaitingReminderDto
@@ -2464,8 +2512,14 @@ export interface RemindersDto {
   viewId: string;
   // The household's day, so a device counts days the way the rules did.
   today: string;
-  // In the order they show: overdue bills, bills due soonest, month close,
-  // statements (oldest first), the December tax relief reminder, Splits
-  // (longest waiting first), price changes. At most REMINDERS_MAX (20).
+  // In the order they show (build-reminders.ts): quick words, overdue bills,
+  // bills due soonest, the scheduled check, Needs fixing, waiting files, split links, category
+  // suggestions, month close, statements (oldest first), the December tax
+  // relief reminder, Splits (longest waiting first), price changes. At most
+  // REMINDERS_MAX (20).
   reminders: ReminderDto[];
+  // Apple Pay payments in this view still waiting for their amount or shop
+  // (DOMAIN.md "Waiting Tap"): the bank file fills them in, so they are not a
+  // To do. Only counted, for the one muted "Waiting on the bank" line.
+  waitingOnBankCount: number;
 }

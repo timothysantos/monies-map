@@ -17,13 +17,15 @@ import { loadTaxReliefsYear } from "./tax-reliefs";
 import type { RemindersDto } from "../../types/dto";
 import { loadWaitingTapsForView } from "../waiting-taps-projection";
 import { loadUndescribedQuickEntries } from "../app-repository-cash-entries";
+import { loadTodoFacts } from "./reminders-todo";
 
 // The read-only reminders projection for one view (GET /api/reminders,
-// DOMAIN.md "Reminder"). It reads existing tables only (statement
-// checkpoints, card payments, the repeating charges, Splits, the
-// last complete month's entries and note) and leaves every decision to the
-// pure rules in src/domain/reminders/. It writes nothing, calls no model and
-// is not part of any page or first-screen payload.
+// DOMAIN.md "Reminder"), shown as To do at the top of Ask. It reads existing
+// tables only (statement checkpoints, card payments, the repeating charges,
+// Splits, the last complete month's entries and note, and the To do reads in
+// reminders-todo.ts) and leaves every decision to the pure rules in
+// src/domain/reminders/. It writes nothing, calls no model and is not part
+// of any page or first-screen payload.
 export async function buildRemindersDto(
   db: D1Database,
   selectedViewId = "household",
@@ -39,7 +41,7 @@ export async function buildRemindersDto(
   const accountsRead = loadReminderAccounts(db);
   const viewRead = peopleRead.then((list) => resolvePageViewId(selectedViewId, list));
   const splitRecordsRead = loadSplitRecords(db);
-  const [people, accounts, cardPayments, charges, splits, monthClose, taxRelief, waitingTaps, quickWords] = await Promise.all([
+  const [people, accounts, cardPayments, charges, splits, monthClose, taxRelief, waitingTaps, quickWords, todo] = await Promise.all([
     peopleRead,
     accountsRead,
     loadCardPayments(db, today),
@@ -55,19 +57,24 @@ export async function buildRemindersDto(
     }),
     // Tax relief room is a December reminder: no read in any other month.
     today.slice(5, 7) === "12" ? loadTaxReliefsYear(db, today).then((loaded) => loaded.reliefs) : Promise.resolve(undefined),
-    // Apple Pay taps waiting for their amount (none when the table is missing).
+    // Apple Pay taps waiting for their amount (none when the table is missing),
+    // counted for "Waiting on the bank".
     readAsRequested(selectedViewId, viewRead, (view) => loadWaitingTapsForView(db, view)),
     // Quick payments still waiting for a few words (the last few days only).
-    loadUndescribedQuickEntries(db, { today })
+    loadUndescribedQuickEntries(db, { today }),
+    // To do: Needs fixing, waiting files, split links, category suggestions.
+    loadTodoFacts(db, today, { accounts: accountsRead, people: peopleRead, viewId: viewRead, splitRecords: splitRecordsRead })
   ]);
   const viewId = resolvePageViewId(selectedViewId, people);
   const inputs: ReminderInputs = {
     today, viewId, people: people, accounts, cardPayments, charges, splits, monthClose,
     taxRelief,
-    waitingTaps,
-    quickWords
+    quickWords,
+    ...todo
   };
-  return { viewId, today, reminders: buildReminders(inputs).slice(0, REMINDERS_MAX) };
+  // A payment waiting for its amount is not a To do (the bank file fills it
+  // in): it is only counted, for the one muted line.
+  return { viewId, today, reminders: buildReminders(inputs).slice(0, REMINDERS_MAX), waitingOnBankCount: waitingTaps.length };
 }
 
 async function loadPeople(db: D1Database) {

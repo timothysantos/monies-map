@@ -747,6 +747,81 @@ export function buildSplitMatchDateWindows(dates: string[]): { from: string; to:
   return windows;
 }
 
+export type SplitMatchRow = {
+  id: string;
+  transaction_date: string;
+  description: string;
+  amount_minor: number;
+  currency: string;
+  entry_type: "expense" | "income" | "transfer";
+  owner_person_id: string | null;
+  import_id: string;
+};
+
+const SPLIT_MATCH_ROW_COLUMNS = `
+        transactions.id,
+        transactions.transaction_date,
+        SUBSTR(transactions.description, 1, ${SPLIT_MATCH_DESCRIPTION_MAX_LENGTH + 1}) AS description,
+        transactions.amount_minor,
+        transactions.currency,
+        transactions.entry_type,
+        transactions.owner_person_id,
+        transactions.import_id`;
+
+// A row another split record already holds is refused at link time
+// (linkSplitExpenseMatch), so it is never suggested. The checkpoint matches
+// are a non-correlated list, built once (they have no transaction_id index,
+// so a correlated probe would scan them for every row).
+const SPLIT_MATCH_ROW_FREE = `NOT EXISTS (SELECT 1 FROM split_expenses WHERE split_expenses.linked_transaction_id = transactions.id AND split_expenses.deleted_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM split_settlements WHERE split_settlements.linked_transaction_id = transactions.id AND split_settlements.deleted_at IS NULL)
+        AND transactions.id NOT IN (SELECT split_settlement_checkpoint_matches.transaction_id FROM split_settlement_checkpoint_matches)`;
+
+// The ids of the records waiting for a match (scope "awaiting-match"), for a
+// reader that already holds the records (Ask's To do reads every split record).
+function awaitingMatchWhere(table: "split_expenses" | "split_settlements") {
+  const scoped = splitRecordScopeSql(table, { kind: "awaiting-match" });
+  return { where: `${table}.household_id = ? AND ${table}.deleted_at IS NULL${scoped.sql}`, binds: [DEFAULT_HOUSEHOLD_ID, ...scoped.binds] };
+}
+
+export function awaitingMatchIdsSql(table: "split_expenses" | "split_settlements") {
+  const { where, binds } = awaitingMatchWhere(table);
+  return { sql: `SELECT ${table}.id FROM ${table} WHERE ${where}`, binds };
+}
+
+// The imported rows near any record waiting for a match, in ONE read that
+// needs nothing read first (Ask's To do sends it beside its other reads).
+// The waiting records' days are merged in SQL into runs no more than
+// 2 x SPLIT_MATCH_WINDOW_DAYS apart, and each run is one range on
+// idx_transactions_household_date (CROSS JOIN keeps the runs the outer loop,
+// so the date index is used), so a row is read once whatever the overlap.
+export function splitMatchRowsForWaitingSql() {
+  const expenses = awaitingMatchWhere("split_expenses");
+  const settlements = awaitingMatchWhere("split_settlements");
+  return {
+    sql: `
+      WITH waiting(day) AS (
+        SELECT split_expenses.expense_date FROM split_expenses WHERE ${expenses.where}
+        UNION
+        SELECT split_settlements.settlement_date FROM split_settlements WHERE ${settlements.where}
+      ),
+      marked AS (
+        SELECT day, CASE WHEN julianday(day) - julianday(LAG(day) OVER (ORDER BY day)) <= ${SPLIT_MATCH_WINDOW_DAYS * 2} THEN 0 ELSE 1 END AS starts
+        FROM waiting WHERE day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+      ),
+      runs AS (SELECT day, SUM(starts) OVER (ORDER BY day) AS run FROM marked),
+      spans AS (SELECT date(MIN(day), '-${SPLIT_MATCH_WINDOW_DAYS} days') AS from_date, date(MAX(day), '+${SPLIT_MATCH_WINDOW_DAYS} days') AS to_date FROM runs GROUP BY run)
+      SELECT ${SPLIT_MATCH_ROW_COLUMNS}
+      FROM spans
+      CROSS JOIN transactions ON transactions.household_id = ? AND transactions.transaction_date BETWEEN spans.from_date AND spans.to_date
+      INNER JOIN imports ON imports.id = transactions.import_id
+      WHERE transactions.import_id IS NOT NULL
+        AND imports.status = 'completed'
+        AND ${SPLIT_MATCH_ROW_FREE}
+      ORDER BY transactions.transaction_date DESC, transactions.created_at DESC`,
+    binds: [...expenses.binds, ...settlements.binds, DEFAULT_HOUSEHOLD_ID]
+  };
+}
+
 export async function loadSplitMatchCandidates(db: D1Database, month = getCurrentMonthKey()): Promise<SplitMatchCandidateDto[]> {
   return (await loadSplitMatchCandidatesWithRecords(db, month)).matches;
 }
@@ -793,42 +868,28 @@ async function buildSplitMatchCandidates(db: D1Database, expenses: SplitExpenseD
   const windowPredicate = windows.map(() => "transactions.transaction_date BETWEEN ? AND ?").join(" OR ");
   const transactionRows = await db
     .prepare(`
-      SELECT
-        transactions.id,
-        transactions.transaction_date,
-        SUBSTR(transactions.description, 1, ${SPLIT_MATCH_DESCRIPTION_MAX_LENGTH + 1}) AS description,
-        transactions.amount_minor,
-        transactions.currency,
-        transactions.entry_type,
-        transactions.owner_person_id,
-        transactions.import_id
+      SELECT ${SPLIT_MATCH_ROW_COLUMNS}
       FROM transactions
       INNER JOIN imports ON imports.id = transactions.import_id
       WHERE transactions.household_id = ?
         AND transactions.import_id IS NOT NULL
         AND imports.status = 'completed'
         AND (${windowPredicate})
-        -- A row another split record already holds is refused at link time
-        -- (linkSplitExpenseMatch), so it is never suggested.
-        AND NOT EXISTS (SELECT 1 FROM split_expenses WHERE split_expenses.linked_transaction_id = transactions.id AND split_expenses.deleted_at IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM split_settlements WHERE split_settlements.linked_transaction_id = transactions.id AND split_settlements.deleted_at IS NULL)
-        -- Built once (the checkpoint matches have no transaction_id index,
-        -- so a correlated probe would scan them for every row).
-        AND transactions.id NOT IN (SELECT split_settlement_checkpoint_matches.transaction_id FROM split_settlement_checkpoint_matches)
+        AND ${SPLIT_MATCH_ROW_FREE}
       ORDER BY transactions.transaction_date DESC, transactions.created_at DESC
     `)
     .bind(DEFAULT_HOUSEHOLD_ID, ...windows.flatMap((window) => [window.from, window.to]))
-    .all<{
-      id: string;
-      transaction_date: string;
-      description: string;
-      amount_minor: number;
-      currency: string;
-      entry_type: "expense" | "income" | "transfer";
-      owner_person_id: string | null;
-      import_id: string;
-    }>();
+    .all<SplitMatchRow>();
 
+  return matchSplitRecordsToRows(expenses, settlements, transactionRows.results);
+}
+
+// The suggestions for the records waiting for a match, from the imported rows
+// read for them. Pure: the Splits page and Ask's To do (pages/reminders.ts)
+// both judge with it.
+export function matchSplitRecordsToRows(expenses: SplitExpenseDto[], settlements: SplitSettlementDto[], rows: SplitMatchRow[]): SplitMatchCandidateDto[] {
+  settlements = settlements.filter((item) => !item.correction);
+  const transactionRows = { results: rows };
   const matches: SplitMatchCandidateDto[] = [];
 
   for (const expense of expenses.filter((item) => !item.linkedTransactionId)) {

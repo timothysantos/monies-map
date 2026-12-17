@@ -185,7 +185,12 @@ const PAGE_CHAINS = [
   // 65,000 rows: the price change reminder now reads the repeating charges (any category, one grouped row per
   // description over the engine's window, months only for payees charged in the last 45 days), about 52k rows
   // here against about 30k when it read three category names (2026-12-03, docs/audits/reminders.md).
-  { name: "reminders", path: "/api/reminders?view=household", maxStatements: 16, maxWaves: 1, maxRowsRead: 65_000 },
+  // 18 and 85,000 rows (To do, owner decision 2026-12-18; measured 16 round trips and 51,471 rows before,
+  // 18 and 70,031 after): one db.batch for the cheap Needs fixing check (the check-up's own unlinked-transfer
+  // read, ~10.3k rows), the split links (the imported rows near the waiting records, ~1.7k), the category
+  // suggestions and the scheduled check (the bank accounts' entries over the routine window, ~5.5k), plus the
+  // waiting files on their own (an additive table). All in the same wave (docs/audits/reminders.md "To do reads").
+  { name: "reminders", path: "/api/reminders?view=household", maxStatements: 18, maxWaves: 1, maxRowsRead: 85_000 },
   { name: "repeating-charges household", path: "/api/repeating-charges?view=household", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges person", path: "/api/repeating-charges?view=person-tim", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges month", path: `/api/repeating-charges/month?month=${new Date().toISOString().slice(0, 7)}&view=person-tim`, maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },

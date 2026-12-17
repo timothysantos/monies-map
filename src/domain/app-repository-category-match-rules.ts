@@ -75,34 +75,33 @@ export async function ensureDefaultCategoryMatchRules(db: D1Database) {
   }
 }
 
-export async function loadCategoryMatchRules(db: D1Database): Promise<CategoryMatchRuleDto[]> {
-  const result = await db
-    .prepare(`
-      SELECT
-        category_match_rules.id,
-        category_match_rules.pattern,
-        category_match_rules.category_id,
-        categories.name AS category_name,
-        category_match_rules.priority,
-        category_match_rules.is_active,
-        category_match_rules.note
-      FROM category_match_rules
-      INNER JOIN categories ON categories.id = category_match_rules.category_id
-      WHERE category_match_rules.household_id = ?
-      ORDER BY category_match_rules.priority, lower(category_match_rules.pattern)
-    `)
-    .bind(DEFAULT_HOUSEHOLD_ID)
-    .all<{
-      id: string;
-      pattern: string;
-      category_id: string;
-      category_name: string;
-      priority: number;
-      is_active: number;
-      note: string | null;
-    }>();
+export const CATEGORY_MATCH_RULES_SQL = `
+  SELECT
+    category_match_rules.id,
+    category_match_rules.pattern,
+    category_match_rules.category_id,
+    categories.name AS category_name,
+    category_match_rules.priority,
+    category_match_rules.is_active,
+    category_match_rules.note
+  FROM category_match_rules
+  INNER JOIN categories ON categories.id = category_match_rules.category_id
+  WHERE category_match_rules.household_id = ?
+  ORDER BY category_match_rules.priority, lower(category_match_rules.pattern)
+`;
 
-  return result.results.map((row) => ({
+export type CategoryMatchRuleRow = {
+  id: string;
+  pattern: string;
+  category_id: string;
+  category_name: string;
+  priority: number;
+  is_active: number;
+  note: string | null;
+};
+
+export function toCategoryMatchRule(row: CategoryMatchRuleRow): CategoryMatchRuleDto {
+  return {
     id: row.id,
     pattern: row.pattern,
     categoryId: row.category_id,
@@ -110,7 +109,12 @@ export async function loadCategoryMatchRules(db: D1Database): Promise<CategoryMa
     priority: Number(row.priority ?? 100),
     isActive: Boolean(row.is_active),
     note: row.note ?? undefined
-  }));
+  };
+}
+
+export async function loadCategoryMatchRules(db: D1Database): Promise<CategoryMatchRuleDto[]> {
+  const result = await db.prepare(CATEGORY_MATCH_RULES_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<CategoryMatchRuleRow>();
+  return result.results.map(toCategoryMatchRule);
 }
 
 export async function loadIgnoredCategoryMatchRuleIssueIds(db: D1Database): Promise<string[]> {
@@ -173,39 +177,36 @@ export async function ignoreCategoryMatchRuleIssue(db: D1Database, issueId: stri
   return { issueId: normalizedIssueId, ignored: true };
 }
 
-export async function loadCategoryMatchRuleSuggestions(db: D1Database): Promise<CategoryMatchRuleSuggestionDto[]> {
-  const [result, existingRules] = await Promise.all([
-    db
-      .prepare(`
-        SELECT
-          category_match_rule_suggestions.id,
-          category_match_rule_suggestions.pattern,
-          category_match_rule_suggestions.category_id,
-          categories.name AS category_name,
-          category_match_rule_suggestions.source_count,
-          category_match_rule_suggestions.sample_descriptions_json,
-          category_match_rule_suggestions.updated_at
-        FROM category_match_rule_suggestions
-        INNER JOIN categories ON categories.id = category_match_rule_suggestions.category_id
-        WHERE category_match_rule_suggestions.household_id = ?
-          AND category_match_rule_suggestions.status = 'pending'
-          AND category_match_rule_suggestions.source_count >= 2
-        ORDER BY category_match_rule_suggestions.updated_at DESC, lower(category_match_rule_suggestions.pattern)
-      `)
-      .bind(DEFAULT_HOUSEHOLD_ID)
-      .all<{
-        id: string;
-        pattern: string;
-        category_id: string;
-        category_name: string;
-        source_count: number;
-        sample_descriptions_json: string;
-        updated_at: string;
-      }>(),
-    loadCategoryMatchRules(db)
-  ]);
+export const CATEGORY_MATCH_RULE_SUGGESTIONS_SQL = `
+  SELECT
+    category_match_rule_suggestions.id,
+    category_match_rule_suggestions.pattern,
+    category_match_rule_suggestions.category_id,
+    categories.name AS category_name,
+    category_match_rule_suggestions.source_count,
+    category_match_rule_suggestions.sample_descriptions_json,
+    category_match_rule_suggestions.updated_at
+  FROM category_match_rule_suggestions
+  INNER JOIN categories ON categories.id = category_match_rule_suggestions.category_id
+  WHERE category_match_rule_suggestions.household_id = ?
+    AND category_match_rule_suggestions.status = 'pending'
+    AND category_match_rule_suggestions.source_count >= 2
+  ORDER BY category_match_rule_suggestions.updated_at DESC, lower(category_match_rule_suggestions.pattern)
+`;
 
-  return result.results
+export type CategoryMatchRuleSuggestionRow = {
+  id: string;
+  pattern: string;
+  category_id: string;
+  category_name: string;
+  source_count: number;
+  sample_descriptions_json: string;
+  updated_at: string;
+};
+
+// The suggestions Settings lists: the pending ones no active rule already covers.
+export function pendingCategorySuggestions(rows: CategoryMatchRuleSuggestionRow[], existingRules: CategoryMatchRuleDto[]): CategoryMatchRuleSuggestionDto[] {
+  return rows
     .map((row) => ({
       id: row.id,
       pattern: row.pattern,
@@ -216,6 +217,14 @@ export async function loadCategoryMatchRuleSuggestions(db: D1Database): Promise<
       lastSeenAt: row.updated_at
     }))
     .filter((suggestion) => !isCategoryMatchSuggestionCoveredByRule(suggestion, existingRules));
+}
+
+export async function loadCategoryMatchRuleSuggestions(db: D1Database): Promise<CategoryMatchRuleSuggestionDto[]> {
+  const [result, existingRules] = await Promise.all([
+    db.prepare(CATEGORY_MATCH_RULE_SUGGESTIONS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<CategoryMatchRuleSuggestionRow>(),
+    loadCategoryMatchRules(db)
+  ]);
+  return pendingCategorySuggestions(result.results, existingRules);
 }
 
 export function matchCategoryRule(description: string, rules: CategoryMatchRuleDto[]) {

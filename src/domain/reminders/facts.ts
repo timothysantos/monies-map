@@ -4,6 +4,7 @@
 import type { CardBillTransactionRow } from "../card-bill-projection";
 import type { RepeatingPeriod } from "../repeating-charges";
 import type { TaxReliefsYear } from "../tax-reliefs";
+import type { UpcomingShortfallDto } from "../../types/dto";
 
 export interface ReminderCheckpoint {
   // The statement's month (the account's checkpoint month).
@@ -107,9 +108,21 @@ export interface ReminderInputs {
   // The year's tax relief facts, read only in December (the one month its
   // reminder can show). Absent: no tax relief reminder.
   taxRelief?: TaxReliefsYear;
-  // Apple Pay taps waiting for their amount in this view (DOMAIN.md
-  // "Waiting Tap"), oldest first. Absent: none.
-  waitingTaps?: Array<{ id: string; merchant: string; date: string; time: string; accountName: string; personId: string }>;
+  // The scheduled check's answer for each bank account that has one
+  // (account-routines.ts findUpcomingShortfall). Absent: none.
+  upcomingShortfalls?: Array<{ accountId: string; shortfall: UpcomingShortfallDto }>;
+  // Check my books' findings from the cheap checks the reminders run (every
+  // tier, dismissed ones flagged), and the clear transfer pairs among them.
+  // Absent: none.
+  ledgerFindings?: Array<{ id: string; kind: string; tier: "high" | "check" | "note"; evidenceKey: string; dismissed: boolean; personIds: string[] }>;
+  clearTransferPairs?: Array<{ findingId: string }>;
+  // Bank files sent from the share sheet still waiting (DOMAIN.md "Waiting
+  // File"): how many, the newest one's id and the household day it arrived.
+  waitingFiles?: { count: number; newestId: string; newestDate: string };
+  // The possible split links the Splits page shows in this view (their ids).
+  splitLinkIds?: string[];
+  // The category rule suggestions Settings lists (their ids).
+  categorySuggestionIds?: string[];
   // Quick payments still waiting for a few words (DOMAIN.md "Quick Entry"),
   // newest first, already limited to the last few days. Absent: none.
   quickWords?: Array<{ entryId: string; personId: string; date: string; time: string }>;

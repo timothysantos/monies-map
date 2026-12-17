@@ -527,3 +527,184 @@ test("the quick pad's words rule: only quick entries, the pad's own name, Other,
   assert.equal(isUndescribedQuickEntry({ ...entry, personNote: "for the kids" }, TODAY, 3), false);
   assert.equal(isUndescribedQuickEntry({ ...entry, personNote: "  " }, TODAY, 3), true);
 });
+
+// ---------------------------------------------------------------------------
+// To do (owner decision, 2026-12-18): Needs fixing, waiting files, split
+// links, category suggestions and the scheduled check join the list.
+
+import {
+  categorySuggestionsReminders,
+  needsFixingReminders,
+  scheduledCheckReminders,
+  splitLinksReminders,
+  waitingFilesReminders
+} from "../src/domain/reminders/todo-reminders.ts";
+
+const finding = (id, extra = {}) => ({
+  id: `unmatched_transfer:${id}`, kind: "unmatched_transfer", tier: "high", evidenceKey: `key-${id}`, dismissed: false, personIds: [], ...extra
+});
+
+test("Needs fixing: one transfers card for the unlinked pairs, with their keys for This is fine and the clear pairs among them", () => {
+  const [card, ...rest] = needsFixingReminders(inputs({
+    viewId: "household",
+    ledgerFindings: [finding("a+b"), finding("c+d", { personIds: [SERENE.id] })],
+    clearTransferPairs: [{ findingId: "unmatched_transfer:a+b" }]
+  }));
+  assert.equal(rest.length, 0);
+  assert.equal(card.kind, "needs_fixing");
+  assert.equal(card.group, "transfers");
+  assert.equal(card.count, 2);
+  assert.equal(card.clearPairCount, 1);
+  assert.deepEqual(card.findings, [
+    { id: "unmatched_transfer:a+b", evidenceKey: "key-a+b" },
+    { id: "unmatched_transfer:c+d", evidenceKey: "key-c+d" }
+  ]);
+  assert.match(card.key, /^needs_fixing:transfers:[0-9a-f]+$/);
+  // The key is about the problems on the card, whatever their order; a new one changes it.
+  const reordered = needsFixingReminders(inputs({ viewId: "household", ledgerFindings: [finding("c+d", { personIds: [SERENE.id] }), finding("a+b")] }));
+  assert.equal(reordered[0].key, card.key);
+  const grown = needsFixingReminders(inputs({ viewId: "household", ledgerFindings: [finding("a+b"), finding("c+d"), finding("e+f")] }));
+  assert.notEqual(grown[0].key, card.key);
+});
+
+test("Needs fixing leaves out what was marked fine, Worth checking and Good to know, other kinds and another person's accounts", () => {
+  const none = needsFixingReminders(inputs({
+    viewId: SERENE.id,
+    ledgerFindings: [
+      finding("fine", { dismissed: true }),
+      finding("maybe", { tier: "check" }),
+      finding("series", { tier: "note" }),
+      finding("dup", { kind: "duplicate_entry", id: "duplicate_entry:x+y" }),
+      finding("ethans", { personIds: [ETHAN.id] })
+    ],
+    // A clear pair whose finding is not on the card never counts.
+    clearTransferPairs: [{ findingId: "unmatched_transfer:fine" }, { findingId: "unmatched_transfer:ethans" }]
+  }));
+  assert.deepEqual(none, []);
+  // Joint or household-wide (no person) counts in a person's view; the clear pair of a fine finding does not.
+  const [card] = needsFixingReminders(inputs({
+    viewId: SERENE.id,
+    ledgerFindings: [finding("joint"), finding("fine", { dismissed: true })],
+    clearTransferPairs: [{ findingId: "unmatched_transfer:fine" }]
+  }));
+  assert.deepEqual([card.count, card.clearPairCount], [1, 0]);
+});
+
+test("waiting bank files: one card with the count and the newest day, keyed by the newest file; none, zero or no day says nothing", () => {
+  assert.deepEqual(waitingFilesReminders({ waitingFiles: { count: 3, newestId: "wf-9", newestDate: "2026-10-11" } }), [
+    { key: "waiting_files:wf-9", kind: "waiting_files", count: 3, newestDate: "2026-10-11" }
+  ]);
+  assert.deepEqual(waitingFilesReminders({}), []);
+  assert.deepEqual(waitingFilesReminders({ waitingFiles: { count: 0, newestId: "wf-9", newestDate: "2026-10-11" } }), []);
+  assert.deepEqual(waitingFilesReminders({ waitingFiles: { count: 2, newestId: "wf-9", newestDate: "" } }), []);
+});
+
+test("split links and category suggestions: one card each with the count, keyed by which ones; none says nothing", () => {
+  const [links] = splitLinksReminders({ splitLinkIds: ["m-2", "m-1"] });
+  assert.deepEqual([links.kind, links.count], ["split_links", 2]);
+  assert.equal(splitLinksReminders({ splitLinkIds: ["m-1", "m-2"] })[0].key, links.key);
+  assert.notEqual(splitLinksReminders({ splitLinkIds: ["m-1"] })[0].key, links.key);
+  assert.deepEqual(splitLinksReminders({ splitLinkIds: [] }), []);
+  assert.deepEqual(splitLinksReminders({}), []);
+
+  const [suggestions] = categorySuggestionsReminders({ categorySuggestionIds: ["s-1"] });
+  assert.deepEqual([suggestions.kind, suggestions.count], ["category_suggestions", 1]);
+  assert.match(suggestions.key, /^category_suggestions:/);
+  assert.deepEqual(categorySuggestionsReminders({ categorySuggestionIds: [] }), []);
+});
+
+const shortfall = (shortMinor, extra = {}) => ({
+  statementEndDate: "2026-09-30",
+  statementBalanceMinor: 40000,
+  balanceMinor: 30000,
+  payments: [
+    { payee: "Ifast Financial", amountMinor: 25000, dueDate: "2026-10-15" },
+    { payee: "Singtel", amountMinor: 8000, dueDate: "2026-10-20" },
+    { payee: "Great Eastern", amountMinor: 9000, dueDate: "2026-11-02" }
+  ],
+  shortMinor,
+  firstShortDate: "2026-10-20",
+  ...extra
+});
+
+test("the scheduled check: the bank account in view with the largest gap, keyed like the insight, naming the payments due by then", () => {
+  const accounts = [
+    account("dbs", "DBS Account", "bank", []),
+    account("ocbc", "OCBC 360", "bank", []),
+    account("joint", "Joint Account", "bank", [], { isJoint: true, ownerPersonId: undefined })
+  ];
+  const [card, ...rest] = scheduledCheckReminders(inputs({
+    accounts,
+    upcomingShortfalls: [{ accountId: "dbs", shortfall: shortfall(3000) }, { accountId: "joint", shortfall: shortfall(5000) }]
+  }));
+  assert.equal(rest.length, 0);
+  assert.deepEqual(card, {
+    key: "scheduled_check:joint:2026-10-20",
+    kind: "scheduled_check",
+    accountId: "joint",
+    accountName: "Joint Account",
+    currency: "SGD",
+    statementEndDate: "2026-09-30",
+    shortMinor: 5000,
+    firstShortDate: "2026-10-20",
+    payees: ["Ifast Financial", "Singtel"]
+  });
+});
+
+test("the scheduled check is quiet for another person's account, a card, an archived account, no gap or no payments", () => {
+  const accounts = [
+    account("ethans", "Ethan's Account", "bank", [], { ownerPersonId: ETHAN.id }),
+    account("card", "UOB Card", "credit_card", []),
+    account("old", "Old Account", "bank", [], { isActive: false }),
+    account("dbs", "DBS Account", "bank", [])
+  ];
+  assert.deepEqual(scheduledCheckReminders(inputs({
+    accounts,
+    upcomingShortfalls: [
+      { accountId: "ethans", shortfall: shortfall(3000) },
+      { accountId: "card", shortfall: shortfall(3000) },
+      { accountId: "old", shortfall: shortfall(3000) },
+      { accountId: "dbs", shortfall: shortfall(0) },
+      { accountId: "missing", shortfall: shortfall(3000) }
+    ]
+  })), []);
+  assert.deepEqual(scheduledCheckReminders(inputs({ accounts, upcomingShortfalls: [{ accountId: "dbs", shortfall: shortfall(3000, { payments: [] }) }] })), []);
+  assert.deepEqual(scheduledCheckReminders(inputs({ accounts })), []);
+});
+
+test("To do order: overdue bill, bill due, scheduled check, Needs fixing, waiting files, split links, category suggestions, then month close and the rest", () => {
+  const list = buildReminders(inputs({
+    accounts: [
+      uobPrvi(),
+      account("citi", "Citi Rewards", "credit_card", [statement("2026-09", "2026-09-20", { statementBalanceMinor: -12000, paymentDueDate: "2026-10-08" })]),
+      account("dbs", "DBS Account", "bank", [statement("2026-07", "2026-07-15"), statement("2026-08", "2026-08-15")])
+    ],
+    upcomingShortfalls: [{ accountId: "dbs", shortfall: shortfall(3000) }],
+    ledgerFindings: [finding("a+b")],
+    waitingFiles: { count: 1, newestId: "wf-1", newestDate: "2026-10-11" },
+    splitLinkIds: ["m-1"],
+    categorySuggestionIds: ["s-1"],
+    splits: { settleUps: [settleUp()], groups: [] },
+    quickWords: [{ entryId: "q-1", personId: SERENE.id, date: "2026-10-12", time: "09:00" }]
+  }));
+  assert.deepEqual(list.map((reminder) => reminder.kind), [
+    "quick_words",
+    "card_bill",
+    "card_bill",
+    "scheduled_check",
+    "needs_fixing",
+    "waiting_files",
+    "split_links",
+    "category_suggestions",
+    "statement_missing",
+    "splits_waiting"
+  ]);
+  assert.equal(list[1].daysUntilDue < 0, true, "the overdue bill comes first");
+});
+
+test("a payment waiting for its amount is no longer a To do card", () => {
+  const list = buildReminders(inputs({
+    waitingTaps: [{ id: "tap-1", merchant: "Periplus Bali", date: "2026-10-11", time: "14:02", accountName: "UOB One", personId: SERENE.id }]
+  }));
+  assert.deepEqual(list, []);
+});

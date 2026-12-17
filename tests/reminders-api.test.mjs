@@ -80,7 +80,7 @@ test("the route answers only GET and says nothing for a household with nothing c
   assert.equal(post.status, 405);
   assert.equal(post.headers.get("allow"), "GET");
   const { payload } = await getReminders(fetch, "household");
-  assert.deepEqual(payload, { viewId: "household", today, reminders: [] });
+  assert.deepEqual(payload, { viewId: "household", today, reminders: [], waitingOnBankCount: 0 });
 });
 
 test("each view gets the reminders its rules raise, in order, and reading changes nothing", async (t) => {
@@ -188,6 +188,122 @@ test("a payment into the card since the statement clears its bill, and an import
   const after = (await getReminders(fetch, JOYCE)).payload.reminders;
   // Nothing left to pay or import: only last month's checklist (both accounts now have its statement).
   assert.deepEqual(after.map((reminder) => reminder.kind), ["month_close"]);
+});
+
+// ---------------------------------------------------------------------------
+// To do (owner decision, 2026-12-18): the new kinds in the same answer.
+
+// Another household's rows sit beside ours: none of them may ever count.
+async function addOtherHousehold(db) {
+  await db.prepare("INSERT OR IGNORE INTO households (id, name) VALUES ('household-other', 'Other household')").run();
+  return "household-other";
+}
+
+async function addWaitingFile(db, householdId, id, { receivedAt, expiresAt = "2027-12-31T00:00:00.000Z", status = "waiting" }) {
+  await db.prepare(`
+    INSERT INTO waiting_files (id, household_id, file_name, file_kind, content_type, size_bytes, sha256, chunk_count, arrived_via, status, received_at, expires_at)
+    VALUES (?, ?, ?, 'pdf', 'application/pdf', 10, ?, 0, 'shortcut', ?, ?, ?)
+  `).bind(id, householdId, `${id}.pdf`, `sha-${id}`, status, receivedAt, expiresAt).run();
+}
+
+async function addSuggestion(db, householdId, id, pattern, sourceCount = 2) {
+  const [category] = await rows(db, "SELECT id FROM categories WHERE name = 'Groceries' LIMIT 1");
+  await db.prepare(`
+    INSERT INTO category_match_rule_suggestions (id, household_id, pattern, category_id, source_count, sample_descriptions_json, status)
+    VALUES (?, ?, ?, ?, ?, '[]', 'pending')
+  `).bind(id, householdId, pattern, category.id, sourceCount).run();
+}
+
+test("To do: unlinked transfers, waiting files, split links and category suggestions come in the same answer, household-scoped", async (t) => {
+  pinClock(t, today);
+  const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
+  const ids = await setUpHousehold({ db, api });
+  const [household] = await rows(db, "SELECT id FROM households LIMIT 1");
+  const other = await addOtherHousehold(db);
+
+  // The same $300 left Serene's DBS account and arrived on her Visa 10 days ago, not linked.
+  const outId = await createEntry(api, {
+    date: addDays(today, -10), description: "TRANSFER TO VISA", accountName: "Serene DBS Account", categoryName: "Transfer",
+    amountMinor: 30000, entryType: "transfer", transferDirection: "out", ownerName: "Serene"
+  });
+  const inId = await createEntry(api, {
+    date: addDays(today, -9), description: "PAYMENT RECEIVED", accountName: "Serene Visa", categoryName: "Transfer",
+    amountMinor: 30000, entryType: "transfer", transferDirection: "in", ownerName: "Serene"
+  });
+
+  // Two bank files waiting (one sent yesterday evening, household time), one
+  // already imported, one past its 30 days, and one of another household's.
+  await addWaitingFile(db, household.id, "wf-old", { receivedAt: `${addDays(today, -3)}T02:00:00.000Z` });
+  await addWaitingFile(db, household.id, "wf-new", { receivedAt: `${addDays(today, -1)}T12:30:00.000Z` });
+  await addWaitingFile(db, household.id, "wf-done", { receivedAt: `${today}T01:00:00.000Z`, status: "imported" });
+  await addWaitingFile(db, household.id, "wf-expired", { receivedAt: `${addDays(today, -40)}T01:00:00.000Z`, expiresAt: `${addDays(today, -10)}T01:00:00.000Z` });
+  await addWaitingFile(db, other, "wf-theirs", { receivedAt: `${today}T03:00:00.000Z` });
+
+  // One suggestion waiting, one seen only once (Settings does not list it), and another household's.
+  await addSuggestion(db, household.id, "sug-1", "TIONG BAHRU BAKERY");
+  await addSuggestion(db, household.id, "sug-once", "COLD STORAGE", 1);
+  await addSuggestion(db, other, "sug-theirs", "SHENG SIONG");
+
+  // A split expense typed by hand for a bank row an import already brought in.
+  const [bankRow] = await rows(db, `
+    SELECT t.transaction_date, t.description, t.amount_minor FROM transactions AS t INNER JOIN imports AS i ON i.id = t.import_id
+    WHERE i.status = 'completed' AND t.entry_type = 'expense' AND t.currency = 'SGD' ORDER BY t.transaction_date DESC LIMIT 1
+  `);
+  const expense = await api("/api/splits/expenses/create", {
+    groupId: null, date: bankRow.transaction_date, description: bankRow.description, categoryName: "Food & Drinks",
+    payerPersonName: "Serene", amountMinor: bankRow.amount_minor, splitAmountMinor: Math.round(bankRow.amount_minor / 2), currency: "SGD", paymentMethod: "card", paymentStatus: "recorded"
+  });
+  assert.equal(expense.status, 200, JSON.stringify(expense.payload));
+  const splitsPage = await fetch(`/api/splits-page?view=household&month=${bankRow.transaction_date.slice(0, 7)}`).then((response) => response.json());
+  const pageMatchIds = splitsPage.splitsPage.matches.map((match) => match.id);
+  assert.ok(pageMatchIds.length >= 1, "the Splits page offers a possible link");
+
+  const before = await dumpDatabase(db);
+  const { payload } = await getReminders(fetch, "household");
+  assertSameDatabase(await dumpDatabase(db), before);
+  const byKind = Object.fromEntries(payload.reminders.map((reminder) => [reminder.kind, reminder]));
+  assert.deepEqual(payload.reminders.map((reminder) => reminder.kind).filter((kind) => ["needs_fixing", "waiting_files", "split_links", "category_suggestions"].includes(kind)), [
+    "needs_fixing", "waiting_files", "split_links", "category_suggestions"
+  ]);
+
+  const fixing = byKind.needs_fixing;
+  const findingId = `unmatched_transfer:${[outId, inId].sort().join("+")}`;
+  assert.equal(fixing.group, "transfers");
+  assert.equal(fixing.count, 1);
+  assert.equal(fixing.clearPairCount, 1);
+  assert.deepEqual(fixing.findings.map((item) => item.id), [findingId]);
+  assert.match(fixing.findings[0].evidenceKey, /^[0-9a-f]+$/);
+
+  assert.deepEqual(byKind.waiting_files, { key: "waiting_files:wf-new", kind: "waiting_files", count: 2, newestDate: addDays(today, -1) });
+  // The same count the Splits page shows, in the household view.
+  assert.equal(byKind.split_links.count, pageMatchIds.length);
+  assert.equal(byKind.category_suggestions.count, 1);
+  assert.equal(payload.waitingOnBankCount, 0);
+
+  // Person views: Serene's accounts carry the transfers; Ethan sees the
+  // household's files and suggestions and the split he shares, never her transfers.
+  const kindsFor = async (view) => (await getReminders(fetch, view)).payload.reminders.map((reminder) => reminder.kind)
+    .filter((kind) => ["needs_fixing", "waiting_files", "split_links", "category_suggestions"].includes(kind));
+  assert.deepEqual(await kindsFor(JOYCE), ["needs_fixing", "waiting_files", "split_links", "category_suggestions"]);
+  assert.deepEqual(await kindsFor(TIM), ["waiting_files", "split_links", "category_suggestions"]);
+
+  // "This is fine" through the check-up's own route takes the transfers card away.
+  const dismissed = await api("/api/ledger-checkup/dismiss", fixing.findings[0]);
+  assert.equal(dismissed.status, 200, JSON.stringify(dismissed.payload));
+  const after = (await getReminders(fetch, "household")).payload.reminders;
+  assert.equal(after.some((reminder) => reminder.kind === "needs_fixing"), false);
+});
+
+test("To do reads tolerate a household with no waiting files table: the rest still answers", async (t) => {
+  pinClock(t, today);
+  const { db, api, fetch } = await openSeededDatabase(t, onTemplate);
+  await setUpHousehold({ db, api });
+  const [household] = await rows(db, "SELECT id FROM households LIMIT 1");
+  await addSuggestion(db, household.id, "sug-1", "TIONG BAHRU BAKERY");
+  await db.prepare("DROP TABLE IF EXISTS waiting_file_chunks").run();
+  await db.prepare("DROP TABLE waiting_files").run();
+  const { payload } = await getReminders(fetch, "household");
+  assert.deepEqual(payload.reminders.map((reminder) => reminder.kind), ["category_suggestions"]);
 });
 
 // The month-close rule depends on today: the last complete month, plus the one

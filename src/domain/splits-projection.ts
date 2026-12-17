@@ -259,7 +259,7 @@ function splitSettlementMatchesView(settlement: SplitSettlementDto, viewId: stri
   return settlement.fromPersonId === viewId || settlement.toPersonId === viewId;
 }
 
-function splitMatchMatchesView(
+export function splitMatchMatchesView(
   match: SplitMatchCandidateDto,
   expenses: Array<SplitExpenseDto & { settlementCheckpoint?: SplitSettlementCheckpointDto }>,
   settlements: Array<SplitSettlementDto & { settlementCheckpoint?: SplitSettlementCheckpointDto }>,

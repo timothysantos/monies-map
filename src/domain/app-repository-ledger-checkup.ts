@@ -16,7 +16,7 @@ import { FINDING_KINDS } from "./ledger-checkup/types";
 
 export const CHECKUP_DISMISSAL_PREFIX = "ledger_checkup:dismissed:";
 // The next string after every key that starts with the prefix (":" + 1 = ";").
-const PREFIX_END = "ledger_checkup:dismissed;";
+export const CHECKUP_DISMISSAL_PREFIX_END = "ledger_checkup:dismissed;";
 export const MAX_CHECKUP_DISMISSALS = 500;
 
 const FINDING_ID_PATTERN = new RegExp(`^(?:${FINDING_KINDS.join("|")}):[A-Za-z0-9:+,._-]{1,180}$`);
@@ -38,7 +38,7 @@ export async function loadCheckupDismissals(db: D1Database): Promise<Map<string,
   try {
     const result = await db
       .prepare("SELECT key, value_json FROM app_settings WHERE key >= ? AND key < ? LIMIT ?")
-      .bind(CHECKUP_DISMISSAL_PREFIX, PREFIX_END, MAX_CHECKUP_DISMISSALS + 1)
+      .bind(CHECKUP_DISMISSAL_PREFIX, CHECKUP_DISMISSAL_PREFIX_END, MAX_CHECKUP_DISMISSALS + 1)
       .all<{ key: string; value_json: string }>();
     for (const row of result.results) {
       try {

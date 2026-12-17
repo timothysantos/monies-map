@@ -328,20 +328,18 @@ test("Entries: Not a payment removes the tap, saves nothing, and cannot be done 
   assert.equal((await fetchWorker("/api/waiting-taps/remove")).status, 405);
 });
 
-test("Ask's reminders list a waiting tap first, and it opens Entries' card", async (t) => {
+// Owner decision, 2026-12-18: a waiting tap is not a To do (the bank file
+// fills it in); Ask only counts it, for the one muted "Waiting on the bank" line.
+test("Ask counts a waiting tap for its view in the waiting line, never as a To do card", async (t) => {
   const { db, fetch: fetchWorker, api } = await openSeededDatabase(t, template);
   await enableShortcut(db);
   await tap(fetchWorker, {});
-  const [{ id }] = await rows(db, "SELECT id FROM waiting_taps");
   const reminders = await api("/api/reminders?view=household");
   assert.equal(reminders.status, 200);
-  assert.deepEqual(reminders.payload.reminders[0], {
-    key: `waiting_tap:${id}`, kind: "waiting_tap", tapId: id, merchant: "Periplus Bali", date: "2026-10-05",
-    time: reminders.payload.reminders[0].time, accountName: "UOB One"
-  });
-  assert.match(reminders.payload.reminders[0].time, /^\d{2}:\d{2}$/);
+  assert.equal(reminders.payload.waitingOnBankCount, 1);
+  assert.equal(reminders.payload.reminders.some((item) => item.kind === "waiting_tap"), false);
   const joyce = await api(`/api/reminders?view=${JOYCE}`);
-  assert.equal(joyce.payload.reminders.some((item) => item.kind === "waiting_tap"), false);
+  assert.equal(joyce.payload.waitingOnBankCount, 0);
 });
 
 test("with the table missing everything works as before: needsAmount, Entries, reminders, an import", async (t) => {
@@ -356,7 +354,8 @@ test("with the table missing everything works as before: needsAmount, Entries, r
   assert.equal((await status(fetchWorker, TAP_1)).status, 404);
   const page = await api(`/api/entries-page?view=household&month=2026-10`);
   assert.deepEqual([page.status, page.payload.waitingTaps], [200, undefined]);
-  assert.equal((await api("/api/reminders?view=household")).status, 200);
+  const reminders = await api("/api/reminders?view=household");
+  assert.deepEqual([reminders.status, reminders.payload.waitingOnBankCount], [200, 0]);
   assert.equal((await api("/api/waiting-taps/complete", { tapId: "tap-x", amount: "1", currency: "SGD" })).status, 409);
   const commit = await api("/api/imports/commit", {
     sourceLabel: "No table", sourceType: "csv", parserKey: "generic_csv",
@@ -392,7 +391,7 @@ test("a tap nobody finished in a week leaves the card and the reminders, and sta
   const [audit] = await rows(db, "SELECT detail FROM audit_events WHERE action = 'waiting_tap_expired'");
   assert.equal(audit.detail, "A tap waiting for its amount was not finished within a week and was put away.");
   const reminders = await api("/api/reminders?view=household");
-  assert.deepEqual(reminders.payload.reminders.filter((item) => item.kind === "waiting_tap").map((item) => item.merchant), ["Bintang Supermarket"]);
+  assert.equal(reminders.payload.waitingOnBankCount, 1);
   assert.equal((await status(fetchWorker, TAP_1)).payload.notice, "Periplus Bali is already sorted in Monies Map.");
 });
 

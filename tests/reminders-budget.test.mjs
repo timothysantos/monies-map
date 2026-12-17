@@ -16,6 +16,9 @@ import {
   buildRemindersDto
 } from "../src/domain/pages/reminders.ts";
 import { REPEATING_REMINDER_MORE_SQL, REPEATING_REMINDER_SQL } from "../src/domain/pages/repeating-charges.ts";
+import { ROUTINE_BANK_ENTRIES_SQL, WAITING_FILES_TODO_SQL } from "../src/domain/pages/reminders-todo.ts";
+import { splitMatchRowsForWaitingSql } from "../src/domain/app-repository-splits.ts";
+import { UNMATCHED_TRANSFERS_SQL } from "../src/domain/ledger-checkup/loader.ts";
 import { addDays, addMonths } from "../src/domain/money-signals/format.ts";
 import { countingDatabase } from "./support/d1-counting.mjs";
 import { createSeededTemplate, openSeededDatabase, rows } from "./support/d1-workspace.mjs";
@@ -30,15 +33,20 @@ test.after(async () => {
   await template?.dispose();
 });
 
-// Measured today: 16 statements (13 when no month card is possible), ~30k rows read, 80 to 110 ms node CPU
-// alone (the 150 ms target; the bound is 250 so a busy machine running the whole suite does not trip it),
-// about 2 KB of response. The bounds leave room for ordinary growth, so only a real regression (an N+1, a whole
-// table read, a blob column) trips them.
+// Measured before To do (2026-12-18): 19 round trips, 19 statements, 59,766 rows read, 427 kB of rows,
+// ~100 ms node CPU. With To do: 21 round trips (one db.batch of 8 statements for the cheap Needs fixing
+// check, the split links, the category suggestions and the scheduled check, and the waiting files read on its
+// own because its table is additive), 28 statements, 82,192 rows read, 888 kB of rows (the split links'
+// imported rows near the waiting records, ~213 kB, and the scheduled check's bank entries, ~240 kB: the reads
+// the Splits page and Summary's account pills already make), ~145 ms node CPU (the 150 ms target; the bound is
+// 250 so a busy machine running the whole suite does not trip it), about 1 KB of response
+// (docs/audits/reminders.md "To do reads"). The bounds leave room for ordinary growth, so only a real
+// regression (an N+1, a whole table read, a blob column) trips them.
 const BUDGET = {
-  maxRoundTrips: 20,
-  maxSqlStatements: 20,
+  maxRoundTrips: 22,
+  maxSqlStatements: 30,
   maxRowsRead: 250_000,
-  maxRowBytes: 600_000,
+  maxRowBytes: 1_000_000,
   maxMedianCpuMs: 250,
   maxResponseBytes: 8_000
 };
@@ -113,8 +121,8 @@ test("an empty household's reminders are a handful of statements and read almost
   const counting = countingDatabase(db);
   const dto = await buildRemindersDto(counting.db, "household", today);
   const summary = counting.summary();
-  assert.ok(summary.statements <= 16, `${summary.statements} round trips`);
-  assert.ok(summary.sqlStatements <= 16, `${summary.sqlStatements} statements`);
+  assert.ok(summary.statements <= 18, `${summary.statements} round trips`);
+  assert.ok(summary.sqlStatements <= 25, `${summary.sqlStatements} statements`);
   assert.ok(summary.batchRowsRead + summary.rowsRead < 20_000);
   assert.ok(Array.isArray(dto.reminders));
 });
@@ -129,7 +137,13 @@ test("every reminder read is answered from an index, never a scan of the ledger"
     charges: [REPEATING_REMINDER_SQL, h, "2024-08-01", "2026-11-10", "2026-09-26"],
     chargesMore: [REPEATING_REMINDER_MORE_SQL, h, "2024-08-01", "2026-11-10", JSON.stringify(["SPOTIFY P0012"])],
     checkpoints: [REMINDER_CHECKPOINTS_SQL, h],
-    accounts: [REMINDER_ACCOUNTS_SQL, h]
+    accounts: [REMINDER_ACCOUNTS_SQL, h],
+    // To do: the check-up's transfer read, the split links' rows, the
+    // scheduled check's bank entries and the waiting files.
+    transfers: [UNMATCHED_TRANSFERS_SQL, h, "2024-08-11", "2026-10-13", h],
+    splitRows: [splitMatchRowsForWaitingSql().sql, ...splitMatchRowsForWaitingSql().binds.map(() => h)],
+    bankEntries: [ROUTINE_BANK_ENTRIES_SQL, h, "2026-04-03", h, "2026-09-10"],
+    waitingFiles: [WAITING_FILES_TODO_SQL, h, "2026-10-20T00:00:00Z", h, "2026-10-20T00:00:00Z"]
   };
   const BIG = /^SCAN (?:transactions|split_expenses|split_settlements|import_rows|imports)(?: AS \w+)?$/;
   for (const [name, [sql, ...params]] of Object.entries(reads)) {
@@ -140,4 +154,7 @@ test("every reminder read is answered from an index, never a scan of the ledger"
   }
   assert.ok((await plan(...reads.cardPayments)).some((line) => /SEARCH transactions USING (?:COVERING )?INDEX/.test(line)), "card payments start from a transactions index");
   assert.ok((await plan(...reads.charges)).some((line) => /SEARCH transactions USING (?:COVERING )?INDEX/.test(line)), "charges start from a transactions index");
+  // Each run of waiting split records is one range on the date index, with the runs as the outer loop.
+  assert.ok((await plan(...reads.splitRows)).some((line) => /SEARCH transactions USING INDEX idx_transactions_household_date \(household_id=\? AND transaction_date>\? AND transaction_date<\?\)/.test(line)), "split rows read a date range per run");
+  assert.ok((await plan(...reads.bankEntries)).some((line) => /SEARCH transactions USING (?:COVERING )?INDEX/.test(line)), "bank entries start from a transactions index");
 });
