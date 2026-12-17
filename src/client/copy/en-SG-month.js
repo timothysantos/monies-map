@@ -12,7 +12,7 @@ export const monthMessages = {
   resetMonthFailed: "The month could not be reset.",
   deleteMonthFailed: "The month could not be deleted.",
   incomeSectionTitle: "Income",
-  incomeSectionDetail: "Planned income sources that fund the month before expenses are allocated.",
+  incomeSectionDetail: "Money you expect to come in this month.",
   actions: "Actions",
   duplicateMonth: "Duplicate month",
   resetMonth: "Reset month",

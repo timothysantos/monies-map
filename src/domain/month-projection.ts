@@ -81,13 +81,13 @@ export function buildMonthPage(
       {
         key: "planned_items",
         label: "Bills and dated payments",
-        description: "Intentional commitments and recurring obligations for the month.",
+        description: "Bills and payments that go out on a set day.",
         rows: visiblePlanRows.filter((row) => row.section === "planned_items")
       },
       {
         key: "budget_buckets",
         label: "Monthly budget",
-        description: "Flexible categories where the plan is a budget, not a merchant-by-merchant script.",
+        description: "Spending you keep under an amount, like groceries.",
         rows: visiblePlanRows.filter((row) => row.section === "budget_buckets")
       }
     ],

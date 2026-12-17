@@ -361,6 +361,28 @@ test.describe("desktop", () => {
     await recordSalary(page);
   });
 
+  test("plan tables: a category named like its item shows only its icon, and the section lines are plain words", async ({ page }) => {
+    await revealMoney(page);
+    await openMonth(page);
+    const data = await loadMonthPage(page, { view: VIEW, month: MONTH });
+    const rows = data.monthPage.planSections.flatMap((section) => section.rows);
+    const same = rows.find((row) => row.categoryName === row.label);
+    const differing = rows.find((row) => row.categoryName && row.label && row.categoryName !== row.label);
+    expect(same, "the fixture has a row named after its category").toBeTruthy();
+    expect(differing, "the fixture has a row named apart from its category").toBeTruthy();
+    const planRows = page.locator(".month-plan-section tbody tr:not(.month-inline-action-row)");
+    const sameRow = planRows.filter({ has: page.locator(".month-cell-item", { hasText: same.label }) }).first();
+    await expect(sameRow.locator(".month-category-cell > span")).toBeHidden();
+    await expect(sameRow.locator(".month-category-cell .category-icon").first()).toBeVisible();
+    expect((await sameRow.innerText()).split(/\n|\t/).filter((cell) => cell.trim() === same.label)).toHaveLength(1);
+    // A row whose category differs keeps both words.
+    const differingRow = planRows.filter({ has: page.locator(".month-cell-item", { hasText: differing.label }) }).first();
+    await expect(differingRow.locator(".month-category-cell > span")).toHaveText(differing.categoryName);
+    await expect(page.locator(".month-plan-section .panel-subhead p", { hasText: "Bills and payments that go out on a set day." })).toBeVisible();
+    await expect(page.locator(".month-plan-section .panel-subhead p", { hasText: "Spending you keep under an amount, like groceries." })).toBeVisible();
+    await expect(page.locator(".month-plan-section")).not.toContainText(/Intentional commitments|merchant-by-merchant|before expenses are allocated/);
+  });
+
   test("Month top: the lead with Income, Saved and Remaining in one row inside it, the plan sky, under plan mint", async ({ page }) => {
     await revealMoney(page);
     const figures = await expectMonthLeadFigures(page);
