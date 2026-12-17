@@ -1512,3 +1512,43 @@ html[data-money-privacy="hidden"] .ask-card-amount-sign {
   flex-wrap: wrap;
   gap: 0 2px;
 }
+
+/* Habits fill in imports (2026-12-17): a saved file's fill-ins are one row
+   in Done for you, opening to its lines. */
+.ask-done-item.is-group {
+  display: grid;
+  gap: 0;
+}
+
+.ask-done-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+
+.ask-done-group-toggle {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-done-group-toggle:focus-visible {
+  outline: 2px solid rgb(var(--accent-strong-rgb) / 0.55);
+  outline-offset: 2px;
+}
+
+.ask-done-group-lines {
+  padding-left: 12px;
+  border-left: 2px solid var(--card-border);
+}
+
+.ask-done-group-lines .ask-done-item:first-child {
+  border-top: 1px solid var(--card-border);
+}

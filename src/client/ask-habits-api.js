@@ -28,7 +28,9 @@ async function postJson(path, body, fallbackError, fetchImpl) {
 }
 
 /**
- * @typedef {{ id: string, kind: "category" | "split" | "note", entryId: string, entryDescription: string, summary: string, habitId: string, from: string | null, to: string | null, splitExpenseId: string | null, at: string, undone: boolean }} DoneItem
+ * @typedef {{ id: string, kind: "category" | "split" | "note", entryId: string, entryDescription: string, summary: string, habitId: string, from: string | null, to: string | null, splitExpenseId: string | null, at: string, undone: boolean, groupId: string | null }} DoneItem
+ * @typedef {{ id: string, importId: string, label: string, entryCount: number, categoryCount: number, splitCount: number, at: string, undone: boolean, items: DoneItem[] }} DoneGroup
+ * @typedef {{ groupId: string, entryCount: number, categoryCount: number, splitCount: number }} ImportFillIns
  * @typedef {{ entryId: string, text: string, category: { habitId: string, categoryName: string } | null, split: { habitId: string, groupId: string | null, firstPersonBasisPoints: number } | null }} HabitSuggestion
  */
 
@@ -51,8 +53,48 @@ function readDoneItem(item) {
     to: typeof item.to === "string" ? item.to : null,
     splitExpenseId: typeof item.splitExpenseId === "string" ? item.splitExpenseId : null,
     at: item.at,
-    undone: item.undone === true
+    undone: item.undone === true,
+    groupId: typeof item.groupId === "string" ? item.groupId : null
   };
+}
+
+const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
+
+/** @returns {DoneGroup | null} */
+function readDoneGroup(group) {
+  if (!isObject(group) || typeof group.id !== "string" || typeof group.label !== "string" || typeof group.at !== "string" || !Array.isArray(group.items)) {
+    return null;
+  }
+  const items = group.items.map(readDoneItem).filter((item) => item !== null);
+  return items.length
+    ? {
+      id: group.id,
+      importId: typeof group.importId === "string" ? group.importId : "",
+      label: group.label,
+      entryCount: count(group.entryCount),
+      categoryCount: count(group.categoryCount),
+      splitCount: count(group.splitCount),
+      at: group.at,
+      undone: items.every((item) => item.undone),
+      items
+    }
+    : null;
+}
+
+/** @returns {DoneGroup[]} */
+export function readDoneGroups(body) {
+  return body?.ok === true && Array.isArray(body.groups) ? body.groups.map(readDoneGroup).filter((group) => group !== null) : [];
+}
+
+// What the habits filled in when a file was saved (the import commit's
+// habitFillIns), or null when nothing was.
+/** @returns {ImportFillIns | null} */
+export function readImportFillIns(value) {
+  if (!isObject(value) || typeof value.groupId !== "string" || !value.groupId) {
+    return null;
+  }
+  const fillIns = { groupId: value.groupId, entryCount: count(value.entryCount), categoryCount: count(value.categoryCount), splitCount: count(value.splitCount) };
+  return fillIns.categoryCount + fillIns.splitCount > 0 ? fillIns : null;
 }
 
 /** @returns {DoneItem[]} */
@@ -86,17 +128,25 @@ export async function requestEntryHabits(entryId, { signal = undefined, fetchImp
   }
 }
 
+// One entry's lines, and each saved file's fill-ins as a group.
+/** @returns {Promise<{ items: DoneItem[], groups: DoneGroup[] }>} */
 export async function requestDoneForYou({ signal = undefined, fetchImpl = fetch } = {}) {
   try {
     const response = await fetchImpl("/api/ask/done", { cache: "no-store", signal });
-    return response.ok ? readDoneItems(await readJson(response)) : [];
+    const body = response.ok ? await readJson(response) : null;
+    return { items: readDoneItems(body), groups: readDoneGroups(body) };
   } catch {
-    return [];
+    return { items: [], groups: [] };
   }
 }
 
 export function undoDoneForYou(id, { fetchImpl = fetch } = {}) {
   return postJson("/api/ask/done/undo", { id }, "That could not be undone.", fetchImpl);
+}
+
+// Undo all for one saved file's fill-ins.
+export function undoImportFillIns(groupId, { fetchImpl = fetch } = {}) {
+  return postJson("/api/ask/done/undo-all", { id: groupId }, "That could not be undone.", fetchImpl);
 }
 
 // The suggestion's cross, and "Stop doing this": best effort for the cross.

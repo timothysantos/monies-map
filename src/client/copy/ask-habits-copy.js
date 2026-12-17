@@ -2,6 +2,15 @@
 // Settings' "What Ask remembers". Plain words: what happened to the person's
 // money, never the app's own state. Listed in the PR for the owner's eyes.
 
+// What a saved file's habits filled in: "14 categories, 4 added to Splits",
+// "1 category", "4 added to Splits" (a part that is 0 is left out).
+export function fillInCounts(categoryCount, splitCount) {
+  return [
+    categoryCount ? (categoryCount === 1 ? "1 category" : `${categoryCount} categories`) : "",
+    splitCount ? `${splitCount} added to Splits` : ""
+  ].filter(Boolean).join(", ");
+}
+
 export const askHabitsCopy = {
   suggestion: {
     group: "Suggestion",
@@ -12,11 +21,14 @@ export const askHabitsCopy = {
   },
   done: {
     title: "Done for you",
-    hint: "What Ask did by itself in the last 30 days. Undo puts it back.",
+    hint: "What was filled in by itself in the last 30 days. Undo puts it back.",
     empty: "Nothing yet.",
     undo: "Undo",
     undoing: "Undoing",
     undone: "Undone",
+    // A saved file's fill-ins: "18 entries from UOB activity".
+    groupTitle: (entryCount, label) => `${entryCount === 1 ? "1 entry" : `${entryCount} entries`} from ${label}`,
+    undoAll: "Undo all",
     stop: "Stop doing this",
     stopped: "Ask will stop doing this.",
     inlineLabel: "Done for you",
@@ -32,7 +44,7 @@ export const askHabitsCopy = {
     status: (n) => (n === 1 ? "1 habit" : `${n} habits`),
     statusOff: "Off",
     toggleLabel: "Let Ask handle safe things",
-    toggleHint: "When on, a new Apple Pay or hand-made entry gets the category and the split you usually use, and Ask tells you under Done for you with an Undo. Ask never changes amounts, dates, wallets or people, and never touches an entry the bank has confirmed.",
+    toggleHint: "When on, new entries get the category and the split you usually use: from Apple Pay, from what you add, and from bank files when the entry would otherwise sit in Other. Each one is listed under Done for you with an Undo. Amounts, dates, wallets, people and what the bank says are never changed.",
     habitsTitle: "What Ask has learned",
     empty: "Nothing yet. Ask learns from the categories and splits you choose.",
     sure: "Ask does this by itself",
