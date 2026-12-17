@@ -12,7 +12,7 @@ import { effectiveScopeForView } from "../person-view-scope";
 import { deriveSkewGroupBalances, findSkewCandidates, SKEW_ENTRY_PADDING_DAYS } from "../skew-candidates";
 import { buildSplitsPage } from "../splits-projection";
 import type { SkewCandidatesDto } from "../../types/dto";
-import { loadRoutePageContext, resolveEffectiveMonth } from "../route-context";
+import { loadRoutePageContext, readAsRequested, resolveEffectiveMonth } from "../route-context";
 
 // The read-only skew-candidate projection for one view and month
 // (GET /api/skew-candidates). It is not a page DTO and no first-screen or
@@ -29,22 +29,25 @@ export async function buildSkewCandidatesDto(
   selectedScope?: string | null,
   options: { includeMedium?: boolean } = {}
 ): Promise<SkewCandidatesDto> {
-  const { household, categories, trackedMonths, viewId, label, personNameById } = await loadRoutePageContext(db, selectedViewId);
-  const month = resolveEffectiveMonth(trackedMonths, selectedMonth);
-  const scope = effectiveScopeForView(viewId, selectedScope);
-  const [monthStart, nextMonth] = getMonthBounds(month);
-  const rangeStart = shiftIsoDate(monthStart, -SKEW_ENTRY_PADDING_DAYS);
-  const rangeEnd = shiftIsoDate(nextMonth, SKEW_ENTRY_PADDING_DAYS);
-
-  const [entries, transferGroupedEntryIds, accounts, splitGroups, splitExpenses, splitSettlements, settlementCheckpoints] = await Promise.all([
-    loadEntriesForDateRange(db, rangeStart, rangeEnd),
-    loadTransferGroupedEntryIds(db, rangeStart, rangeEnd),
+  // Every read starts with the page context; the month's entries start
+  // with the month as requested and are read again only for a month with
+  // nothing in it (readAsRequested).
+  const contextRead = loadRoutePageContext(db, selectedViewId);
+  const monthRead = contextRead.then(({ trackedMonths }) => resolveEffectiveMonth(trackedMonths, selectedMonth));
+  const [{ household, categories, viewId, label, personNameById }, month, [entries, transferGroupedEntryIds], accounts, splitGroups, splitExpenses, splitSettlements, settlementCheckpoints] = await Promise.all([
+    contextRead,
+    monthRead,
+    readAsRequested(selectedMonth, monthRead, (wanted) => {
+      const [rangeStart, rangeEnd] = skewEntryRange(wanted);
+      return Promise.all([loadEntriesForDateRange(db, rangeStart, rangeEnd), loadTransferGroupedEntryIds(db, rangeStart, rangeEnd)]);
+    }),
     loadAccountReferences(db),
     loadSplitGroups(db),
     loadSplitExpenses(db),
     loadSplitSettlements(db),
     loadSplitSettlementCheckpoints(db)
   ]);
+  const scope = effectiveScopeForView(viewId, selectedScope);
 
   // Group balances as the first person sees them on Splits (positive: the
   // other person owes them). Settlement needs two people.
@@ -73,6 +76,12 @@ export async function buildSkewCandidatesDto(
   });
 
   return { viewId, label, month, scope, ...result };
+}
+
+// The entries read for a month: the month and a few days either side.
+function skewEntryRange(month: string) {
+  const [monthStart, nextMonth] = getMonthBounds(month);
+  return [shiftIsoDate(monthStart, -SKEW_ENTRY_PADDING_DAYS), shiftIsoDate(nextMonth, SKEW_ENTRY_PADDING_DAYS)] as const;
 }
 
 function shiftIsoDate(value: string, days: number) {

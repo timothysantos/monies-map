@@ -114,6 +114,16 @@ Rules that keep it so:
   range read (`loadMonthPlanRowsForMonths`, `loadMonthIncomeRowsForMonths`),
   never one per month. `tests/page-load-scale-guard.test.mjs` waits 30 ms
   before every D1 call and pins each page's chain, round trips and rows.
+- A read that needs only the month or view the page context settles starts
+  beside the context with the value the request asked for
+  (`readAsRequested`, `src/domain/route-context.ts`) and is read again only
+  for a fallback (a view that is not a person here, a month with nothing
+  in it); `tests/page-reads-as-requested.test.mjs` proves a fallback answers
+  as the page it falls back to. A loader's reads that share a filter but
+  not each other's results go out together (the split loaders' records and
+  their shares, a checkpoint and its records). Splits, Reminders, the skew
+  candidates and the import previews are pinned at one or two steps
+  (December 2026, `docs/audits/speed-pass-2026-10.md`).
 - Cold-path schema checks answer from one up-front read: `ensureDemoSchema`
   reads `sqlite_master` and the checked tables' columns
   (`json_each` joined to `pragma_table_info`: D1 refuses that function joined

@@ -150,6 +150,32 @@ function isNewExpenseRow(row: ImportPreviewRowDto) {
     && !row.isStatementMatchResolved;
 }
 
+type ApplePayEntryRow = {
+  id: string; account_id: string; transaction_date: string; description: string; amount_minor: number; currency: string;
+  original_currency: string | null; owner_person_id: string | null; has_links: number;
+};
+
+// The first read of the evidence: the Apple Pay entries near the file's
+// dates (null for a statement or an empty file, which read nothing). It
+// needs only the rows' dates, so the import preview starts it beside its
+// other reads and hands it to loadWrongCardEvidence.
+export function readWrongCardEntries(db: D1Database, input: {
+  sourceType?: "csv" | "pdf" | "manual";
+  previewRows: ReadonlyArray<Pick<ImportPreviewRowDto, "date">>;
+}): Promise<ApplePayEntryRow[]> | null {
+  // A statement is reviewed card by card against its balance (the statement
+  // check and the Settings comparison); it has its own wrong-card path.
+  if (input.sourceType === "pdf" || !input.previewRows.length) {
+    return null;
+  }
+  const dates = input.previewRows.map((row) => row.date).sort();
+  return db
+    .prepare(APPLE_PAY_ENTRIES_SQL)
+    .bind(DEFAULT_HOUSEHOLD_ID, addDays(dates[0], -WINDOW_MARGIN_DAYS), addDays(dates[dates.length - 1], WINDOW_MARGIN_DAYS))
+    .all<ApplePayEntryRow>()
+    .then((result) => result.results);
+}
+
 export async function loadWrongCardEvidence(db: D1Database, input: {
   sourceType?: "csv" | "pdf" | "manual";
   // Every row of the file as previewed (skipped and left-for-review ones
@@ -157,20 +183,14 @@ export async function loadWrongCardEvidence(db: D1Database, input: {
   previewRows: ImportPreviewRowDto[];
   accounts?: ReadonlyArray<{ id: string; name: string; ownerPersonId?: string; isJoint: boolean; currency: string }>;
   today?: string;
+  // readWrongCardEntries already started for these rows.
+  entriesRead?: Promise<ApplePayEntryRow[]> | null;
 }): Promise<WrongCardEvidence> {
-  // A statement is reviewed card by card against its balance (the statement
-  // check and the Settings comparison); it has its own wrong-card path.
-  if (input.sourceType === "pdf" || !input.previewRows.length) {
+  const entriesRead = input.entriesRead === undefined ? readWrongCardEntries(db, input) : input.entriesRead;
+  if (!entriesRead) {
     return NO_EVIDENCE;
   }
-  const dates = input.previewRows.map((row) => row.date).sort();
-  const entryRows = await db
-    .prepare(APPLE_PAY_ENTRIES_SQL)
-    .bind(DEFAULT_HOUSEHOLD_ID, addDays(dates[0], -WINDOW_MARGIN_DAYS), addDays(dates[dates.length - 1], WINDOW_MARGIN_DAYS))
-    .all<{
-      id: string; account_id: string; transaction_date: string; description: string; amount_minor: number; currency: string;
-      original_currency: string | null; owner_person_id: string | null; has_links: number;
-    }>();
+  const entryRows = { results: await entriesRead };
   if (!entryRows.results.length) {
     return NO_EVIDENCE;
   }

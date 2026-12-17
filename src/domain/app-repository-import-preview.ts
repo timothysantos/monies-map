@@ -26,7 +26,7 @@ import { entryAddedByFromReference } from "./entry-source";
 import { findNoLongerListedEntries, loadUnlistedEstimates } from "./import-no-longer-listed-entries";
 import { findReplacementRows } from "./import-replacement-rows";
 import { findChargedAgainPairs, loadChargedAgainEntries } from "./import-charged-again";
-import { loadWrongCardEvidence, toWrongCardDuplicateDtos } from "./import-wrong-card-duplicates";
+import { loadWrongCardEvidence, readWrongCardEntries, toWrongCardDuplicateDtos } from "./import-wrong-card-duplicates";
 import {
   diagnoseStatementMismatches,
   getFixKey,
@@ -161,18 +161,25 @@ export async function buildImportPreview(
       normalized_hash: string | null;
       promotes_manual_entry: number;
     }>(table));
-  const [accounts, categories, categoryMatchRules, ledgerResults] = await Promise.all([
+  // The reads that need nothing from the file go with them: the payee
+  // rules, the confirmed statement periods (not for a statement) and, when
+  // a statement section names its card's last four digits, the accounts
+  // that remember theirs (used only for a section no name matches).
+  const [accounts, categories, categoryMatchRules, ledgerResults, payeeRules, certifiedStatementPeriods, accountsWithLast4] = await Promise.all([
     loadAccounts(db, { ledgerRows: ledgerRead }),
     loadCategories(db),
     loadCategoryMatchRules(db),
-    ledgerRead
+    ledgerRead,
+    loadPayeeRules(db),
+    input.sourceType === "pdf" ? Promise.resolve([]) : loadClosedStatementPeriods(db),
+    (input.statementCheckpoints ?? []).some((checkpoint) => checkpoint.accountLast4) ? loadAccountsWithLast4(db) : Promise.resolve([])
   ]);
   const existingTransactions = { results: ledgerResults };
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const accountsByName = groupAccountsByName(accounts);
   // A statement section whose name matches no account is matched by the
   // card's last four digits, remembered from an earlier statement commit.
-  const statementAccountMatches = await matchStatementAccountsByCardLast4(db, {
+  const statementAccountMatches = matchStatementAccountsByCardLast4(accountsWithLast4, {
     checkpoints: input.statementCheckpoints ?? [],
     resolveByName: (checkpoint) => resolvePreviewAccount(accountsById, accountsByName, checkpoint.accountId, checkpoint.accountName),
     accountsById
@@ -220,7 +227,6 @@ export async function buildImportPreview(
   const claimedReconciliationTargetIds = new Set<string>();
   // Confirmed statement periods per account. A mid-cycle row dated inside one
   // must already be on that statement (see applyCertifiedStatementCoverage).
-  const certifiedStatementPeriods = input.sourceType === "pdf" ? [] : await loadClosedStatementPeriods(db);
   const claimedStatementCoverIds = new Set<string>();
   const matchContext = buildPreviewMatchContext(input.rows, ledgerRows, input.defaultAccountName);
   for (const [index, rawRow] of input.rows.entries()) {
@@ -370,20 +376,29 @@ export async function buildImportPreview(
   // cannot be found yet joins the unknown accounts, so the statement can be
   // mapped or the account created, as for a bank statement.
   attachInvestmentTransferMatches({ previewRows, valueCheckpoints, ledgerRows, accountsById });
+  // The reads below need only what the rows already say (their dates and
+  // accounts, which nothing after this changes) or the statement sections,
+  // so they start together, beside the clear pairs' read; each is still
+  // used where it was.
+  const investmentValuesRead = settleLater(buildImportPreviewInvestmentValues(db, valueCheckpoints, new Map(accounts.map((account) => [account.id, account]))));
+  const overlapImportsRead = settleLater(findOverlappingImports(db, previewRows));
+  const statementChainBreaksRead = settleLater(loadStatementChainBreaks(db, statementCheckpoints));
+  const wrongCardEntriesRead = readWrongCardEntries(db, { sourceType: input.sourceType, previewRows });
+  if (wrongCardEntriesRead) settleLater(wrongCardEntriesRead);
   // Card payments and the bank payments they came from: Check's clear pairs,
   // with this file's rows added, offered ticked for the commit to link.
   await attachClearPairTransferMatches(db, { previewRows, ledgerRows, accountsById });
   // Payments the person said what they are before ("Who you pay").
-  applyPayeeRulesToPreviewRows(previewRows, (await loadPayeeRules(db)).rules, categoryNames);
-  const investmentValues = await buildImportPreviewInvestmentValues(db, valueCheckpoints, new Map(accounts.map((account) => [account.id, account])));
+  applyPayeeRulesToPreviewRows(previewRows, payeeRules.rules, categoryNames);
+  const investmentValues = await investmentValuesRead;
   for (const value of investmentValues) {
     if (!value.accountId) {
       unknownAccounts.add(value.detectedAccountName);
     }
   }
 
-  const overlapImports = await findOverlappingImports(db, previewRows);
-  const statementChainBreaks = await loadStatementChainBreaks(db, statementCheckpoints);
+  const overlapImports = await overlapImportsRead;
+  const statementChainBreaks = await statementChainBreaksRead;
   autoIncludeDuplicateMatchesExplainedByStatementBalance({
     accounts,
     existingRows: ledgerRows,
@@ -441,7 +456,7 @@ export async function buildImportPreview(
     appliedFixes,
     rejectedFixes
   });
-  const wrongCardDuplicates = toWrongCardDuplicateDtos(await loadWrongCardEvidence(db, { sourceType: input.sourceType, previewRows, accounts }));
+  const wrongCardDuplicates = toWrongCardDuplicateDtos(await loadWrongCardEvidence(db, { sourceType: input.sourceType, previewRows, accounts, entriesRead: wrongCardEntriesRead }));
   // A wrong-card copy is offered there, never here as well; neither is an
   // entry an export removes or a statement supersedes (those are the bank's
   // own rows, never the person's).
@@ -505,21 +520,32 @@ function buildStatementPeriods(
   return periods;
 }
 
-async function matchStatementAccountsByCardLast4(db: D1Database, input: {
+// A started read handed to an await further down: a failure still fails
+// that await, never as an unhandled rejection before it.
+function settleLater<T>(read: Promise<T>) {
+  read.catch(() => undefined);
+  return read;
+}
+
+async function loadAccountsWithLast4(db: D1Database) {
+  const result = await db
+    .prepare("SELECT id, last4 FROM accounts WHERE household_id = ? AND last4 IS NOT NULL")
+    .bind(DEFAULT_HOUSEHOLD_ID)
+    .all<{ id: string; last4: string }>();
+  return result.results;
+}
+
+function matchStatementAccountsByCardLast4(accountsWithLast4: Array<{ id: string; last4: string }>, input: {
   checkpoints: StatementCheckpointDraftDto[];
   resolveByName: (checkpoint: StatementCheckpointDraftDto) => AccountDto | undefined;
   accountsById: Map<string, AccountDto>;
-}): Promise<NonNullable<ImportPreviewDto["statementAccountMatches"]>> {
+}): NonNullable<ImportPreviewDto["statementAccountMatches"]> {
   const unmatched = input.checkpoints.filter((checkpoint) => checkpoint.accountLast4 && !input.resolveByName(checkpoint));
   if (!unmatched.length) {
     return [];
   }
-  const accountsWithLast4 = await db
-    .prepare("SELECT id, last4 FROM accounts WHERE household_id = ? AND last4 IS NOT NULL")
-    .bind(DEFAULT_HOUSEHOLD_ID)
-    .all<{ id: string; last4: string }>();
   return unmatched.flatMap((checkpoint) => {
-    const candidates = accountsWithLast4.results.filter((row) => row.last4 === checkpoint.accountLast4);
+    const candidates = accountsWithLast4.filter((row) => row.last4 === checkpoint.accountLast4);
     const account = candidates.length === 1 ? input.accountsById.get(candidates[0].id) : undefined;
     return account ? [{
       detectedAccountName: checkpoint.detectedAccountName ?? checkpoint.accountName,

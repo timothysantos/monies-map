@@ -172,7 +172,9 @@ function splitRecordScopeSql(table: "split_expenses" | "split_settlements", scop
 
 export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthKey(), scope?: SplitRecordScope): Promise<SplitExpenseDto[]> {
   const scoped = splitRecordScopeSql("split_expenses", scope);
-  const expenses = await db
+  // The expenses and their shares are read together: the shares' read
+  // carries the same filter, so it needs nothing from the first.
+  const [expenses, shares] = await Promise.all([db
     .prepare(`
       SELECT
         split_expenses.id,
@@ -243,9 +245,7 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
       linked_transaction_category_name: string | null;
       linked_transaction_account_kind: "bank" | "credit_card" | "loan" | "cash" | "investment" | null;
       source_link: string | null;
-    }>();
-
-  const shares = await db
+    }>(), db
     .prepare(`
       SELECT
         split_expense_shares.split_expense_id,
@@ -267,7 +267,7 @@ export async function loadSplitExpenses(db: D1Database, month = getCurrentMonthK
       ratio_basis_points: number;
       amount_minor: number;
       display_name: string;
-    }>();
+    }>()]);
 
   const shareMap = groupSplits(
     shares.results.map((row) => ({
@@ -407,7 +407,10 @@ export async function loadSplitSettlements(db: D1Database, month = getCurrentMon
 }
 
 export async function loadSplitSettlementCheckpoints(db: D1Database): Promise<SplitSettlementCheckpointDto[]> {
-  const rows = await db.prepare(`
+  // The checkpoints, their records and their matched transfers are read
+  // together (each read filters by the household on its own); only the
+  // payment candidates wait for them.
+  const [rows, items, matches, legacyMatches] = await Promise.all([db.prepare(`
     SELECT
       checkpoints.id, checkpoints.from_person_id, checkpoints.to_person_id,
       checkpoints.amount_minor, checkpoints.currency, checkpoints.settlement_date, checkpoints.settled_at, checkpoints.status,
@@ -425,8 +428,7 @@ export async function loadSplitSettlementCheckpoints(db: D1Database): Promise<Sp
     settlement_date: string; settled_at: string | null; status: SplitSettlementCheckpointDto["status"];
     matched_transaction_id: string | null; matched_amount_minor: number;
     note: string | null;
-  }>();
-  const [items, matches, legacyMatches] = await Promise.all([db.prepare(`
+  }>(), db.prepare(`
     SELECT checkpoint_id, record_id
     FROM split_settlement_checkpoint_items
     WHERE checkpoint_id IN (SELECT id FROM split_settlement_checkpoints WHERE household_id = ?)
@@ -1804,11 +1806,13 @@ async function recordSplitHistory(db: D1Database, input: SplitHistoryInput) {
 }
 
 export async function loadSplitActivityHistory(db: D1Database): Promise<SplitActivityHistoryDto[]> {
-  const rows = await db.prepare(`SELECT id, record_kind, record_id, action, group_id, group_name,
+  const rowsRead = db.prepare(`SELECT id, record_kind, record_id, action, group_id, group_name,
       description, amount_minor, currency, occurred_at, detail
     FROM split_activity_history WHERE household_id = ? ORDER BY occurred_at DESC, id DESC LIMIT 200`)
     .bind(DEFAULT_HOUSEHOLD_ID).all<{ id: string; record_kind: "expense" | "settlement"; record_id: string; action: SplitActivityHistoryDto["action"]; group_id: string | null; group_name: string | null; description: string; amount_minor: number; currency: string | null; occurred_at: string; detail: string | null }>();
-  const live = await db.prepare(`SELECT id FROM split_expenses WHERE household_id = ? AND deleted_at IS NULL UNION ALL SELECT id FROM split_settlements WHERE household_id = ? AND deleted_at IS NULL`).bind(DEFAULT_HOUSEHOLD_ID, DEFAULT_HOUSEHOLD_ID).all<{ id: string }>();
+  const liveRead = db.prepare(`SELECT id FROM split_expenses WHERE household_id = ? AND deleted_at IS NULL UNION ALL SELECT id FROM split_settlements WHERE household_id = ? AND deleted_at IS NULL`).bind(DEFAULT_HOUSEHOLD_ID, DEFAULT_HOUSEHOLD_ID).all<{ id: string }>();
+  // The history and the live records are read together.
+  const [rows, live] = await Promise.all([rowsRead, liveRead]);
   const liveIds = new Set(live.results.map((row) => row.id));
   return rows.results.map((row) => ({ id: row.id, recordKind: row.record_kind, recordId: row.record_id, action: row.action, groupId: row.group_id ?? undefined, groupName: row.group_name ?? undefined, description: row.description, amountMinor: row.amount_minor, currency: normalizeSplitCurrency(row.currency), occurredAt: row.occurred_at, detail: row.detail ?? undefined, canRestore: row.action === "deleted" && !liveIds.has(row.record_id) && !row.detail?.startsWith("correction") }));
 }
