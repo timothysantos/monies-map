@@ -74,6 +74,10 @@ export async function recordAppErrorDiagnostic(db: D1Database, input: RecordAppE
   return { diagnosticId: id };
 }
 
+// The Settings list shows a row's saved response body only once the row is
+// opened, so the list carries whether there is one, never the body itself
+// (up to 20 KB each; 50 of them were ~1 MB of every Settings load). The
+// opened row reads its body with loadAppErrorDiagnosticBody.
 export async function loadAppErrorDiagnostics(db: D1Database, limit = DEFAULT_LIMIT) {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const result = await db
@@ -92,7 +96,7 @@ export async function loadAppErrorDiagnostics(db: D1Database, limit = DEFAULT_LI
         possible_reason,
         request_context_json,
         response_excerpt,
-        response_body,
+        response_body IS NOT NULL AND response_body <> '' AS has_response_body,
         created_at
       FROM app_error_diagnostics
       WHERE household_id = ?
@@ -114,7 +118,7 @@ export async function loadAppErrorDiagnostics(db: D1Database, limit = DEFAULT_LI
       possible_reason: string | null;
       request_context_json: string | null;
       response_excerpt: string | null;
-      response_body: string | null;
+      has_response_body: number;
       created_at: string;
     }>();
 
@@ -132,9 +136,18 @@ export async function loadAppErrorDiagnostics(db: D1Database, limit = DEFAULT_LI
     possibleReason: row.possible_reason ?? "",
     requestContextJson: row.request_context_json ?? "",
     responseExcerpt: row.response_excerpt ?? "",
-    responseBody: row.response_body ?? "",
+    hasResponseBody: Boolean(row.has_response_body),
     createdAt: row.created_at
   }));
+}
+
+/** One saved row's full response body, or null when this household has no such row. */
+export async function loadAppErrorDiagnosticBody(db: D1Database, id: string) {
+  const row = await db
+    .prepare("SELECT id, response_body FROM app_error_diagnostics WHERE household_id = ? AND id = ?")
+    .bind(DEFAULT_HOUSEHOLD_ID, id)
+    .first<{ id: string; response_body: string | null }>();
+  return row ? { id: row.id, responseBody: row.response_body ?? "" } : null;
 }
 
 export async function retainLatestAppErrorDiagnostics(db: D1Database, keep = DEFAULT_RETAIN_COUNT) {

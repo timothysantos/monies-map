@@ -136,7 +136,9 @@ Rules that keep it so:
 - A page read never moves a whole table to the Worker to aggregate it: group
   in SQL, bound by date window or `LIMIT`, and select only the columns the
   screen reads. Stored previews (`import_rows.raw_row_json`) and diagnostics
-  bodies are never read by a page except Settings' latest 50 diagnostics.
+  bodies are never read by a page: Settings lists the latest 50 diagnostics
+  with whether each has a body, and an opened row reads its body from
+  `GET /api/error-diagnostics/body` (`tests/error-diagnostics-body.test.mjs`).
   `tests/page-load-scale-guard.test.mjs` pins statements, rows read, row bytes,
   response bytes and node CPU for Imports, Settings and Summary pills on a
   10k-transaction household with heavy previews and diagnostics.

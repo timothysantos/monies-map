@@ -1394,7 +1394,9 @@ export interface AppErrorDiagnosticDto {
   possibleReason?: string;
   requestContextJson?: string;
   responseExcerpt?: string;
-  responseBody?: string;
+  // The saved body itself loads when the row is opened
+  // (GET /api/error-diagnostics/body).
+  hasResponseBody: boolean;
   createdAt: string;
 }
 
