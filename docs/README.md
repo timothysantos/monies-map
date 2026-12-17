@@ -151,6 +151,10 @@ a doc here in the same change.
 - [`audits/wrong-card-apple-pay-duplicate.md`](audits/wrong-card-apple-pay-duplicate.md):
   Apple Pay entries on the wrong card: confidence rules, false-positive
   analysis, measured reads and the real case.
+- [`audits/import-ux-improvement-2026-12.md`](audits/import-ux-improvement-2026-12.md):
+  how importing was made faster and smoother in December 2026: the goal, the
+  handover's eleven lessons, the audit, the three rounds (data bugs, speed,
+  six friction fixes) and the brief the builder agents worked from.
 - [`proposals/ledger-checkup.md`](proposals/ledger-checkup.md) and
   [`audits/ledger-checkup.md`](audits/ledger-checkup.md): the Ledger check-up
   ("Check my books"): the finding model, the fifteen detectors and their
