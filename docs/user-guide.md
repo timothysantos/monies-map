@@ -1866,7 +1866,7 @@ something. Each card is something coming up or waiting for you:
 - **Category suggestions** from entries you have changed. **Review** opens
   them in Settings.
 
-![Ask on a phone with two reminders at the top](/faq/guide/phone/thumbs/phone-ask-reminders.webp)
+![Ask on a phone with To do at the top](/faq/guide/phone/thumbs/phone-ask-reminders.webp)
 
 A phone shows two cards and then **N more**, which opens the rest
 where they are. The wide panel on a computer shows three. The big button on a
