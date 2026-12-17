@@ -8,7 +8,7 @@ import { messages } from "./copy/en-SG";
 import { importMessages } from "./copy/en-SG-imports";
 import { EmptyState } from "./ui-states";
 import { commitImportBatch, fetchImportAccountMemory, previewImportBatch, rollbackImportBatch } from "./import-api";
-import { applyRememberedAccounts, buildAccountMemoryWrites, resolveImportAccounts } from "./import-account-memory-model";
+import { applyRememberedAccounts, resolveImportAccounts } from "./import-account-memory-model";
 import { FOLDER_FILE_LIMIT, readDroppedEntries, readPickedFolder, sortImportFiles, takeDropEntries } from "./import-folder-files";
 import { buildVisitFileRecord, buildVisitSummary, shouldShowVisitCard } from "./import-visit-model";
 import { ImportVisitCard } from "./import-visit-card";
@@ -29,6 +29,7 @@ import { classifyImportFile } from "./import-file-classifier";
 import { buildImportAccountCreationRefreshPlan } from "./import-refresh-plan";
 import { buildImportWorkflowModel } from "./import-workflow-model";
 import { buildImportBlockers } from "./import-blockers-model";
+import { buildImportCommitRequest } from "./import-commit-request";
 import { unmaskedMoney } from "./formatters";
 import { useMoneyPrivacy } from "./money-privacy";
 import { initialSplitCleanupState, splitCleanupReducer } from "./import-split-cleanup-model";
@@ -1559,61 +1560,38 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   }
 
   async function handleCommit() {
-    // `needs_review` and `skipped` rows stay out of the commit payload. They
-    // still matter during preview because they affect statement reconciliation.
-    const rowsToCommit = previewRows.filter((row) => row.commitStatus !== "skipped" && row.commitStatus !== "needs_review");
-    const noLongerListedEntries = importPreviewModel.noLongerListedEntriesToRemove;
-    const reopenedEstimates = importPreviewModel.reopenedEstimates;
-    const wrongCardDuplicates = importPreviewModel.wrongCardDuplicatesToRemove;
-    const chargedAgainReplacements = selectChargedAgainReplacements(preview, chargedAgainChoices);
-    if (!rowsToCommit.length && !statementCheckpoints.length && !noLongerListedEntries.length && !reopenedEstimates.length && !wrongCardDuplicates.length) {
+    const {
+      request: commitRequest,
+      rowsToCommit,
+      accountMemoryWrites,
+      chargedAgainReplacements,
+      noLongerListedEntries,
+      wrongCardDuplicates,
+      committedSourceLabel
+    } = buildImportCommitRequest({
+      preview,
+      previewRows,
+      previewModel: importPreviewModel,
+      statementCheckpoints,
+      statementImportMeta,
+      sourceLabel,
+      importNote,
+      chargedAgainChoices,
+      accountResolutions: currentAccountResolutionsRef.current,
+      accounts,
+      waitingFileId: intakeQueue.find((item) => item.id === activeIntakeItemId)?.waitingFile?.id,
+      previousAction: lastImportActionRef.current
+    });
+    if (!commitRequest) {
       return;
     }
 
     setIsSubmitting(true);
     setRecentImportStatus({ tone: "active", message: importMessages.recentCommitWorking });
     setIsRecentImportsRefreshing(true);
-    const committedSourceLabel = preview?.sourceLabel ?? sourceLabel;
     let commitResult;
-    const accountMemoryWrites = buildAccountMemoryWrites({
-      resolutions: currentAccountResolutionsRef.current,
-      statementCheckpoints,
-      previewRows,
-      accounts
-    });
     try {
-      commitResult = await commitImportBatch({
-        accountMemory: accountMemoryWrites,
-        sourceLabel: committedSourceLabel,
-        sourceType: statementImportMeta.sourceType,
-        parserKey: statementImportMeta.parserKey,
-        note: importNote,
-        statementCheckpoints,
-        statementControlRows: statementImportMeta.sourceType === "pdf" ? previewRows : undefined,
-        statementReconciliations: statementImportMeta.sourceType === "pdf" ? statementReconciliations : undefined,
-        statementFixes: statementImportMeta.sourceType === "pdf" ? preview?.statementDiagnosis?.appliedFixes ?? [] : [],
-        noLongerListedEntries,
-        reopenedEstimates,
-        wrongCardDuplicates,
-        chargedAgainReplacements,
-        reviewedRows: previewRows,
-        rows: rowsToCommit,
-        waitingFileId: intakeQueue.find((item) => item.id === activeIntakeItemId)?.waitingFile?.id,
-        diagnosticContext: {
-          source: "import_commit",
-          action: `Commit import: ${committedSourceLabel || DEFAULT_SOURCE_LABEL} (${rowsToCommit.length} rows, ${statementImportMeta.sourceType})`,
-          previousAction: lastImportActionRef.current,
-          requestContext: {
-            sourceLabel: committedSourceLabel,
-            sourceType: statementImportMeta.sourceType,
-            parserKey: statementImportMeta.parserKey,
-            rowCount: rowsToCommit.length,
-            checkpointCount: statementCheckpoints.length,
-            statementControlRowCount: statementImportMeta.sourceType === "pdf" ? previewRows.length : 0,
-            statementReconciliationCount: statementImportMeta.sourceType === "pdf" ? statementReconciliations.length : 0
-          }
-        }
-      });
+      commitResult = await commitImportBatch(commitRequest);
     } catch (error) {
       // A failed commit keeps the review as it is and opens nothing.
       const commitErrorDetail = buildImportPreviewError(error, importMessages.commitFailed);
