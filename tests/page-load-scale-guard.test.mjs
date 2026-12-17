@@ -174,21 +174,24 @@ const PAGE_CHAINS = [
   // are pinned at their measured steps (2026-12-17, docs/audits/speed-pass-2026-10.md
   // "December: the remaining chains"): each read that only needs the
   // requested month or view starts beside the page context, and the split
-  // loaders send their reads together.
+  // loaders send their reads together. Reminders, the skew candidates and a
+  // statement's preview wait one step here; a month whose statements are
+  // all in, an open settle-up or a file with transfers to pair adds one
+  // dependent step, so those are never more than two.
   { name: "splits-page", path: "/api/splits-page?view=person-tim&month=2026-08", maxStatements: 24, maxWaves: 2, maxRowsRead: 70_000 },
   // 16: one bounded read (three days, LIMIT 48) for quick payments that need a few words (2026-11-17).
   // 65,000 rows: the price change reminder now reads the repeating charges (any category, one grouped row per
   // description over the engine's window, months only for payees charged in the last 45 days), about 52k rows
   // here against about 30k when it read three category names (2026-12-03, docs/audits/reminders.md).
-  { name: "reminders", path: "/api/reminders?view=household", maxStatements: 16, maxWaves: 2, maxRowsRead: 65_000 },
+  { name: "reminders", path: "/api/reminders?view=household", maxStatements: 16, maxWaves: 1, maxRowsRead: 65_000 },
   { name: "repeating-charges household", path: "/api/repeating-charges?view=household", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges person", path: "/api/repeating-charges?view=person-tim", maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "repeating-charges month", path: `/api/repeating-charges/month?month=${new Date().toISOString().slice(0, 7)}&view=person-tim`, maxStatements: 8, maxWaves: 2, maxRowsRead: 80_000 },
   { name: "card-rewards household", path: "/api/card-rewards?view=household", maxStatements: 8, maxWaves: 2, maxRowsRead: 20_000 },
   { name: "imports-page", path: "/api/imports-page", maxStatements: 15, maxWaves: 2, maxRowsRead: 250_000 },
-  { name: "skew-candidates", path: "/api/skew-candidates?view=household&month=2026-08&scope=direct_plus_shared", maxStatements: 16, maxWaves: 2, maxRowsRead: 40_000 },
+  { name: "skew-candidates", path: "/api/skew-candidates?view=household&month=2026-08&scope=direct_plus_shared", maxStatements: 16, maxWaves: 1, maxRowsRead: 40_000 },
   { name: "import preview csv", path: "/api/imports/preview", body: CITI_PREVIEW_BODY, maxStatements: 12, maxWaves: 2, maxRowsRead: 120_000 },
-  { name: "import preview statement", path: "/api/imports/preview", body: previewBody(parseUobTwoCardStatement()), maxStatements: 10, maxWaves: 2, maxRowsRead: 120_000 },
+  { name: "import preview statement", path: "/api/imports/preview", body: previewBody(parseUobTwoCardStatement()), maxStatements: 10, maxWaves: 1, maxRowsRead: 120_000 },
   { name: "settings-page", path: "/api/settings-page", maxStatements: 21, maxWaves: 2, maxRowsRead: 250_000 },
   { name: "month-wrap-up person", path: "/api/month-wrap-up?view=person-tim&scope=direct_plus_shared&month=2026-08", maxStatements: MAX_WRAP_STATEMENTS, maxWaves: 5, maxRowsRead: MAX_WRAP_ROWS },
   { name: "ask turn", path: "/api/ask/turn", body: { text: "what did I spend on food", viewId: "household", scope: "direct_plus_shared", month: "2026-08", page: "ask" }, maxStatements: 16, maxWaves: 3, maxRowsRead: 5_000 }
