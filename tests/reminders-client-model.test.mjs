@@ -112,7 +112,7 @@ test("payments that need a few words: one card, its count and day in words, no f
 });
 
 test("no To do, or only ones put away, is an empty list", () => {
-  assert.deepEqual(list([]), { entries: [], total: 0, more: 0, isEmpty: true, waitingLine: null });
+  assert.deepEqual(list([]), { entries: [], total: 0, more: 0, isEmpty: true, canSayNothing: true, waitingLine: null });
   const state = { v: 1, items: { "card_bill:uob:2026-09": { skip: true, at: TODAY }, "statement:ocbc:2026-09": { until: "2026-10-13", at: TODAY } } };
   assert.equal(list([cardBill(), statement()], { state }).total, 0);
   // A Later that has come due shows again.
@@ -516,4 +516,19 @@ test("empty list versus a failed read: an answer with nothing is empty (Nothing 
   // The new kinds are read; a kind this build does not know is still left out.
   const read = readReminders({ today: TODAY, reminders: [fixing(), files(), links(), suggestions(), scheduled(), { key: "x", kind: "waiting_tap" }] });
   assert.deepEqual(read.reminders.map((reminder) => reminder.kind), ["needs_fixing", "waiting_files", "split_links", "category_suggestions", "scheduled_check"]);
+});
+
+test("when a To do read failed on the server the empty list never says Nothing needs you, and the cards it has still show", () => {
+  const answer = readReminders({ viewId: "household", today: TODAY, reminders: [], waitingOnBankCount: 1, todoIncomplete: true });
+  assert.equal(answer.todoIncomplete, true);
+  const empty = list(answer.reminders, { todoIncomplete: answer.todoIncomplete, waitingOnBankCount: 1 });
+  assert.deepEqual([empty.isEmpty, empty.canSayNothing], [true, false]);
+  assert.ok(empty.waitingLine, "the waiting line still shows");
+  // A whole answer says it; an answer that only lacks the flag reads as whole.
+  assert.equal(readReminders({ viewId: "household", today: TODAY, reminders: [] }).todoIncomplete, false);
+  assert.equal(list([], { todoIncomplete: false }).canSayNothing, true);
+  // Cards it did raise show as usual, and the dot counts only them.
+  const withCard = list([cardBill()], { todoIncomplete: true });
+  assert.deepEqual([withCard.total, withCard.canSayNothing], [1, false]);
+  assert.equal(unseenReminders([cardBill()], EMPTY_REMINDER_STATE, TODAY).length, 1);
 });

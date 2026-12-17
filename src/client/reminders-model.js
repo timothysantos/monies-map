@@ -393,14 +393,15 @@ function foldedLine(key, choice) {
 /**
  * The list Ask shows. `waitingOnBankCount` adds the one muted "Waiting on the
  * bank" line: never a card, never counted, and not something to do, so a
- * list with only that line is still empty ("Nothing needs you").
+ * list with only that line is still empty ("Nothing needs you", unless
+ * `todoIncomplete` says a To do read failed).
  * @param {{
  *   reminders: any[], state: import("./reminders-device-state").ReminderState, today: string, hidden: boolean,
  *   formatMoney: (minor: number, currency: string) => string, folded?: Record<string, { until?: string, gotIt?: boolean }>,
- *   allInKeys?: Set<string>, expanded?: boolean, limit: number, waitingOnBankCount?: number
+ *   allInKeys?: Set<string>, expanded?: boolean, limit: number, waitingOnBankCount?: number, todoIncomplete?: boolean
  * }} input
  */
-export function buildReminderList({ reminders, state, today, hidden, formatMoney, folded = {}, allInKeys = new Set(), expanded = false, limit, waitingOnBankCount = 0 }) {
+export function buildReminderList({ reminders, state, today, hidden, formatMoney, folded = {}, allInKeys = new Set(), expanded = false, limit, waitingOnBankCount = 0, todoIncomplete = false }) {
   const options = { today, hidden, formatMoney };
   const entries = [];
   for (const reminder of reminders) {
@@ -420,6 +421,9 @@ export function buildReminderList({ reminders, state, today, hidden, formatMoney
     total: entries.length,
     more: entries.length - shown.length,
     isEmpty: entries.length === 0,
+    // "Nothing needs you" only when the whole answer was read: a To do read
+    // that failed on the server may have left something out.
+    canSayNothing: entries.length === 0 && !todoIncomplete,
     waitingLine: waitingOnBankCount > 0 ? copy.waitingOnBank(waitingOnBankCount) : null
   };
 }

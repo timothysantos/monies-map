@@ -20,6 +20,7 @@ const ICONS = { card: CreditCard, file: FileText, people: Users, repeat: Repeat,
 // Check my books' clear pairs dialog, loaded only when "Link both" is pressed.
 const TodoLinkPairs = lazy(() => import("./todo-link-pairs"));
 const formatDialogMoney = (minor, currency) => moneyWithCurrency(minor, currency);
+const EMPTY_KEYS = new Set();
 
 // The To do cards at the top of the Ask conversation (docs/flows/
 // reminders-flow.md; design.md "Reminders in Ask"): chat mode only, above
@@ -41,7 +42,7 @@ const formatDialogMoney = (minor, currency) => moneyWithCurrency(minor, currency
  */
 export function RemindersBlock({ queryClient, view, enabled, placement, fetchRequiredQuery, onOpen, onLinked = undefined }) {
   const { areTotalsVisible } = useMoneyPrivacy();
-  const { answer, refresh } = useReminders({ queryClient, viewId: view.id, enabled, fetchRequiredQuery });
+  const { answer, updatedAt, refresh } = useReminders({ queryClient, viewId: view.id, enabled, fetchRequiredQuery });
   const state = useSyncExternalStore(reminderDeviceState.subscribe, reminderDeviceState.getSnapshot, reminderDeviceState.getSnapshot);
   const [today] = useState(todayInAppTimeZone);
   const [expanded, setExpanded] = useState(false);
@@ -66,8 +67,9 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
     allInKeys: allInRef.current,
     expanded,
     limit: cardLimitFor(placement),
-    waitingOnBankCount: answer?.waitingOnBankCount ?? 0
-  }) : null), [answer?.waitingOnBankCount, areTotalsVisible, expanded, folded, placement, reminders, state, today]);
+    waitingOnBankCount: answer?.waitingOnBankCount ?? 0,
+    todoIncomplete: answer?.todoIncomplete === true
+  }) : null), [answer?.todoIncomplete, answer?.waitingOnBankCount, areTotalsVisible, expanded, folded, placement, reminders, state, today]);
 
   // Opening Ask with reminders on show marks them seen, so the dot only comes
   // back for a new reminder or one returning from Later; and a checklist
@@ -98,8 +100,14 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
 
   // "This is fine" on a Needs fixing card: the check page's own write, once
   // per problem on the card. The card goes at once; it comes back with a line
-  // if the save fails.
-  const [fineKeys, setFineKeys] = useState(() => new Set());
+  // if the save fails. The local hide covers only the answer it was made on:
+  // the next read is the server's word (a "Show again" on Check my books
+  // brings the card back).
+  const [fineHide, setFineHide] = useState(() => ({ readAt: -1, keys: new Set() }));
+  const fineKeys = fineHide.readAt === updatedAt ? fineHide.keys : EMPTY_KEYS;
+  const setFineKeys = useCallback((change) => {
+    setFineHide((current) => ({ readAt: updatedAt, keys: change(current.readAt === updatedAt ? current.keys : EMPTY_KEYS) }));
+  }, [updatedAt]);
   const [saveError, setSaveError] = useState("");
   const markFine = useCallback(async (card) => {
     setSaveError("");
@@ -122,10 +130,11 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
       setSaveError(copy.saveFailed);
     }
     refresh();
-  }, [refresh]);
+  }, [refresh, setFineKeys]);
   const [linking, setLinking] = useState(/** @type {any} */ (null));
   const afterLinked = useCallback(() => {
-    // The pages that show these entries refresh, and so does this list.
+    // The pages that show these entries refresh, and so does this list
+    // (once: `refresh` replaces the read their invalidation scheduled).
     onLinked?.();
     refresh();
   }, [onLinked, refresh]);
@@ -137,13 +146,14 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
   const isEmpty = list.isEmpty || (entries.length === 0 && list.more === 0);
   if (isEmpty) {
     // Nothing to do: one mint line where there is room for it (the phone page
-    // and the docked panel), plus the waiting line when there is one.
-    if (placement === "popup") {
+    // and the docked panel), plus the waiting line when there is one. Never
+    // when a To do read failed: then it cannot know.
+    if (placement === "popup" || (!list.canSayNothing && !list.waitingLine)) {
       return null;
     }
     return (
       <section className="reminders" aria-label={copy.headingLabel}>
-        <p className="reminders-all-in reminders-empty"><Check size={18} aria-hidden="true" />{copy.empty}</p>
+        {list.canSayNothing ? <p className="reminders-all-in reminders-empty"><Check size={18} aria-hidden="true" />{copy.empty}</p> : null}
         {list.waitingLine ? <p className="reminders-waiting">{list.waitingLine}</p> : null}
       </section>
     );

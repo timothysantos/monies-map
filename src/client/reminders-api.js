@@ -29,7 +29,9 @@ export function readReminders(body) {
     today: body.today,
     reminders,
     // Card payments the bank file will fill in: counted for one muted line only.
-    waitingOnBankCount: Number.isFinite(waiting) && waiting > 0 ? Math.trunc(waiting) : 0
+    waitingOnBankCount: Number.isFinite(waiting) && waiting > 0 ? Math.trunc(waiting) : 0,
+    // A To do read failed on the server: some kinds may be missing.
+    todoIncomplete: body.todoIncomplete === true
   };
 }
 

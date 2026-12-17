@@ -12,7 +12,7 @@
 //   (import, entry, Splits, month note, Settings), once it settles, and when
 //   a To do card's own fix lands (`refresh`).
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { hashKey } from "@tanstack/react-query";
 
 import { queryKeys } from "./query-keys";
@@ -70,15 +70,17 @@ export function useReminders({ queryClient, viewId, enabled, fetchRequiredQuery,
     // A failed read changes neither value, so it is not retried in a loop.
   }, [answer, enabled, read, updatedAt]);
 
+  // The pending read after a save, shared with `refresh` so a fix that both
+  // invalidates pages and refreshes reads the list once.
+  const timerRef = useRef(0);
   useEffect(() => {
     if (!enabled) {
       return undefined;
     }
-    let timer = 0;
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
       if (event?.type === "updated" && event.action?.type === "invalidate" && SAVE_QUERY_ROOTS.has(event.query?.queryKey?.[0])) {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => {
           read(undefined).catch(() => {
             // Kept answer stays; a failed refresh shows nothing new.
           });
@@ -86,15 +88,19 @@ export function useReminders({ queryClient, viewId, enabled, fetchRequiredQuery,
       }
     });
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(timerRef.current);
       unsubscribe();
     };
   }, [enabled, queryClient, read]);
 
-  // Read again now (a fix made from a To do card); a failure keeps the answer.
+  // Read again now (a fix made from a To do card), in place of a read a save
+  // just scheduled; a failure keeps the answer.
   const refresh = useCallback(() => {
+    window.clearTimeout(timerRef.current);
     read(undefined).catch(() => {});
   }, [read]);
 
-  return { answer, refresh };
+  // `updatedAt` moves on every successful read, even one whose answer is
+  // equal (the cache keeps an equal answer's object).
+  return { answer, updatedAt, refresh };
 }
