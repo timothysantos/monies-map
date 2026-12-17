@@ -145,6 +145,10 @@ export function MonthPanelHeader({
                     onClick={duplicateMonth}
                   />
                   <DetailRow label={monthMessages.resetMonth} disabled={isResettingMonth} onClick={openResetDialog} />
+                </DetailRows>
+                {/* Delete month stands apart from the everyday actions, in its
+                    own group, so it is never one row below Reset by mistake. */}
+                <DetailRows label={monthMessages.deleteMonth} className="month-actions-danger">
                   <DetailRow
                     className="is-danger"
                     label={monthMessages.deleteMonth}
@@ -189,6 +193,7 @@ export function MonthPanelHeader({
               >
                 {monthMessages.resetMonth}
               </button>
+              <hr className="month-actions-divider" />
               <button
                 type="button"
                 onClick={openDeleteDialog}

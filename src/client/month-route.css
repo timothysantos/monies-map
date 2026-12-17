@@ -180,6 +180,19 @@
   color: var(--negative);
 }
 
+/* Delete month stands apart from Duplicate and Reset: a rule above it in
+   the popover, its own group with a gap in the phone sheet. */
+.month-actions-divider {
+  height: 0;
+  margin: 0.4rem 0.72rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.month-actions-danger {
+  margin-top: 20px;
+}
+
 .table-note-actions {
   display: flex;
   align-items: flex-start;

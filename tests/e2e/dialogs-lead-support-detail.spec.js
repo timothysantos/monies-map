@@ -202,6 +202,15 @@ test.describe("@webkit phone: confirmations are bottom sheets with the destructi
     const actions = sheet(page, "Actions");
     await expect(actions).toBeVisible();
     await expect(actions.locator(".lsd-row")).toHaveText([/Duplicate month/, /Reset month/, /Delete month/]);
+    // Delete month stands apart: its own group, in the danger ink, with a gap
+    // above it; Duplicate and Reset share the other group.
+    const everyday = actions.getByRole("group", { name: "Actions", exact: true });
+    const danger = actions.getByRole("group", { name: "Delete month", exact: true });
+    await expect(everyday.locator(".lsd-row")).toHaveText([/Duplicate month/, /Reset month/]);
+    await expect(danger.locator(".lsd-row")).toHaveText([/Delete month/]);
+    await expect(danger.locator(".lsd-row")).toHaveClass(/is-danger/);
+    const gap = (await danger.boundingBox()).y - ((await everyday.boundingBox()).y + (await everyday.boundingBox()).height);
+    expect(gap).toBeGreaterThanOrEqual(12);
     await expectSheetFrame(page, actions, { primary: "Done" });
     await actions.getByRole("button", { name: "Reset month" }).click();
 
