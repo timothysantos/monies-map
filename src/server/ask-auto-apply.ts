@@ -13,6 +13,11 @@
 //
 // Nothing here throws to its caller: a refused or failed auto action is
 // simply not done, and the entry is left as it was.
+//
+// A saved file's fill-ins (ask-import-fill-in.ts, owner decision 2026-12-17)
+// share this log: each line carries its import's groupId, and one
+// `ask_auto_import_applied` line stands for the import (loadDoneForYou lists
+// it as a group with its lines).
 
 import { autoApplyRefusal, type AskSafeAction } from "../domain/ask-habits";
 import {

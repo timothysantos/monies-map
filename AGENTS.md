@@ -315,8 +315,23 @@ Details and the reasons are in `docs/code-spec.md` and
   existing commands and counts as an override. If the log row cannot be
   written the change is reversed. Everything else never applies by itself:
   settle-ups, bulk edits, deletes, transfer links, plan changes, anything on
-  a certified or imported or old entry, amounts, dates, wallets, owners.
-  Those still need the person's Save.
+  a certified or imported or old entry (except the import fill-in below),
+  amounts, dates, wallets, owners. Those still need the person's Save.
+- Habits fill in imports (owner decision, 2026-12-17; DOMAIN.md "Ask Habit"
+  `fill-in`; `src/server/ask-import-fill-in.ts`). After an import commit is
+  saved, the same high-confidence category and split habits also fill in an
+  entry that commit CREATED, when it is an expense that would otherwise sit
+  in Other, with the same switch on (`importFillInRefusal`). Never an entry
+  the file only matched or confirmed, a category the rules or the person
+  chose, money in, a transfer, or a receipt/assistant-intake entry; never a
+  bank fact (amount, date, description, account, owner). Category and split
+  are not bank facts, so a statement-certified entry the import created may
+  get them. Deterministic, no AI. All of one import's fill-ins, their Done
+  for you lines (one group per import, with Undo all; each line with its own
+  Undo) and the month markers commit in ONE `db.batch()` after the import's
+  own; a failure fills in nothing and leaves the import as it was. More than
+  200 eligible in one file: none. Undo all is one batch and counts as an
+  override of each habit it followed.
 - Usually shared (owner decision, 2026-11-10; DOMAIN.md "Usually Shared"):
   Splits' "Usually shared, not on Splits yet" list and Ask's "add the usual
   shared ones to Splits" are a sweep over the SAME single-entry rule
@@ -391,8 +406,8 @@ Details and the reasons are in `docs/code-spec.md` and
   phrase, rank, or propose a draft, but must not certify, import, categorize,
   skip, merge, delete, or link finance records by itself. AI only drafts and
   never writes: nothing is saved without the user's tap (the exceptions
-  are Ask's listed safe set, applied by the app's deterministic rules, gated
-  and logged with Undo; see "AI in Ask"; and receipts the person sends from
+  are Ask's listed safe set and the import fill-in, applied by the app's
+  deterministic rules, gated and logged with Undo; see "AI in Ask"; and receipts the person sends from
   their own outside assistant, below), and the numbers
   shown come from the app's own validation, not from model prose.
 - Reminders in Ask (`GET /api/reminders`, DOMAIN.md "Reminder") are fixed rules

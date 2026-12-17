@@ -19,7 +19,8 @@
 // - `timesOverridden` is the lifetime count of times the person did
 //   something different, or undid what Ask did.
 // A habit is "high" at 3 or more consistent confirmations (Ask may apply a
-// safe action by itself), "suggest" at 2 (Ask only offers it), else "none".
+// safe action by itself, and fill in a saved file's new entries), "suggest"
+// at 2 (Ask only offers it), else "none".
 // A habit not used for a year is "none": what a household does changes.
 
 import { payNowMerchantCode } from "../lib/paynow-reference";
@@ -171,7 +172,9 @@ export function payerShareBasisPoints(firstPersonShare: number, payerIsFirstPers
 // The only things Ask may do without the person's Save, and only when every
 // condition below holds. Everything else (settle-ups, bulk edits, deletes,
 // transfer links, plan changes, amounts, dates, wallets, owners, anything
-// on a certified entry) always needs the person.
+// on a certified entry) always needs the person. The one other hands-off
+// path is the import fill-in at the end of this file: the same category and
+// split habits, for the entries a saved file created (importFillInRefusal).
 export const ASK_SAFE_ACTIONS = ["set_category", "add_note", "add_to_splits"] as const;
 export type AskSafeAction = typeof ASK_SAFE_ACTIONS[number];
 

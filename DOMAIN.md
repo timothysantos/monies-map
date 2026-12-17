@@ -4216,6 +4216,18 @@ Canonical terms:
 - `safe set`: set a new entry's category, add a note the person asked for,
   add a new entry to Splits with the habitual split. Nothing else is ever
   applied without a Save
+- `fill-in` (owner decision, 2026-12-17): after an import is saved, a `high`
+  category or split habit also fills in an entry that import CREATED, when it
+  is an expense that would otherwise sit in Other (a catch-all category).
+  Never an entry the file only matched or confirmed, a category the rules or
+  the person chose, money in, a transfer, or a purchase another app sent.
+  Amount, date, description, account and owner are bank facts and never
+  change; category and split are not, so a statement-confirmed entry the
+  import created can get them. One import's fill-ins, their log and the
+  month markers are one batch after the import's own; a failure fills in
+  nothing and leaves the import as it was. More than 200 eligible entries in
+  one file: none. No AI (`importFillInRefusal`,
+  `src/server/ask-import-fill-in.ts`)
 - `Let Ask handle safe things`: the Settings switch (default on)
 - `suggestion row`: the one quiet line under a saved entry in Ask, "Food &
   Drinks · Add to splits half each with Joyce, as you usually do", with a tick
@@ -4235,7 +4247,7 @@ Rules (Ask audit B13):
 Code:
 - `src/domain/ask-habits.ts` (rules, `autoApplyRefusal`), `ask-habit-plan.ts`
 - `src/domain/app-repository-ask-habits.ts` (storage, all-or-nothing commands)
-- `src/server/ask-habits-routes.ts`, `ask-auto-apply.ts`
+- `src/server/ask-habits-routes.ts`, `ask-auto-apply.ts`, `ask-import-fill-in.ts`
 - `src/client/use-ask-habits.js`, `ask-habits-ui.jsx`,
   `settings-ask-remembers-section.jsx`
 
@@ -4246,6 +4258,15 @@ end of the Ask conversation: what, which entry, when, Undo, and Stop doing
 this for the habit behind it. Each line is an audit event (entity `ask_auto`)
 written after the command; Undo uses the existing commands and counts as an
 override. An entry changed since cannot be undone from here.
+
+An import's fill-ins are one group ("18 entries from UOB activity", "14
+categories, 4 added to Splits") with **Undo all**, opening to its lines, each
+with its own Undo. The group is an `ask_auto_import_applied` event; its lines
+carry its `groupId`. Undo all puts back, in one batch, every line not yet
+undone whose change is still in place (a category the person changed since
+stays), and each habit it followed counts one override. The Imports done card
+shows the same counts with **See them** (Ask, opened on that group:
+`/ask?done=<groupId>`) and **Undo all**.
 
 ### Split Suggestion
 

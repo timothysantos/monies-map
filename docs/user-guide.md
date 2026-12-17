@@ -1782,10 +1782,21 @@ what you type in the chat.
   the top of Ask with the reminders, lists the last 30 days. **Undo** puts it back and Ask
   stops trusting that habit until you repeat it. **Stop doing this** makes
   Ask forget it.
+- **Entries from a bank file.** When you import a file, your habits also fill
+  in its new spending that would otherwise sit in **Other**: the usual
+  category, and Splits the usual way. Only shops you've confirmed 3 times or
+  more, and never an entry the file only matched or confirmed, or a category
+  your rules or you picked. Right after the import, a line says how many,
+  for example *Filled in from your habits: 14 categories, 4 added to
+  Splits.* Tap **See them** to open the list in Ask, or **Undo all** to put
+  them all back. In **Done for you** the file is one row, such as *18
+  entries from UOB activity*; tap it to see each one with its own **Undo**.
+  A file with more than 200 of them is left for you.
 - **What it never does by itself.** Ask never changes an amount, date,
-  wallet or person, never settles up, deletes or links anything, never
-  touches an entry you imported or the bank has confirmed, and never touches
-  an entry older than an hour. Everything else still needs your Save.
+  description, wallet or person, never settles up, deletes or links
+  anything, and never touches an entry older than an hour. An entry from a
+  bank file only ever gets its category or Splits, as above. Everything else
+  still needs your Save.
 
 In **Settings**, **What Ask remembers** has the switch **Let Ask handle safe
 things** (on to start with), lists everything Ask has learned, lets you
