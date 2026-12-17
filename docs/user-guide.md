@@ -1,15 +1,15 @@
 # User guide
 
-Everything you need to use Monie's Map, from your first visit to closing a
+Everything you need to use Monies Map, from your first visit to closing a
 bank statement. New here? Read **Start here** first, then jump to any recipe
 under **How do I…**. Tap a picture to open it full size. Technical setup lives
 in the For developers tab.
 
 # Start here
 
-## What is Monie's Map?
+## What is Monies Map?
 
-Monie's Map is a household money planner and tracker for two people. It keeps
+Monies Map is a household money planner and tracker for two people. It keeps
 your plan, your real spending, your bank statements and your shared expenses
 in one place, so you can answer five questions every month:
 
@@ -71,7 +71,7 @@ books does not depend on a month either.
 
 ## The core idea: plan, record, import, reconcile, split
 
-Monie's Map works best as a monthly loop:
+Monies Map works best as a monthly loop:
 
 1. **Plan**: on Month (pick the month on Summary), set what you expect to earn, your fixed commitments
    (bills and dated payments) and flexible budgets (monthly budgets).
@@ -834,7 +834,7 @@ bar on the left is the owner's colour.
 - **Category** on a row: select the category name above the description to
   change it without opening the entry. A list opens with a search at the top:
   type to narrow it (a word like "kopi" finds Food & Drinks), or look down the
-  list, which is in alphabetical order. The category Monie's Map thinks is
+  list, which is in alphabetical order. The category Monies Map thinks is
   most likely is at the top, marked **Best guess**, based on your category
   rules, what you usually pick for that shop and everyday words (a UOB PayNow
   payment is recognised by the shop's company number on the bank line, even

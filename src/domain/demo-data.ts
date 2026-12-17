@@ -53,7 +53,7 @@ export const defaultDemoSettings: DemoSettings = {
 
 export const household: HouseholdDto = {
   id: "household-1",
-  name: "Monie's Map",
+  name: "Monies Map",
   baseCurrency: "SGD",
   people: [
     { id: "person-tim", name: "Tim" },

@@ -167,7 +167,7 @@ const routePageLabels = {
   ...Object.fromEntries(routeTabs.map((tab) => [tab.id, tab.label])),
   month: messages.tabs.month
 };
-const APP_DOCUMENT_TITLE = "Monie's Map";
+const APP_DOCUMENT_TITLE = "Monies Map";
 const LOADING_STATUS_POLL_MS = 500;
 function createLoadingStatus(overrides = {}) {
   const now = Date.now();

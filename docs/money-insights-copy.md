@@ -875,7 +875,7 @@ Trivia type: `anniversary`.
 
 Line:
 
-- {years} of Monie's Map: your records here begin in {firstMonth}.
+- {years} of Monies Map: your records here begin in {firstMonth}.
 
 ## Month
 

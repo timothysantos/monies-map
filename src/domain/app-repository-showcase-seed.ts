@@ -33,7 +33,7 @@ import {
 // D1's limit is 100,000 bytes per statement; stay well below it.
 export const SHOWCASE_MAX_STATEMENT_BYTES = 90_000;
 
-const HOUSEHOLD_NAME = "Monie's Map";
+const HOUSEHOLD_NAME = "Monies Map";
 
 // Children before parents. The same tables clearDemoData clears, plus
 // reconciliation_exceptions, which points at accounts and ledger entries.

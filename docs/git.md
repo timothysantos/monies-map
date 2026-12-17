@@ -1,6 +1,6 @@
 # Product Workflow Guide
 
-This guide is a short product-facing snapshot of Monie's Map. Keep it aligned
+This guide is a short product-facing snapshot of Monies Map. Keep it aligned
 with [`user-guide.md`](user-guide.md) when import,
 reconciliation, splits, or account workflows change.
 
