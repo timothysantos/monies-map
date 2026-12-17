@@ -1290,8 +1290,10 @@ the Shortcut and the app):
   shop (`matchMerchants` strong or the `AMAZE*` prefix rule), or a certified
   statement covering the day on every card it could be on without such a
   row. Rollback puts it back (`cleared_by_import_id`).
-- After `WAITING_TAP_EXPIRE_DAYS` (7) a tap leaves the card and reminders
-  (status `expired`, audit line), swept when Entries or reminders read it.
+- After `WAITING_TAP_EXPIRE_DAYS` (7) a tap leaves Entries' card and Ask's
+  "Waiting on the bank" count (status `expired`, audit line), swept when
+  Entries or the reminders read it (it is never a To do card since
+  2026-12-18).
 - Browser tests save a foreign amount with an offline Worker by reseeding
   with `POST /api/demo/reseed?fx_rate=IDR:14025` (test environment only).
 

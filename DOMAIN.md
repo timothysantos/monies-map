@@ -5053,7 +5053,8 @@ Canonical terms:
   them is unchanged
 - `Nothing needs you`: the one mint line To do shows when nothing is on it
   (the phone page and the docked panel only; never the popup, never after a
-  failed read)
+  failed read, and never when the answer says a To do read failed,
+  `todoIncomplete`)
 - `Later`: put one reminder away until a day (Tomorrow, In 3 days, Next week
   (the coming Monday)), or for good with the kind's own words ("Not for this
   bill / statement / balance / month", "Paid from another account" on a card

@@ -48,7 +48,10 @@ line. No new page, tab or route.
   own clear pairs dialog (`check-link-pairs-dialog.jsx`) over Ask with its
   preview read and its one command (`POST /api/ledger-checkup/clear-pairs`);
   after it links, the entries, month and summary pages are invalidated and
-  To do reads again. **This is fine** posts the check-up's own dismissal
+  To do reads again, once (the read replaces the one the invalidation
+  scheduled). The card counts every open transfer pair in the view (not the
+  report's first 50 of a kind), so its number, "Link all N" and the dialog
+  agree. **This is fine** posts the check-up's own dismissal
   (`POST /api/ledger-checkup/dismiss`, one per problem on the card).
 - The cue is the existing 7 px accent dot (`.tab-dot`): on the phone's Ask
   tab (`ShellRouteTabs` `remindersCount`) and on the desktop Ask field's
@@ -164,7 +167,11 @@ line. No new page, tab or route.
   phone page and the docked panel show one mint line, "Nothing needs you",
   and the dot stays off; the popup shows nothing. It lands with the answer,
   so the thread below moves down once by that line. Nothing shows in add mode
-  or when the read fails.
+  or when the read fails. When the answer says a To do read failed on the
+  server (`todoIncomplete`), the cards it has show but an empty list says
+  nothing rather than "Nothing needs you". A "This is fine" hides its card on
+  this screen only until the next read; after that the server's answer
+  decides (a "Show again" on Check my books brings it back).
 - Later and Got it are for this device only, and say so.
 - A payment waiting for its amount or shop (DOMAIN.md "Waiting Tap") is not a
   card (2026-12-18): after the cards, one muted line with no action, "Waiting

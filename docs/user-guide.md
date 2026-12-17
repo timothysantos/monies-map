@@ -4067,8 +4067,8 @@ that category's spending instead of counting as income. Money in under
 Salary, Extra Income, Other - Income, Savings, Investments, Transfer or Other
 stays income, so put a gift you received in Extra Income.
 
-When you keep re-categorising similar rows, the app suggests a rule (a
-number appears on the Settings tab). For each suggestion choose **Add rule**,
+When you keep re-categorising similar rows, the app suggests a rule (Ask's
+**To do** says so, and **Review** opens it). For each suggestion choose **Add rule**,
 edit it first, or **Ignore**. Overlapping rules are listed first so you can
 tidy them. Rules file new imports. When a rule matches past entries that are
 still in Other or Other - Income, they are listed under **Past entries your

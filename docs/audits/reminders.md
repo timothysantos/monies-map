@@ -72,7 +72,13 @@ dialog stays in its own lazy chunk (`todo-link-pairs.jsx`, loaded on
 Writes: only the existing commands, only on a tap: the clear pairs link
 (`POST /api/ledger-checkup/clear-pairs`, through the check page's own dialog)
 and "This is fine" (`POST /api/ledger-checkup/dismiss`, once per problem on
-the card). The reminders read still writes nothing (no waiting-file sweep).
+the card). The reminders read writes only what it already wrote before To
+do: the waiting taps read marks taps older than a week expired (with their
+audit line), as the Entries read does. The To do reads write nothing (no
+waiting-file sweep). A To do read that fails (the batch, or the waiting
+files for any reason but a missing table) is logged and leaves its kinds
+out; the answer then carries `todoIncomplete: true`, and the screen shows
+no "Nothing needs you" for it (the other reminders still show).
 
 ## The rules as built
 
