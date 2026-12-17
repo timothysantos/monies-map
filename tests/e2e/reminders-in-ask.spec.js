@@ -44,8 +44,8 @@ function singaporeToday(offsetDays = 0) {
 }
 
 // Stubs the route; `current.reminders` can change mid-test, `current.status` too.
-async function stubReminders(page, reminders, { status = 200, delayMs = 0, waitingOnBankCount = 0 } = {}) {
-  const current = { reminders, status, reads: 0, waitingOnBankCount };
+async function stubReminders(page, reminders, { status = 200, delayMs = 0, waitingOnBankCount = 0, todoIncomplete = false } = {}) {
+  const current = { reminders, status, reads: 0, waitingOnBankCount, todoIncomplete };
   await page.route("**/api/reminders**", async (route) => {
     current.reads += 1;
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -55,7 +55,10 @@ async function stubReminders(page, reminders, { status = 200, delayMs = 0, waiti
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ viewId: "person-tim", today: singaporeToday(), reminders: current.reminders, waitingOnBankCount: current.waitingOnBankCount })
+      body: JSON.stringify({
+        viewId: "person-tim", today: singaporeToday(), reminders: current.reminders, waitingOnBankCount: current.waitingOnBankCount,
+        ...(current.todoIncomplete ? { todoIncomplete: true } : {})
+      })
     });
   });
   return current;
@@ -508,6 +511,46 @@ test.describe("the To do kinds @webkit", () => {
     expect(isLast).toBe(true);
   });
 
+  test("when a To do read failed on the server, an empty list says nothing rather than Nothing needs you", async ({ page }) => {
+    const current = await stubReminders(page, [], { todoIncomplete: true, waitingOnBankCount: 1 });
+    await openAsk(page);
+    await expect.poll(() => current.reads).toBeGreaterThan(0);
+    await expect(region(page).getByText("Waiting on the bank: 1 card payment will fill in when its statement comes in.")).toBeVisible();
+    await expect(page.getByText("Nothing needs you")).toHaveCount(0);
+  });
+
+  test("This is fine records the check page's choice for every problem on the card and the card goes", async ({ page }) => {
+    const posted = [];
+    await page.route("**/api/ledger-checkup/dismiss", async (route) => {
+      posted.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    });
+    const current = await stubReminders(page, [fixingStub]);
+    await openAsk(page);
+    const fixing = card(page, "2 transfers are missing their other side");
+    await expect(fixing).toBeVisible();
+    // The server takes it away on the read after the save.
+    current.reminders = [];
+    await fixing.getByRole("button", { name: "This is fine" }).click();
+    await expect(fixing).toHaveCount(0);
+    await expect.poll(() => posted.length).toBe(2);
+    expect(posted).toEqual(fixingStub.findings);
+    await expect(region(page).getByText("Nothing needs you")).toBeVisible();
+  });
+
+  test("a This is fine hide lasts only until the next read: a card the server still has comes back without leaving Ask", async ({ page }) => {
+    await page.route("**/api/ledger-checkup/dismiss", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
+    const current = await stubReminders(page, [fixingStub]);
+    await openAsk(page);
+    const fixing = card(page, "2 transfers are missing their other side");
+    await expect(fixing).toBeVisible();
+    const readsBefore = current.reads;
+    await fixing.getByRole("button", { name: "This is fine" }).click();
+    // The read after the save still has it (shown again on Check my books meanwhile).
+    await expect.poll(() => current.reads).toBeGreaterThan(readsBefore);
+    await expect(card(page, "2 transfers are missing their other side")).toBeVisible();
+  });
+
   test("the scheduled check masks its amount with money hidden", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "false"));
     await stubReminders(page, [scheduledStub]);
@@ -570,8 +613,15 @@ test.describe("the transfers card on the real route @webkit", () => {
     const dialog = page.getByRole("dialog", { name: /^Link \d+ clear pairs?$/ });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("To do Everyday Account");
+    let reads = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/reminders")) reads += 1;
+    });
     await dialog.getByRole("button", { name: /^Link \d+ pairs?$/ }).click();
     await expect(dialog.getByText(/^Linked \d+ pairs?\. 0 skipped\.$/)).toBeVisible();
+    // The list is read once after the link, not again when the pages' refresh lands.
+    await page.waitForTimeout(1_500);
+    expect(reads).toBe(1);
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await expect(region(page).locator("article[data-reminder-kind='needs_fixing']")).toHaveCount(0);
     const after = (await (await page.request.get("/api/reminders?view=person-tim")).json()).reminders;
