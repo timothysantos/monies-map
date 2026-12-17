@@ -228,3 +228,49 @@ export function autoApplyRefusal(input: AutoApplyInput): AutoApplyRefusal | null
   if (input.entry.entryType !== "expense") return "not_expense";
   return input.confidence === "high" ? null : "low_confidence";
 }
+
+// ---- Habits fill in a bank file's new entries -------------------------------
+
+// Owner decision, 2026-12-17 (AGENTS.md "Hands-off for safe things"): after
+// an import is saved, a confirmed habit also fills in an entry that file
+// CREATED, when it is an expense that would otherwise sit in Other. The
+// category comes from the shop's category habit and the split from its
+// split habit, through the existing commands; nothing else changes. Amount,
+// date, description, account and owner are bank facts and never change.
+// Category and split are not bank facts, so an entry a statement created
+// (statement-confirmed) can still get them. An entry the file only matched
+// or confirmed, a category the rules or the person chose, and a purchase
+// another app sent are left alone. No AI: deterministic counted habits.
+export const IMPORT_FILL_IN_MAX = 200;
+
+export interface ImportFillInEntryFacts {
+  // The import's own insert made this entry (not a match, a promotion of a
+  // hand-made entry, or a certification of an existing one).
+  createdByImport: boolean;
+  externalReference: string | null;
+  entryType: string;
+  // The entry's category just after the import was saved.
+  categoryName: string | null;
+}
+
+export type ImportFillInRefusal = "setting_off" | "not_created" | "receipt" | "not_expense" | "not_catch_all" | "low_confidence";
+
+// Whether a habit may fill in this entry by itself: null when it may.
+export function importFillInRefusal(input: {
+  settingOn: boolean;
+  entry: ImportFillInEntryFacts;
+  confidence: AskHabitConfidence;
+}): ImportFillInRefusal | null {
+  if (!input.settingOn) return "setting_off";
+  if (!input.entry.createdByImport) return "not_created";
+  if ((input.entry.externalReference ?? "").startsWith("receipt")) return "receipt";
+  if (input.entry.entryType !== "expense") return "not_expense";
+  if (input.entry.categoryName !== null && !ASK_CATCH_ALL_CATEGORIES.has(input.entry.categoryName)) return "not_catch_all";
+  return input.confidence === "high" ? null : "low_confidence";
+}
+
+// More eligible entries than this in one file and none are filled in: a
+// file that large is the person's to review, not the habits'.
+export function importFillInTooMany(eligibleCount: number) {
+  return eligibleCount > IMPORT_FILL_IN_MAX;
+}
