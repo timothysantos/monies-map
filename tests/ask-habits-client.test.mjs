@@ -4,7 +4,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { declineHabit, readDoneItems, readHabitSuggestion, requestEntryHabits, undoDoneForYou } from "../src/client/ask-habits-api.js";
+import { declineHabit, readDoneGroups, readDoneItems, readHabitSuggestion, readImportFillIns, requestDoneForYou, requestEntryHabits, undoDoneForYou, undoImportFillIns } from "../src/client/ask-habits-api.js";
+import { askHabitsCopy, fillInCounts } from "../src/client/copy/ask-habits-copy.js";
+import { importMessages } from "../src/client/copy/en-SG-imports.js";
 import { patchCardAfterAuto, patchCardAfterUndo } from "../src/client/ask-habits-card.js";
 import { formatDoneWhen } from "../src/client/ask-habits-ui.jsx";
 
@@ -61,4 +63,58 @@ test("a failed request is no suggestion and no crash; a refused undo says why", 
   const refused = await undoDoneForYou("done-1", { fetchImpl: async () => new Response(JSON.stringify({ ok: false, error: "This entry's category was changed since, so there is nothing to undo." }), { status: 409 }) });
   assert.deepEqual(refused, { ok: false, error: "This entry's category was changed since, so there is nothing to undo." });
   assert.deepEqual(await declineHabit("category:x", { fetchImpl: failing }), { ok: false, error: "That could not be saved." });
+});
+
+// ---- A saved file's fill-ins (owner decision 2026-12-17) --------------------
+
+const group = { id: "done-group-1", importId: "import-1", label: "UOB activity", entryCount: 18, categoryCount: 14, splitCount: 4, at: "2026-12-17T01:29:00Z", undone: false, items: [{ ...category, groupId: "done-group-1" }, { ...split, groupId: "done-group-1", undone: true }] };
+
+test("a saved file's group keeps its counts and lines, and is undone only when every line is", () => {
+  const [read] = readDoneGroups({ ok: true, groups: [group, { id: "x" }, { ...group, id: "empty", items: [] }] });
+  assert.deepEqual([read.id, read.label, read.entryCount, read.categoryCount, read.splitCount, read.undone], ["done-group-1", "UOB activity", 18, 14, 4, false]);
+  assert.deepEqual(read.items.map((item) => [item.id, item.groupId, item.undone]), [["done-1", "done-group-1", false], ["done-2", "done-group-1", true]]);
+  assert.equal(readDoneGroups({ ok: true, groups: [{ ...group, items: group.items.map((item) => ({ ...item, undone: true })) }] })[0].undone, true);
+  assert.deepEqual(readDoneGroups({ ok: true }), []);
+  assert.deepEqual(readDoneGroups(null), []);
+});
+
+test("the Done for you request returns lines and groups, and nothing on failure", async () => {
+  const ok = await requestDoneForYou({ fetchImpl: async () => new Response(JSON.stringify({ ok: true, items: [category], groups: [group] })) });
+  assert.deepEqual([ok.items.length, ok.groups.length, ok.items[0].groupId], [1, 1, null]);
+  assert.deepEqual(await requestDoneForYou({ fetchImpl: async () => { throw new Error("offline"); } }), { items: [], groups: [] });
+});
+
+test("the commit's fill-ins are read only when something was filled in", () => {
+  assert.deepEqual(readImportFillIns({ groupId: "g", entryCount: 2, categoryCount: 2, splitCount: 1 }), { groupId: "g", entryCount: 2, categoryCount: 2, splitCount: 1 });
+  assert.equal(readImportFillIns({ groupId: "g", entryCount: 0, categoryCount: 0, splitCount: 0 }), null);
+  assert.equal(readImportFillIns({ entryCount: 2, categoryCount: 2 }), null);
+  assert.equal(readImportFillIns(undefined), null);
+  assert.deepEqual(readImportFillIns({ groupId: "g", entryCount: "2", categoryCount: -1, splitCount: 3 }), { groupId: "g", entryCount: 0, categoryCount: 0, splitCount: 3 });
+});
+
+test("Undo all posts the group's id", async () => {
+  const calls = [];
+  const result = await undoImportFillIns("done-group-1", { fetchImpl: async (path, init) => { calls.push([path, init.body]); return new Response(JSON.stringify({ undone: true, undoneCount: 3 })); } });
+  assert.deepEqual(calls, [["/api/ask/done/undo-all", JSON.stringify({ id: "done-group-1" })]]);
+  assert.equal(result.ok, true);
+  const refused = await undoImportFillIns("x", { fetchImpl: async () => new Response(JSON.stringify({ ok: false, error: "That was already undone." }), { status: 409 }) });
+  assert.deepEqual(refused, { ok: false, error: "That was already undone." });
+});
+
+test("the counts read right for one, many and none", () => {
+  assert.equal(fillInCounts(14, 4), "14 categories, 4 added to Splits");
+  assert.equal(fillInCounts(1, 0), "1 category");
+  assert.equal(fillInCounts(0, 1), "1 added to Splits");
+  assert.equal(fillInCounts(0, 0), "");
+  assert.equal(importMessages.habitFillInLine(14, 4), "Filled in from your habits: 14 categories, 4 added to Splits.");
+  assert.equal(importMessages.habitFillInLine(1, 0), "Filled in from your habits: 1 category.");
+  assert.equal(importMessages.habitFillInLine(0, 2), "Filled in from your habits: 2 added to Splits.");
+  assert.equal(askHabitsCopy.done.groupTitle(18, "UOB activity"), "18 entries from UOB activity");
+  assert.equal(askHabitsCopy.done.groupTitle(1, "UOB activity"), "1 entry from UOB activity");
+});
+
+test("the hints say what the owner approved", () => {
+  assert.equal(askHabitsCopy.done.hint, "What was filled in by itself in the last 30 days. Undo puts it back.");
+  assert.equal(askHabitsCopy.settings.toggleHint, "When on, new entries get the category and the split you usually use: from Apple Pay, from what you add, and from bank files when the entry would otherwise sit in Other. Each one is listed under Done for you with an Undo. Amounts, dates, wallets, people and what the bank says are never changed.");
+  assert.equal(importMessages.habitFillInHint, "Only entries that would have stayed in Other, and only shops you've confirmed 3 times or more.");
 });

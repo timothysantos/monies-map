@@ -1,6 +1,8 @@
 import * as Popover from "@radix-ui/react-popover";
 import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { messages } from "./copy/en-SG";
+import { askHabitsCopy } from "./copy/ask-habits-copy";
 import { importMessages } from "./copy/en-SG-imports";
 import { EmptyState } from "./ui-states";
 import { RECENT_IMPORTS_PAGE_SIZE } from "./recent-imports-page-size";
@@ -27,7 +29,9 @@ export function ImportRecentHistorySection({
   onAccountFilterChange,
   onPreviousPage,
   onNextPage,
-  onRollback
+  onRollback,
+  onSeeHabitFillIns = undefined,
+  onUndoHabitFillIns = undefined
 }) {
   const shouldPaginate = recentImports.length > RECENT_IMPORTS_PAGE_SIZE;
   const showGenericRefreshStatus = isRefreshing && !recentImportStatus && !hasOptimisticRecentImport;
@@ -67,6 +71,13 @@ export function ImportRecentHistorySection({
             </a>
           ) : null}
         </div>
+      ) : null}
+      {recentImportStatus?.habitFillIns ? (
+        <ImportHabitFillIns
+          fillIns={recentImportStatus.habitFillIns}
+          onSee={onSeeHabitFillIns}
+          onUndoAll={onUndoHabitFillIns}
+        />
       ) : null}
       {recentImportStatus?.earlierImports?.length ? (
         <div className="import-history-earlier">
@@ -277,4 +288,43 @@ function getImportBatchKindLabel(item) {
     return importMessages.importKindManual;
   }
   return importMessages.importKindCsv;
+}
+
+// What confirmed habits filled in when the file was saved (owner decision
+// 2026-12-17; DOMAIN.md "Done for you"): the counts, why only these, "See
+// them" (Ask's Done for you, opened on this file) and Undo all. Shown only
+// when something was filled in.
+function ImportHabitFillIns({ fillIns, onSee, onUndoAll }) {
+  const [busy, setBusy] = useState(false);
+  const [undone, setUndone] = useState(false);
+  const [error, setError] = useState("");
+  async function undoAll() {
+    if (busy || !onUndoAll) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await onUndoAll(fillIns);
+      if (result?.ok) setUndone(true);
+      else setError(result?.error ?? "");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={`import-habit-fill-ins${undone ? " is-undone" : ""}`} role="status" data-import-habit-fill-ins>
+      <strong>{importMessages.habitFillInLine(fillIns.categoryCount, fillIns.splitCount)}</strong>
+      <span>{importMessages.habitFillInHint}</span>
+      {undone ? (
+        <span className="import-habit-fill-ins-state">{askHabitsCopy.done.undone}</span>
+      ) : (
+        <div className="import-habit-fill-ins-links">
+          <button type="button" className="subtle-action" disabled={busy} onClick={() => onSee?.(fillIns)}>{importMessages.habitFillInSee}</button>
+          <button type="button" className="subtle-action" disabled={busy} onClick={() => void undoAll()}>
+            {busy ? askHabitsCopy.done.undoing : importMessages.habitFillInUndoAll}
+          </button>
+        </div>
+      )}
+      {error ? <p className="import-habit-fill-ins-error" role="alert">{error}</p> : null}
+    </div>
+  );
 }

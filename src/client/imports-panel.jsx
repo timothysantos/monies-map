@@ -20,6 +20,8 @@ import { findRepeatedPreviewRows } from "./import-repeated-rows-model";
 import { createOcrProgressTracker } from "./import-ocr-progress";
 import { listAfterImportItems, summarizeAfterImportCheck } from "./import-after-check-model";
 import { requestCheckup } from "./check-api";
+import { readImportFillIns, undoImportFillIns } from "./ask-habits-api";
+import { buildAskLocation } from "./app-routing";
 import { listOf } from "./copy/wording";
 import { buildIntakeQueueItem, summarizeIntakeQueue } from "./import-intake-model";
 import { buildEarlierImportLines, buildRecentImportModel, filterRecentImportsByAccount, getRecentImportAccountOptions } from "./import-history-model";
@@ -1711,9 +1713,11 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       setPendingNextItemId(nextIntakeItem.id);
     }
     const committedImportId = commitResult.importId;
+    // What confirmed habits filled in after the save (none: no line).
+    const habitFillIns = readImportFillIns(commitResult.habitFillIns);
     const refreshAfterCommit = () => refreshRecentImportsUntilVisible({
       committedImportId,
-      refreshOptions: { broadcast: true, invalidateImports: true }
+      refreshOptions: { broadcast: true, invalidateImports: true, ...(habitFillIns?.splitCount ? { invalidateSplits: true } : {}) }
     }).then((latestPage) => {
       setPostImportSplitMatchCount(Number(latestPage?.importsPage?.pendingSplitMatchCount ?? 0));
       const commitMonths = rowsToCommit
@@ -1730,7 +1734,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
           committedFileName || committedSourceLabel || DEFAULT_SOURCE_LABEL,
           committedBatch?.accountNames ?? []
         ),
-        earlierImports: buildEarlierImportLines(latestPage?.importsPage?.recentImports ?? [], committedImportId)
+        earlierImports: buildEarlierImportLines(latestPage?.importsPage?.recentImports ?? [], committedImportId),
+        habitFillIns
       });
       return true;
     });
@@ -1833,6 +1838,27 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     }
 
     return latestPage;
+  }
+
+  // The fill-in line's "See them": Ask's Done for you, opened on this file.
+  function handleSeeHabitFillIns(fillIns) {
+    navigate(buildAskLocation(new URLSearchParams(window.location.search), { done: fillIns.groupId }));
+  }
+
+  // The fill-in line's Undo all: one all-or-nothing request; then the pages
+  // that show entries and Splits read again.
+  async function handleUndoHabitFillIns(fillIns) {
+    const result = await undoImportFillIns(fillIns.groupId);
+    if (result.ok) {
+      runBackgroundRefresh(() => onRefresh({
+        broadcast: true,
+        invalidateEntries: true,
+        invalidateMonth: true,
+        invalidateSummary: true,
+        invalidateSplits: true
+      }));
+    }
+    return result;
   }
 
   async function handleRollback(importId) {
@@ -3190,6 +3216,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         onPreviousPage={() => setRecentImportPage((current) => Math.max(1, current - 1))}
         onNextPage={() => setRecentImportPage((current) => Math.min(recentImportModel.pageCount, current + 1))}
         onRollback={handleRollback}
+        onSeeHabitFillIns={handleSeeHabitFillIns}
+        onUndoHabitFillIns={handleUndoHabitFillIns}
         isRefreshing={isRecentImportsRefreshing}
       />
       {isProgressSheetOpen && preview && isPhoneLayout ? (

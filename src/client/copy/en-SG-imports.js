@@ -1,6 +1,7 @@
 // Imports page copy. It ships with the routes that show it, not with the
 // first screen: src/client/copy/en-SG.js holds the copy every page needs.
 import { countOf, listOf } from "./wording";
+import { fillInCounts } from "./ask-habits-copy";
 
 export const importMessages = {
   viewing: (label) => `Viewing imports for ${label}`,
@@ -813,6 +814,12 @@ export const importMessages = {
   recentCommitWorking: "Importing...",
   recentCommitSuccess: (fileName, accountNames = []) => `File imported: ${fileName || "Import"}${accountNames.length ? ` into ${listOf(accountNames)}` : ""}. Recent imports have been updated.`,
   recentEarlierTitle: "Imported before it:",
+  // What confirmed habits filled in when the file was saved (owner decision
+  // 2026-12-17): only when something was.
+  habitFillInLine: (categoryCount, splitCount) => `Filled in from your habits: ${fillInCounts(categoryCount, splitCount)}.`,
+  habitFillInHint: "Only entries that would have stayed in Other, and only shops you've confirmed 3 times or more.",
+  habitFillInSee: "See them",
+  habitFillInUndoAll: "Undo all",
   recentEarlierItem: ({ accountNames, period, sourceLabel }) => [listOf(accountNames), period, sourceLabel].filter(Boolean).join(" · "),
   // After a save: what the "Check my books" page now finds that an import
   // can cause. The card only counts and opens that page.
