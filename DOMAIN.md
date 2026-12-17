@@ -1147,7 +1147,8 @@ amount, kept until the amount comes. Overseas terminals that ask which
 currency to pay in are the known cause; a declined tap, a transit gate or a
 card check can look the same. In the app it reads "Periplus Bali, today
 14:02, UOB One. The amount didn't come through." at the top of Entries, and
-as an Ask reminder. It is not an entry: entries refuse an amount of 0.
+is counted in Ask's To do as one muted line, "Waiting on the bank" (since
+2026-12-18 it is not a To do card: the bank file fills it in). It is not an entry: entries refuse an amount of 0.
 
 Storage:
 - `waiting_taps` (additive; every reader tolerates it missing): person,
@@ -1196,8 +1197,8 @@ often no amount (seen in Japan, November 2026, and on some home taps since
 iOS 27.2). A run with an amount but no shop is one too: its amount is said
 once in the Shortcut's notice and never stored. In the app it reads
 "Payment on Citi Rewards, today 6:54 pm. No details came through." at the
-top of Entries, with a Shop field above the amount; in Ask's reminder
-"Payment on Citi Rewards: no details came through"; on a trip's Needs a
+top of Entries, with a Shop field above the amount; counted in Ask's
+"Waiting on the bank" line; on a trip's Needs a
 look as "Apple Pay payment" with "No details came through."
 
 Rules (`waiting-taps.ts`, `BARE_TAP*` in `waiting-taps-config.ts`):
@@ -1223,7 +1224,7 @@ Rules (`waiting-taps.ts`, `BARE_TAP*` in `waiting-taps-config.ts`):
   compare)
 - never offered on the quick pad (it finishes a tap with an amount only)
 - quiet at home (owner decision, 2026-12-17): a bare tap shows on Entries'
-  card and in Ask's reminder only abroad (its day is in a trip with a
+  card and in Ask's waiting line only abroad (its day is in a trip with a
   currency, or the person paid in another currency in the last 60 days);
   at home, mostly transit gates, it stays waiting for the above to finish
   it and expires after 7 days without a card
@@ -2229,9 +2230,9 @@ Canonical terms:
 - `add mode`: opened to add one entry, with an `entry card` from the start
 - `since you last looked`: the Summary check-in's headline for the view,
   read from data already loaded; never a fetch or AI call on open
-- `reminders`: up to two (phone) or three (docked panel) short cards above
-  `since you last looked` in chat mode, then `N more reminders`; see
-  "Reminder"
+- `To do` (was `reminders`): up to two (phone) or three (docked panel) short
+  cards above `since you last looked` in chat mode, then `N more`, the
+  muted waiting line, or `Nothing needs you`; see "Reminder"
 - `chip row`: the one row of suggestion buttons above the composer
 - `composer`: the message field, holding a `+` (take or choose a photo,
   or paste) and the mic, with the send (or Save) button beside it
@@ -4903,8 +4904,16 @@ Important distinctions:
 - The report never changes data. The one write is the person's "This is fine"
   (and its undo): all-or-nothing with its audit event. A dismissed finding stays
   hidden for the same evidence and comes back when the evidence changes.
-- It runs only when the person opens it: no schedule, no background job, no
-  cache, no AI. It reuses the matchers the app already trusts (the wrong-card
+- The full report runs only when the person opens it: no schedule, no
+  background job, no cache, no AI. One exception (owner decision,
+  2026-12-18, changing the earlier "only when asked"): the cheap Needs fixing
+  check, today the unlinked transfer pairs (`unmatched_transfer`, tier
+  `high`), runs with Ask's To do (`GET /api/reminders`, "Reminder" below),
+  with the check-up's own read, detector, dismissals and clear pair rule.
+  Worth checking and Good to know stay on `/check`, and the other Needs
+  fixing kinds stay there too until their reads fit the reminders' budget
+  (`duplicate_entry` reads ~43k rows on the 10k household; `wrong_card_duplicate`
+  needs a second round trip). It reuses the matchers the app already trusts (the wrong-card
   rules, the transfer candidate ranking, the Splits matcher, the open-period and
   settle-up coverage rules, the statement balance functions, the Month link
   dialog's reasons) and never defines a second meaning of "the same purchase".
@@ -4999,8 +5008,12 @@ its Wallet is changed; "Remove" is the Entries delete with its split question;
 "This is fine" is the check-up's dismissal.
 ### Reminder
 
-What is coming up or waiting for the person, shown as a short card at the top
-of Ask (chat mode) and as a dot on the Ask tab. Computed by fixed rules from
+What is coming up or waiting for the person, shown as a short card in the
+"To do" list at the top of Ask (chat mode; the section was "Reminders" until
+2026-12-18) and as a dot on the Ask tab. To do is the one place that asks the
+person for something (owner decision, 2026-12-18): Check my books' Needs
+fixing, bank files sent from the phone, possible split links and category
+suggestions joined it, and the Settings tab's number went. Computed by fixed rules from
 data the app already holds (`src/domain/reminders/`, one function per kind),
 never by AI, never pushed, emailed or sent anywhere. Read through
 `GET /api/reminders[?view=]` (read-only; at most 20; kinds, dates, minor
@@ -5013,17 +5026,41 @@ Canonical terms:
   (`card_bill:<account>:<statement month>`, `statement:<account>:<month>`,
   `splits:settle_up:<checkpoint>` or `splits:group:<group>:<oldest open
   date>`, `price:<period>|<payee>:<first new charge date>`,
-  `month_close:<month>`, `waiting_tap:<tap>`, `quick_words:<person>:<newest
-  entry>`). Next month's statement is a new reminder.
+  `month_close:<month>`, `quick_words:<person>:<newest entry>`,
+  `scheduled_check:<account>:<first short day>`,
+  `needs_fixing:transfers:<hash of the findings>`, `waiting_files:<newest
+  file>`, `split_links:<hash of the links>`, `category_suggestions:<hash of
+  the suggestions>`). Next month's statement is a new reminder; a new problem,
+  file, link or suggestion is a new key, so it lights the dot again.
 - kinds: `card bill due`, `statement not imported yet`, `Splits balance
   waiting`, `subscription price change`, `month ready to close`, `tax relief
-  room`, `waiting tap` (an Apple Pay amount missing) and `need a few words`
-  (quick payments of the last 3 days with only their amount, DOMAIN.md
-  "Quick Entry"; it opens the quick pad's list in Ask)
+  room`, `need a few words` (quick payments of the last 3 days with only
+  their amount, DOMAIN.md "Quick Entry"; it opens the quick pad's list in
+  Ask), and the To do kinds (2026-12-18): `scheduled check` (Money insights'
+  warning that a bank account's statement balance can't cover payments due,
+  "Account Routine"; opens Summary), `needs fixing` (the unlinked transfer
+  pairs Check my books calls Needs fixing; "Link both" opens the check page's
+  clear pairs dialog, "This is fine" is its dismissal), `waiting files` (bank
+  files sent from the share sheet, "Waiting File"; opens Imports), `split
+  links` (the Splits page's possible split links for the view; opens Splits'
+  review) and `category suggestions` (the Settings list; opens Settings at
+  it)
+- `waiting on the bank`: Apple Pay payments in the view still waiting for
+  their amount or shop ("Waiting Tap"). Since 2026-12-18 not a reminder: the
+  bank file fills them in, so Ask only counts them (`waitingOnBankCount`) in
+  one muted line after the cards, which never lights the dot, never counts
+  in To do's number and never makes the list non-empty. Entries' card for
+  them is unchanged
+- `Nothing needs you`: the one mint line To do shows when nothing is on it
+  (the phone page and the docked panel only; never the popup, never after a
+  failed read)
 - `Later`: put one reminder away until a day (Tomorrow, In 3 days, Next week
   (the coming Monday)), or for good with the kind's own words ("Not for this
   bill / statement / balance / month", "Paid from another account" on a card
-  bill, "Got it" on a price change). Kept on this device only
+  bill, "Got it" on a price change). The scheduled check, waiting files,
+  split links and category suggestions have only the dated choices; Needs
+  fixing has "This is fine" (the check-up's own dismissal, on the server)
+  instead of Later. Kept on this device only
   (`localStorage` `monies.reminders.v1`, versioned, pruned after 90 days,
   every access in `try/catch`); never the server, never the other person's
   device
@@ -5036,9 +5073,11 @@ Canonical terms:
 
 Important distinctions:
 - A reminder is what is coming up or what to do next; the Ledger check-up
-  ("Check my books") is what looks wrong. A reminder never repeats a
-  finding: the missing-statement reminder is the next statement not yet in,
-  the check-up's `statement_gap` is a month between two statements.
+  ("Check my books") is the full report of what looks wrong. Only its cheap
+  Needs fixing check is a To do (the `needs fixing` kind, the same findings
+  and dismissals); otherwise a reminder never repeats a finding: the
+  missing-statement reminder is the next statement not yet in, the
+  check-up's `statement_gap` is a month between two statements.
 - Reminders clear themselves when the thing is done (the statement imported,
   the payment recorded, the settle-up paid, the note written); there is no
   manual "done".
@@ -5046,8 +5085,8 @@ Important distinctions:
   before the due date, and for 30 days after it while less than the minimum
   is paid. A payment from a bank not imported yet is not seen; "Paid from
   another account" hides that bill on this device.
-- While a `card bill due` card is shown, "Since you last looked" leaves out
-  the same bill's headline; while a month checklist still asks about Splits,
+- While a `card bill due` or `scheduled check` card is shown, "Since you
+  last looked" leaves out the same headline; while a month checklist still asks about Splits,
   its Splits row replaces the standalone Splits reminder.
 - With money hidden the cards show `••••`, no tone and no words that say
   who owes whom.

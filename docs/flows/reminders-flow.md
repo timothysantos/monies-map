@@ -1,6 +1,6 @@
-# Reminders Flow
+# Reminders Flow (To do)
 
-Reminders in Ask (built 2026-10-28 on the owner's instruction to complete it; DOMAIN.md "Reminder",
+To do in Ask, the section called "Reminders" until 2026-12-18 (built 2026-10-28 on the owner's instruction to complete it; DOMAIN.md "Reminder",
 [`docs/proposals/reminders/README.md`](../proposals/reminders/README.md) for the
 approved proposal and its mockups,
 [`docs/audits/reminders.md`](../audits/reminders.md) for the rules as built,
@@ -10,6 +10,15 @@ a card bill due soon, a statement that should be out but is not imported, a
 Splits settle-up that has waited, a subscription whose price changed and a
 month ready to close. Fixed rules decide when each shows. No AI, nothing
 pushed, nothing stored on the server.
+
+Owner decision, 2026-12-18 ("To do, one list for what needs the person"):
+the places that asked for something on their own joined this list, under
+the label **To do**: the scheduled check (Money insights' warning that a bank
+account's statement balance can't cover payments due), Check my books' Needs
+fixing for unlinked transfer pairs, bank files sent from the phone, possible
+split links and category suggestions. Card payments waiting for their amount
+or shop left it (the bank file fills them in) and are counted in one muted
+line. No new page, tab or route.
 
 ## Route Flow
 
@@ -27,13 +36,27 @@ pushed, nothing stored on the server.
   (`entry_wallet`), statement `/imports`, Splits `/splits`, price change
   `/entries` searched for the payee (`entry_search`), month checklist `/month`
   for that month, and its rows `/imports`, `/entries` in Other for the month
-  (`entry_category=Other`), `/splits` and `/month`.
+  (`entry_category=Other`), `/splits` and `/month`; the scheduled check
+  `/summary`, Needs fixing `/check` (when it has no clear pair), waiting files
+  `/imports`, split links `/splits?split_mode=matches` (Splits' review of
+  possible links) and category suggestions
+  `/settings?settings_section=categoryRules`. There is no "‹ Ask" way back:
+  design.md "Ask origin" is the way back from Ask to the page that opened it,
+  not the other way.
+- Needs fixing with clear pairs fixes in place: **Link it / Link both / Link
+  all N** lazily loads `todo-link-pairs.jsx`, which renders Check my books'
+  own clear pairs dialog (`check-link-pairs-dialog.jsx`) over Ask with its
+  preview read and its one command (`POST /api/ledger-checkup/clear-pairs`);
+  after it links, the entries, month and summary pages are invalidated and
+  To do reads again. **This is fine** posts the check-up's own dismissal
+  (`POST /api/ledger-checkup/dismiss`, one per problem on the card).
 - The cue is the existing 7 px accent dot (`.tab-dot`): on the phone's Ask
   tab (`ShellRouteTabs` `remindersCount`) and on the desktop Ask field's
   sparkle while the panel is closed (`AskDockField` `remindersCount`,
   `.ask-dock-field-dot`). It is the conversation-in-progress dot: one dot for
-  both, and the link's label says why ("Ask, 3 reminders", "Ask,
-  conversation in progress and 3 reminders").
+  both, and the link's label says why ("Ask, 3 things to do", "Ask,
+  conversation in progress and 3 things to do"). The Settings tab's number
+  for category suggestions is gone (2026-12-18): they are a To do.
 - Not in v1: push, email, calendar, Web Notification, home-screen badges,
   a Settings page for reminders.
 
@@ -50,12 +73,14 @@ pushed, nothing stored on the server.
   shell's required read (`fetchRequiredQuery`: `fetchQueryWithLease`), joining
   a kept answer for 60 seconds, and again when a save that can change a
   reminder invalidates a page (entries, splits, imports, month, summary,
-  shell) once it settles. A failure leaves no answer and nothing on screen.
+  shell, settings) once it settles, and after a To do card's own fix (Link,
+  This is fine). A failure leaves no answer and nothing on screen.
 - Choosing: Later (Tomorrow, In 3 days, Next week = the coming Monday, each
   with its date, then the kind's "not for this one") folds the card into one
   muted line, "Back on Thu 15 Oct" with Undo, for the rest of the visit; the
   card is gone on the next visit until its day. A price change has Got it in
-  place of Later. On a phone Later is a bottom sheet (`SheetDialog`), on a wide
+  place of Later; Needs fixing has This is fine. The scheduled check, waiting
+  files, split links and category suggestions offer only the dated choices. On a phone Later is a bottom sheet (`SheetDialog`), on a wide
   screen a small menu under the button (Radix popover).
 - Seen: opening Ask with reminders on show marks every active one seen (the
   "N more" line says the rest exist), so the dot comes back only for a new
@@ -82,8 +107,16 @@ pushed, nothing stored on the server.
   owner decision 2026-12-02: never a category's name), Splits (the
   Splits page's own loaders and `buildSplitsPage`), and per month a month
   checklist can show for (every statement account has its statement), that
-  month's entries and note. About 13 to 16 statements on the 10k household
-  (`docs/audits/reminders.md`).
+  month's entries and note. The To do reads
+  (`src/domain/pages/reminders-todo.ts`) start in the same wave: one
+  `db.batch()` with the check-up's unlinked-transfer read and its "This is
+  fine" list, the category suggestions and rules, the split records waiting
+  for a match and the imported rows near them (`splitMatchRowsForWaitingSql`:
+  their days merged into runs in SQL, one date range each), and the bank
+  entries the scheduled check reads (accounts with a statement in the last
+  40 days, the routine window); and the waiting files counted on their own
+  (an additive table: missing means none). 18 round trips in one wave on the
+  10k household (`docs/audits/reminders.md`).
 - Rules: `src/domain/reminders/` is pure. `account-reminders.ts` (card bill,
   statement), `splits-reminders.ts`, `price-change-reminders.ts`,
   `month-close-reminder.ts`, `build-reminders.ts` (order, the Splits
@@ -92,12 +125,17 @@ pushed, nothing stored on the server.
   `account-routines.ts` and the Splits projection; nothing is re-derived.
 - Words: `src/client/copy/reminders-copy.js`, fixed templates over the facts,
   linted for jargon (`tests/reminders-copy-lint.test.mjs`).
-- Order: overdue bills, bills due soonest, month checklists (oldest month
-  first), statements (oldest first), Splits (longest waiting first), price
-  changes; ties, more money first, then key.
+- Order: payments that need a few words, overdue bills, bills due soonest,
+  the scheduled check, Needs fixing, waiting files, split links, category
+  suggestions, month checklists (oldest month first), statements (oldest
+  first), Splits (longest waiting first), price changes; ties, more money
+  first, then key.
 - Views: a person view reads that person's accounts plus joint ones and
   Splits from that person's side ("with Ethan"); the household view reads
-  every account and Splits "between Ethan and Serene".
+  every account and Splits "between Ethan and Serene". Needs fixing keeps
+  the problems on the view's accounts (or on no one's); split links are the
+  Splits page's for the view; waiting files and category suggestions are the
+  household's and show in every view.
 
 ## Ownership Notes
 
@@ -105,10 +143,12 @@ pushed, nothing stored on the server.
   of them belongs to `reminders-model.js` (pure) and `reminders-block.jsx`;
   what the device remembers belongs to `reminders-device-state.js` (the one
   first-screen file with the Ask tab's dot, `reminders-cue.js`).
-- The Ledger check-up owns "what looks wrong"; reminders never duplicate a
-  finding. The Summary check-in owns its headline; a reminder card that says a
-  card bill covers that bill's signal (`coveredSignalKeys`).
-- Reminders never write to the household's data: no command, no table, no
+- The Ledger check-up owns "what looks wrong"; To do shows only its cheap
+  Needs fixing check (the same detector, dismissals and clear pair rule),
+  never a second judgement. The Summary check-in owns its headline; a card
+  bill or scheduled check card covers that signal (`coveredSignalKeys`).
+- To do writes only through existing commands, and only on the person's tap:
+  the clear pairs link and the check-up dismissal. No new command, table or
   audit event.
 
 ## Visible User Contract
@@ -116,21 +156,30 @@ pushed, nothing stored on the server.
 - Cards: an icon bubble, a title, one plain sentence, the amount when there is
   one (plain ink; a late bill and "you owe" are rose, "owed to you" mint;
   text only), the main action and Later. At most 2 cards on a phone, 3 in the
-  docked panel, then one 44 px text button, "N more reminders", that opens the
-  rest in place.
+  docked panel, then one 44 px text button, "N more", that opens the rest in
+  place. The eyebrow reads "To do" with the number of cards.
 - Hidden money: `••••`, no tone, "Agreed on 6 Sep to even out your shared
   costs" (never who pays whom), "Spotify's price changed".
-- Nothing shows when there is nothing, when every reminder is put away, in add
-  mode, or when the read fails; nothing moves on screen when the answer is
-  empty.
+- When there is nothing to do (nothing raised, or every card put away) the
+  phone page and the docked panel show one mint line, "Nothing needs you",
+  and the dot stays off; the popup shows nothing. It lands with the answer,
+  so the thread below moves down once by that line. Nothing shows in add mode
+  or when the read fails.
 - Later and Got it are for this device only, and say so.
-- A payment waiting for its amount (`waiting_tap`, DOMAIN.md "Waiting Tap")
-  comes first: "Periplus Bali: the amount didn't come through", "Paid today
-  14:02 on UOB One. Add the amount, or say it wasn't a payment.", **Add the
-  amount** (opens Entries with `waiting_tap=<id>`) and Later with days only
-  (no "not for this one": a payment is never skipped for good). It goes when
-  the tap is finished, removed, cleared by an import or put away after 7
-  days.
+- A payment waiting for its amount or shop (DOMAIN.md "Waiting Tap") is not a
+  card (2026-12-18): after the cards, one muted line with no action, "Waiting
+  on the bank: 1 card payment will fill in when its statement comes in." (or
+  "N card payments ... their statements"). It is never counted, never lights
+  the dot, needs no masking (no amount) and alone does not make the list
+  non-empty. Entries' card for it is unchanged.
+- The To do cards: "2 transfers are missing their other side" with **Link
+  both** and **This is fine**; "3 bank files you sent are waiting", "Sent
+  from your phone yesterday", **Open them**; "2 bank rows may already be on
+  Splits", "Check them before they're added twice", **Review**; "1 category
+  suggestion to look at", "From entries you've changed", **Review**; "DBS
+  Account won't cover October's Ifast Financial payments", "Going by the 30
+  Sep statement, it is $30.00 short for the payments due by 20 Oct." (hidden:
+  "it can't cover the payments due by 20 Oct", `••••`), **Open**.
 
 ## Persisted / Query Contract
 
@@ -142,7 +191,8 @@ pushed, nothing stored on the server.
 
 ## Audit Status
 
-Built and shipped 2026-10-28. Rule tests (`tests/reminders-rules.test.mjs`),
+Built and shipped 2026-10-28; To do built 2026-12-18 (branch
+`sweep/todo-inbox`). Rule tests (`tests/reminders-rules.test.mjs`),
 API and Worker tests (`tests/reminders-api.test.mjs`), read budget
 (`tests/reminders-budget.test.mjs`), client model and device memory
 (`tests/reminders-client-model.test.mjs`), copy lint

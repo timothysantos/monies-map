@@ -1,4 +1,4 @@
-# Reminders in Ask audit
+# Reminders in Ask audit (To do)
 
 Status: built and shipped 2026-10-28 on the owner's instruction to complete
 the proposal (no further review round). The proposal and its mockups are in
@@ -30,6 +30,49 @@ table, no schema change.
 | the cards, Later, the checklist | `src/client/reminders-block.jsx`, `reminders.css` |
 | what the device remembers | `src/client/reminders-device-state.js`, `reminders-actions.js` |
 | the Ask tab's dot | `src/client/reminders-cue.js` (first screen), `app-shell-navigation.jsx`, `ask-dock-field.jsx` |
+
+## To do (2026-12-18)
+
+Owner decision, 2026-12-18 ("To do, one list for what needs the person"):
+the section is labelled **To do**, card payments waiting for their amount
+leave it (counted in one muted line, `waitingOnBankCount`), five kinds join
+it, the Settings tab's number for category suggestions goes, and an empty
+list says "Nothing needs you" (phone page and docked panel only, never on a
+failed read). Branch `sweep/todo-inbox`.
+
+| Kind | Shipped | Rule | Read (10k household) |
+| --- | --- | --- | --- |
+| `scheduled_check` | yes | account-routines.ts `findUpcomingShortfall` for each active bank account in the view, from the statements the reminders already read; the largest gap; key `scheduled_check:<account>:<first short day>` (the insight's own key, so "Since you last looked" leaves it out) | `ROUTINE_BANK_ENTRIES_SQL`, in the batch: bank accounts' entries over the 200-day routine window, only for accounts with a statement in the last 40 days (no other account can speak); ~2.3k rows on the guard's fixture, ~5.5k when every bank account has a recent statement |
+| `needs_fixing` (transfers) | yes | the check-up's own `detectUnmatchedTransfers` and `runLedgerCheckup` (dismissals, the per-kind cap of 50), tier `high` only, in the view; the clear pairs among them from `findClearTransferPairs` | `UNMATCHED_TRANSFERS_SQL` (the check-up's own, 800-day window) and its "This is fine" list, in the batch: ~10.3k rows |
+| `needs_fixing` (duplicate entries) | no | — | `DUPLICATE_ENTRIES_SQL` alone reads ~43.5k rows on the 10k household: over the ~30k line, so left on `/check` |
+| `needs_fixing` (wrong card) | no | — | the wrong-card check needs its candidates first, then the nearby entries, import windows and posting lags: a second round trip, so left on `/check` |
+| `waiting_files` | yes | `waiting_files` with status waiting and not expired, household-scoped; count, newest id and its household day; never the bytes | `WAITING_FILES_TODO_SQL`, its own statement (the table is additive: missing means none) |
+| `split_links` | yes | the Splits page's own matcher (`matchSplitRecordsToRows`, refactored out of `buildSplitMatchCandidates`) over the records waiting for a match, filtered to the view (`splitMatchMatchesView`) | the waiting records' ids and `splitMatchRowsForWaitingSql` in the batch: the waiting days merged into runs in SQL (window functions), one range on `idx_transactions_household_date` per run (CROSS JOIN keeps the runs outer; without it the planner walked the whole household, 130k to 390k rows), ~1.7k rows |
+| `category_suggestions` | yes | the Settings list (`pendingCategorySuggestions`: pending, seen twice, not covered by an active rule) | the suggestions and rules reads, in the batch: a few rows |
+
+Measured with `tests/page-load-scale-guard.test.mjs` (10k household, 20
+October 2026, 30 ms per round trip): before, 16 round trips in 1 wave,
+51,471 rows read; after, 18 round trips in 1 wave, 66,810 rows read (bound
+raised from 16 / 65,000 to 18 / 80,000). With `tests/reminders-budget.test.mjs`
+(10k household plus production's settled split history and statements
+seeded): before 19 round trips, 19 statements, 59,766 rows, 426,502 row
+bytes, ~100 ms CPU; after 21 round trips, 28 statements, 82,192 rows,
+888,322 row bytes (the split rows ~213 kB and the bank entries ~240 kB, the
+same reads the Splits page and Summary's account pills make), ~145 ms CPU
+(bounds raised to 22 round trips, 30 statements and 1,000,000 row bytes;
+rows, CPU and response bounds unchanged). `scripts/measure-page-reads.mjs`
+on today's date: 18 to 20 trips, 68,066 to 89,102 rows, still 1 wave.
+Response on the demo household: 581 to 672 bytes (the demo has 2 possible
+split links; payload budget raised to 672). First screen: entry plus Summary
+148,575 to 148,447 B gzip and styles 23,998 to 23,935 B (the Settings badge
+code and CSS went); the Ask chunk 96,383 to 98,091 B gzip; the clear pairs
+dialog stays in its own lazy chunk (`todo-link-pairs.jsx`, loaded on
+"Link both").
+
+Writes: only the existing commands, only on a tap: the clear pairs link
+(`POST /api/ledger-checkup/clear-pairs`, through the check page's own dialog)
+and "This is fine" (`POST /api/ledger-checkup/dismiss`, once per problem on
+the card). The reminders read still writes nothing (no waiting-file sweep).
 
 ## The rules as built
 

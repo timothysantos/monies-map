@@ -938,7 +938,8 @@ data in `claude-credit-status.js`. Flow:
 
 ## Reminders In Ask
 
-`reminders-block.jsx` (its own `reminders.css`, so it ships with Ask only),
+Labelled **To do** since 2026-12-18 (owner decision: one list for what needs
+the person). `reminders-block.jsx` (its own `reminders.css`, so it ships with Ask only),
 words in `copy/reminders-copy.js`, the cards as data in `reminders-model.js`,
 what the device remembers in `reminders-device-state.js` and
 `reminders-actions.js`, data in `use-reminders.js`. Flow:
@@ -947,8 +948,8 @@ decisions: `docs/audits/reminders.md`; the approved mockups are in
 `docs/proposals/reminders/`.
 
 - Placement: the first thing in Ask's chat conversation after the Claude credit
-  notice and before "Since you last looked", under a "Reminders" eyebrow with
-  the count at its right. Inline and scrolling with the thread: never a modal,
+  notice and before "Since you last looked", under a "To do" eyebrow with
+  the number of cards at its right. Inline and scrolling with the thread: never a modal,
   a banner over a page or a browser alert; none in add mode.
 - Cards: the brief card's paper, edge and shadow, a 40 px round bubble in a
   pastel pair (butter for a card bill, sky for a statement and a month, the
@@ -957,7 +958,17 @@ decisions: `docs/audits/reminders.md`; the approved mockups are in
   ink (rose for a late bill or what you owe, mint for what is owed to you:
   text only), then the main action (accent text and a chevron) and Later
   (muted, a clock), both 44 px high. At most 2 cards on a phone, 3 in the
-  docked panel, then a 44 px accent text button "N more reminders".
+  docked panel, then a 44 px accent text button "N more". The To do kinds use
+  the same card: sky for transfers, waiting files and split links, lavender
+  (a tag) for category suggestions, butter for the scheduled check, whose gap
+  is rose text. The transfers card's main action, "Link both", has no chevron
+  (it opens Check my books' clear pairs dialog over Ask, lazily loaded through
+  `todo-link-pairs.jsx`) and its quiet action is "This is fine" in place of
+  Later.
+- After the cards, card payments the bank will fill in are one muted line
+  (`.reminders-waiting`, no action, never counted). An empty list is the
+  month checklist's mint line, "Nothing needs you", on the phone page and in
+  the docked panel; the popup shows nothing.
 - Month checklist: a progress bar of four segments (mint ink for done, sky for
   open) and four rows (a check or a dashed circle, the label, its value, a
   chevron where the row opens a page); an open row is a button.
@@ -971,8 +982,8 @@ decisions: `docs/audits/reminders.md`; the approved mockups are in
   whom. Reduced motion: nothing here animates.
 - The cue: the `.tab-dot` on the phone's Ask tab and, on desktop, the same dot
   on the Ask field's sparkle (`.ask-dock-field-dot`) while the panel is closed;
-  no count badge, no new colour. The link's label names why ("Ask, 3
-  reminders").
+  no count badge, no new colour. The link's label names why ("Ask, 3 things
+  to do"). The Settings tab has no badge (category suggestions are a To do).
 
 ## Lead · Support · Detail
 

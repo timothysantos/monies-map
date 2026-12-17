@@ -1111,7 +1111,7 @@ always know you are working on shared money rather than your bank ledger.
   so nothing shows who owes whom.
 - **Search**, in its own field under the card, named for the group you have
   open.
-- **Possible split links**: a reminder when imported bank rows may match
+- **Possible split links**: a note when imported bank rows may match
   splits you entered by hand ([Link a bank row to a split](#link-a-bank-row-to-a-split-you-entered-earlier)).
 - **Usually shared, not on Splits yet**: shown only when Splits finds past
   purchases at shops you usually share but have not added yet
@@ -1823,10 +1823,11 @@ With money totals hidden, an answer in Ask says "The amounts are hidden."
 Tap **Show money totals** right there to see them (it shows them across the
 app, like the eye at the top of other pages).
 
-### Reminders
+### To do
 
-When you open Ask to chat, a few short cards can sit at the very top, above
-**Since you last looked**. Each one is something coming up or waiting for you:
+When you open Ask to chat, a short list called **To do** can sit at the very
+top, above **Since you last looked**. It is the one place the app asks you for
+something. Each card is something coming up or waiting for you:
 
 - **A card bill due soon.** From a week before the due date, and for a month
   after it while less than the minimum is paid. It says what is due, when, and
@@ -1849,14 +1850,29 @@ When you open Ask to chat, a few short cards can sit at the very top, above
   Splits to settle, and a month note. Each open line opens the page where you
   finish it. When all four are done, the next time you open Ask you see one
   line, "September is all in", and then nothing.
+- **A bank account that may not cover payments due.** The same warning as on
+  Summary: going by its latest statement, an account doesn't have enough
+  for payments that leave it every month and are due within a month.
+  **Open** goes to Summary.
+- **Transfers missing their other side.** Money that left one of your
+  accounts and arrived in another, but the two were never linked, so each
+  is counted on its own. When the app is sure which two belong together,
+  **Link both** (or **Link it**) links them right there, with the same
+  window as on Check my books. **This is fine** puts it away for good.
+- **Bank files you sent from your phone** that are waiting. **Open them**
+  goes to Imports.
+- **Bank rows that may already be on Splits**, so the same cost is not added
+  twice. **Review** opens them on Splits.
+- **Category suggestions** from entries you have changed. **Review** opens
+  them in Settings.
 
 ![Ask on a phone with two reminders at the top](/faq/guide/phone/thumbs/phone-ask-reminders.webp)
 
-A phone shows two cards and then **N more reminders**, which opens the rest
+A phone shows two cards and then **N more**, which opens the rest
 where they are. The wide panel on a computer shows three. The big button on a
 card opens the page that settles it: **Open card** shows that card's entries,
 **Import statement** opens Imports, **Open Splits** opens Splits, and **Open
-September** opens the month. Reminders are worked out with fixed rules from the
+September** opens the month. To do is worked out with fixed rules from the
 records you already have. Nothing is sent to you, nothing is saved on the
 server, and nothing here is written by Claude.
 
@@ -1878,8 +1894,14 @@ Good to know:
 - You never need to mark one done. A card goes away by itself when the
   statement is imported, the payment shows in your records, the settle-up is
   paid, or the note is written.
-- Reminders show only when you chat with Ask, not when you add an entry. With
-  money hidden they show **••••**, and they do not say who owes whom.
+- To do shows only when you chat with Ask, not when you add an entry. With
+  money hidden it shows **••••**, and it does not say who owes whom.
+- When there is nothing to do, it says **Nothing needs you**.
+- Some things stay quiet on purpose. A card payment whose amount or shop
+  didn't come through is not something to do: the bank file fills it in. It
+  stays at the top of Entries if you want to add it early, and To do counts
+  it in one grey line, for example "Waiting on the bank: 1 card payment will
+  fill in when its statement comes in."
 - The Ask button (the sparkle box on a computer) shows the small orange dot for
   a reminder you have not seen yet, the same dot as a conversation waiting.
   The dot does not ask the server anything on its own, so it lights only after
@@ -1890,8 +1912,9 @@ Good to know:
   something into the SRS or a CPF cash top-up this year and it is below its
   limit, one card says how much more would still count and how many days are
   left. It opens Summary, and you can put it off or hide it for the year.
-- These are about what is coming up. Problems with your records, such as a
-  month with a missing statement, are on **Check my books**.
+- Most problems with your records, such as a month with a missing
+  statement, are only on **Check my books**. Only the transfers it is sure
+  about come to To do; the full check still runs when you open that page.
 
 ![Ask beside Entries on a computer with three reminders](/faq/guide/desktop/thumbs/desktop-ask-reminders.webp)
 
@@ -2280,8 +2303,8 @@ set up**). Select a row to open it; it opens right under its row.
 
 ![Accounts section with balances, statement status and Reconcile](/faq/guide/desktop/thumbs/settings-accounts.webp)
 
-A number on the Settings tab means category suggestions are waiting for you;
-selecting the tab opens Category matching.
+When category suggestions are waiting for you, Ask's **To do** says so, and
+**Review** opens Category matching.
 
 ### On a phone
 
@@ -2325,7 +2348,8 @@ plain words, where something seems wrong: a purchase that was counted twice,
 a transfer whose other side was never matched, a bank statement that is
 missing, a plan that does not add up. It only looks. Nothing changes unless
 you choose to fix something, and it never runs by itself: it checks when you
-open the page or press **Check again**.
+open the page or press **Check again**. The one exception: the transfers it is
+sure about also show in Ask's **To do**, so you can link them there.
 
 ### What you see
 
@@ -3669,7 +3693,7 @@ nothing pops up at the till.
 
 The payment waits as one line at the top of **Entries**, for example
 "Periplus Bali, today 14:02, UOB One. The amount didn't come through.", and
-Ask lists it under its reminders. Type the amount (the number pad opens),
+Ask counts it in its To do as waiting on the bank. Type the amount (the number pad opens),
 choose what you paid in (your card's currency first; on a trip, the trip's
 currency, or the one you last paid in abroad), then select **Save**. It is saved like any other Apple Pay
 purchase, in your card's currency with what you paid kept in its note, and
