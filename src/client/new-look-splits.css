@@ -736,7 +736,9 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-ro
 
 html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-row, .splits-sheet-row),
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-row {
-  min-height: var(--nls-row-min);
+  /* A sheet's rows keep the old 48px, so a phone with the keyboard up
+     still shows as many of them. */
+  min-height: 48px;
   padding-inline: 0;
   border-bottom: 1px solid var(--nl-line);
   background: transparent;
