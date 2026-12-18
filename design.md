@@ -4321,6 +4321,19 @@ never what it records.
   (DOMAIN.md "Month Spend Plan"; `useSpendPlan` in `new-look-plan-data.js`,
   a required read through `fetchRequiredQuery`), and maps it in pure
   view-models (`new-look-plan-model.js`, `tests/new-look-plan-model.test.mjs`).
+  The read is owned by a query observer that never fetches on its own
+  (`createSpendPlanSource`): the cache never collects it while the page
+  shows it, and the last plan stays through a removal, so the setup keeps
+  its step and typed amounts. It is read again (`rereadReason`) when the
+  Month page under it was read afresh (the plan follows that page, which
+  every entry, import, split, Ask and plan change clears), when the family
+  was marked stale (`query-mutations.js` marks `["new-look-month-plan"]`
+  with every entries, import and month invalidation, without cancelling),
+  and when the page is shown again with a read older than 30 s. Only a
+  failed first read shows "The month could not be read." with Try again;
+  every later read, after a save or a 409 too, is a background refresh
+  through `runBackgroundRefresh`, so a failure keeps the plan and raises
+  the retryable refresh notice.
   The screen is chosen once per view, month and scope
   (`openingScreen`) and then follows the person's taps:
   - the month (`MonthScreen`; in progress or still to come, funding
@@ -4340,8 +4353,10 @@ never what it records.
     setup) and "the full plan" (the Month panel as it was, for the rest of
     the visit to that month: notes, links, dated payments, deleting
     lines).
-  - the setup (`new-look-plan-setup.jsx`), when no funding was chosen for a
-    month in progress or to come, or from "change the plan". 1 of 3, what
+  - the setup (`new-look-plan-setup.jsx`), when a month in progress or to
+    come has no plan at all (no funding chosen and no income rows), or from
+    "change the plan"; a month whose plan exists from its income rows
+    opens on the month (owner call, 2026-12-18). 1 of 3, what
     the month can spend: the options from `fundingOptions` as chips
     (salaries with each person's amount, day and "same as last 3 months",
     a bonus shown apart and not counted; what usually comes in; last
@@ -4357,11 +4372,18 @@ never what it records.
     (held, not saved). Next and Done save only changed lines in one
     `POST /api/month-plan/apply-changes` (`buildPlanChanges`: an update
     with what the line held, so a line changed since refuses with 409 and
-    the page reads again). A line saves through its one stored row, as
-    Plan Studio does; a combined household line, or one shown at a share
-    of a shared row, is read only with a pointer to the full plan. A
-    category with a usual and no line becomes a new budget line only in a
-    person's own view (direct to that person). Every step has Back (step
+    the page reads again). A line saved on this visit holds its saved
+    amount until the plan is read again (`withSavedLines`; a line just
+    added is read only), so Back then Next sends nothing again; step 1
+    likewise skips a save of the basis and amount it just saved. A line
+    saves through its one stored row, as Plan Studio does. Read only, each
+    with a plain note: a combined line; in a person's view a shared line
+    (known by its ownership and splits: the view row's
+    `sourcePlannedMinor` is that person's share too), which changes in the
+    full plan; and every category line in the household view (owner call:
+    each person sets their own). A category with a usual and no line
+    becomes a new budget line only in a person's own view (direct to that
+    person). Every step has Back (step
     1's goes back to the month when there is one). Amount fields are
     16 px or more and centre themselves on focus, clear of the foot.
   - the month end (`MonthEndScreen`, an ended month with `monthEnd`):
@@ -4374,11 +4396,15 @@ never what it records.
   end lists where the month went. On a phone those side panels stay out.
   Openable figures: the big number's block and each category's figure are
   `plan` figures (Open plan and Ask; `money-figures.ts` has no rule for a
-  figure against a plan). The rails' "$N spent" (everyday spent: spending
+  figure against a plan). Open plan comes to `/month#month-plan`, which
+  here is the categories against their plan (`id="month-plan"`), scrolled
+  into view. Every figure but the big number keeps its cents when it has
+  any ("$12.60", "+$0.40"; `moneyWords` with `exact`). The rails' "$N spent" (everyday spent: spending
   less what paid the bills set aside) is left plain: no money-figures rule
   gives it yet, so View entries could not total it to the cent. Money
   hidden: dots for every amount, no fill, no tone, no sign, no sentence,
-  no money rail, the bars kept but neutral; the setup's amount fields are
+  no money rail, the name bars not filled at all (nothing shows a category
+  at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
 
 ## Transfer purpose row ("What is this for?")

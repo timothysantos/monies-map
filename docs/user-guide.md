@@ -323,7 +323,9 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   usually comes in, last month's income, or an amount you type. December
   spends what came in during November, so nothing waits on payday. Second,
   what comes out first: bills, saving and investing. Third, how the rest
-  is split between your categories, each with what it usually takes;
+  is split between your categories, each with what it usually takes (in
+  your own view; a shared line, and the household's own lines, are changed
+  in the full plan);
   **fill with usual** fills them in for you to check. **back** goes to the
   step before; nothing is saved until you tap **next** or **done**. If the
   salaries changed while you were looking, Month shows the new amount and

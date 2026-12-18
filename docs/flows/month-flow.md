@@ -69,7 +69,12 @@ Look", "Month" has the screens.
 - State flow: the plan read lives in the query cache under
   `["new-look-month-plan", view, month, scope]` (`useSpendPlan`,
   `new-look-plan-data.js`), read through `fetchRequiredQuery` (the
-  required-read lease), never copied into App. The setup holds its own
+  required-read lease), never copied into App. A query observer that never
+  fetches keeps it while the page shows it. It is read again when the
+  Month page DTO under it is a new read, when `query-mutations.js` marked
+  the family stale (entries, imports, month changes), and when the page is
+  shown again more than 30 s after the last read. Only a failed first read
+  shows the error; later reads are background refreshes. The setup holds its own
   draft: the chosen basis, the typed text and each line's typed amount;
   nothing is saved until Next or Done.
 - Data flow: step 1 posts `POST /api/month-plan/funding` (`{ month,
@@ -79,6 +84,8 @@ Look", "Month" has the screens.
   line in a person's own view). After a save the plan read runs again
   through `runBackgroundRefresh`, and after a line save the Month page
   read too (`buildMonthMutationRefreshPlan({ kind: "plan-row-edit" })`).
+  Until that read lands, the saved amounts stand in for the read ones, so
+  Back then Next sends nothing again.
   A 409 (the salaries or a line changed since) reads the plan again and
   says so; a 503 (the funding table is missing) shows the server's plain
   message; nothing moves on.
