@@ -628,6 +628,21 @@ export function EntriesPanel({
     [editingEntryId, entries, entryFilters, selectedScope, entryView.id, investmentAccountIds]
   );
   const breakdownSummary = useMemo(() => describeTopShares(expenseBreakdown), [expenseBreakdown]);
+  // The new look's strip keeps every category in view while one is picked
+  // (the rest fade), so it reads the list without its category filter.
+  const stripBreakdown = useMemo(
+    () => (newLook && entryFilters.categories.length
+      ? getEntryDerivedData({
+        entries,
+        entryFilters: { ...entryFilters, categories: [] },
+        selectedScope,
+        viewId: entryView.id,
+        pinnedEntryIds: [],
+        investmentAccountIds
+      }).expenseBreakdown
+      : expenseBreakdown),
+    [entries, entryFilters, entryView.id, expenseBreakdown, investmentAccountIds, newLook, selectedScope]
+  );
   // The trip view's rows at the view's amounts (the same rows the totals
   // count), for its lead.
   const tripAggregateEntries = useMemo(
@@ -1813,7 +1828,7 @@ export function EntriesPanel({
         <div className="entries-panel-new-look-strip">
           <Suspense fallback={null}>
             <NewLookStrip
-              share={expenseBreakdown}
+              share={stripBreakdown}
               categories={categories}
               selected={entryFilters.categories}
               areTotalsVisible={areTotalsVisible}

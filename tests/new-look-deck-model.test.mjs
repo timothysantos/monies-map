@@ -80,6 +80,7 @@ test("single decisions stay single cards, each with its existing command", () =>
   assert.equal(files.fileCount, 2);
   assert.deepEqual(shared.yes, { kind: "split", entryId: "s1", splitGroupId: "split-group-none", payerShareBasisPoints: 5000 });
   assert.equal(shared.yesWords, "add to Splits, half each with Ethan");
+  assert.deepEqual(deck.map((card) => card.yesButton), ["yes, link them", "yes, open Imports", "yes, add it", "yes, file it"]);
   assert.deepEqual(category.yes, { kind: "category", entryId: "e1", categoryName: "Groceries", month: "2026-12" });
   assert.deepEqual(category.other, { kind: "entry", entryId: "e1", month: "2026-12" });
 });
@@ -94,17 +95,19 @@ test("like decisions become one card with one yes; the biggest group comes first
   assert.deepEqual(deck.map((card) => [card.kind, card.count]), [["category", 7], ["transfer", 2], ["shared", 2], ["files", 1]]);
   const [category, transfer, shared] = deck;
   assert.equal(category.title, "7 left in Other");
-  assert.equal(category.yesWords, "file each one by its best guess");
+  assert.equal(category.yesWords, "file all 7 by best guess");
+  assert.equal(category.yesButton, "yes, file all 7", "the button names the yes");
   assert.equal(category.yes.kind, "category");
   assert.equal(category.yes.changes.length, 7);
   assert.deepEqual(category.yes.changes.find((change) => change.entryId === "food1"), { entryId: "food1", categoryName: "Food" }, "each by its own best guess");
   assert.deepEqual(category.other, { kind: "open-group", groupKind: "category" });
   assert.equal(transfer.title, "2 transfers to link");
+  assert.equal(transfer.yesButton, "yes, link all 2");
   assert.deepEqual(transfer.yes, { kind: "link", pairs: [{ fromEntryId: "t-out", toEntryId: "t-in" }, { fromEntryId: "t2-out", toEntryId: "t2-in" }] });
   assert.equal(transfer.amountMinor, 200_000);
   assert.equal(shared.title, "2 usually shared");
   assert.deepEqual(shared.yes.items.map((item) => item.entryId), ["s1", "s2"]);
-  assert.equal(cardWhoseLine(category), "the household's · either of you can decide");
+  assert.equal(cardWhoseLine(category), "the household's · either of you");
   assert.equal(deckDecisionCount(deck), 12);
 });
 
@@ -139,16 +142,16 @@ test("cards are the household's: either person may decide any card", () => {
     assert.equal(canActOnCard(card, "person-ethan"), true, "Ethan may decide Serene's card");
     assert.equal(canActOnCard(card, "person-serene"), true);
     assert.equal(canActOnCard(card, "household"), true);
-    assert.match(cardWhoseLine(card), /· either of you can decide$/);
+    assert.match(cardWhoseLine(card), /· either of you$/);
   }
-  assert.equal(cardWhoseLine(deck.find((card) => card.kind === "category")), "Serene's UOB One · either of you can decide");
+  assert.equal(cardWhoseLine(deck.find((card) => card.kind === "category")), "Serene's UOB One · either of you");
   assert.equal(canActOnCard(null, "person-ethan"), false, "no card, nothing to act on");
   assert.equal(canActOnCard(deck[0], ""), false, "nobody signed in acts on nothing");
 });
 
 test("a shared entry names no owner on its Other card", () => {
   const [card] = buildDeck({ otherEntries: [{ entry: entry({ ownershipType: "shared", ownerName: "Ethan" }), guess: "Food" }] });
-  assert.equal(cardWhoseLine(card), "UOB One · either of you can decide");
+  assert.equal(cardWhoseLine(card), "UOB One · either of you");
 });
 
 test("the folded deck stays folded until tomorrow or a new decision", () => {

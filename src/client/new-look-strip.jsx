@@ -30,14 +30,15 @@ function categoryColour(categories, name) {
  * into the rest with "all ›" to go back. A hold on the bar magnifies it
  * with a readout of the category under the thumb; letting go picks it.
  * Shares stay when money is hidden; amounts do not.
- * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean }} props
+ * Compact (Home's month block): one line, the top four words and "+N more".
+ * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean, compact?: boolean }} props
  */
-export function NewLookStrip({ share, categories, selected = [], onPick, label = copy.label, areTotalsVisible }) {
+export function NewLookStrip({ share, categories, selected = [], onPick, label = copy.label, areTotalsVisible, compact = false }) {
   const [zoom, setZoom] = useState(false);
   const [scrub, setScrub] = useState(/** @type {number | null} */ (null));
   const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const scrubRef = useRef(/** @type {number | null} */ (null));
-  const strip = useMemo(() => buildStrip(share, { zoom }), [share, zoom]);
+  const strip = useMemo(() => buildStrip(share, compact ? { zoom, top: 4, wordMax: 18 } : { zoom }), [compact, share, zoom]);
 
   const fractionAt = (clientX) => {
     const box = barRef.current?.getBoundingClientRect();
@@ -80,7 +81,7 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
   const colour = (segment) => (segment.isRest ? undefined : categoryColour(categories, segment.categoryName));
 
   return (
-    <section className="nl-strip" aria-label={label} data-no-page-swipe="">
+    <section className={`nl-strip${compact ? " is-compact" : ""}`} aria-label={label} data-no-page-swipe="">
       {strip.zoomed ? (
         <div className="nl-strip-trail">
           <button type="button" className="nl-link" data-strip-back="" onClick={() => setZoom(false)}>{copy.trailAll} ›</button>

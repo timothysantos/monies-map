@@ -38,21 +38,12 @@ export const newLookCopy = {
   },
   card: {
     position: (index, total) => `${index} of ${total}`,
-    yesMeans: "yes means",
+    other: "other",
+    later: "later",
     files: (count) => (count === 1 ? "1 waiting" : `${count} waiting`),
     folded: (count) => `${count} for you`,
     open: "· open",
     label: "Waiting for a decision"
-  },
-  orb: {
-    yes: "yes",
-    iPaid: "i paid",
-    hint: (tap) => `tap: ${tap} · hold: more`,
-    other: "other",
-    later: "later",
-    more: "More ways in",
-    verbs: { iPaid: "i paid", split: "split", find: "find", settle: "settle up", howAmIDoing: "how am i doing" },
-    verbsLabel: "Ways in"
   },
   done: {
     category: (count, yes) => (yes.changes ? `filed ${count} by their best guess` : `filed under ${yes.categoryName}`),

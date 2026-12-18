@@ -6,7 +6,6 @@
 
 // More than this many categories: the biggest six, then "+N more".
 export const STRIP_TOP = 6;
-const STRIP_MAX_PLAIN = STRIP_TOP + 1;
 // Even a tiny category keeps a sliver a finger can find.
 const MIN_SEGMENT_SHARE = 1 / 60;
 export const REST_KEY = "everything-else";
@@ -15,14 +14,16 @@ export const REST_KEY = "everything-else";
 // in its colour, sized and weighted by its share on a square-root scale, so
 // the biggest reads loudest and a sliver still reads.
 export const WORD_SIZE = { min: 15, max: 28 };
-export const WORD_WEIGHT = { min: 300, max: 800 };
+// Light words (owner decision, 2026-12-18, the calm home): 300, and 500 for
+// a category over 15% of the spending.
+export const WORD_WEIGHT = { light: 300, strong: 500, strongShare: 0.15 };
 
 /** A word's size (px) and weight for its value against the biggest shown. */
-export function stripWordStyle(valueMinor, biggestMinor) {
+export function stripWordStyle(valueMinor, biggestMinor, maxSize = WORD_SIZE.max, totalMinor = 0) {
   const scale = biggestMinor > 0 && valueMinor > 0 ? Math.sqrt(Math.min(1, valueMinor / biggestMinor)) : 0;
   return {
-    size: Math.round(WORD_SIZE.min + (WORD_SIZE.max - WORD_SIZE.min) * scale),
-    weight: Math.round((WORD_WEIGHT.min + (WORD_WEIGHT.max - WORD_WEIGHT.min) * scale) / 100) * 100
+    size: Math.round(WORD_SIZE.min + (maxSize - WORD_SIZE.min) * scale),
+    weight: totalMinor > 0 && valueMinor / totalMinor > WORD_WEIGHT.strongShare ? WORD_WEIGHT.strong : WORD_WEIGHT.light
   };
 }
 
@@ -42,9 +43,11 @@ export function stripShareText(valueMinor, totalMinor) {
  * The strip's segments. Shares are always of all the spending, so zooming
  * into "everything else" does not change a category's words.
  * @param {Array<{ key?: string, label: string, valueMinor: number, categoryId?: string, entryCount?: number, categoryName?: string }>} share
- * @param {{ zoom?: boolean }} [options] zoom: the categories inside "everything else"
+ * @param {{ zoom?: boolean, top?: number, wordMax?: number }} [options]
+ *   zoom: the categories inside "+N more"; top: how many words before "+N
+ *   more" (Home's one-line strip shows 4); wordMax: the biggest word's size
  */
-export function buildStrip(share, { zoom = false } = {}) {
+export function buildStrip(share, { zoom = false, top = STRIP_TOP, wordMax = WORD_SIZE.max } = {}) {
   const items = (Array.isArray(share) ? share : [])
     .filter((item) => item && typeof item.label === "string" && item.valueMinor > 0)
     .map((item) => ({
@@ -59,9 +62,9 @@ export function buildStrip(share, { zoom = false } = {}) {
     }))
     .sort((left, right) => right.valueMinor - left.valueMinor || left.label.localeCompare(right.label));
   const totalMinor = items.reduce((sum, item) => sum + item.valueMinor, 0);
-  const grouped = items.length > STRIP_MAX_PLAIN;
-  const head = grouped ? items.slice(0, STRIP_TOP) : items;
-  const tail = grouped ? items.slice(STRIP_TOP) : [];
+  const grouped = items.length > top + 1;
+  const head = grouped ? items.slice(0, top) : items;
+  const tail = grouped ? items.slice(top) : [];
   const shown = zoom && grouped
     ? tail
     : grouped
@@ -86,7 +89,7 @@ export function buildStrip(share, { zoom = false } = {}) {
       share: stripShareText(item.valueMinor, totalMinor),
       shareNumber: stripShareNumber(item.valueMinor, totalMinor),
       // "+N more" is a plain light word; a category's word follows its share.
-      word: item.isRest ? { size: WORD_SIZE.min, weight: WORD_WEIGHT.min } : stripWordStyle(item.valueMinor, biggest)
+      word: item.isRest ? { size: WORD_SIZE.min, weight: WORD_WEIGHT.light } : stripWordStyle(item.valueMinor, biggest, wordMax, totalMinor)
     }))
   };
 }

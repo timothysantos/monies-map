@@ -94,8 +94,6 @@ export function NewLookShell({
   buildTabTarget,
   getNavIntentProps,
   renderAsk,
-  onIPaid,
-  onSplit,
   onEntryMutation,
   onSplitMutation
 }) {
@@ -139,9 +137,9 @@ export function NewLookShell({
   }, [buildTabTarget, navigate]);
 
   useEffect(() => {
-    setNewLookActions({ openIPaid: onIPaid, openSplit: onSplit, goToPage, onEntryMutation, onSplitMutation });
+    setNewLookActions({ goToPage, onEntryMutation, onSplitMutation });
     return () => setNewLookActions({});
-  }, [goToPage, onEntryMutation, onIPaid, onSplit, onSplitMutation]);
+  }, [goToPage, onEntryMutation, onSplitMutation]);
 
   const [today] = useState(todayInAppTimeZone);
   const currentPage = pageOfTab(tabId) ?? tabId;

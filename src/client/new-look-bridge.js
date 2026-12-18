@@ -1,14 +1,11 @@
 // What the new look's shell (rendered by App) hands to the new look's Home
-// (rendered inside the Summary route): the shell's own ways in (Ask's new
-// entry card, a page by its word) and the refresh after a save. One small
+// (rendered inside the Summary route): a page by its word and the refresh
+// after a save. One small
 // holder in the new look's chunk, set while the shell is on screen.
 
 /**
  * @typedef {{
- *   openIPaid?: () => void,
- *   openSplit?: () => void,
  *   goToPage?: (page: string) => void,
- *   navigateTo?: (target: { pathname: string, search?: string }) => void,
  *   onEntryMutation?: (payload: { month: string, invalidateEntries?: boolean, invalidateMonth?: boolean, invalidateSummary?: boolean }) => void,
  *   onSplitMutation?: (payload: { month: string, invalidateEntries?: boolean, invalidateMonth?: boolean, invalidateSummary?: boolean }) => void
  * }} NewLookActions

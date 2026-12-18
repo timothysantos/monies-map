@@ -1,0 +1,373 @@
+import { expect, test } from "@playwright/test";
+
+import { expectFits } from "./fit-check";
+import { STRESS, seedStressHousehold } from "./fit-stress-fixture";
+import { postJson, reseedDemo } from "./helpers";
+
+// The new look (design.md "New look"; Settings' "Try the new look"), phase
+// 1: the shell (people row, month title, ask field, word bar, swipes, Ask
+// layer), Home (the month block with the strip, grouped decision cards, the
+// orb, the fold) and the strip on Entries. Switched on per device through
+// localStorage; with it off the app is as it was and no new-look code loads.
+
+const PHONE = { width: 390, height: 844 };
+// The demo data's latest month: Summary's focus month and the deck's.
+const MONTH = "2026-05";
+const NEW_LOOK_KEY = "monies.newLook.v1";
+
+test.use({ hasTouch: true });
+
+async function start(page, { on = true, size = PHONE, seed = reseedDemo } = {}) {
+  await page.addInitScript(({ key, on: isOn }) => {
+    window.localStorage.setItem("monies-map:money-totals-visible", "true");
+    if (isOn && !window.sessionStorage.getItem("new-look-test-set")) {
+      window.localStorage.setItem(key, "on");
+      window.sessionStorage.setItem("new-look-test-set", "1");
+    }
+  }, { key: NEW_LOOK_KEY, on });
+  await page.setViewportSize(size);
+  await seed(page);
+}
+
+async function open(page, url) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 60_000 }).toBe(true);
+}
+
+async function openHome(page) {
+  await open(page, "/summary");
+  await expect(page.locator(".nl-home")).toBeVisible();
+}
+
+const word = (page, name) => page.locator(`.nl-words [data-word='${name}']`);
+const path = (page) => new URL(page.url()).pathname;
+const param = (page, key) => new URL(page.url()).searchParams.get(key);
+
+// One finger across (or down) the screen, as touch events.
+async function swipe(page, { x, y, dx = 0, dy = 0 }) {
+  await page.evaluate(({ x: startX, y: startY, dx: moveX, dy: moveY }) => {
+    const target = document.elementFromPoint(startX, startY) ?? document.body;
+    const touch = (clientX, clientY) => new Touch({ identifier: 7, target, clientX, clientY });
+    target.dispatchEvent(new TouchEvent("touchstart", { touches: [touch(startX, startY)], changedTouches: [touch(startX, startY)], bubbles: true }));
+    target.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [touch(startX + moveX, startY + moveY)], bubbles: true }));
+  }, { x, y, dx, dy });
+}
+
+async function hold(page, locator, ms = 750) {
+  const box = await locator.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  return {
+    move: (fraction) => page.mouse.move(box.x + box.width * fraction, box.y + box.height / 2),
+    release: () => page.mouse.up()
+  };
+}
+
+async function addLeftInOther(page, count, { description = "October groceries", month = MONTH, ownerName = "Joyce" } = {}) {
+  for (let index = 0; index < count; index += 1) {
+    await postJson(page, "/api/entries/create", {
+      date: `${month}-1${index}`, description, accountName: "UOB One", categoryName: "Other",
+      amountMinor: 1_200 + index, entryType: "expense", ownershipType: "direct", ownerName
+    });
+  }
+}
+
+async function otherEntries(page) {
+  const page_ = await (await page.request.get(`/api/entries-page?view=household&month=${MONTH}`)).json();
+  return page_.monthPage.entries.filter((entry) => entry.description === "October groceries" && entry.amountMinor < 1_300);
+}
+
+test("with the switch off nothing changes and no new-look code loads", async ({ page }) => {
+  await start(page, { on: false });
+  const requested = [];
+  // The dev server serves the switch (part of the entry chunk in a build) as
+  // its own file; nothing else of the new look may load.
+  page.on("request", (request) => { if (/new-look/.test(request.url()) && !/new-look-switch/.test(request.url())) requested.push(request.url()); });
+  await open(page, "/summary");
+  await expect(page.locator(".control-bar")).toBeVisible();
+  await expect(page.locator(".mobile-context-sticky-bar")).toBeVisible();
+  await expect(page.locator("main.shell")).not.toHaveClass(/is-new-look/);
+  await expect(page.locator(".nl-top, .nl-foot, .nl-home")).toHaveCount(0);
+  await open(page, `/entries?month=${MONTH}`);
+  await expect(page.locator(".nl-strip")).toHaveCount(0);
+  expect(requested).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.hasAttribute("data-new-look"))).toBe(false);
+});
+
+test("Settings turns the new look on and off at once, on this device", async ({ page }) => {
+  await start(page, { on: false });
+  await open(page, "/settings");
+  await page.locator("#settings-new-look").getByRole("button", { name: /Try the new look/ }).click();
+  await page.locator("[data-new-look-choice='on']").click();
+  await expect(page.locator(".nl-foot")).toBeVisible();
+  await expect(page.locator("main.shell")).toHaveClass(/is-new-look/);
+  await expect(word(page, "settings")).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), NEW_LOOK_KEY)).toBe("on");
+  await page.locator("[data-new-look-choice='off']").click();
+  await expect(page.locator(".nl-foot")).toHaveCount(0);
+  await expect(page.locator(".control-bar")).toBeVisible();
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), NEW_LOOK_KEY)).toBe(null);
+});
+
+test("the word bar moves between pages by tap and by sideways swipe, not from the edge", async ({ page }) => {
+  await start(page);
+  await openHome(page);
+  await expect(page.locator(".nl-words .nl-word").first()).toHaveText("home");
+  await word(page, "entries").click();
+  await expect.poll(() => path(page)).toBe("/entries");
+  await expect(page.locator(".nl-words .nl-word").first()).toHaveText("entries");
+  await expect(page.locator(".control-bar")).toBeHidden();
+  // Moved right: the previous page, Home.
+  await swipe(page, { x: 100, y: 420, dx: 180, dy: 6 });
+  await expect.poll(() => path(page)).toBe("/summary");
+  // Moved left on Home's month: the next page again.
+  await expect(page.locator(".nl-fillnum")).toBeVisible();
+  const month = await page.locator(".nl-fillnum").boundingBox();
+  await swipe(page, { x: 300, y: month.y + month.height / 2, dx: -180, dy: 8 });
+  await expect.poll(() => path(page)).toBe("/entries");
+  // On the Entries lead (the strip under it takes its own slides).
+  const lead = await page.locator(".entries-totals-lead").boundingBox();
+  await swipe(page, { x: 300, y: lead.y + lead.height / 2, dx: -180, dy: 8 });
+  await expect.poll(() => path(page)).toBe("/splits");
+  await word(page, "entries").click();
+  await expect.poll(() => path(page)).toBe("/entries");
+  await page.waitForTimeout(400);
+  const leadAgain = await page.locator(".entries-totals-lead").boundingBox();
+  const leadY = leadAgain.y + leadAgain.height / 2;
+  await swipe(page, { x: 12, y: leadY, dx: 200 });
+  await page.waitForTimeout(400);
+  expect(path(page), "a swipe from the left edge").toBe("/entries");
+  await swipe(page, { x: 300, y: leadY, dx: -80, dy: 260 });
+  await page.waitForTimeout(400);
+  expect(path(page), "a steep scroll").toBe("/entries");
+});
+
+test("the people row switches the view; holding the bold name picks what to count", async ({ page }) => {
+  await start(page);
+  await open(page, `/entries?month=${MONTH}`);
+  const names = page.locator(".nl-people .nl-person");
+  await expect(names.first()).toHaveText("household");
+  await page.locator(".nl-person[data-person='person-tim']").click();
+  await expect.poll(() => param(page, "view")).toBe("person-tim");
+  await expect(names.first()).toHaveAttribute("data-person", "person-tim");
+  // The default counts everything and says nothing after the name.
+  await expect(names.first()).toHaveText("Tim");
+  const held = await hold(page, names.first());
+  await held.release();
+  const scopes = page.locator(".nl-scopes .nl-scope");
+  await expect(scopes).toHaveText(["everything", "own only", "shared only"]);
+  await page.locator(".nl-scope[data-scope='direct']").click();
+  await expect.poll(() => param(page, "entries_scope")).toBe("direct");
+  await expect(names.first()).toHaveText("Tim own only");
+  await expect(page.locator(".nl-scopes")).toHaveCount(0);
+  // A plain tap on the bold name opens the same choice.
+  await names.first().click();
+  await page.locator(".nl-scope[data-scope='direct_plus_shared']").click();
+  await expect(names.first()).toHaveText("Tim");
+  // Household has no scope choice.
+  await page.locator(".nl-person[data-person='household']").click();
+  await expect.poll(() => param(page, "view")).toBe("household");
+  await names.first().click();
+  await expect(page.locator(".nl-scopes")).toHaveCount(0);
+});
+
+test("the month title opens Pick a month on Home", async ({ page }) => {
+  await start(page);
+  await openHome(page);
+  const title = page.locator(".nl-title-button");
+  await expect(title).toHaveText("May");
+  await title.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the calm home with nothing waiting: the month and the strip, no card and no orb", async ({ page }) => {
+  await start(page);
+  await openHome(page);
+  const home = page.locator(".nl-home");
+  await expect(home).toHaveAttribute("data-home-state", "idle");
+  await expect(page.locator(".nl-fill-top")).toHaveText("left to spend");
+  // May has gone by: no amount a day and no days left to show.
+  await expect(page.locator(".nl-fill-sub")).toHaveCount(0);
+  await expect(page.locator(".nl-rail")).toHaveCount(2);
+  await expect(page.locator(".nl-rails-sentence")).toBeVisible();
+  await expect(page.locator(".nl-month-block .nl-strip")).toBeVisible();
+  await expect(page.locator(".nl-card, .nl-thumb, .nl-orb, .nl-verb")).toHaveCount(0);
+  // One line of words on Home: the top four, then "+N more".
+  const words = page.locator(".nl-month-block .nl-strip-word");
+  expect(await words.count()).toBeLessThanOrEqual(5);
+  // Nothing on the calm home uses the accent with nothing waiting.
+  const accentUsers = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent-strong)";
+    document.body.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.style.color = "var(--accent)";
+    const accentText = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll(".nl-home *")].filter((node) => {
+      const style = getComputedStyle(node);
+      return [style.color, style.backgroundColor].some((value) => value === accent || value === accentText);
+    }).map((node) => node.className);
+  });
+  expect(accentUsers).toEqual([]);
+});
+
+test("like decisions are one card: yes files them all through the category command, one Undo puts them back", async ({ page }) => {
+  await start(page);
+  await addLeftInOther(page, 3);
+  await openHome(page);
+  const card = page.locator(".nl-card");
+  await expect(card).toHaveAttribute("data-card-group", "3");
+  await expect(card.locator(".nl-card-title")).toHaveText("3 left in Other");
+  await expect(card.locator(".nl-card-tag")).toHaveText("1 of 3 · the household's · either of you");
+  await expect(card.locator(".nl-card-line")).toHaveText("file all 3 by best guess");
+  const yes = card.locator(".nl-card-yes-button");
+  await expect(yes).toHaveText("yes, file all 3");
+  await expect(card.locator("[data-card-action]")).toHaveText(["other", "later"]);
+  // The strip stays in the month block above the card.
+  await expect(page.locator(".nl-month-block .nl-strip")).toBeVisible();
+  await yes.click();
+  await expect(page.locator(".nl-done")).toContainText("filed 3 by their best guess");
+  await expect.poll(async () => (await otherEntries(page)).map((entry) => entry.categoryName)).toEqual(["Groceries", "Groceries", "Groceries"]);
+  await expect(page.locator(".nl-clear-big")).toHaveText("all clear.");
+  await page.locator(".nl-done").getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".nl-done")).toContainText("put back as it was");
+  await expect.poll(async () => (await otherEntries(page)).map((entry) => entry.categoryName)).toEqual(["Other", "Other", "Other"]);
+  await expect(card).toBeVisible();
+});
+
+test("other opens a group one at a time; a single card files one entry", async ({ page }) => {
+  await start(page);
+  await addLeftInOther(page, 2);
+  await openHome(page);
+  await page.locator("[data-card-action='other']").click();
+  const card = page.locator(".nl-card");
+  await expect(card).not.toHaveAttribute("data-card-group", /.+/);
+  await expect(card.locator(".nl-card-title")).toHaveText("October groceries");
+  await expect(card.locator(".nl-card-tag")).toHaveText("1 of 2 · Joyce's UOB One · either of you");
+  await expect(card.locator(".nl-card-line")).toHaveText("$12.01 · file under Groceries");
+  await expect(card.locator(".nl-card-yes-button")).toHaveText("yes, file it");
+  await card.locator(".nl-card-yes-button").click();
+  await expect(page.locator(".nl-done")).toContainText("filed under Groceries");
+  await expect(card.locator(".nl-card-tag")).toContainText("2 of 2");
+  await expect.poll(async () => (await otherEntries(page)).map((entry) => entry.categoryName).sort()).toEqual(["Groceries", "Other"]);
+});
+
+test("later folds the deck to one line until a new decision arrives; a swipe down folds it too", async ({ page }) => {
+  await start(page);
+  await addLeftInOther(page, 2);
+  await openHome(page);
+  await page.locator("[data-card-action='later']").click();
+  const folded = page.locator(".nl-folded");
+  await expect(folded).toHaveText("2 for you · open");
+  await expect(page.locator(".nl-home")).toHaveAttribute("data-home-state", "folded");
+  await expect(page.locator(".nl-card")).toHaveCount(0);
+  // Remembered on this device.
+  await page.reload();
+  await expect(folded).toBeVisible({ timeout: 30_000 });
+  await folded.click();
+  await expect(page.locator(".nl-card")).toBeVisible();
+  // The card swiped down folds the deck.
+  const box = await page.locator(".nl-card").boundingBox();
+  await swipe(page, { x: box.x + box.width / 2, y: box.y + 20, dy: 120 });
+  await expect(folded).toBeVisible();
+  // A new decision opens it again.
+  await addLeftInOther(page, 1, { description: "October food spend" });
+  await page.reload();
+  await expect(page.locator(".nl-card")).toBeVisible({ timeout: 30_000 });
+  await expect(folded).toHaveCount(0);
+});
+
+test("the strip: a word filters Entries, +N more zooms, a hold magnifies and picks", async ({ page }) => {
+  await start(page);
+  await openHome(page);
+  const strip = page.locator(".nl-month-block .nl-strip");
+  const words = strip.locator(".nl-strip-word");
+  const first = await words.first().getAttribute("data-strip-word");
+  // The biggest word is the largest.
+  const sizes = await words.evaluateAll((nodes) => nodes.filter((node) => !node.classList.contains("is-rest")).map((node) => parseFloat(getComputedStyle(node).fontSize)));
+  expect(sizes[0]).toBe(Math.max(...sizes));
+  const more = strip.locator("[data-strip-word='more']");
+  if (await more.count()) {
+    await more.click();
+    await expect(strip.locator(".nl-strip-trail")).toContainText("smaller categories");
+    await strip.locator("[data-strip-back]").click();
+    await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
+  }
+  const held = await hold(page, strip.locator(".nl-strip-bar"));
+  await held.move(0.02);
+  await expect(strip.locator(".nl-strip-readout strong")).toHaveText(first);
+  await held.release();
+  await expect.poll(() => path(page)).toBe("/entries");
+  expect(new URL(page.url()).searchParams.getAll("entry_category")).toEqual([first]);
+  // On Entries the strip stands for Spending by category: a tap filters,
+  // the rest fade, a second tap clears.
+  await open(page, `/entries?month=${MONTH}`);
+  const entriesStrip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await expect(entriesStrip).toBeVisible();
+  await expect(page.locator("[data-row='breakdown']")).toHaveCount(0);
+  const target = entriesStrip.locator(".nl-strip-word").nth(1);
+  const name = await target.getAttribute("data-strip-word");
+  await target.click();
+  await expect(target).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => new URL(page.url()).searchParams.getAll("entry_category")).toEqual([name]);
+  await expect(entriesStrip.locator(".nl-strip-word.is-faded").first()).toBeVisible();
+  await target.click();
+  await expect(target).toHaveAttribute("aria-pressed", "false");
+  await expect(entriesStrip.locator(".nl-strip-word.is-faded")).toHaveCount(0);
+});
+
+test("Ask rises over the page and goes back; a sideways swipe tucks the thread into a chip", async ({ page }) => {
+  await start(page);
+  await open(page, `/entries?month=${MONTH}`);
+  await page.locator(".nl-ask-open").click();
+  const layer = page.locator(".nl-ask-layer");
+  await expect(layer).toBeVisible();
+  await expect(layer.locator(".nl-where")).toContainText("entries · May");
+  await expect(page.locator(".nl-ask-field")).toHaveCount(0);
+  await layer.locator(".nl-flip").click();
+  await expect(layer).toHaveCount(0);
+  await page.locator(".nl-ask-open").click();
+  const box = layer.locator(".ask-input");
+  await box.fill("how much on groceries in May");
+  await box.press("Enter");
+  await expect(layer.locator(".ask-thread")).toContainText("how much on groceries in May", { timeout: 30_000 });
+  await swipe(page, { x: 320, y: 300, dx: -200, dy: 4 });
+  await expect(layer).toHaveCount(0);
+  await expect.poll(() => path(page)).toBe("/splits");
+  const chip = page.locator(".nl-ask-chip");
+  await expect(chip).toHaveText("↩ how much on groceries in…");
+  await expect(page.locator(".nl-ask-threads")).toHaveAttribute("aria-label", /1 thread/);
+  await chip.click();
+  await expect(layer).toBeVisible();
+  await expect(layer.locator(".ask-thread")).toContainText("how much on groceries in May");
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+  test(`the new look fits a ${size.width}x${size.height} phone with the heavy household`, async ({ page }) => {
+    await start(page, { size, seed: seedStressHousehold });
+    // The heavy household's latest month is this one.
+    await addLeftInOther(page, 2, { month: STRESS.month, ownerName: STRESS.joyce });
+    await openHome(page);
+    const card = page.locator(".nl-card");
+    for (const state of ["group", "single"]) {
+      if (state === "single") await page.locator("[data-card-action='other']").click();
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expectFits(page, { root: ".nl-thumb" });
+      await expectFits(page);
+      // The card and its button are wholly in sight above the ask field.
+      const cardBox = await card.boundingBox();
+      const buttonBox = await card.locator(".nl-card-yes-button").boundingBox();
+      const footBox = await page.locator(".nl-foot").boundingBox();
+      expect(cardBox.y, `${state}: the card's top is in sight`).toBeGreaterThanOrEqual(0);
+      expect(buttonBox.y + buttonBox.height, `${state}: the button sits above the ask field`).toBeLessThanOrEqual(footBox.y);
+    }
+    await page.locator("[data-card-action='later']").click();
+    await expect(page.locator(".nl-folded")).toBeVisible();
+    await expectFits(page);
+    await word(page, "entries").click();
+    await expect(page.locator(".entries-panel-new-look-strip .nl-strip")).toBeVisible({ timeout: 30_000 });
+    await expectFits(page);
+  });
+}

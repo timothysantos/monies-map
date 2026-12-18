@@ -356,7 +356,14 @@ html[data-new-look-ask] body {
   font-weight: 600;
 }
 
+.nl-where {
+  grid-row: 1;
+  grid-column: 1;
+}
+
 .nl-flip {
+  grid-row: 1;
+  grid-column: 2;
   display: grid;
   place-items: center;
   align-self: center;
@@ -370,6 +377,7 @@ html[data-new-look-ask] body {
 }
 
 .nl-ask-body {
+  grid-row: 2;
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
@@ -398,10 +406,17 @@ html[data-new-look-ask] body {
 }
 
 /* ---- Home -------------------------------------------------------------- */
+/* A grid item: without min-width 0 the one-line strip would widen it. */
+.nl-home,
+.nl-month-block,
+.nl-strip {
+  min-width: 0;
+}
+
 .nl-home {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   padding: 2px 20px 0;
 }
 
@@ -426,7 +441,7 @@ html[data-new-look-ask] body {
   border: 0;
   border-top: 1px solid var(--nl-line);
   background: none;
-  color: var(--nl-gold);
+  color: var(--nl-ink);
   font-family: var(--nl-font);
   font-size: 17px;
   text-align: left;
@@ -448,14 +463,16 @@ html[data-new-look-ask] body {
   font-weight: 600;
 }
 
+/* The calm home: one big thing in ink; only the card's button uses the
+   accent. */
 .nl-fillnum {
-  --nl-fill-ink: var(--nl-gold-fill);
+  --nl-fill-ink: var(--nl-ink);
   margin-left: -3px;
   color: transparent;
-  font-size: clamp(52px, 19vw, 84px);
+  font-size: clamp(48px, 18vw, 72px);
   font-weight: 900;
   letter-spacing: -0.06em;
-  line-height: 0.95;
+  line-height: 1.08;
   -webkit-text-stroke: 2px var(--nl-fill-ink);
   background: linear-gradient(to top, var(--nl-fill-ink) var(--nl-level, 0%), transparent var(--nl-level, 0%));
   -webkit-background-clip: text;
@@ -483,15 +500,16 @@ html[data-new-look-ask] body {
 .nl-rails {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
+  gap: 6px;
+  margin-top: 8px;
 }
 
 .nl-rail-head {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .nl-rail-head span:last-child {
@@ -499,20 +517,16 @@ html[data-new-look-ask] body {
   font-weight: 600;
 }
 
-.nl-rail.is-money .nl-rail-head span:first-child {
-  color: var(--nl-gold);
-}
-
 .nl-rail-track {
   position: relative;
-  height: 6px;
+  height: 2px;
   margin-top: 5px;
   border-radius: 2px;
   background: var(--nl-line);
 }
 
 .nl-rail.is-money .nl-rail-track {
-  height: 14px;
+  height: 4px;
 }
 
 .nl-rail-fill {
@@ -523,7 +537,7 @@ html[data-new-look-ask] body {
 }
 
 .nl-rail.is-money .nl-rail-fill {
-  background: var(--nl-gold-fill);
+  background: var(--nl-ink);
 }
 
 .nl-rail.is-money[data-over] .nl-rail-fill {
@@ -532,8 +546,8 @@ html[data-new-look-ask] body {
 
 .nl-rail-tick {
   position: absolute;
-  top: -5px;
-  bottom: -5px;
+  top: -4px;
+  bottom: -4px;
   width: 2px;
   margin-left: -1px;
   background: var(--nl-ink);
@@ -541,7 +555,10 @@ html[data-new-look-ask] body {
 
 .nl-rails-sentence {
   margin: 0;
-  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
   font-weight: 300;
   line-height: 1.3;
 }
@@ -551,9 +568,8 @@ html[data-new-look-ask] body {
 }
 
 .nl-card {
-  padding: 16px;
-  border-top: 3px solid var(--nl-gold);
-  background: var(--nl-panel);
+  padding: 10px 0 0;
+  border-top: 1px solid var(--nl-line2);
 }
 
 .nl-card p,
@@ -562,39 +578,73 @@ html[data-new-look-ask] body {
 }
 
 .nl-card-tag {
-  color: var(--nl-gold);
+  color: var(--nl-soft);
   font-size: 12px;
   font-weight: 600;
 }
 
 .nl-card-title {
   margin-top: 2px;
-  font-size: clamp(30px, 10vw, 42px);
+  font-size: clamp(26px, 8vw, 34px);
   font-weight: 200;
   letter-spacing: -0.05em;
-  line-height: 1;
+  line-height: 1.05;
   text-transform: lowercase;
   overflow-wrap: anywhere;
 }
 
-.nl-card-big {
-  color: var(--nl-gold);
-  font-size: 34px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
+.nl-card-line {
+  font-size: 16px;
+  font-weight: 700;
 }
 
-.nl-card-sub,
-.nl-card-yes {
+.nl-card-sub {
   color: var(--nl-soft);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 300;
 }
 
-.nl-card-yes strong {
-  color: var(--nl-gold);
+.nl-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+/* The one accent thing on Home: the button that names the yes. */
+.nl-card-yes-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  font-family: var(--nl-font);
+  font-size: 18px;
   font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nl-card-yes-button:disabled {
+  opacity: 0.7;
+}
+
+.nl-card-word {
+  flex: none;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 16px;
+  font-weight: 300;
+  cursor: pointer;
 }
 
 .nl-clear {
@@ -606,7 +656,7 @@ html[data-new-look-ask] body {
 }
 
 .nl-clear-big {
-  font-size: 52px;
+  font-size: 40px;
   font-weight: 900;
   letter-spacing: -0.05em;
 }
@@ -639,121 +689,21 @@ html[data-new-look-ask] body {
   cursor: pointer;
 }
 
-/* The orb at the thumb: tap for yes (or "i paid"), hold for the ways in. */
-.nl-orb-area {
+/* The thumb zone: the card, last on the page, kept in sight with its
+   buttons just above the ask field on every phone (the calm home, owner
+   decision 2026-12-18). */
+.nl-thumb {
   position: sticky;
-  bottom: calc(var(--nl-foot-h) + 12px + env(safe-area-inset-bottom, 0px));
-  height: 172px;
-  margin: 0 -20px;
-  padding: 0 20px;
-  background: linear-gradient(to bottom, transparent, var(--page) 34%);
-}
-
-.nl-orb-hint {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  right: 0;
-  margin: 0;
-  color: var(--nl-teal);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.nl-orb {
-  position: absolute;
-  left: calc(50% - 62px);
-  bottom: 8px;
-  width: 124px;
-  height: 124px;
-  padding: 8px;
-  border: 6px solid var(--page);
-  border-radius: 50%;
-  outline: 4px solid var(--nl-line2);
-  background: var(--nl-gold-fill);
-  color: var(--nl-on-fill);
-  font-size: 26px;
-  font-weight: 900;
-  line-height: 1.05;
-  cursor: pointer;
-  -webkit-touch-callout: none;
-  user-select: none;
-  touch-action: manipulation;
-}
-
-.nl-orb:disabled {
-  opacity: 0.7;
-}
-
-.nl-orb-side {
-  position: absolute;
-  bottom: 28px;
-  width: 80px;
-  height: 80px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--nl-panel);
-  color: var(--nl-teal);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.nl-orb-side.is-other {
-  left: 20px;
-}
-
-.nl-orb-side.is-later {
-  right: 20px;
-}
-
-.nl-verbs {
-  position: absolute;
-  top: 0;
-  left: 20px;
-  right: 20px;
+  bottom: calc(var(--nl-foot-h) + 8px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
   gap: 6px;
-  transform: translateY(-100%);
+  padding: 8px 0 0;
+  background: var(--page);
 }
 
-.nl-verb {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 2px solid var(--nl-line2);
-  border-radius: 22px;
-  background: var(--nl-panel);
-  color: var(--nl-ink);
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
 
-@media (max-width: 360px) {
-  .nl-orb {
-    left: calc(50% - 54px);
-    width: 108px;
-    height: 108px;
-    font-size: 22px;
-  }
-
-  .nl-orb-side {
-    width: 68px;
-    height: 68px;
-    font-size: 14px;
-  }
-
-  .nl-orb-side.is-other {
-    left: 16px;
-  }
-
-  .nl-orb-side.is-later {
-    right: 16px;
-  }
-}
 
 /* ---- The strip --------------------------------------------------------- */
 .nl-strip {
@@ -784,7 +734,7 @@ html[data-new-look-ask] body {
 .nl-strip-bar {
   display: flex;
   gap: 2px;
-  height: 40px;
+  height: 30px;
   padding: 12px 0;
   box-sizing: border-box;
   cursor: pointer;
@@ -800,11 +750,11 @@ html[data-new-look-ask] body {
 }
 
 .nl-strip-part:first-child {
-  border-radius: 8px 0 0 8px;
+  border-radius: 3px 0 0 3px;
 }
 
 .nl-strip-part:last-child {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 3px 3px 0;
 }
 
 .nl-strip-part.is-rest,
@@ -940,6 +890,32 @@ html[data-new-look-ask] body {
   color: var(--nl-soft);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* Home's strip: one line, scrolling sideways rather than wrapping. */
+.nl-strip.is-compact .nl-strip-words {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+/* A long name gives way (one-line ellipsis); "+N more" never does. */
+.nl-strip.is-compact .nl-strip-words {
+  column-gap: 0.4em;
+}
+
+.nl-strip.is-compact .nl-strip-word {
+  flex: 0 1 auto;
+  min-width: 44px;
+  letter-spacing: -0.05em;
+}
+
+.nl-strip.is-compact .nl-strip-word.is-rest {
+  flex: none;
+}
+
+.nl-strip.is-compact .nl-strip-bar {
+  height: 26px;
+  padding: 10px 0;
 }
 
 /* Entries: the strip stands where Spending by category was. */

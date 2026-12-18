@@ -76,6 +76,7 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
       owner: "",
       accountName: "",
       yesWords: "link them as one transfer",
+      yesButton: "yes, link them",
       yes: { kind: "link", fromEntryId: pair.fromEntryId, toEntryId: pair.toEntryId },
       other: { kind: "open", pathname: "/check" }
     });
@@ -93,6 +94,7 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
       owner: "",
       accountName: "",
       yesWords: "open Imports to save them",
+      yesButton: "yes, open Imports",
       yes: { kind: "open", pathname: "/imports" },
       other: { kind: "open", pathname: "/imports" }
     });
@@ -112,6 +114,7 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
         owner: entry.ownerName || group.ownerName || "",
         accountName: "",
         yesWords: `add to Splits, ${shareWords(group)}`,
+        yesButton: "yes, add it",
         yes: {
           kind: "split",
           entryId: entry.id,
@@ -138,7 +141,8 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
       detail: "",
       owner: entry.ownershipType === "shared" ? "" : entry.ownerName ?? "",
       accountName: entry.accountName ?? "",
-      yesWords: guess,
+      yesWords: `file under ${guess}`,
+      yesButton: "yes, file it",
       yes: { kind: "category", entryId: entry.id, categoryName: guess, month: String(entry.date).slice(0, 7) },
       other: { kind: "entry", entryId: entry.id, month: String(entry.date).slice(0, 7) }
     });
@@ -159,9 +163,9 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
 
 // How a group of like decisions reads, and its one yes.
 const GROUP_WORDS = {
-  transfer: (count) => ({ title: `${count} transfers to link`, yesWords: "link each pair as one transfer" }),
-  shared: (count) => ({ title: `${count} usually shared`, yesWords: "add them all to Splits, each with its usual split" }),
-  category: (count) => ({ title: `${count} left in Other`, yesWords: "file each one by its best guess" })
+  transfer: (count) => ({ title: `${count} transfers to link`, yesWords: `link all ${count} pairs`, yesButton: `yes, link all ${count}` }),
+  shared: (count) => ({ title: `${count} usually shared`, yesWords: `add all ${count} to Splits as usual`, yesButton: `yes, add all ${count}` }),
+  category: (count) => ({ title: `${count} left in Other`, yesWords: `file all ${count} by best guess`, yesButton: `yes, file all ${count}` })
 };
 
 function groupYes(kind, items) {
@@ -234,13 +238,13 @@ export function deckDecisionCount(cards) {
 
 /**
  * Whose the card is, and that either person may decide it: "Serene's UOB
- * One · either of you can decide". Every card says it: the deck is the
+ * One · either of you". Every card says it: the deck is the
  * household's.
  */
 export function cardWhoseLine(card) {
   const owner = card?.owner ? `${card.owner}'s` : "";
   const whose = [owner, card?.accountName ?? ""].filter(Boolean).join(" ") || "the household's";
-  return `${whose} · either of you can decide`;
+  return `${whose} · either of you`;
 }
 
 /**

@@ -3346,11 +3346,6 @@ export function App() {
     );
   }
 
-  // The new look's ways in to Ask's new entry card ("i paid") and a shared
-  // receipt ("split"): the Ask page, as the + and receipt buttons on a phone.
-  function openNewLookAsk(mode, from) {
-    openAskFromPage(buildAskLocation(searchParams, { mode, from }), from);
-  }
   const newLookShell = newLook && appShell && pageView ? (
     <Suspense fallback={null}>
       <NewLookShell
@@ -3382,8 +3377,6 @@ export function App() {
         buildTabTarget={buildTabTarget}
         getNavIntentProps={getNavIntentProps}
         renderAsk={(visit, intent) => renderAskDockConversation({ layout: "popup", canExpand: false, intent, visit })}
-        onIPaid={() => openNewLookAsk("add", "entries")}
-        onSplit={() => openNewLookAsk("expense", "splits")}
         onEntryMutation={onAskDockEntryMutation}
         onSplitMutation={onAskDockSplitMutation}
       />
