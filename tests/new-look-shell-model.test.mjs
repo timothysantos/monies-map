@@ -7,10 +7,8 @@ import {
   pageOfTab,
   peopleRow,
   monthTitleWords,
-  readAskThreads,
   readSwipe,
   scopeSuffix,
-  shortenWords,
   stepPage,
   wordBarWords
 } from "../src/client/new-look-model.js";
@@ -126,23 +124,6 @@ test("the people row puts the person looked at first and Household last", () => 
   assert.deepEqual(peopleRow({ people, selectedViewId: "person-ethan", allowHousehold: false }).map((item) => item.word), ["Ethan", "Serene"]);
   assert.equal(peopleRow({ people, selectedViewId: "person-unknown" })[0].word, "Ethan", "an unknown view falls back to the first person");
   assert.deepEqual(peopleRow({ people: [], selectedViewId: "person-x", allowHousehold: false }), [], "nobody to show");
-});
-
-test("the ask field counts threads with something said and names the chat's first words", () => {
-  const stored = JSON.stringify({
-    v: 1,
-    slots: [
-      { key: "add", intent: { mode: "add" }, thread: [{ kind: "me", text: "kopi 2.40" }] },
-      { key: "chat", intent: { mode: "chat" }, thread: [{ kind: "note", text: "hi" }, { kind: "me", text: "why is groceries so high this month?" }, { kind: "me", text: "and food?" }] },
-      { key: "empty", intent: { mode: "expense" }, thread: [{ kind: "note", text: "card set aside" }] }
-    ]
-  });
-  assert.deepEqual(readAskThreads(stored), { count: 2, chatFirstWords: "why is groceries so high…" });
-  assert.deepEqual(readAskThreads(null), { count: 0, chatFirstWords: "" });
-  assert.deepEqual(readAskThreads("{not json"), { count: 0, chatFirstWords: "" });
-  assert.deepEqual(readAskThreads(JSON.stringify({ v: 2, slots: [] })), { count: 0, chatFirstWords: "" }, "another version is not read");
-  assert.equal(shortenWords("groceries so high?"), "groceries so high?");
-  assert.equal(shortenWords("supercalifragilisticexpialidocious"), "supercalifragilisticexp…");
 });
 
 test("the page title is the month's name, with its year outside this year", () => {

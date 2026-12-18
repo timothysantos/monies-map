@@ -111,43 +111,6 @@ export function peopleRow({ people, selectedViewId, householdLabel = "household"
   ];
 }
 
-// Ask's conversations as the tab keeps them (ask-conversation-store.js,
-// sessionStorage "monies.askConversation.v1"), read without loading Ask.
-export const ASK_THREADS_STORAGE_KEY = "monies.askConversation.v1";
-const CHIP_MAX_CHARS = 24;
-
-/**
- * How many threads have something the person said, and the first words of
- * the chat thread for the tucked-away chip ("↩ groceries so high?").
- * @param {string | null | undefined} text the stored JSON
- * @returns {{ count: number, chatFirstWords: string }}
- */
-export function readAskThreads(text) {
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  const slots = data && data.v === 1 && Array.isArray(data.slots) ? data.slots : [];
-  const said = (slot) => (Array.isArray(slot?.thread) ? slot.thread : []).filter((item) => item?.kind === "me" && typeof item.text === "string" && item.text.trim());
-  const withWords = slots.filter((slot) => said(slot).length > 0);
-  const chat = [...withWords].reverse().find((slot) => slot?.intent?.mode === "chat");
-  return { count: withWords.length, chatFirstWords: chat ? shortenWords(said(chat)[0].text) : "" };
-}
-
-/** A sentence cut to whole words that fit the chip, with "…" when cut. */
-export function shortenWords(text, max = CHIP_MAX_CHARS) {
-  const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
-  let out = "";
-  for (const word of words) {
-    const next = out ? `${out} ${word}` : word;
-    if (next.length > max) return out ? `${out}…` : `${word.slice(0, max - 1)}…`;
-    out = next;
-  }
-  return out;
-}
-
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** The page title for a month: "December", or "December 2025" outside this year. */

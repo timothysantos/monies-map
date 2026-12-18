@@ -984,3 +984,26 @@ html[data-new-look-ask] body {
     border-inline: 1px solid var(--nl-line);
   }
 }
+
+/* The thread lists in the layer (ask-threads-list.jsx draws the rows). */
+.nl-threads {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px 16px;
+}
+
+.nl-threads-link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}

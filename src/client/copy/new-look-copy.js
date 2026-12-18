@@ -15,6 +15,9 @@ export const newLookCopy = {
     reopen: (words) => `Back to "${words}"`,
     back: "Back to the page",
     whereYouWere: "where you were · tap to go back",
+    // The thread lists in the layer (ask-threads-copy.js names the rest).
+    archived: "Archived",
+    yourThreads: "Your conversations",
     layerLabel: "Ask"
   },
   home: {
