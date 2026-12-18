@@ -32,7 +32,7 @@ async function openEntryEditor(page, description) {
 async function openMonthBudgetEditor(page, label) {
   const row = page.locator("tr").filter({ hasText: label }).first();
   await expect(row).toBeVisible();
-  await row.getByText(label).first().click();
+  await row.locator(".month-cell-item").getByText(label).click();
   const editorRow = page.locator(".month-inline-action-row").first();
   await expect(editorRow.getByRole("button", { name: "Save" })).toBeVisible();
   return row;
