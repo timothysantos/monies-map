@@ -15,7 +15,7 @@ export default function MonthNoteDialog({ monthLabel, value, onChange, errorMess
       onChange={onChange}
       errorMessage={errorMessage}
       isSaving={isSaving}
-      saveLabel={isSaving ? messages.common.saving : monthMessages.doneEdit}
+      saveLabel={isSaving ? messages.common.saving : monthMessages.saveEdit}
       cancelLabel={monthMessages.cancelEdit}
       closeLabel="Close month note editor"
       onSave={onSave}

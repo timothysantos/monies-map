@@ -14,6 +14,12 @@
   font-weight: 650;
 }
 
+/* A category named like its item ("Groceries" for Groceries) shows only its
+   icon, so the row reads the name once, on every layout. */
+.month-plan-section .month-category-cell > span.is-same-as-item {
+  display: none;
+}
+
 .month-table-wrap :is(.month-cell-category, .month-cell-date, .month-cell-account, .month-cell-note) {
   color: var(--muted);
   font-size: 0.9rem;
@@ -191,9 +197,7 @@
     justify-self: start;
   }
 
-  /* No second line when the category is the item's own name, and nothing
-     where a note is empty. */
-  .month-plan-section .month-category-cell > span.is-same-as-item,
+  /* Nothing where a note is empty. */
   .month-plan-section .month-table-wrap td.month-cell-note.is-empty {
     display: none;
   }

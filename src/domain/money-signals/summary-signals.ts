@@ -253,7 +253,7 @@ export const SUMMARY_COPY = {
     think: ""
   },
   anniversary: {
-    phrasings: ["{years} of Monie's Map: your records here begin in {firstMonth}."],
+    phrasings: ["{years} of Monies Map: your records here begin in {firstMonth}."],
     think: ""
   }
 } satisfies CopyCatalogue;

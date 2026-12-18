@@ -1,6 +1,6 @@
 # Demo Tour
 
-A 5 to 10 minute walkthrough for presenting Monie's Map on the public demo
+A 5 to 10 minute walkthrough for presenting Monies Map on the public demo
 site with the showcase data. It tells one story: a couple who plan their
 month, bring in their bank files, check them against the statements and
 share costs fairly.

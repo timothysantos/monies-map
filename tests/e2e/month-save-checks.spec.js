@@ -102,7 +102,7 @@ test("desktop: an income row delete that fails keeps the row", async ({ page }) 
   const label = await seedPlanRow(page, `income-${Date.now()}`, "income");
   await page.goto(MONTH_URL);
   // The Income section starts collapsed.
-  await page.getByRole("button", { name: /^Income Planned income sources/ }).click();
+  await page.getByRole("button", { name: /^Income Money you expect to come in/ }).click();
   await page.locator("tr").filter({ hasText: label }).first().click();
 
   const { state, release } = await holdThenFail(page, "**/api/month-plan/delete", "Income delete exploded");

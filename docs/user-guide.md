@@ -1,15 +1,15 @@
 # User guide
 
-Everything you need to use Monie's Map, from your first visit to closing a
+Everything you need to use Monies Map, from your first visit to closing a
 bank statement. New here? Read **Start here** first, then jump to any recipe
 under **How do I…**. Tap a picture to open it full size. Technical setup lives
 in the For developers tab.
 
 # Start here
 
-## What is Monie's Map?
+## What is Monies Map?
 
-Monie's Map is a household money planner and tracker for two people. It keeps
+Monies Map is a household money planner and tracker for two people. It keeps
 your plan, your real spending, your bank statements and your shared expenses
 in one place, so you can answer five questions every month:
 
@@ -71,7 +71,7 @@ books does not depend on a month either.
 
 ## The core idea: plan, record, import, reconcile, split
 
-Monie's Map works best as a monthly loop:
+Monies Map works best as a monthly loop:
 
 1. **Plan**: on Month (pick the month on Summary), set what you expect to earn, your fixed commitments
    (bills and dated payments) and flexible budgets (monthly budgets).
@@ -94,7 +94,8 @@ Settings → People (the demo uses Ethan and Serene).
 
 - **Household** shows everything, for both people together. The Month plan is
   read-only here, because each person keeps their own plan and the household
-  plan is the two combined.
+  plan is the two combined. The line above the plan has **Edit Ethan's plan**
+  and **Edit Serene's plan**, which open that person's plan.
 - **A person** (for example Ethan) shows that person's own money: their own
   entries, plus their share of anything on Splits. This is where you edit that
   person's plan.
@@ -223,7 +224,7 @@ The app is designed for phones as well as desktops. The differences:
   ([Pick a month](#pick-a-month)). With a month picked it shows that month,
   with **‹** and **›** to step to the month before or after.
 - **Edit sheets.** Adding or editing a row opens a sheet from the bottom of
-  the screen instead of editing inside the table. **Done** or **Save** saves;
+  the screen instead of editing inside the table. **Save** saves;
   **Cancel**, the ✕ or tapping outside closes it without saving. You can also
   swipe the sheet down to close it (the small bar at the top shows where to
   grab). If you have changed something, it springs back and asks
@@ -233,7 +234,7 @@ The app is designed for phones as well as desktops. The differences:
   sheet starts with the planned amount: tap it to type a new one. Under it, a
   bar shows what has been spent against the plan and what is left (or how
   much it is over). The other fields are rows below it: tap a row to change
-  it, or **See the entries** to open the entries behind the actual. **Done**
+  it, or **See the entries** to open the entries behind the actual. **Save**
   and **Cancel** are at the bottom, in reach of your thumb.
   ![Editing a plan row on a phone opens a sheet](/faq/guide/phone/thumbs/phone-month-sheet.webp)
 - **Floating buttons.** The round **+** button on Entries opens a new entry
@@ -834,7 +835,7 @@ bar on the left is the owner's colour.
 - **Category** on a row: select the category name above the description to
   change it without opening the entry. A list opens with a search at the top:
   type to narrow it (a word like "kopi" finds Food & Drinks), or look down the
-  list, which is in alphabetical order. The category Monie's Map thinks is
+  list, which is in alphabetical order. The category Monies Map thinks is
   most likely is at the top, marked **Best guess**, based on your category
   rules, what you usually pick for that shop and everyday words (a UOB PayNow
   payment is recognised by the shop's company number on the bank line, even
@@ -1009,7 +1010,9 @@ whoever you are looking at in the rest of the app:
 - **Day by day**: one line for each day money was spent, with a bar. Tap a
   day to see what was bought that day, right there. Each purchase shows the
   first line of its note when it has one (for example "Dinner at Gwangjang
-  Market"), so you can tell them apart.
+  Market"), so you can tell them apart. A day before the trip's first day,
+  such as the day you bought the flights, says **Paid in advance** under its
+  date.
 - **Who paid**: how much came from each person's cards and accounts.
 - **Still owed**: if any of the trip's spending is on Splits, who still owes
   whom for it, with **Open Splits**. It only counts this trip's entries, not
@@ -2252,9 +2255,15 @@ in one sheet; tap a thing to fix to go straight to it, or a file to open it.
 
 ## Settings
 
-Settings is one list. Each row is a section with a short word on the right
-(the people's names, how many accounts or categories, **1 to check**, **Not
-set up**). Select a row to open it; it opens right under its row.
+Settings is a list of rows in five groups: **Household** (People, Accounts,
+Cards and rewards, Payment ways), **Things to check** (Balance trust rules,
+Unresolved transfers, Recent balance activity, Error diagnostics), **Adding
+entries** (Apple Pay shortcut, Send files to Monies Map, Purchases from
+another app), **Sorting entries** (Categories, Category matching, What Ask
+remembers) and **Ask and the app** (Ask and AI, Colours, Summary view). Each
+row is a section with a short word on the right (the people's names, how many
+accounts or categories, **1 to check**, **Not set up**). Select a row to open
+it; it opens right under its row.
 
 - **People**: rename the two household members.
 - **Accounts**: add, edit, archive and reconcile accounts.
@@ -2498,8 +2507,9 @@ side, the pair is left in the list for you to look at yourself.
    are, which months they cover and the first ten (the date, the amount and
    which account to which). With money totals hidden, the amounts do not show.
 2. Read the line under the list: each pair becomes one move between your
-   accounts, nothing is deleted, and you can unlink a pair from its details.
-   There is no undo for all of them at once.
+   accounts and nothing is deleted. If a pair turns out to be wrong, open it
+   in Entries and choose **Break connection** in its transfer details; pairs
+   are undone one at a time.
 3. Select **Link N pairs** to go ahead, or **Cancel** to leave everything as it
    was. If more than 100 pairs are clear, this links the first 100 and says how
    many are left; do it again for the rest.
@@ -2642,8 +2652,10 @@ going and **What if I save more?** sit side by side (stacked on a phone).
   hidden. When you pin the details open, tapping outside closes them without
   changing the slider underneath. The next tap can change the plan.
 - **To type an exact amount, tap the amount.** A small box opens: type
-  something like 137 or 137.50 and press Enter (Esc cancels). It shows the
-  change from what is saved, and has quick **+$5, +$10, +$50** buttons.
+  something like 137 or 137.50 and tap **Apply to plan** or press Enter (Esc
+  cancels). It shows the change from what is saved, and has quick **+$5,
+  +$10, +$50** buttons. **Apply to plan** (here and in What if) puts the
+  number in the plan; **Save plan** keeps it.
 - **Take from** says where the money for a change comes from. Left over by
   default; pick a category and the two trade instead.
 - **What if I save more?** Slide or type a bigger savings target to see where
@@ -2683,8 +2695,10 @@ using the same held changes as the Undo above the plan. Switching views keeps
 those changes; **Save plan** still saves them together. A scope such as **Direct**
 or **Shared** stays visible.
 
-In the Household view Plan Studio is read-only, like the tables.
-Switch to your own name to change the plan.
+In the Household view Plan Studio is read-only, like the tables, because it
+adds everyone's plans together. The line above the plan has a button for each
+person, such as **Edit Ethan's plan**, which opens that person's plan for the
+same month, where it can be changed.
 
 **Of this repeats.** Under a plan line (in Plan Studio and in the tables), a
 quiet line such as "$48 of this repeats" says how much of that line is

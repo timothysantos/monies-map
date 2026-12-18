@@ -1,6 +1,6 @@
 # For developers
 
-This tab is for people who run, test, deploy or change Monie's Map. Everyday
+This tab is for people who run, test, deploy or change Monies Map. Everyday
 use of the app is in the User guide tab. Commands assume the repository root
 and Node 22.23.0 or newer (`nvm use`).
 
@@ -493,7 +493,7 @@ Worker runs.
 ## Can I stay signed in for a week?
 
 Yes, when the production app is protected with Cloudflare Access. This is an
-Access setting, not an app setting: set the Monie's Map application's session
+Access setting, not an app setting: set the Monies Map application's session
 duration to `7 days`, then ensure every Access policy that can match the app
 uses the same duration or inherits the application duration. A shorter matching
 policy wins, so check that no one-time-PIN, device, or identity policy overrides

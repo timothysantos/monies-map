@@ -221,13 +221,18 @@ function DayByDay({ page, days, onToggleDay, open, hidden }) {
       <ul className="trip-day-list">
         {page.days.map((row) => {
           const label = dayLabel(row.day);
+          // A day before the trip's dates says why it is here.
+          const isBefore = Boolean(trip.startDate) && row.day < trip.startDate;
           const isOpen = open.has(row.day);
           const day = days[row.day];
           return (
-            <li key={row.day} className={`trip-day ${isOpen ? "is-open" : ""}`} data-trip-day={row.day}>
+            <li key={row.day} className={`trip-day ${isOpen ? "is-open" : ""}`} data-trip-day={row.day} data-trip-day-before={isBefore || undefined}>
               <div className="trip-row">
                 <button type="button" className="trip-row-main" aria-expanded={isOpen} onClick={() => onToggleDay(row.day)}>
-                  <span className="trip-row-label">{label}</span>
+                  <span className="trip-row-label">
+                    {label}
+                    {isBefore ? <small className="trip-row-note">{copy.paidBefore}</small> : null}
+                  </span>
                   <span className="trip-row-track" aria-hidden="true">
                     <span className="trip-row-fill" style={{ width: barWidth(row.amountMinor, maxMinor) }} />
                   </span>

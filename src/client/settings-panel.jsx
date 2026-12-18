@@ -66,7 +66,7 @@ import {
   SettingsTransfersSection,
   SettingsTrustSection
 } from "./settings-sections";
-import { GuardedSettingsSection } from "./settings-section";
+import { GuardedSettingsSection, SettingsGroup } from "./settings-section";
 import { DeleteRowButton } from "./delete-row-button";
 import { FALLBACK_THEME } from "./ui-options";
 import { buildSettingsRefreshPlan } from "./settings-refresh-plan";
@@ -1408,265 +1408,259 @@ export function SettingsPanel({
         </section>
       ) : null}
 
-      <div className="settings-list">
-      <GuardedSettingsSection>
-        <SettingsPeopleSection
-          summary={summaries.people}
-          people={people}
-          isOpen={settingsSectionsOpen.people}
-          onToggle={() => toggleSettingsSection("people")}
-          onEditPerson={openEditPersonDialog}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsAccountsSection
-          summary={summaries.accounts}
-          accounts={visibleAccounts}
-          categories={categories}
-          people={people}
-          isOpen={settingsSectionsOpen.accounts}
-          isSubmitting={isSubmitting}
-          statementComparePanel={statementComparePanel}
-          statementCompareResult={statementCompareResult}
-          statementCompareStatus={statementCompareStatus}
-          statementCorrection={statementCorrection}
-          dismissedCorrectionFindingIds={dismissedCorrectionFindingIds}
-          onApplyStatementCorrections={handleApplyStatementCorrections}
-          onUndoStatementCorrections={handleUndoStatementCorrections}
-          checkpointUndo={checkpointUndo}
-          onUndoCheckpointSave={handleUndoCheckpointSave}
-          onDismissStatementCorrections={(ids) => setDismissedCorrectionFindingIds((current) => [...current, ...ids])}
-          onToggle={() => toggleSettingsSection("accounts")}
-          onCreateAccount={openCreateAccountDialog}
-          onEditAccount={openEditAccountDialog}
-          onArchiveAccount={handleArchiveAccount}
-          onReconcileAccount={openReconciliationDialog}
-          onOpenStatementCompare={openStatementComparePanel}
-          onCloseStatementCompare={() => setStatementComparePanel(null)}
-          onUploadStatementCompare={handleCompareStatementUpload}
-          onRowsMatched={handleStatementCompareRowsMatched}
-          onEntryAdded={handleStatementCompareEntryAdded}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsShortcutApiSection
-          summary={summaries.shortcutApi}
-          accounts={accounts}
-          draft={shortcutSettingsDraft}
-          error={shortcutSettingsError}
-          isOpen={settingsSectionsOpen.shortcutApi}
-          isSubmitting={isSubmitting}
-          shortcutSettings={safeSettingsPage.shortcutSettings}
-          connections={shortcutConnections}
-          selectedConnection={selectedShortcutConnection}
-          status={shortcutSettingsStatus}
-          onPersonChange={handleShortcutPersonChange}
-          onRevoke={handleRevokeShortcutConnection}
-          onApiKeyChange={(apiKey) => {
-            setShortcutSettingsDraft((current) => ({ ...current, apiKey }));
-            setShortcutSettingsStatus("");
-          }}
-          onDefaultParamsChange={(defaultParams) => {
-            setShortcutSettingsDraft((current) => ({ ...current, defaultParams }));
-            setShortcutSettingsStatus("");
-          }}
-          onGenerateApiKey={handleGenerateShortcutApiKey}
-          onInstallShortcut={handleInstallShortcut}
-          onMoveAccount={handleMoveShortcutAccount}
-          onForeignCurrencyAccountChange={handleForeignCurrencyAccountChange}
-          onToggle={() => toggleSettingsSection("shortcutApi")}
-          onSave={handleSaveShortcutSettings}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsFileIntakeSection
-          isOpen={settingsSectionsOpen.fileIntake}
-          onToggle={() => toggleSettingsSection("fileIntake")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsAssistantKeysSection
-          isOpen={settingsSectionsOpen.assistantKeys}
-          onToggle={() => toggleSettingsSection("assistantKeys")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsAskAiSection
-          status={claudeCredit.status}
-          checkedAt={claudeCredit.checkedAt}
-          isOpen={settingsSectionsOpen.askAi}
-          onToggle={() => toggleSettingsSection("askAi")}
-          onMarkToppedUp={claudeCredit.markToppedUp}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsAskRemembersSection
-          categories={categories}
-          isOpen={settingsSectionsOpen.askRemembers}
-          onToggle={() => toggleSettingsSection("askRemembers")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsCardRewardsSection
-          categories={categories}
-          isOpen={settingsSectionsOpen.cardRewards}
-          onToggle={() => toggleSettingsSection("cardRewards")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsPaymentWaysSection
-          summary={summaries.paymentWays}
-          accounts={accounts}
-          draft={paymentWaysDraft}
-          error={paymentWaysError}
-          isOpen={settingsSectionsOpen.paymentWays}
-          isSubmitting={isSubmitting}
-          status={paymentWaysStatus}
-          onChange={handlePaymentWayChange}
-          onToggle={() => toggleSettingsSection("paymentWays")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsCategoriesSection
-          summary={summaries.categories}
-          categories={visibleCategories}
-          isOpen={settingsSectionsOpen.categories}
-          onToggle={() => toggleSettingsSection("categories")}
-          onCreateCategory={openCreateCategoryDialog}
-          onEditCategory={openEditCategoryDialog}
-          onDeleteCategory={handleDeleteCategory}
-          notice={retiredPanelShown.current ? (
-            <Suspense fallback={null}>
-              <RetiredCategoriesPanel
-                categories={categories}
-                onMoved={() => onRefresh(buildSettingsRefreshPlan("retired_categories_moved"))}
-              />
-            </Suspense>
-          ) : null}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsCategoryMatchRulesSection
-          id="settings-category-rules"
-          summary={summaries.categoryRules}
-          rules={safeSettingsPage.categoryMatchRules ?? []}
-          categories={categories}
-          suggestions={safeSettingsPage.categoryMatchRuleSuggestions ?? []}
-          backfills={safeSettingsPage.categoryRuleBackfills ?? []}
-          ignoredIssueIds={safeSettingsPage.ignoredCategoryMatchRuleIssueIds ?? []}
-          isOpen={settingsSectionsOpen.categoryRules}
-          onToggle={() => toggleSettingsSection("categoryRules")}
-          onCreateRule={openCreateCategoryRuleDialog}
-          onEditRule={openEditCategoryRuleDialog}
-          onDeleteRule={handleDeleteCategoryRule}
-          onAcceptSuggestion={handleAcceptCategoryRuleSuggestion}
-          onEditSuggestion={openCategoryRuleSuggestionDialog}
-          onIgnoreSuggestion={handleIgnoreCategoryRuleSuggestion}
-          onIgnoreIssue={handleIgnoreCategoryRuleIssue}
-          onApplyBackfill={(backfill) => void handleApplyCategoryRuleBackfill(backfill)}
-          aiStatus={aiCategoryRuleStatus}
-          isAiWorking={isSubmitting}
-          onRequestAiSuggestions={() => void handleRequestAiCategoryRules()}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsColoursSection
-          isOpen={settingsSectionsOpen.colours}
-          onToggle={() => toggleSettingsSection("colours")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsLeadViewSection
-          isOpen={settingsSectionsOpen.leadView}
-          onToggle={() => toggleSettingsSection("leadView")}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsTrustSection
-          summary={summaries.trust}
-          accounts={visibleAccounts}
-          exceptions={safeSettingsPage.reconciliationExceptions ?? []}
-          isOpen={settingsSectionsOpen.trust}
-          isSubmitting={isSubmitting}
-          onToggle={() => toggleSettingsSection("trust")}
-          onCreateException={handleCreateReconciliationException}
-          onResolveException={handleResolveReconciliationException}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsTransfersSection
-          summary={summaries.transfers}
-          transfers={safeSettingsPage.unresolvedTransfers}
-          isOpen={settingsSectionsOpen.transfers}
-          isSubmitting={isSubmitting}
-          onToggle={() => toggleSettingsSection("transfers")}
-          onDismissTransfer={handleDismissUnresolvedTransfer}
-          onDismissAllTransfers={handleDismissAllUnresolvedTransfers}
-          onRefreshTransfers={() => handleRefreshUnresolvedTransfers()}
-          onOpenTransferReview={openTransferReview}
-          onManageTransfer={openTransferManager}
-          isRefreshing={isRefreshingTransfers}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsErrorDiagnosticsSection
-          summary={summaries.errorDiagnostics}
-          diagnostics={safeSettingsPage.errorDiagnostics ?? []}
-          isOpen={settingsSectionsOpen.errorDiagnostics}
-          isSubmitting={isSubmitting}
-          onToggle={() => toggleSettingsSection("errorDiagnostics")}
-          onRetainLatest={handleRetainLatestErrorDiagnostics}
-        />
-      </GuardedSettingsSection>
-
-      <GuardedSettingsSection>
-        <SettingsActivitySection
-          summary={summaries.activity}
-          activityGroups={recentActivityGroups}
-          isOpen={settingsSectionsOpen.activity}
-          onToggle={() => toggleSettingsSection("activity")}
-        />
-      </GuardedSettingsSection>
-
-      {canUseDemoControls ? (
+      <SettingsGroup id="household">
         <GuardedSettingsSection>
-          <SettingsDemoSection
-            demo={safeSettingsPage.demo}
-            error={demoActionError}
-            emptyStateDialogOpen={emptyStateDialogOpen}
-            emptyStateText={emptyStateText}
-            isOpen={demoStateOpen}
-            isSubmitting={isSubmitting}
-            reloadDialogOpen={reloadDialogOpen}
-            reloadText={reloadText}
-            onEmptyStateDialogOpenChange={setEmptyStateDialogOpen}
-            onReloadDialogOpenChange={setReloadDialogOpen}
-            onToggle={() => setDemoStateOpen((current) => !current)}
-            onEmptyStateTextChange={setEmptyStateText}
-            onReloadTextChange={setReloadText}
-            onReseed={handleReseed}
-            onRefresh={handleRefresh}
-            onEmptyState={handleEmptyState}
+          <SettingsPeopleSection
+            summary={summaries.people}
+            people={people}
+            isOpen={settingsSectionsOpen.people}
+            onToggle={() => toggleSettingsSection("people")}
+            onEditPerson={openEditPersonDialog}
           />
         </GuardedSettingsSection>
-      ) : null}
+        <GuardedSettingsSection>
+          <SettingsAccountsSection
+            summary={summaries.accounts}
+            accounts={visibleAccounts}
+            categories={categories}
+            people={people}
+            isOpen={settingsSectionsOpen.accounts}
+            isSubmitting={isSubmitting}
+            statementComparePanel={statementComparePanel}
+            statementCompareResult={statementCompareResult}
+            statementCompareStatus={statementCompareStatus}
+            statementCorrection={statementCorrection}
+            dismissedCorrectionFindingIds={dismissedCorrectionFindingIds}
+            onApplyStatementCorrections={handleApplyStatementCorrections}
+            onUndoStatementCorrections={handleUndoStatementCorrections}
+            checkpointUndo={checkpointUndo}
+            onUndoCheckpointSave={handleUndoCheckpointSave}
+            onDismissStatementCorrections={(ids) => setDismissedCorrectionFindingIds((current) => [...current, ...ids])}
+            onToggle={() => toggleSettingsSection("accounts")}
+            onCreateAccount={openCreateAccountDialog}
+            onEditAccount={openEditAccountDialog}
+            onArchiveAccount={handleArchiveAccount}
+            onReconcileAccount={openReconciliationDialog}
+            onOpenStatementCompare={openStatementComparePanel}
+            onCloseStatementCompare={() => setStatementComparePanel(null)}
+            onUploadStatementCompare={handleCompareStatementUpload}
+            onRowsMatched={handleStatementCompareRowsMatched}
+            onEntryAdded={handleStatementCompareEntryAdded}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsCardRewardsSection
+            categories={categories}
+            isOpen={settingsSectionsOpen.cardRewards}
+            onToggle={() => toggleSettingsSection("cardRewards")}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsPaymentWaysSection
+            summary={summaries.paymentWays}
+            accounts={accounts}
+            draft={paymentWaysDraft}
+            error={paymentWaysError}
+            isOpen={settingsSectionsOpen.paymentWays}
+            isSubmitting={isSubmitting}
+            status={paymentWaysStatus}
+            onChange={handlePaymentWayChange}
+            onToggle={() => toggleSettingsSection("paymentWays")}
+          />
+        </GuardedSettingsSection>
+      </SettingsGroup>
 
-      </div>
+      <SettingsGroup id="checks">
+        <GuardedSettingsSection>
+          <SettingsTrustSection
+            summary={summaries.trust}
+            accounts={visibleAccounts}
+            exceptions={safeSettingsPage.reconciliationExceptions ?? []}
+            isOpen={settingsSectionsOpen.trust}
+            isSubmitting={isSubmitting}
+            onToggle={() => toggleSettingsSection("trust")}
+            onCreateException={handleCreateReconciliationException}
+            onResolveException={handleResolveReconciliationException}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsTransfersSection
+            summary={summaries.transfers}
+            transfers={safeSettingsPage.unresolvedTransfers}
+            isOpen={settingsSectionsOpen.transfers}
+            isSubmitting={isSubmitting}
+            onToggle={() => toggleSettingsSection("transfers")}
+            onDismissTransfer={handleDismissUnresolvedTransfer}
+            onDismissAllTransfers={handleDismissAllUnresolvedTransfers}
+            onRefreshTransfers={() => handleRefreshUnresolvedTransfers()}
+            onOpenTransferReview={openTransferReview}
+            onManageTransfer={openTransferManager}
+            isRefreshing={isRefreshingTransfers}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsActivitySection
+            summary={summaries.activity}
+            activityGroups={recentActivityGroups}
+            isOpen={settingsSectionsOpen.activity}
+            onToggle={() => toggleSettingsSection("activity")}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsErrorDiagnosticsSection
+            summary={summaries.errorDiagnostics}
+            diagnostics={safeSettingsPage.errorDiagnostics ?? []}
+            isOpen={settingsSectionsOpen.errorDiagnostics}
+            isSubmitting={isSubmitting}
+            onToggle={() => toggleSettingsSection("errorDiagnostics")}
+            onRetainLatest={handleRetainLatestErrorDiagnostics}
+          />
+        </GuardedSettingsSection>
+      </SettingsGroup>
+
+      <SettingsGroup id="adding">
+        <GuardedSettingsSection>
+          <SettingsShortcutApiSection
+            summary={summaries.shortcutApi}
+            accounts={accounts}
+            draft={shortcutSettingsDraft}
+            error={shortcutSettingsError}
+            isOpen={settingsSectionsOpen.shortcutApi}
+            isSubmitting={isSubmitting}
+            shortcutSettings={safeSettingsPage.shortcutSettings}
+            connections={shortcutConnections}
+            selectedConnection={selectedShortcutConnection}
+            status={shortcutSettingsStatus}
+            onPersonChange={handleShortcutPersonChange}
+            onRevoke={handleRevokeShortcutConnection}
+            onApiKeyChange={(apiKey) => {
+              setShortcutSettingsDraft((current) => ({ ...current, apiKey }));
+              setShortcutSettingsStatus("");
+            }}
+            onDefaultParamsChange={(defaultParams) => {
+              setShortcutSettingsDraft((current) => ({ ...current, defaultParams }));
+              setShortcutSettingsStatus("");
+            }}
+            onGenerateApiKey={handleGenerateShortcutApiKey}
+            onInstallShortcut={handleInstallShortcut}
+            onMoveAccount={handleMoveShortcutAccount}
+            onForeignCurrencyAccountChange={handleForeignCurrencyAccountChange}
+            onToggle={() => toggleSettingsSection("shortcutApi")}
+            onSave={handleSaveShortcutSettings}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsFileIntakeSection
+            isOpen={settingsSectionsOpen.fileIntake}
+            onToggle={() => toggleSettingsSection("fileIntake")}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsAssistantKeysSection
+            isOpen={settingsSectionsOpen.assistantKeys}
+            onToggle={() => toggleSettingsSection("assistantKeys")}
+          />
+        </GuardedSettingsSection>
+      </SettingsGroup>
+
+      <SettingsGroup id="sorting">
+        <GuardedSettingsSection>
+          <SettingsCategoriesSection
+            summary={summaries.categories}
+            categories={visibleCategories}
+            isOpen={settingsSectionsOpen.categories}
+            onToggle={() => toggleSettingsSection("categories")}
+            onCreateCategory={openCreateCategoryDialog}
+            onEditCategory={openEditCategoryDialog}
+            onDeleteCategory={handleDeleteCategory}
+            notice={retiredPanelShown.current ? (
+              <Suspense fallback={null}>
+                <RetiredCategoriesPanel
+                  categories={categories}
+                  onMoved={() => onRefresh(buildSettingsRefreshPlan("retired_categories_moved"))}
+                />
+              </Suspense>
+            ) : null}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsCategoryMatchRulesSection
+            id="settings-category-rules"
+            summary={summaries.categoryRules}
+            rules={safeSettingsPage.categoryMatchRules ?? []}
+            categories={categories}
+            suggestions={safeSettingsPage.categoryMatchRuleSuggestions ?? []}
+            backfills={safeSettingsPage.categoryRuleBackfills ?? []}
+            ignoredIssueIds={safeSettingsPage.ignoredCategoryMatchRuleIssueIds ?? []}
+            isOpen={settingsSectionsOpen.categoryRules}
+            onToggle={() => toggleSettingsSection("categoryRules")}
+            onCreateRule={openCreateCategoryRuleDialog}
+            onEditRule={openEditCategoryRuleDialog}
+            onDeleteRule={handleDeleteCategoryRule}
+            onAcceptSuggestion={handleAcceptCategoryRuleSuggestion}
+            onEditSuggestion={openCategoryRuleSuggestionDialog}
+            onIgnoreSuggestion={handleIgnoreCategoryRuleSuggestion}
+            onIgnoreIssue={handleIgnoreCategoryRuleIssue}
+            onApplyBackfill={(backfill) => void handleApplyCategoryRuleBackfill(backfill)}
+            aiStatus={aiCategoryRuleStatus}
+            isAiWorking={isSubmitting}
+            onRequestAiSuggestions={() => void handleRequestAiCategoryRules()}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsAskRemembersSection
+            categories={categories}
+            isOpen={settingsSectionsOpen.askRemembers}
+            onToggle={() => toggleSettingsSection("askRemembers")}
+          />
+        </GuardedSettingsSection>
+      </SettingsGroup>
+
+      <SettingsGroup id="app">
+        <GuardedSettingsSection>
+          <SettingsAskAiSection
+            status={claudeCredit.status}
+            checkedAt={claudeCredit.checkedAt}
+            isOpen={settingsSectionsOpen.askAi}
+            onToggle={() => toggleSettingsSection("askAi")}
+            onMarkToppedUp={claudeCredit.markToppedUp}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsColoursSection
+            isOpen={settingsSectionsOpen.colours}
+            onToggle={() => toggleSettingsSection("colours")}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsLeadViewSection
+            isOpen={settingsSectionsOpen.leadView}
+            onToggle={() => toggleSettingsSection("leadView")}
+          />
+        </GuardedSettingsSection>
+        {canUseDemoControls ? (
+          <GuardedSettingsSection>
+            <SettingsDemoSection
+              demo={safeSettingsPage.demo}
+              error={demoActionError}
+              emptyStateDialogOpen={emptyStateDialogOpen}
+              emptyStateText={emptyStateText}
+              isOpen={demoStateOpen}
+              isSubmitting={isSubmitting}
+              reloadDialogOpen={reloadDialogOpen}
+              reloadText={reloadText}
+              onEmptyStateDialogOpenChange={setEmptyStateDialogOpen}
+              onReloadDialogOpenChange={setReloadDialogOpen}
+              onToggle={() => setDemoStateOpen((current) => !current)}
+              onEmptyStateTextChange={setEmptyStateText}
+              onReloadTextChange={setReloadText}
+              onReseed={handleReseed}
+              onRefresh={handleRefresh}
+              onEmptyState={handleEmptyState}
+            />
+          </GuardedSettingsSection>
+        ) : null}
+      </SettingsGroup>
 
       {transferDialogEntry ? (
         <EntryTransferTools

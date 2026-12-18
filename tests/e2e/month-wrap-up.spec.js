@@ -118,7 +118,7 @@ test("the monthly note's action opens the note dialog, and saving the note ticks
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await dialog.locator("textarea").fill("Quiet October");
-  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   // Once saved, the note's check is a tick.
   await expect(note).toHaveAttribute("data-done", "true", { timeout: 30_000 });
 });

@@ -119,7 +119,14 @@ studio keeps the edits and says so), a failed save keeps them and offers Try
 again. After a save the page shows the saved amounts (`isPendingDerived`)
 while `runBackgroundRefresh` reloads the month, exactly as after a row edit.
 The combined household view is read only (no sliders, Save plan or What
-if; the plan tables' own hint says to switch to a person view). Simple view does not load the studio. Proof:
+if). Above the plan, in Studio and the tables alike, one line says why and
+offers each person's plan ("Edit Ethan's plan", `month-household-plan-hint.jsx`):
+it sets `view` to that person, keeps the month and lands on `#month-plan`.
+The line is plain ink with real buttons, never a rose underline.
+Saving words (owner sweep, 2026-12-18): the amount sheet and What if both say
+"Apply to plan" (each holds a number in the plan), "Save plan" keeps them,
+and a plan-row sheet, a row note and the month note say "Save" (each saves at
+once); "Set amount" and "Done" are gone from the plan. Simple view does not load the studio. Proof:
 `tests/e2e/plan-studio.spec.js`, `tests/e2e/plan-studio-v2.spec.js`,
 `tests/e2e/plan-studio-layout.spec.js`.
 
@@ -144,7 +151,7 @@ amount is the editable lead (decimal keypad), actual against it is a bar
 with what is left or over (income: what is still to come), month, owner and
 entry count are chips, and Actual ("See the N entries", the same drilldown),
 Item name, Category, Date, Account and Note are rows that edit in place.
-Cancel and Done are in the bottom bar; the ✕ is a 44px target. Every field,
+Cancel and Save are in the bottom bar; the ✕ is a 44px target. Every field,
 the draft, the save request and the error handling are the ones the sheet
 had; `tests/e2e/lead-support-detail.spec.js` checks the save, Cancel, the
 tap targets (44px or more), hidden money and a failed save on an iPhone 13
@@ -155,7 +162,7 @@ and with a changed planned amount, name, category, day, account or note it
 springs back and asks "Discard changes?"; the match sheet counts only the
 ticked entries as its draft, not the filters. Like every bottom sheet with a bottom bar
 it lifts itself above the iPhone keyboard (`EntryMobileSheet` uses
-`use-keyboard-inset.js`), so Done and the focused field stay in sight;
+`use-keyboard-inset.js`), so Save and the focused field stay in sight;
 `tests/keyboard-inset.test.mjs` pins the wiring and the hook's behaviour
 with a stand-in visual viewport, because a browser test cannot open the
 iPhone keyboard.
@@ -202,6 +209,9 @@ failure keep the row, draft, popover or dialog open with an inline error.
 Totals and the table never show a change the server did not accept. Reset
 month and delete month open their confirmation dialogs from the Actions menu
 (before this fix the dialogs closed with the menu and could not be used).
+Delete month stands apart from Duplicate and Reset: a rule above it in the
+desktop popover, its own group with a gap in the phone sheet, in the danger
+ink, and still behind the typed "delete month" confirmation.
 
 After a plan row save (the mobile edit sheet, desktop inline editing, or a row
 note) the row shows the saved values while the month reloads in the

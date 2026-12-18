@@ -12,6 +12,18 @@ Route entry:
 
 - `/settings`
 
+Groups (owner sweep, 2026-12-18): the rows sit in five titled groups
+(`SettingsGroup` in `settings-section.jsx`, headings in
+`settingsMessages.groups`): Household (People, Accounts, Cards and rewards,
+Payment ways), Things to check (Balance trust rules, Unresolved transfers,
+Recent balance activity, Error diagnostics), Adding entries (Apple Pay
+shortcut, Send files, Purchases from another app), Sorting entries
+(Categories, Category matching, What Ask remembers) and Ask and the app (Ask
+and AI, Colours, Summary view, and Demo state on the demo site). Each group
+is a `region` named by its heading and its own rounded `.settings-list`, so
+the rounding rules are unchanged. No row was added or removed. Proof:
+`tests/e2e/settings-groups.spec.js`.
+
 Settings > Cards and rewards (`settings-card-rewards-section.jsx`) reads
 `GET /api/card-rewards/rules` only when opened, saves through `POST
 /api/card-rewards/rules` and `/suggest-from`, and refreshes the Summary card's

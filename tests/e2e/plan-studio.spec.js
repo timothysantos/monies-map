@@ -293,11 +293,23 @@ test.describe("Plan Studio on desktop", () => {
   test("the combined household view is read only: the picture, no sliders, lines, Save plan or What if", async ({ page }) => {
     await seed(page);
     await gotoPageAfterApi(page, `/month?view=household&month=${MONTH}&scope=direct_plus_shared`, "/api/month-page", () => page.locator("[data-plan-studio]"));
-    await expect(page.locator("[data-ps-readonly]")).toContainText("Combined household view is read-only.");
+    await expect(page.locator("[data-ps-readonly]")).toContainText("Household adds everyone's plans together, so it can't be changed here.");
     await expect(studio(page).locator("[data-ps-row]").first()).toBeVisible();
     await expect(studio(page).getByRole("slider")).toHaveCount(0);
     await expect(page.locator("[data-ps-save], [data-ps-whatif], [data-ps-fix], [data-ps-amount]")).toHaveCount(0);
     await expect(page.locator("[data-ps-seg]").first()).toBeAttached();
+  });
+
+  test("the household's read-only line opens each person's plan, which can be changed", async ({ page }) => {
+    await seed(page);
+    await gotoPageAfterApi(page, `/month?view=household&month=${MONTH}&scope=direct_plus_shared`, "/api/month-page", () => page.locator("[data-plan-studio]"));
+    const notice = page.locator("[data-ps-readonly]");
+    await expect(notice.getByRole("button")).toHaveText(["Edit Tim's plan", "Edit Joyce's plan"]);
+    await notice.getByRole("button", { name: "Edit Tim's plan" }).click();
+    await expect(page).toHaveURL(/view=person-tim/);
+    await expect(page).toHaveURL(new RegExp(`month=${MONTH}`));
+    await expect(page.locator("[data-ps-readonly]")).toHaveCount(0);
+    await expect(saveButton(page)).toBeVisible({ timeout: 30_000 });
   });
 
   test("Simple view does not load Plan Studio at all", async ({ page }) => {
@@ -314,7 +326,7 @@ test.describe("Plan Studio on desktop", () => {
 test.describe("Plan Studio on a phone", () => {
   test.use({ ...iPhone13, hasTouch: true });
 
-  test("the amount opens a bottom sheet with the field, and Set amount applies it", async ({ page }) => {
+  test("the amount opens a bottom sheet with the field, and Apply to plan applies it", async ({ page }) => {
     await seed(page);
     await open(page);
     await planned(page, "Food").tap();
@@ -324,7 +336,7 @@ test.describe("Plan Studio on a phone", () => {
     const field = dialog.getByRole("textbox", { name: "Planned amount" });
     await expect(field).toHaveAttribute("inputmode", "decimal");
     await field.fill("137");
-    await dialog.getByRole("button", { name: "Set amount" }).tap();
+    await dialog.getByRole("button", { name: "Apply to plan" }).tap();
     await expect(dialog).toBeHidden();
     await expect(planned(page, "Food")).toHaveText("$137");
   });

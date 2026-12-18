@@ -12,7 +12,7 @@ export const monthMessages = {
   resetMonthFailed: "The month could not be reset.",
   deleteMonthFailed: "The month could not be deleted.",
   incomeSectionTitle: "Income",
-  incomeSectionDetail: "Planned income sources that fund the month before expenses are allocated.",
+  incomeSectionDetail: "Money you expect to come in this month.",
   actions: "Actions",
   duplicateMonth: "Duplicate month",
   resetMonth: "Reset month",
@@ -36,7 +36,8 @@ export const monthMessages = {
   editBudgetBucket: "Edit monthly budget",
   newPlannedItemNote: "New bill or dated payment.",
   newBudgetBucketNote: "New monthly budget.",
-  doneEdit: "Done",
+  // A plan line, its note and the month note save as soon as this is pressed.
+  saveEdit: "Save",
   cancelEdit: "Cancel",
   // The plan-row sheet (month-plan-sheet.jsx, design.md "Lead · Support ·
   // Detail"): the planned amount leads, actual against it under the bar.
@@ -61,7 +62,9 @@ export const monthMessages = {
   notesTitle: "Monthly Note",
   notesDetail: "Why the month looked like this.",
   editHint: "Click a row to edit the plan. Actual stays read-only because it should come from entries.",
-  readOnlyCombinedHint: "Combined household view is read-only. Switch to a person view to edit the plan.",
+  // The read-only Household plan: why, then a button for each person's plan.
+  readOnlyCombinedHint: "Household adds everyone's plans together, so it can't be changed here.",
+  editPersonPlan: (name) => `Edit ${name}'s plan`,
   table: {
     // Under a plan line's planned amount: how much of it is charges that
     // come back (owner decision, 2026-12-02). Information only.

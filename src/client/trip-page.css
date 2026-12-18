@@ -161,6 +161,16 @@
   white-space: nowrap;
 }
 
+/* "Paid in advance" under a day before the trip's dates. */
+.trip-row-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: normal;
+}
+
 .trip-row-track {
   height: 8px;
   border-radius: 999px;

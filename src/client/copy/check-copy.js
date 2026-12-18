@@ -11,7 +11,7 @@ const plural = (count, one, many) => (count === 1 ? one : many);
 
 export const checkCopy = {
   title: "Check my books",
-  intro: "Looks over your entries, statements, shared expenses and plans for things that seem wrong. It only looks: nothing changes unless you choose to fix it.",
+  intro: "Finds things that look wrong. Nothing changes unless you fix it.",
   viewingHousehold: "Checking the whole household",
   viewingPerson: (name) => `Checking ${name} and anything shared`,
 
@@ -94,8 +94,9 @@ export const checkCopy = {
     summary: (count, first, last) => `${count} ${plural(count, "pair", "pairs")}${first ? (first === last ? ` in ${first}` : `, ${first} to ${last}`) : ""}`,
     rowFrom: (from, to) => `${from} → ${to}`,
     more: (count) => `and ${count} more`,
-    effect: "Each pair will become one move between your accounts. Nothing is deleted. You can unlink a pair from its details.",
-    noUndoAll: "There is no undo for all of them at once.",
+    effect: "Each pair will become one move between your accounts. Nothing is deleted.",
+    // The real limit, said plainly: pairs come apart one at a time.
+    noUndoAll: "If a pair is wrong, open it in Entries and choose Break connection. Pairs are undone one at a time.",
     capNote: (shown, remaining) => `This links the first ${shown}. ${remaining} more ${plural(remaining, "pair is", "pairs are")} still waiting afterwards.`,
     confirm: (count) => `Link ${count} ${plural(count, "pair", "pairs")}`,
     working: "Linking…",

@@ -1,6 +1,6 @@
-# Monie's Map
+# Monies Map
 
-Monie's Map is a Cloudflare-hosted household finance app for building a year-over-year spending map across multiple bank accounts, credit cards, and people in one system.
+Monies Map is a Cloudflare-hosted household finance app for building a year-over-year spending map across multiple bank accounts, credit cards, and people in one system.
 
 ## Why this app exists
 

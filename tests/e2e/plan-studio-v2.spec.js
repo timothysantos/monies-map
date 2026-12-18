@@ -251,7 +251,7 @@ test.describe("Plan Studio v2 on desktop", () => {
     await expect(sheet).toContainText("Add a line");
     await sheet.getByLabel("Item name").fill("Gym pass");
     await sheet.getByLabel("Planned", { exact: true }).fill("45");
-    await sheet.getByRole("button", { name: "Done" }).first().click();
+    await sheet.getByRole("button", { name: "Save" }).first().click();
     await expect(row(page, "Gym pass")).toBeVisible();
     await expect(row(page, "Gym pass").locator("[data-ps-due]")).toHaveCount(0);
     await expect(page.locator('[data-ps-group="spend"] [data-ps-row]').filter({ hasText: "Gym pass" })).toHaveCount(1);
@@ -261,7 +261,7 @@ test.describe("Plan Studio v2 on desktop", () => {
     await second.getByLabel("Item name").fill("Phone bill");
     await second.getByLabel("Planned", { exact: true }).fill("30");
     await second.getByLabel("Due date (optional)").fill(`${MONTH}-09`);
-    await second.getByRole("button", { name: "Done" }).first().click();
+    await second.getByRole("button", { name: "Save" }).first().click();
     await expect(row(page, "Phone bill").locator("[data-ps-due]")).toHaveText("due 9 May");
 
     const rows = await allRows(page);

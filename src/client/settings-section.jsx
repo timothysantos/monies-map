@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 
+import { settingsMessages } from "./copy/en-SG-settings";
 import { ScreenErrorBoundary } from "./screen-error-boundary";
 import { MetaChip } from "./ui-components";
 
@@ -42,4 +43,19 @@ export function SettingsSection({ id, title, value = null, valueTone = undefined
 /** @param {{ children?: any }} props */
 export function GuardedSettingsSection({ children }) {
   return <ScreenErrorBoundary level="section">{children}</ScreenErrorBoundary>;
+}
+
+// A titled run of Settings rows (owner sweep, 2026-12-18): the page's rows sit
+// in a few plain groups (Household, Things to check, Adding entries, Sorting
+// entries, Ask and the app), so a row that needs a look is never row 14 of
+// one flat list. Each group is its own rounded list (settings-route.css).
+/** @param {{ id: keyof typeof settingsMessages.groups, children?: any }} props */
+export function SettingsGroup({ id, children = null }) {
+  const headingId = `settings-group-${id}`;
+  return (
+    <section className="settings-group" aria-labelledby={headingId} data-settings-group={id}>
+      <h3 id={headingId} className="settings-group-title">{settingsMessages.groups[id]}</h3>
+      <div className="settings-list">{children}</div>
+    </section>
+  );
 }

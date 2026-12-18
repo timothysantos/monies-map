@@ -1837,7 +1837,9 @@ Where it is used:
   editor keep the in-place refusal.
 - Settings (`settings-panel.jsx`, `settings-section.jsx`,
   `settings-sections.jsx`, `settings-accounts-section.jsx`). The closed page
-  is one list: each section is a 52 px row (`SettingsSection`) with its title
+  is five titled groups of rows (`SettingsGroup`: Household, Things to check,
+  Adding entries, Sorting entries, Ask and the app; an eyebrow-ink heading
+  over each group's own list): each section is a 52 px row (`SettingsSection`) with its title
   (an `h3` inside the toggle, so specs and assistive tech name the section by
   it) and a status word from `buildSettingsSummaries`
   (`settings-summary-model.js`: people's names, counts, "Not set up" or "1 to
@@ -4390,7 +4392,10 @@ passive, and the page keeps the URL's view, month and scope for the way back.
   spending: "Wed 13 May", a bar (the accent tint the trip view uses) and the
   amount, plain ink. The row's tap opens that day's entries under it (read
   then, `GET /api/trip-page?trip&day`); a 44 px arrow beside it is the day's
-  figure ("View entries for Wed 13 May").
+  figure ("View entries for Wed 13 May"). A day before the trip's start date
+  (flights bought months ahead) carries a muted second line under its date,
+  "Paid in advance" (owner sweep, 2026-12-18), so it is never in the list
+  without a reason; the trip's own days and a trip with no dates have none.
 - An entry row (a day's, Biggest spending's): its readable name (the note's
   first line), a quiet line (day · category · who paid · the Wallet amount
   of an estimate), the "Estimate" chip when it is one, and the amount signed

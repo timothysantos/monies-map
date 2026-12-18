@@ -272,7 +272,7 @@ test("trivia: a category as a plain fraction, last year's top category, a year r
   assert.equal(yearRecapTrivia(input({ today: "2026-12-05", categoryShareByMonth: recapShares })), null);
   assert.equal(yearRecapTrivia(input({ today: "2027-01-05", months: toDecember, categoryShareByMonth: recapShares.slice(0, 2) })), null);
 
-  assert.deepEqual(facts(anniversaryTrivia(input({ availableMonths: ["2025-09", "2025-10"] }))), ["A year of Monie's Map: your records here begin in September 2025."]);
+  assert.deepEqual(facts(anniversaryTrivia(input({ availableMonths: ["2025-09", "2025-10"] }))), ["A year of Monies Map: your records here begin in September 2025."]);
   assert.equal(anniversaryTrivia(input({ availableMonths: ["2025-10"] })), null);
   // Only on a range that ends this month.
   assert.equal(anniversaryTrivia(input({ today: "2026-10-02", availableMonths: ["2025-10"] })), null);

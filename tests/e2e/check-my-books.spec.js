@@ -111,10 +111,29 @@ for (const [label, viewport, phone] of [["desktop", DESKTOP, false], ["390 px ph
         `Worth checking${report.tierCounts.check}`,
         `Good to know${report.tierCounts.note}`
       ]);
-      await expect(page.locator(".check-intro")).toHaveText("Looks over your entries, statements, shared expenses and plans for things that seem wrong. It only looks: nothing changes unless you choose to fix it.");
+      await expect(page.locator(".check-intro")).toHaveText("Finds things that look wrong. Nothing changes unless you fix it.");
       // No engine word reaches the page.
       const text = await page.locator(".check-panel").innerText();
       expect(text).not.toMatch(/\b(finding|detector|tier|evidence|dismiss)/i);
+    });
+
+    test("each problem's fix is the one filled button; This is fine and the page link stay quiet", async ({ page }) => {
+      await loadCheck(page);
+      const rows = rowsIn(page, "high:transfers");
+      await expect(rows.first()).toBeVisible();
+      for (const row of await rows.all()) {
+        const fix = row.locator(".check-fix");
+        await expect(fix).toHaveCount(1);
+        await expect(fix).toHaveClass(/\bis-primary\b/);
+        // Filled: the strong accent behind the on-strong ink, not an outline.
+        const look = await fix.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { background: style.backgroundColor, border: style.borderTopColor };
+        });
+        expect(look.background).toBe(look.border);
+        expect(look.background).not.toBe("rgba(0, 0, 0, 0)");
+        await expect(row.locator(".check-fine")).not.toHaveClass(/\bis-primary\b/);
+      }
     });
 
     test("problems are grouped by what went wrong, and only the first group starts open", async ({ page }) => {

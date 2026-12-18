@@ -108,7 +108,19 @@
 }
 
 .ps-notice.is-readonly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
   color: var(--text);
+}
+
+.ps-notice.is-readonly .household-plan-hint-text {
+  flex: 1 1 100%;
+}
+
+.ps-notice.is-readonly .household-plan-hint-link {
+  color: var(--accent);
 }
 
 .ps-save-error {
