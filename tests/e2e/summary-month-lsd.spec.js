@@ -383,6 +383,23 @@ test.describe("desktop", () => {
     await expect(page.locator(".month-plan-section")).not.toContainText(/Intentional commitments|merchant-by-merchant|before expenses are allocated/);
   });
 
+  test("plan tables: the Household line is plain ink and each person's plan opens from it", async ({ page }) => {
+    await revealMoney(page);
+    await gotoPageAfterApi(page, `/month?view=household&month=${MONTH}&scope=direct_plus_shared`, "/api/month-page", () => page.locator(".month-plan-stack-hint"));
+    const hint = page.locator(".month-plan-stack-hint.is-readonly");
+    await expect(hint).toContainText("Household adds everyone's plans together, so it can't be changed here.");
+    // The words are not dressed as a link: no underline, no rose.
+    const text = hint.locator(".household-plan-hint-text");
+    expect(await text.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe("none");
+    expect(await colour(text)).not.toBe(INK.short);
+    await expect(hint.getByRole("button")).toHaveText(["Edit Tim's plan", "Edit Joyce's plan"]);
+    await hint.getByRole("button", { name: "Edit Joyce's plan" }).click();
+    await expect(page).toHaveURL(/view=person-joyce/);
+    await expect(page).toHaveURL(new RegExp(`month=${MONTH}`));
+    await expect(page.locator(".month-plan-stack-hint.is-readonly")).toHaveCount(0);
+    await expect(page.locator(".month-plan-stack-hint")).toHaveText(/Click a row to edit the plan/);
+  });
+
   test("Month top: the lead with Income, Saved and Remaining in one row inside it, the plan sky, under plan mint", async ({ page }) => {
     await revealMoney(page);
     const figures = await expectMonthLeadFigures(page);

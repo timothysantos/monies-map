@@ -293,11 +293,23 @@ test.describe("Plan Studio on desktop", () => {
   test("the combined household view is read only: the picture, no sliders, lines, Save plan or What if", async ({ page }) => {
     await seed(page);
     await gotoPageAfterApi(page, `/month?view=household&month=${MONTH}&scope=direct_plus_shared`, "/api/month-page", () => page.locator("[data-plan-studio]"));
-    await expect(page.locator("[data-ps-readonly]")).toContainText("Combined household view is read-only.");
+    await expect(page.locator("[data-ps-readonly]")).toContainText("Household adds everyone's plans together, so it can't be changed here.");
     await expect(studio(page).locator("[data-ps-row]").first()).toBeVisible();
     await expect(studio(page).getByRole("slider")).toHaveCount(0);
     await expect(page.locator("[data-ps-save], [data-ps-whatif], [data-ps-fix], [data-ps-amount]")).toHaveCount(0);
     await expect(page.locator("[data-ps-seg]").first()).toBeAttached();
+  });
+
+  test("the household's read-only line opens each person's plan, which can be changed", async ({ page }) => {
+    await seed(page);
+    await gotoPageAfterApi(page, `/month?view=household&month=${MONTH}&scope=direct_plus_shared`, "/api/month-page", () => page.locator("[data-plan-studio]"));
+    const notice = page.locator("[data-ps-readonly]");
+    await expect(notice.getByRole("button")).toHaveText(["Edit Tim's plan", "Edit Joyce's plan"]);
+    await notice.getByRole("button", { name: "Edit Tim's plan" }).click();
+    await expect(page).toHaveURL(/view=person-tim/);
+    await expect(page).toHaveURL(new RegExp(`month=${MONTH}`));
+    await expect(page.locator("[data-ps-readonly]")).toHaveCount(0);
+    await expect(saveButton(page)).toBeVisible({ timeout: 30_000 });
   });
 
   test("Simple view does not load Plan Studio at all", async ({ page }) => {

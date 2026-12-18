@@ -61,7 +61,9 @@ export const monthMessages = {
   notesTitle: "Monthly Note",
   notesDetail: "Why the month looked like this.",
   editHint: "Click a row to edit the plan. Actual stays read-only because it should come from entries.",
-  readOnlyCombinedHint: "Combined household view is read-only. Switch to a person view to edit the plan.",
+  // The read-only Household plan: why, then a button for each person's plan.
+  readOnlyCombinedHint: "Household adds everyone's plans together, so it can't be changed here.",
+  editPersonPlan: (name) => `Edit ${name}'s plan`,
   table: {
     // Under a plan line's planned amount: how much of it is charges that
     // come back (owner decision, 2026-12-02). Information only.

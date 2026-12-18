@@ -29,6 +29,7 @@ import {
   getMonthRowOwnerLabel
 } from "./month-row-editing";
 import { MonthPlanStack } from "./month-plan-tables";
+import { HouseholdPlanHint } from "./month-household-plan-hint";
 import { sectionForNewLine } from "./plan-line-section";
 import { PlanModeSwitch } from "./plan-mode-switch";
 import { usePlanMode } from "./plan-mode";
@@ -1649,6 +1650,14 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
   }
 
   const [searchParams, setSearchParams] = useSearchParams();
+  // The read-only Household plan offers each person's own plan: their view of
+  // the same month, at the plan.
+  function editPersonPlan(personId) {
+    const next = new URLSearchParams(searchParams);
+    next.set("view", personId);
+    navigate({ search: `?${next.toString()}`, hash: "#month-plan" });
+  }
+  const householdPlanHint = <HouseholdPlanHint people={people} onEditPersonPlan={editPersonPlan} />;
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [isResettingMonth, setIsResettingMonth] = useState(false);
   const [isDeletingMonth, setIsDeletingMonth] = useState(false);
@@ -1881,7 +1890,7 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
           today={checkInClock.today}
           onSave={savePlanStudio}
           readOnly={isCombinedHouseholdView}
-          readOnlyHint={monthMessages.readOnlyCombinedHint}
+          readOnlyHint={householdPlanHint}
           repeatsFor={repeatsFor}
         />
       </Suspense>
@@ -1889,6 +1898,7 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
       {effectivePlanMode === "tables" ? (
       <MonthPlanStack
         view={view}
+        readOnlyHint={householdPlanHint}
         categories={categories}
         categorySelectOptions={categorySelectOptions}
         accounts={accounts}

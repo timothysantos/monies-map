@@ -121,6 +121,29 @@
   text-align: center;
 }
 
+/* The read-only Household plan: why in plain ink, then each person's plan
+   as a real button (the old line was rose and underlined, so it looked
+   like a link that did nothing). */
+.month-plan-stack-hint.is-readonly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 16px;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.household-plan-hint-text {
+  flex: 1 1 100%;
+}
+
+.household-plan-hint-link {
+  min-height: 44px;
+  font-weight: 600;
+}
+
 .month-refresh-hint {
   margin: 0;
   font-size: 0.82rem;
