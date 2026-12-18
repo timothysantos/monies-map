@@ -741,6 +741,14 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
     setEntrySnapshot((current) => (current?.id === entryId ? withoutSplitLink(current) : current));
   }
 
+  // Undo of Remove from Splits: the link the entry had, back on the row and
+  // the open editor's snapshot (splitLinkOf), as the restored split is.
+  function restoreEntrySplitLink(entryId, link) {
+    if (!link) return;
+    setEntries((current) => current.map((entry) => (entry.id === entryId ? { ...entry, ...link } : entry)));
+    setEntrySnapshot((current) => (current?.id === entryId ? { ...current, ...link } : current));
+  }
+
   function updateEntry(entryId, patch) {
     setEntries((current) => current.map((entry) => {
       if (entry.id !== entryId) {
@@ -899,6 +907,7 @@ export function useEntryActions({ view, accounts, categories, people, onRefresh,
     refreshEntriesFromServerTruth,
     addEntryToSplits,
     clearEntrySplitLink,
+    restoreEntrySplitLink,
     deleteEntry,
     updateEntry,
     updateEntryAmount,

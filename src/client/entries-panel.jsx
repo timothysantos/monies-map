@@ -74,6 +74,7 @@ import { buildRequestErrorMessage } from "./request-errors";
 import { deleteSplitExpense, readEntryLinkedSplit, restoreSplitRecord, updateSplitExpenseCategory, updateSplitExpenseNote } from "./splits-api";
 import { undoBarCopy } from "./copy/undo-bar-copy";
 import { undoBar } from "./undo-bar-model";
+import { splitLinkOf } from "./entry-state";
 import { EntriesDeleteConfirmationDialog } from "./entry-delete-dialog";
 import { buildEntriesSignals, ENTRIES_CALM_LINES, ENTRIES_TRIVIA_ROTATION } from "../domain/money-signals/entries-signals";
 import { useRouteWorkReport } from "./use-route-work-status";
@@ -308,6 +309,7 @@ export function EntriesPanel({
     refreshEntriesFromServerTruth,
     addEntryToSplits,
     clearEntrySplitLink,
+    restoreEntrySplitLink,
     deleteEntry,
     updateEntry,
     updateEntryAmount,
@@ -1426,6 +1428,7 @@ export function EntriesPanel({
   }
 
   async function removeFromSplitsWithUndo(entryId, splitExpenseId, entry) {
+    const link = splitLinkOf(entry);
     const removed = await handleDeleteCreatedSplit(entryId, splitExpenseId);
     if (!removed) {
       setDeleteConfirmation({ kind: "created-split", entryId, splitExpenseId, entry });
@@ -1443,6 +1446,7 @@ export function EntriesPanel({
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : String(error) };
         }
+        restoreEntrySplitLink(entryId, link);
         onBroadcastSplitMutation?.({ month: selectedMonth, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
         void runBackgroundRefresh(() => refreshEntriesPage({ bypassCache: true }));
         return { ok: true };
