@@ -60,15 +60,30 @@ test("the readers keep only what they understand", () => {
 
 test("yes on an Other card files it through the category command, and Undo puts Other back", async () => {
   const { fetchImpl, calls } = fakeFetch(() => ({ body: { ok: true } }));
-  const undo = await runCardYes({ kind: "category", entryId: "e1", categoryName: "Groceries", month: "2026-12" }, { fetchImpl });
+  const { undo, done } = await runCardYes({ kind: "category", entryId: "e1", categoryName: "Groceries", month: "2026-12" }, { fetchImpl });
+  assert.equal(done, 1);
   assert.deepEqual(calls[0], { path: "/api/entries/update-category", method: "POST", body: { entryId: "e1", categoryName: "Groceries" } });
   await undo.run();
-  assert.deepEqual(calls[1].body, { changes: [{ entryId: "e1", fromCategoryName: "Groceries", categoryName: "Other" }] }, "Undo refuses if the entry changed since");
+  assert.deepEqual(calls[1].body, { changes: [{ entryId: "e1", fromCategoryName: "Groceries", categoryName: "Other" }], confirmedCount: 1 }, "Undo refuses if the entry changed since");
+});
+
+test("yes on a group of Other files each by its guess in one request, and one Undo puts them all back", async () => {
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { ok: true } }));
+  const changes = [{ entryId: "a", categoryName: "Food" }, { entryId: "b", categoryName: "Groceries" }];
+  const { undo, done } = await runCardYes({ kind: "category", changes, month: "2026-12" }, { fetchImpl });
+  assert.equal(done, 2);
+  assert.equal(calls.length, 1, "one all-or-nothing request");
+  assert.deepEqual(calls[0].body, {
+    changes: [{ entryId: "a", fromCategoryName: "Other", categoryName: "Food" }, { entryId: "b", fromCategoryName: "Other", categoryName: "Groceries" }],
+    confirmedCount: 2
+  });
+  await undo.run();
+  assert.deepEqual(calls[1].body.changes, [{ entryId: "a", fromCategoryName: "Food", categoryName: "Other" }, { entryId: "b", fromCategoryName: "Groceries", categoryName: "Other" }]);
 });
 
 test("yes on a usually shared card adds it with the usual split, and Undo takes it back off", async () => {
   const { fetchImpl, calls } = fakeFetch((path) => (path.endsWith("add-usual") ? { body: { ok: true, undoSplitExpenseIds: ["sx1"] } } : { body: { ok: true } }));
-  const undo = await runCardYes({ kind: "split", entryId: "s1", splitGroupId: "split-group-none", payerShareBasisPoints: 5000 }, { fetchImpl });
+  const { undo } = await runCardYes({ kind: "split", entryId: "s1", splitGroupId: "split-group-none", payerShareBasisPoints: 5000 }, { fetchImpl });
   assert.deepEqual(calls[0].body, { groups: [{ splitGroupId: "split-group-none", payerShareBasisPoints: 5000, entryIds: ["s1"] }], confirmedCount: 1 });
   await undo.run();
   assert.deepEqual(calls[1], { path: "/api/splits/expenses/remove-added", method: "POST", body: { splitExpenseIds: ["sx1"] } });
@@ -76,11 +91,26 @@ test("yes on a usually shared card adds it with the usual split, and Undo takes 
 
 test("yes on a transfer links the one pair; a refused or skipped link is an error, not a success", async () => {
   const linked = fakeFetch(() => ({ body: { ok: true, linked: [{}], skipped: [] } }));
-  assert.equal(await runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: linked.fetchImpl }), null, "no unlink command: no Undo");
+  assert.deepEqual(await runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: linked.fetchImpl }), { done: 1, undo: null }, "no unlink command: no Undo");
   assert.deepEqual(linked.calls[0].body, { pairs: [{ fromEntryId: "a", toEntryId: "b" }] });
   const skipped = fakeFetch(() => ({ body: { ok: true, linked: [], skipped: [{}] } }));
   await assert.rejects(runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: skipped.fetchImpl }));
   const refused = fakeFetch(() => ({ status: 400, body: { ok: false, error: "No." } }));
   await assert.rejects(runCardYes({ kind: "category", entryId: "e1", categoryName: "Food" }, { fetchImpl: refused.fetchImpl }), /No\./);
   await assert.rejects(runCardYes({ kind: "delete" }, { fetchImpl: refused.fetchImpl }), /Unknown card action/);
+});
+
+test("yes on a group of usually shared adds them all in one request with one Undo; two pairs link together", async () => {
+  const shared = fakeFetch((path) => (path.endsWith("add-usual") ? { body: { ok: true, undoSplitExpenseIds: ["x1", "x2"] } } : { body: { ok: true } }));
+  const items = [{ entryId: "s1", splitGroupId: "g", payerShareBasisPoints: 5000 }, { entryId: "s2", splitGroupId: "g", payerShareBasisPoints: 5000 }];
+  const { undo, done } = await runCardYes({ kind: "split", items }, { fetchImpl: shared.fetchImpl });
+  assert.equal(done, 2);
+  assert.equal(shared.calls[0].body.confirmedCount, 2);
+  assert.deepEqual(shared.calls[0].body.groups.map((group) => group.entryIds[0]), ["s1", "s2"]);
+  await undo.run();
+  assert.deepEqual(shared.calls[1].body, { splitExpenseIds: ["x1", "x2"] });
+  const pairs = fakeFetch(() => ({ body: { ok: true, linked: [{}], skipped: [{}] } }));
+  const result = await runCardYes({ kind: "link", pairs: [{ fromEntryId: "a", toEntryId: "b" }, { fromEntryId: "c", toEntryId: "d" }] }, { fetchImpl: pairs.fetchImpl });
+  assert.equal(result.done, 1, "one changed since and was left");
+  assert.equal(pairs.calls[0].body.pairs.length, 2);
 });

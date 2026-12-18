@@ -13,14 +13,19 @@
 //
 // Cards are the household's, not one person's (owner instruction,
 // 2026-12-18): either person can decide any card, whoever's money it is, so
-// nothing here reads who is looking. "Later" puts a card away on this device
-// until tomorrow, like the reminders' Later. Pure, so the order, the
-// sources and the "either of you" rule are tested on their own.
+// nothing here reads who is looking. Like decisions are one card (owner
+// change, 2026-12-18): "7 left in Other · file all by best guess", "2
+// transfers to link", "4 usually shared · add to Splits", each with one yes
+// and one Undo; a single one stays its own card. The deck folds to one line
+// ("Later", or the card swiped down) on this device until tomorrow or until
+// a new decision arrives. Pure, so the order, the grouping, the fold and the
+// "either of you" rule are tested on their own.
 
 const KIND_ORDER = { transfer: 0, files: 1, shared: 2, category: 3 };
 // A deck is a short run, not a backlog: the rest wait for another visit.
 export const DECK_MAX = 30;
-export const DECK_GUESS_MAX = 5;
+// The newest entries in Other asked for a best guess (one read each).
+export const DECK_GUESS_MAX = 12;
 export const OTHER_CATEGORY = "Other";
 
 /** An entry that sits in Other and is spending (the Other cards' source). */
@@ -46,24 +51,22 @@ function shareWords(group) {
 }
 
 /**
- * The cards, best first: clear transfers, waiting files, usually shared,
- * then Other. Newest first inside each kind. A card put away until a day
- * after today does not show.
+ * Every decision as its own card, best first: clear transfers, waiting
+ * files, usually shared, then Other; newest first inside each kind.
  * @param {{
  *   otherEntries?: Array<{ entry: any, guess: string | null }>,
  *   clearPairs?: Array<{ fromEntryId: string, toEntryId: string, date: string, amountMinor: number, currency?: string, fromAccountName?: string, toAccountName?: string }>,
  *   sharedGroups?: any[],
- *   waitingFiles?: { count: number, newestDate?: string } | null,
- *   later?: Record<string, string>,
- *   today: string
+ *   waitingFiles?: { count: number, newestDate?: string } | null
  * }} sources
  */
-export function buildDeck({ otherEntries = [], clearPairs = [], sharedGroups = [], waitingFiles = null, later = {}, today }) {
+export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroups = [], waitingFiles = null }) {
   const cards = [];
   for (const pair of clearPairs ?? []) {
     if (!pair?.fromEntryId || !pair?.toEntryId) continue;
     cards.push({
       key: `transfer:${pair.fromEntryId}:${pair.toEntryId}`,
+      count: 1,
       kind: "transfer",
       title: "transfer",
       amountMinor: pair.amountMinor,
@@ -83,7 +86,8 @@ export function buildDeck({ otherEntries = [], clearPairs = [], sharedGroups = [
       kind: "files",
       title: "bank files",
       amountMinor: null,
-      count: waitingFiles.count,
+      count: 1,
+      fileCount: waitingFiles.count,
       date: waitingFiles.newestDate ?? "",
       detail: "",
       owner: "",
@@ -98,6 +102,7 @@ export function buildDeck({ otherEntries = [], clearPairs = [], sharedGroups = [
       if (!entry?.id) continue;
       cards.push({
         key: `shared:${entry.id}`,
+      count: 1,
         kind: "shared",
         title: group.shopName || entry.description,
         amountMinor: entry.amountMinor,
@@ -124,6 +129,7 @@ export function buildDeck({ otherEntries = [], clearPairs = [], sharedGroups = [
     if (!isLeftInOther(entry) || !guess || guess === OTHER_CATEGORY) continue;
     cards.push({
       key: `category:${entry.id}`,
+      count: 1,
       kind: "category",
       title: entry.description,
       amountMinor: entry.amountMinor,
@@ -142,12 +148,88 @@ export function buildDeck({ otherEntries = [], clearPairs = [], sharedGroups = [
     .filter((card) => {
       if (seen.has(card.key)) return false;
       seen.add(card.key);
-      return !isPutAway(later, card.key, today);
+      return true;
     })
     .sort((left, right) => KIND_ORDER[left.kind] - KIND_ORDER[right.kind]
       || String(right.date).localeCompare(String(left.date))
       || left.key.localeCompare(right.key))
     .slice(0, DECK_MAX);
+}
+
+
+// How a group of like decisions reads, and its one yes.
+const GROUP_WORDS = {
+  transfer: (count) => ({ title: `${count} transfers to link`, yesWords: "link each pair as one transfer" }),
+  shared: (count) => ({ title: `${count} usually shared`, yesWords: "add them all to Splits, each with its usual split" }),
+  category: (count) => ({ title: `${count} left in Other`, yesWords: "file each one by its best guess" })
+};
+
+function groupYes(kind, items) {
+  if (kind === "transfer") {
+    return { kind: "link", pairs: items.map((item) => ({ fromEntryId: item.yes.fromEntryId, toEntryId: item.yes.toEntryId })) };
+  }
+  if (kind === "shared") {
+    return { kind: "split", items: items.map((item) => ({ entryId: item.yes.entryId, splitGroupId: item.yes.splitGroupId, payerShareBasisPoints: item.yes.payerShareBasisPoints })) };
+  }
+  return {
+    kind: "category",
+    changes: items.map((item) => ({ entryId: item.yes.entryId, categoryName: item.yes.categoryName })),
+    month: items[0]?.yes.month ?? ""
+  };
+}
+
+/**
+ * The deck as it is shown: like decisions in one card (two or more of a
+ * kind), a single one as it is; the biggest groups first, then by urgency
+ * (transfers, files, usually shared, Other) and the newest. `openKind` is a
+ * group the person opened with "other": its decisions show one at a time.
+ * @param {any[]} items buildDeckItems' cards
+ * @param {{ openKind?: string }} [options]
+ */
+export function groupDeck(items, { openKind = "" } = {}) {
+  const byKind = new Map();
+  for (const item of items) {
+    if (!byKind.has(item.kind)) byKind.set(item.kind, []);
+    byKind.get(item.kind).push(item);
+  }
+  const cards = [];
+  for (const [kind, list] of byKind) {
+    if (list.length < 2 || !GROUP_WORDS[kind] || kind === openKind) {
+      cards.push(...list);
+      continue;
+    }
+    const total = list.reduce((sum, item) => sum + (Number.isFinite(item.amountMinor) ? item.amountMinor : 0), 0);
+    cards.push({
+      key: `group:${kind}:${list.map((item) => item.key).sort().join(",")}`,
+      kind,
+      group: true,
+      count: list.length,
+      ...GROUP_WORDS[kind](list.length),
+      amountMinor: total,
+      currency: list[0].currency ?? "SGD",
+      date: list[0].date,
+      detail: "",
+      owner: "",
+      accountName: "",
+      itemKeys: list.map((item) => item.key),
+      yes: groupYes(kind, list),
+      other: { kind: "open-group", groupKind: kind }
+    });
+  }
+  return cards.sort((left, right) => right.count - left.count
+    || KIND_ORDER[left.kind] - KIND_ORDER[right.kind]
+    || String(right.date).localeCompare(String(left.date))
+    || left.key.localeCompare(right.key));
+}
+
+/** The deck for the sources: grouped, best first. */
+export function buildDeck(sources, options = {}) {
+  return groupDeck(buildDeckItems(sources), options);
+}
+
+/** How many decisions a deck holds (a group counts each one). */
+export function deckDecisionCount(cards) {
+  return (cards ?? []).reduce((sum, card) => sum + (card.count ?? 1), 0);
 }
 
 /**
@@ -170,9 +252,9 @@ export function canActOnCard(card, viewerId) {
   return Boolean(card) && typeof viewerId === "string" && viewerId.length > 0;
 }
 
-// ---- Later: put away on this device until tomorrow -------------------------
+// ---- The fold: the deck as one line, on this device ----------------------
 
-export const DECK_LATER_STORAGE_KEY = "monies-map:new-look-later.v1";
+export const DECK_FOLD_STORAGE_KEY = "monies-map:new-look-fold.v1";
 
 /** The day after a "YYYY-MM-DD" day. */
 export function dayAfter(day) {
@@ -181,29 +263,35 @@ export function dayAfter(day) {
   return date.toISOString().slice(0, 10);
 }
 
-export function isPutAway(later, key, today) {
-  const until = later?.[key];
-  return typeof until === "string" && today < until;
+// Each decision the deck holds (a group's own decisions, not the group).
+function decisionKeys(cards) {
+  return (cards ?? []).flatMap((card) => card.itemKeys ?? [card.key]);
 }
 
-/** The kept Later choices, without the ones whose day has come. */
-export function readLater(text, today) {
+/** Folding the deck now: until tomorrow, for the decisions it holds now. */
+export function foldDeck(cards, today) {
+  return { until: dayAfter(today), keys: [...new Set(decisionKeys(cards))].sort() };
+}
+
+/**
+ * Whether the deck stays folded: until the day after it was folded, and
+ * only while every decision in it was already there when it was folded (a
+ * new one opens it again). Decisions done since do not open it.
+ */
+export function isDeckFolded(fold, cards, today) {
+  if (!fold || typeof fold.until !== "string" || !Array.isArray(fold.keys) || !(today < fold.until)) return false;
+  const known = new Set(fold.keys);
+  return decisionKeys(cards).every((key) => known.has(key));
+}
+
+/** The kept fold, or null when it cannot be read or its day has come. */
+export function readFold(text, today) {
   let data = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
     data = null;
   }
-  const kept = {};
-  if (data && typeof data === "object" && !Array.isArray(data)) {
-    for (const [key, until] of Object.entries(data)) {
-      if (typeof until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(until) && today < until) kept[key] = until;
-    }
-  }
-  return kept;
-}
-
-/** Later on a card: away until tomorrow. */
-export function putAway(later, key, today) {
-  return { ...readLater(JSON.stringify(later ?? {}), today), [key]: dayAfter(today) };
+  if (!data || typeof data.until !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.until) || !(today < data.until) || !Array.isArray(data.keys)) return null;
+  return { until: data.until, keys: data.keys.filter((key) => typeof key === "string") };
 }

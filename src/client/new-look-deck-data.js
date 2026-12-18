@@ -115,38 +115,57 @@ async function postJson(fetchImpl, path, body) {
 }
 
 /**
- * Runs a card's yes through its existing command. Resolves with the Undo to
- * offer (or null when the command has none).
- * @returns {Promise<null | { run: () => Promise<void> }>}
+ * Runs a card's yes through its existing command: one decision, or a group
+ * of like ones in the same one all-or-nothing request. Resolves with the
+ * Undo to offer (null when the command has none) and how many were done.
+ * @returns {Promise<{ undo: null | { run: () => Promise<void> }, done: number }>}
  */
 export async function runCardYes(yes, { fetchImpl = fetch } = {}) {
   if (yes.kind === "category") {
-    await postJson(fetchImpl, "/api/entries/update-category", { entryId: yes.entryId, categoryName: yes.categoryName });
+    const changes = yes.changes ?? [{ entryId: yes.entryId, categoryName: yes.categoryName }];
+    if (!yes.changes) {
+      // One entry: the Entries command, which learns the choice as a habit.
+      await postJson(fetchImpl, "/api/entries/update-category", { entryId: yes.entryId, categoryName: yes.categoryName });
+    } else {
+      // Many: Ask's bulk change, refused for an entry that is no longer in
+      // Other; the count is the one the card showed.
+      await postJson(fetchImpl, "/api/entries/update-category", {
+        changes: changes.map((change) => ({ entryId: change.entryId, fromCategoryName: OTHER_CATEGORY, categoryName: change.categoryName })),
+        confirmedCount: changes.length
+      });
+    }
     return {
-      run: async () => {
-        // Ask's undo form: it refuses if the entry changed since.
-        await postJson(fetchImpl, "/api/entries/update-category", {
-          changes: [{ entryId: yes.entryId, fromCategoryName: yes.categoryName, categoryName: OTHER_CATEGORY }]
-        });
+      done: changes.length,
+      undo: {
+        run: async () => {
+          // Ask's undo form: it refuses if an entry changed since.
+          await postJson(fetchImpl, "/api/entries/update-category", {
+            changes: changes.map((change) => ({ entryId: change.entryId, fromCategoryName: change.categoryName, categoryName: OTHER_CATEGORY })),
+            confirmedCount: changes.length
+          });
+        }
       }
     };
   }
   if (yes.kind === "split") {
+    const items = yes.items ?? [{ entryId: yes.entryId, splitGroupId: yes.splitGroupId, payerShareBasisPoints: yes.payerShareBasisPoints }];
     const result = await postJson(fetchImpl, "/api/splits/expenses/add-usual", {
-      groups: [{ splitGroupId: yes.splitGroupId, payerShareBasisPoints: yes.payerShareBasisPoints, entryIds: [yes.entryId] }],
-      confirmedCount: 1
+      groups: items.map((item) => ({ splitGroupId: item.splitGroupId, payerShareBasisPoints: item.payerShareBasisPoints, entryIds: [item.entryId] })),
+      confirmedCount: items.length
     });
     const ids = Array.isArray(result.undoSplitExpenseIds) ? result.undoSplitExpenseIds : [];
-    return ids.length
-      ? { run: async () => { await postJson(fetchImpl, "/api/splits/expenses/remove-added", { splitExpenseIds: ids }); } }
-      : null;
+    return {
+      done: ids.length || items.length,
+      undo: ids.length ? { run: async () => { await postJson(fetchImpl, "/api/splits/expenses/remove-added", { splitExpenseIds: ids }); } } : null
+    };
   }
   if (yes.kind === "link") {
-    const result = await postJson(fetchImpl, "/api/ledger-checkup/clear-pairs", { pairs: [{ fromEntryId: yes.fromEntryId, toEntryId: yes.toEntryId }] });
+    const pairs = yes.pairs ?? [{ fromEntryId: yes.fromEntryId, toEntryId: yes.toEntryId }];
+    const result = await postJson(fetchImpl, "/api/ledger-checkup/clear-pairs", { pairs });
     if (!Array.isArray(result.linked) || !result.linked.length) {
-      throw new Error("Those two changed since, so they were left as they were.");
+      throw new Error("Those changed since, so they were left as they were.");
     }
-    return null;
+    return { done: result.linked.length, undo: null };
   }
   throw new Error(`Unknown card action ${yes.kind}.`);
 }
