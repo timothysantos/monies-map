@@ -31,6 +31,7 @@ export const newLookCopy = {
     behind: (points) => [["money is ", ""], [`${points} points behind`, "mint"], [" the month", ""]],
     inStep: [["money and the month are ", ""], ["in step", "mint"]],
     railsLabel: "Money against the month",
+    label: "Home",
     allClear: "all clear.",
     allClearSub: "nothing needs either of you",
     nothingWaiting: "nothing waiting"
@@ -39,6 +40,8 @@ export const newLookCopy = {
     position: (index, total) => `${index} of ${total}`,
     yesMeans: "yes means",
     files: (count) => (count === 1 ? "1 waiting" : `${count} waiting`),
+    folded: (count) => `${count} for you`,
+    open: "· open",
     label: "Waiting for a decision"
   },
   orb: {
@@ -52,9 +55,9 @@ export const newLookCopy = {
     verbsLabel: "Ways in"
   },
   done: {
-    category: (name) => `filed under ${name}`,
-    split: "added to Splits",
-    link: "linked as one transfer",
+    category: (count, yes) => (yes.changes ? `filed ${count} by their best guess` : `filed under ${yes.categoryName}`),
+    split: (count) => (count === 1 ? "added to Splits" : `${count} added to Splits`),
+    link: (count) => (count === 1 ? "linked as one transfer" : `${count} pairs linked`),
     undo: "Undo",
     undone: "put back as it was",
     failed: "That could not be saved. Nothing changed.",
@@ -63,13 +66,10 @@ export const newLookCopy = {
   strip: {
     label: "Spending by category",
     spent: (amount) => `spent ${amount}`,
-    everythingElse: (count) => `everything else · ${count}`,
+    more: (count) => `${count} more categories`,
     trailAll: "all",
-    trailRest: "everything else",
-    hint: "tap to show only that · hold to magnify",
     zoomedTop: (count, amount) => `${count} smaller categories, ${amount}`,
     holding: "slide along it, let go to show only that one",
-    filter: (name) => `Show only ${name}`,
     empty: "No spending yet this month."
   }
 };

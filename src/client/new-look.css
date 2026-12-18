@@ -377,6 +377,20 @@ html[data-new-look-ask] body {
   margin: 8px -16px 0;
 }
 
+/* Ask's phone page is a fixed full screen of its own; in the layer it is
+   the layer's body instead. */
+.nl-ask-layer .nl-ask-body .ask-page,
+.nl-ask-layer .nl-ask-body .ask-page[data-keyboard] {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  padding: 8px 16px 0;
+  background: transparent;
+}
+
 /* The panel's own Close belongs to the desktop dock; the round button and
    the card are the way back here. */
 .nl-ask-body .ask-dock-close {
@@ -391,9 +405,41 @@ html[data-new-look-ask] body {
   padding: 2px 20px 0;
 }
 
+.nl-month-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .nl-month {
   display: flex;
   flex-direction: column;
+}
+
+/* The deck folded to one line under the strip. */
+.nl-folded {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  background: none;
+  color: var(--nl-gold);
+  font-family: var(--nl-font);
+  font-size: 17px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nl-folded strong {
+  font-weight: 800;
+}
+
+.nl-folded span {
+  color: var(--nl-soft);
+  font-weight: 300;
 }
 
 .nl-fill-top {
@@ -762,66 +808,68 @@ html[data-new-look-ask] body {
 }
 
 .nl-strip-part.is-rest,
-.nl-strip-dot.is-rest,
 .nl-strip-band-part.is-rest {
   background: repeating-linear-gradient(135deg, var(--nl-soft) 0 3px, var(--nl-line2) 3px 6px);
 }
 
-.nl-strip-part.is-dimmed {
-  opacity: 0.3;
+.nl-strip-part.is-faded {
+  background: var(--nl-line2);
 }
 
 .nl-strip-part.is-under {
   outline: 2px solid var(--nl-ink);
 }
 
-.nl-strip-pills {
+/* The names are the labels (owner change, 2026-12-18): plain words in their
+   colours, sized by share, about a space apart, at most two lines. The 44px
+   reach comes from each word's padded hit area, not from a box. */
+.nl-strip-words {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: baseline;
+  column-gap: 0.28em;
+  line-height: 1;
 }
 
-.nl-strip-pill {
+.nl-strip-word {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 2px solid var(--nl-line2);
-  border-radius: 22px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
   background: none;
-  color: var(--nl-ink);
   font-family: var(--nl-font);
-  font-size: 14px;
-  font-weight: 300;
+  font-size: var(--nl-word-size, 15px);
+  font-weight: var(--nl-word-weight, 300);
+  letter-spacing: -0.03em;
+  line-height: 44px;
+  text-transform: lowercase;
   cursor: pointer;
 }
 
-.nl-strip-pill.is-selected {
-  font-weight: 800;
-  border-color: var(--nl-ink);
+.nl-strip-word.is-rest {
+  color: var(--nl-ink);
 }
 
-.nl-strip-pill.is-dimmed {
+.nl-strip-word.is-faded {
   color: var(--nl-soft);
+  opacity: 0.6;
 }
 
-.nl-strip-pill b {
-  font-weight: 800;
+.nl-strip-share {
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0;
+  opacity: 0.85;
 }
 
 .nl-strip-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.nl-strip-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 5px;
 }
 
 .nl-strip-magnifier {
