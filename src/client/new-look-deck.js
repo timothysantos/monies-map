@@ -80,6 +80,8 @@ function useDeckSources({ month, enabled, fetchRequiredQuery }) {
         // Home and a later visit to Entries share one copy.
         readEntriesPage: ({ month: pageMonth, signal: pageSignal }) => fetchRequiredQuery({
           queryKey: householdEntriesPageKey(pageMonth),
+          // A fresh read of the cards is a fresh read of the page too.
+          bypassCache,
           signal: pageSignal,
           abortMessage: "Cards request aborted.",
           fetcher: async ({ signal: requestSignal }) => {
