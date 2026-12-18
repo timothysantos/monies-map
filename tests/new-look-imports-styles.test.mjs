@@ -5,8 +5,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { createElement, Suspense, use } from "react";
+import { prerenderToNodeStream } from "react-dom/static";
 
-import { loadNewLookImportsStyles, resetNewLookImportsStyles } from "../src/client/new-look-switch.js";
+import {
+  loadNewLookImportsStyles,
+  resetNewLookImportsStyles,
+  retryNewLookImportsStyles
+} from "../src/client/new-look-switch.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CSS = readFileSync(path.join(ROOT, "src/client/new-look-imports.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -26,7 +32,7 @@ test("every page and dialog that asks shares one load", async () => {
   assert.equal(loads, 1);
 });
 
-test("negative: a failed load never rejects, and the next ask tries again", async () => {
+test("negative: a failed load never rejects, and is not tried again until a retry", async () => {
   resetNewLookImportsStyles();
   let loads = 0;
   const failing = () => {
@@ -34,11 +40,52 @@ test("negative: a failed load never rejects, and the next ask tries again", asyn
     return Promise.reject(new Error("offline"));
   };
   assert.equal(await loadNewLookImportsStyles(failing), null);
+  const after = loadNewLookImportsStyles(failing);
+  // React's use() reads these and returns without waiting.
+  assert.equal(after.status, "fulfilled");
+  assert.equal(after.value, null);
+  assert.equal(await after, null);
+  assert.equal(loads, 1);
+  retryNewLookImportsStyles();
   assert.equal(await loadNewLookImportsStyles(() => {
     loads += 1;
     return Promise.resolve("styles");
   }), "styles");
   assert.equal(loads, 2);
+  // A retry never drops a load that worked.
+  retryNewLookImportsStyles();
+  assert.equal(await loadNewLookImportsStyles(failing), "styles");
+  assert.equal(loads, 2);
+  resetNewLookImportsStyles();
+});
+
+test("negative: a page waiting on styles that fail to load renders once in the old styles", async () => {
+  resetNewLookImportsStyles();
+  let loads = 0;
+  const failing = () => {
+    loads += 1;
+    return Promise.reject(new Error("chunk 404"));
+  };
+  function Page() {
+    use(loadNewLookImportsStyles(failing));
+    return createElement("p", null, "page");
+  }
+  const tree = createElement(Suspense, { fallback: createElement("i", null, "wait") }, createElement(Page));
+  let timer;
+  const stalled = new Promise((resolve) => {
+    timer = setTimeout(() => resolve("stalled"), 1500);
+  });
+  const rendered = (async () => {
+    const { prelude } = await prerenderToNodeStream(tree);
+    let html = "";
+    for await (const chunk of prelude) html += chunk;
+    return html;
+  })();
+  const result = await Promise.race([rendered, stalled]);
+  clearTimeout(timer);
+  assert.notEqual(result, "stalled", "the page kept waiting on a new load each render");
+  assert.match(result, /page/);
+  assert.equal(loads, 1);
   resetNewLookImportsStyles();
 });
 

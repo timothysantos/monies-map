@@ -114,14 +114,30 @@ export function useNewLook() {
 }
 
 // ---- Page-group styles that pages ask for ---------------------------------
-// Each is one shared load. A failed load (offline) is forgotten, so the next
-// ask tries again, and it never rejects: a page without its new-look styles
-// still works in the old ones. new-look.jsx starts both with the shell.
+// Each is one shared load that never rejects: a page without its new-look
+// styles still works in the old ones. A failed load (offline at boot, a
+// missing chunk) is remembered for this visit as an answer React already
+// holds, so a page that waits on it renders in the old styles once instead of
+// waiting forever on a fresh attempt each render. Turning the switch on again
+// (or the next boot) tries again. new-look.jsx starts both with the shell.
+
+/**
+ * A promise React's `use` reads without waiting: it checks these fields
+ * before it suspends.
+ * @param {unknown} value
+ */
+function settledPromise(value) {
+  const promise = /** @type {Promise<unknown> & { status?: string, value?: unknown }} */ (Promise.resolve(value));
+  promise.status = "fulfilled";
+  promise.value = value;
+  return promise;
+}
 
 /** @param {() => Promise<unknown>} defaultLoad */
 function sharedStylesLoad(defaultLoad) {
   /** @type {Promise<unknown> | null} */
   let pending = null;
+  let failed = false;
   return {
     /** @param {() => Promise<unknown>} [load] */
     load(load = defaultLoad) {
@@ -129,14 +145,24 @@ function sharedStylesLoad(defaultLoad) {
         const attempt = Promise.resolve()
           .then(load)
           .catch(() => {
-            if (pending === attempt) pending = null;
+            if (pending === attempt) {
+              failed = true;
+              pending = settledPromise(null);
+            }
             return null;
           });
         pending = attempt;
       }
       return pending;
     },
+    /** Forgets a failed load so the next ask tries again (never one in flight or loaded). */
+    retryAfterFailure() {
+      if (!failed) return;
+      failed = false;
+      pending = null;
+    },
     reset() {
+      failed = false;
       pending = null;
     }
   };
@@ -155,6 +181,11 @@ export function loadNewLookImportsStyles(load) {
 /** Test seam: forget the shared load. */
 export function resetNewLookImportsStyles() {
   importsStyles.reset();
+}
+
+/** Forgets a failed Imports styles load, so the next ask tries again. */
+export function retryNewLookImportsStyles() {
+  importsStyles.retryAfterFailure();
 }
 
 /**
@@ -191,6 +222,10 @@ export function useNewLookSettingsStyles() {
 // first screen's files (npm run check:bundle counts them).
 function preloadPageGroupStyles() {
   if (!newLookStore.getSnapshot()) return;
+  // A load that failed earlier in this visit gets one new try per turn-on;
+  // this runs outside any render, so nothing waits on it.
+  importsStyles.retryAfterFailure();
+  settingsStyles.retryAfterFailure();
   void loadNewLookImportsStyles();
   void loadNewLookSettingsStyles();
 }
