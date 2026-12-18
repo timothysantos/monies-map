@@ -81,8 +81,11 @@ export function SummaryMonthIslandControl({
 // Desktop and tablet: one compact row under the header, All months then the
 // range's months newest first, in the pill style the Spending Mix month chips
 // used. Hidden on a phone, where the island control takes its place.
+// A one-month range (Summary's default) has no row: All months and that
+// month are the same page, and the header's Range and ‹ › change the period.
+// The Month page keeps it, so All months is one tap away.
 export function SummaryMonthSelector({ rangeMonths, pickedMonth, onPick, intentProps = {} }) {
-  if (!rangeMonths.length) {
+  if (!rangeMonths.length || (rangeMonths.length < 2 && !pickedMonth)) {
     return null;
   }
   const option = (month, label) => (
