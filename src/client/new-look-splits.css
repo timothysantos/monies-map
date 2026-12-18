@@ -1,0 +1,1225 @@
+/* The new look's Splits and trip pages (design.md "New look", "Splits and
+   trips"): loaded with new-look.jsx only while Settings' "Try the new look"
+   is on, and every rule is scoped under html[data-new-look], so with the
+   switch off the Splits route and the trip page are unchanged. The calm
+   style restyles the existing components, nothing new is drawn: the page
+   sits on the oat page instead of the Splits orange, the balance is one big
+   heavy figure, groups are a row of words, the activity is hairline rows
+   with the viewer's words and amounts in their money tone as text only.
+   The Splits orange stays as the one accent: Settle up and the save in a
+   split's sheet, never behind a money tone. Hidden money keeps plain ink
+   (styles.css's data-money-privacy rule still applies). Colours are tokens
+   only, so every colour preset in light and dark keeps working. Only the
+   app's own labels, titles and buttons are lowercased, as the mock does;
+   anything a person typed (group, trip and people's names, descriptions,
+   notes, shops) keeps its case. */
+html[data-new-look] {
+  /* The Splits accent: its fill and the text on it. */
+  --nls-fill: var(--splits-surface);
+  --nls-on-fill: var(--on-strong);
+  --nls-row-min: 50px;
+}
+
+/* ---- The page -------------------------------------------------------- */
+html[data-new-look] body[data-splits-panel],
+html[data-new-look] body[data-splits-panel] .shell {
+  background: var(--page);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits {
+  min-height: 0;
+  margin: 0;
+  padding: 2px 20px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits button,
+html[data-new-look] .shell.is-new-look .panel-splits input {
+  font-family: inherit;
+}
+
+/* The shell already names the page and who it is for: the old head's
+   "Splits" and "Viewing splits for …" step aside; the refresh line stays. */
+html[data-new-look] .shell.is-new-look .panel-splits > .panel-head {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits > .panel-head h2,
+html[data-new-look] .shell.is-new-look .panel-splits > .panel-head .panel-context {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-refresh-status,
+html[data-new-look] .shell.is-new-look .panel-splits .split-derived-refreshing {
+  color: var(--nl-soft);
+}
+
+/* ---- Groups: a row of words ----------------------------------------- */
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0 -20px 10px 0;
+  padding: 0;
+  background: transparent;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-control {
+  display: flex;
+  flex-direction: row;
+  flex: none;
+  gap: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-half {
+  flex-direction: row;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--nl-teal);
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-half + .splits-strip-half {
+  border-top: 0;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-half svg {
+  width: 16px;
+  height: 16px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-scroll {
+  gap: 14px;
+  padding: 0 20px 0 6px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: auto;
+  min-width: 44px;
+  max-width: 14rem;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  text-align: left;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile-name {
+  overflow: hidden;
+  color: inherit;
+  font-size: 20px;
+  font-weight: 300;
+  letter-spacing: -0.6px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile-balance {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile.is-active {
+  color: var(--nl-ink);
+  background: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile.is-active .splits-strip-tile-name {
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--nls-fill);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+/* The count and the tick repeat what the balance below already says. */
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile-count,
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile-tick {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile:focus-visible,
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-half:focus-visible {
+  outline: 2px solid var(--nl-gold);
+  outline-offset: 2px;
+}
+
+/* ---- The balance: one big figure ------------------------------------- */
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead {
+  margin: 4px 0 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 0;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-bubble {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-width: 0;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-title {
+  color: var(--nl-ink);
+  font-size: 30px;
+  font-weight: 200;
+  letter-spacing: -1.2px;
+  line-height: 1.05;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-subtitle {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount-column {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-items: start;
+  gap: 0;
+  margin-left: 0;
+  text-align: left;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount {
+  font-size: 52px;
+  font-weight: 900;
+  letter-spacing: -2.5px;
+  line-height: 1;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount-caption {
+  margin-top: 8px;
+  color: var(--nl-ink);
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.5px;
+}
+
+/* The money tones as text only, never on a fill. */
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount.money-in {
+  color: var(--nl-green);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount.money-short {
+  color: var(--nl-red);
+}
+
+html[data-new-look][data-money-privacy="hidden"] .shell.is-new-look .panel-splits .splits-lead .lsd-amount {
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 6px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chip {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-size: 15px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chip.is-tappable {
+  color: var(--nl-teal);
+  font-weight: 600;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chip-hit {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chip > svg,
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chip > .lsd-chip-dot {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-rows {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-row {
+  min-height: var(--nls-row-min);
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-row-label {
+  color: var(--nl-ink);
+  font-size: 17px;
+  font-weight: 300;
+}
+
+/* History is a plain word; Settle up is the page's one accent. */
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead-actions {
+  gap: 18px;
+  margin-top: 10px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-quiet {
+  min-height: 56px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-size: 16px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-quiet svg {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-primary {
+  flex: 1 1 auto;
+  min-height: 56px;
+  margin-left: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--nls-fill);
+  box-shadow: none;
+  color: var(--nls-on-fill);
+  font-size: 19px;
+  font-weight: 800;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-primary:disabled {
+  opacity: 0.55;
+}
+
+/* ---- Search: a line, not a box ---------------------------------------- */
+html[data-new-look] .shell.is-new-look .panel-splits .splits-search {
+  margin: 0 0 10px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-search .search-filter-control {
+  min-height: 48px;
+  border: 0;
+  border-bottom: 2px solid var(--nl-line2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-search .search-filter-control:focus-within {
+  border-bottom-color: var(--nl-gold);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-search .search-filter-input {
+  color: var(--nl-ink);
+  font-size: 18px;
+  font-weight: 300;
+}
+
+/* ---- Things to check, usually shared, matches: hairline rows ---------- */
+html[data-new-look] .shell.is-new-look .panel-splits .split-checks {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-checks > summary {
+  min-height: var(--nls-row-min);
+  padding: 8px 0;
+  color: var(--nl-teal);
+  font-size: 17px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-match-inbox-callout {
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-match-inbox-callout strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-match-inbox-callout p {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+/* ---- The activity: days and hairline rows ----------------------------- */
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header {
+  margin-top: 12px;
+  padding: 10px 0 4px;
+  border: 0;
+  border-bottom: 2px solid var(--nl-ink);
+  background: var(--page);
+  color: var(--nl-ink);
+  font-size: 14px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header > strong {
+  font: 800 14px/1.2 var(--nl-font);
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header > strong::after {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-actions,
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-actions > span,
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-refresh-button {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header[data-stuck],
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header[data-stuck] .split-date-refresh-button {
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header[data-stuck]::before {
+  border-bottom: 2px solid var(--nl-ink);
+  background: var(--page);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-items {
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-activity-card {
+  min-height: var(--nls-row-min);
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-activity-card + .split-activity-card {
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-activity-card:hover {
+  background: color-mix(in srgb, var(--nl-ink) 4%, transparent);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-leading .category-icon {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy strong {
+  color: var(--nl-ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy p,
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy .share-row-meta {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-amount-line > :first-child {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .share-row-meta {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* Settled sections and archived batches: plain rows with a hairline. */
+html[data-new-look] .shell.is-new-look .panel-splits .split-settled-section-toggle,
+html[data-new-look] .shell.is-new-look .panel-splits .split-archive-trigger {
+  min-height: var(--nls-row-min);
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-teal);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-settled-section-toggle:hover,
+html[data-new-look] .shell.is-new-look .panel-splits .split-archive-trigger:hover:not(:disabled) {
+  border-color: var(--nl-line);
+  background: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-settled-section-status {
+  padding: 0;
+  color: var(--nl-soft);
+}
+
+/* ---- Plain words: the head's links, + Add expense, Back to group ------ */
+html[data-new-look] .shell.is-new-look .panel-splits .split-header-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits :is(.split-simplify-action, .split-matches-link, .splits-lead-add) {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-family: var(--nl-font);
+  font-size: 16px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-half span {
+  white-space: nowrap;
+}
+
+/* ---- Add expense: a plain word above the ask field --------------------- */
+html[data-new-look] .entries-fab.splits-fab {
+  border: 0;
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-family: var(--nl-font);
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+/* ---- Sheets and dialogs: Splits' and the trip page's own ---------------
+   Only the dialogs these pages open (the shared pickers, the month sheet
+   and the shell's overlays keep their look): a light title, hairline rows,
+   plain words, and the one accent button that names the action. */
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) {
+  border: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) {
+  border-bottom: 0;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) :is(h2, h3) {
+  color: var(--nl-ink);
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.8px;
+  line-height: 1.1;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) p {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.icon-action, .splits-sheet-close, .totals-visibility-toggle--form) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .dialog-actions,
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-bottom.is-sheet-bar {
+  border-top: 1px solid var(--nl-line);
+  background: var(--page);
+  box-shadow: none;
+}
+
+/* Fixed app titles only: a title carrying a name the person typed (an
+   archived batch's label, a trip being changed or reviewed) keeps its own case. */
+html[data-new-look] :is(.split-expense-card-dialog, .split-history-dialog, .split-usually-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) :is(h2, h3) {
+  text-transform: lowercase;
+}
+
+/* ---- The lead inside a split's sheet, and the open row on a wide screen */
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-card,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-bubble,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-bubble {
+  display: none;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-title,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-title {
+  color: var(--nl-ink);
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.5px;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-subtitle,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-subtitle {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] .split-expense-card-dialog .lsd-amount,
+html[data-new-look] .split-expense-card-dialog .lsd-amount-input,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-input {
+  font-family: var(--nl-font);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -1.5px;
+}
+
+html[data-new-look] .split-expense-card-dialog .lsd-amount-field,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-field {
+  border: 0;
+  border-bottom: 2px solid var(--nl-line2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] .split-expense-card-dialog .lsd-amount-field:focus-within,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-field:focus-within {
+  border-bottom-color: var(--nl-gold);
+}
+
+html[data-new-look] .split-expense-card-dialog .lsd-amount-input,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+/* Chips are words: the tappable ones in the link colour. */
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-chips,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-chips {
+  gap: 0 16px;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-chip,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-chip {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-size: 15px;
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-chip.is-tappable,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-chip.is-tappable {
+  color: var(--nl-teal);
+  font-weight: 600;
+}
+
+/* Detail rows: hairlines, the label light, the value strong. */
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-rows, .splits-sheet-list),
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-rows {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-row, .splits-sheet-row),
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-row {
+  /* A sheet's rows keep the old 48px, so a phone with the keyboard up
+     still shows as many of them. */
+  min-height: 48px;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--nl-line);
+  background: transparent;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .splits-sheet-row + .splits-sheet-row {
+  border-top: 0;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-row-label,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-row-label {
+  color: var(--nl-ink);
+  font-size: 16px;
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-row-value, .lsd-row-text, .lsd-row-input),
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card :is(.lsd-row-value, .lsd-row-text, .lsd-row-input) {
+  color: var(--nl-ink);
+  font-weight: 600;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .split-share-editor,
+html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .split-share-field,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card :is(.split-share-editor, .split-share-field) {
+  background: transparent;
+}
+
+html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-row.is-active {
+  background: none;
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-row-icon {
+  background: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-create {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-teal);
+  font-weight: 600;
+}
+
+/* Buttons: other actions are plain words; the one that saves is the accent. */
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-quiet, .subtle-action, .dialog-secondary, .subtle-cancel:not(.icon-action)),
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card :is(.lsd-quiet, .subtle-action) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-primary, .dialog-primary):not(.is-danger),
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-primary:not(.is-danger) {
+  min-height: 56px;
+  border: 0;
+  border-radius: 0;
+  background: var(--nls-fill);
+  box-shadow: none;
+  color: var(--nls-on-fill);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-primary, .dialog-primary):disabled,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-primary:disabled {
+  opacity: 0.5;
+}
+
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-primary.is-danger {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-inline-editor-card {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] .split-expense-card-dialog .lsd-title-input::placeholder,
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-title-input::placeholder {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* Settle up reads as one sentence: who pays whom, then the amount under it. */
+html[data-new-look] .split-settlement-card:is(.is-sheet, .is-dialog) .lsd-hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-new-look] .split-settlement-card:is(.is-sheet, .is-dialog) .lsd-title {
+  font-size: 26px;
+}
+
+/* Usually shared and refunds: the callout's button is a plain word; the
+   sheet's groups and the refund rows are hairline rows, not cards. */
+html[data-new-look] .shell.is-new-look .panel-splits .split-match-inbox-callout .dialog-primary {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .split-usually-sheet .split-usually-group,
+html[data-new-look] .shell.is-new-look .panel-splits .split-refund-row,
+html[data-new-look] .split-usually-sheet .split-refund-row {
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] .split-usually-sheet .split-usually-title strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html[data-new-look] .split-usually-sheet .split-usually-total,
+html[data-new-look] .split-usually-sheet .split-usually-entry-amount {
+  font-weight: 800;
+}
+
+/* ---- The trip page ------------------------------------------------------
+   The trip's name light and large, Spent as the one heavy figure, every
+   card a section under a hairline rather than a box; bars are thin rails
+   in ink, a payer's in their own colour. */
+html[data-new-look] .shell.is-new-look .trip-page {
+  padding: 2px 20px 8px;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page :is(button, a) {
+  font-family: inherit;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-page-grid {
+  gap: 22px;
+  margin-top: 0;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .chart-card {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .chart-card.trip-page-lead {
+  padding-top: 0;
+  border-top: 0;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-page-icon {
+  display: none;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-page-title h2 {
+  color: var(--nl-ink);
+  font-size: 34px;
+  font-weight: 200;
+  letter-spacing: -1.4px;
+  line-height: 1.05;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page :is(.trip-page-meta, .trip-page-quiet, .trip-page-note, .summary-card-sub) {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-page-eyebrow {
+  margin-top: 14px;
+  color: var(--nl-gold);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-page-spent {
+  color: var(--nl-ink);
+  font-size: 52px;
+  font-weight: 900;
+  letter-spacing: -2.5px;
+  line-height: 1;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .summary-card-title {
+  color: var(--nl-ink);
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.6px;
+  text-transform: lowercase;
+}
+
+/* Every other action on the page is a plain word in the link colour. */
+html[data-new-look] .shell.is-new-look .trip-page :is(.subtle-action, .trip-look-action, .summary-mix-more) {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page :is(.trip-day, .trip-payer, .trip-owed, .trip-entry) {
+  min-height: var(--nls-row-min);
+  border-bottom: 0;
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .shell.is-new-look .trip-page :is(.trip-row-label, .trip-owed-who, .trip-entry-name) {
+  color: var(--nl-ink);
+  font-size: 17px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page :is(.trip-row-note, .trip-entry-meta, .trip-payer-share) {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page :is(.trip-row-amount, .trip-payer-amount, .trip-owed-amount, .trip-entry-amount) {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-row-track {
+  height: 3px;
+  border-radius: 0;
+  background: var(--nl-line);
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-row-fill {
+  border-radius: 0;
+  background: var(--nl-ink);
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-payer-fill {
+  background: var(--person-colour);
+}
+
+/* A payer's name is a word in their colour, not a chip. */
+html[data-new-look] .shell.is-new-look .trip-page .trip-payer-name {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-day-entries {
+  border-left: 1px solid var(--nl-line);
+}
+
+/* Where it went: the shared spending mix, flattened to hairline rows. */
+html[data-new-look] .shell.is-new-look .trip-page .summary-mix-list {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .summary-mix-row {
+  border-bottom: 0;
+  border-top: 1px solid var(--nl-line);
+  background: transparent;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .summary-mix-name {
+  font-size: 17px;
+  font-weight: 300;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .summary-mix-amount {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .summary-mix-total-amount {
+  font-weight: 900;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .mix-pill {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .shell.is-new-look .trip-page .trip-estimate {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--pastel-butter-ink);
+}
+
+/* ---- The trip editor: fields are a label over a line ------------------- */
+html[data-new-look] .trip-edit-sheet .trip-form {
+  gap: 16px;
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-label {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-input {
+  min-height: 44px;
+  padding: 5px 0 6px;
+  border: 0;
+  border-bottom: 2px solid var(--nl-line2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-size: 20px;
+  font-weight: 300;
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-input:focus-visible {
+  border-bottom-color: var(--nl-gold);
+  outline: none;
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-icons {
+  gap: 4px;
+}
+
+/* The icon choice: plain glyphs, the chosen one in ink under the accent. */
+html[data-new-look] .trip-edit-sheet .trip-form-icon {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-icon.is-selected {
+  border-bottom-color: var(--nl-gold);
+  background: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-preview {
+  padding: 8px 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] .trip-edit-sheet :is(.trip-form-hint, .trip-form-to) {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .trip-edit-sheet .trip-form-hint-action {
+  color: var(--nl-teal);
+  font-weight: 600;
+}
+
+/* ---- Trips & events: the list of trips as big hairline rows ------------ */
+html[data-new-look] .trip-sheet .trip-sheet-list {
+  gap: 0;
+}
+
+html[data-new-look] .trip-sheet .trip-sheet-item {
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .trip-sheet .trip-sheet-row {
+  min-height: var(--nls-row-min);
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .trip-sheet .trip-sheet-row.is-selected .trip-sheet-name {
+  font-weight: 800;
+}
+
+html[data-new-look] .trip-sheet :is(.trip-pick-icon, .category-pick-row-icon) {
+  border: 0;
+  background: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .trip-sheet .trip-sheet-name {
+  font-size: 19px;
+  font-weight: 300;
+  letter-spacing: -0.4px;
+}
+
+html[data-new-look] .trip-sheet .trip-pick-meta {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+html[data-new-look] .trip-sheet .trip-sheet-spent {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+html[data-new-look] .trip-sheet .category-pick-tag {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-gold);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-new-look] .trip-sheet .trip-sheet-putaway {
+  color: var(--nl-teal);
+}
+
+/* The review sheet (which entries a trip takes): hairline rows. */
+html[data-new-look] .trip-review-sheet .trip-review-row {
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-new-look] .trip-review-sheet .trip-review-group-head {
+  border: 0;
+  border-bottom: 2px solid var(--nl-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+/* A trip's sheets are not Splits: their one accent is the new look's own. */
+html[data-new-look] :is(.trip-edit-sheet, .trip-review-sheet, .trip-sheet) {
+  --nls-fill: var(--nl-gold-fill);
+  --nls-on-fill: var(--nl-on-fill);
+}
