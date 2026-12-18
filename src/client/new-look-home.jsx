@@ -117,7 +117,11 @@ function MonthBlock({ gauge, amount, moneyShown }) {
       <span
         className="nl-fillnum"
         data-tone={tone}
-        style={/** @type {import("react").CSSProperties} */ ({ "--nl-level": `${Math.round((moneyShown && !over ? gauge.level : over && moneyShown ? 1 : 0) * 100)}%` })}
+        style={/** @type {import("react").CSSProperties} */ ({
+          "--nl-level": `${Math.round((moneyShown && !over ? gauge.level : over && moneyShown ? 1 : 0) * 100)}%`,
+          // Six characters ("$1,240") at full size; longer ones step down.
+          "--nl-number-scale": Math.min(1, 6 / Math.max(6, String(big).length)).toFixed(3)
+        })}
       >
         {big}
       </span>

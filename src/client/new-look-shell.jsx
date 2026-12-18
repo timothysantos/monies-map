@@ -34,13 +34,10 @@ const PAGE_TARGETS = {
   faq: { id: "faq", path: "/faq" },
   check: { id: "check", path: "/check" }
 };
-// Inter Tight for the new look's words, and Open Sans's width and weight
-// axes for Home's big number (--nl-number-font in new-look.css). Requested
-// from the same place the app's Open Sans comes from (public/styles.css),
-// and only while the new look is on.
+// Inter Tight for the new look's words, requested only while the new look
+// is on. Home's big number is self-hosted (--nl-number-font, new-look.css).
 const FONT_HREFS = [
-  "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;600;800;900&display=swap",
-  "https://fonts.googleapis.com/css2?family=Open+Sans:wdth,wght@75..100,300..800&display=swap"
+  "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;600;800;900&display=swap"
 ];
 const CHAT_INTENT = Object.freeze({ mode: "chat", from: "", savedEntryId: "", splitGroupId: "" });
 

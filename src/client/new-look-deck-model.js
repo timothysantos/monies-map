@@ -262,9 +262,12 @@ export const DECK_FOLD_STORAGE_KEY = "monies-map:new-look-fold.v1";
 
 /** The day after a "YYYY-MM-DD" day. */
 export function dayAfter(day) {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
+  // Calendar arithmetic on the day itself (UTC midnight on both sides), never
+  // a clock reading, so no time zone can move it.
+  const [year, month, date] = String(day).split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, date + 1));
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 }
 
 // Each decision the deck holds (a group's own decisions, not the group).

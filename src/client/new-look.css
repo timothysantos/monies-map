@@ -1,3 +1,17 @@
+/* Home's big number (owner decision, 2026-12-18): Barlow Condensed Light,
+   SIL Open Font License, self-hosted (latin, weight 300) and fetched only
+   while the new look is on, as this stylesheet is. The face is installed
+   one, then the file; until the file is in public/fonts/ the number falls
+   back to the next family in --nl-number-font. */
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: local("Barlow Condensed Light"), local("BarlowCondensed-Light"), url("/fonts/barlow-condensed-300-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
 /* The new look (design.md "New look"): loaded with new-look.jsx only while
    Settings' "Try the new look" is on. Every colour is a palette token, so
    each colour preset and light or dark keeps working: the mocks' gold is
@@ -17,9 +31,9 @@ html[data-new-look] {
   --nl-panel: var(--card);
   --nl-font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Home's big number: one token to swap the face (owner decision,
-     2026-12-18: Open Sans at 75% width, weight 300; Barlow Condensed, Big
-     Shoulders Display or Inter Tight 200 are the alternatives). */
-  --nl-number-font: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+     2026-12-18: Barlow Condensed Light; Open Sans condensed is the
+     fallback). */
+  --nl-number-font: "Barlow Condensed", "Open Sans", "Helvetica Neue", Arial, sans-serif;
   --nl-number-stretch: 75%;
   --nl-number-weight: 300;
   /* The ask field and the word bar together. */
@@ -479,7 +493,8 @@ html[data-new-look-ask] body {
   pointer-events: none;
   color: transparent;
   font-family: var(--nl-number-font);
-  font-size: clamp(60px, 24vw, 104px);
+  /* A long amount steps down so it stays on one line (--nl-number-scale). */
+  font-size: calc(clamp(68px, 30vw, 118px) * var(--nl-number-scale, 1));
   font-stretch: var(--nl-number-stretch);
   font-weight: var(--nl-number-weight);
   letter-spacing: -2px;
