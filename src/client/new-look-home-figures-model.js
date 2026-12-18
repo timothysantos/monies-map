@@ -1,13 +1,20 @@
-import { buildSummaryLeadModel, monthLeadInputs } from "./summary-lead-model";
-
 // The figures under the new look's Home (owner decision, 2026-12-19; design.md
 // "New look", "Home"): "this month" (spent, in, kept), "the last 12 months"
 // (the same three, one line a month) and "coming up · subscriptions and
 // bills". Nothing here is read of its own: every month's figures are
-// Summary's lead for that month (monthLeadInputs and buildSummaryLeadModel,
-// the lead a one-month Summary shows), from the Summary page the Home already
-// has, and Coming up is Summary's own buildComingUp answer. Pure, so the
-// figures are tested without a page (tests/new-look-home-figures.test.mjs).
+// Summary's lead for that month, the lead a one-month Summary shows, from
+// the Summary page the Home already has (`leadFor`, summary-panel.jsx's
+// monthLeadInputs and buildSummaryLeadModel, handed in: importing
+// summary-lead-model.js here would split it and the modules under it out of
+// the Summary chunk into first-screen files of their own,
+// scripts/check-initial-bundle.mjs), and Coming up is Summary's own
+// buildComingUp answer. Pure, so the figures are tested without a page
+// (tests/new-look-home-figures.test.mjs).
+
+/**
+ * @typedef {(month: string) => any} LeadFor a month's Summary lead
+ *   (buildSummaryLeadModel's shape), or null when the page has no row for it
+ */
 
 /**
  * @typedef {{ key: "spent" | "in" | "kept", fig: string, plan: string | null, ask: string, minor: number, tone: string | null }} HomeFigure
@@ -18,10 +25,8 @@ import { buildSummaryLeadModel, monthLeadInputs } from "./summary-lead-model";
 // with Open plan); a month without one as its Simple view (spent against
 // what came in, no plan to open). With money hidden no figure has a tone.
 /** @returns {HomeFigure[] | null} */
-function monthFigures(page, month, moneyShown) {
-  const inputs = monthLeadInputs(page, month);
-  if (!inputs) return null;
-  const lead = buildSummaryLeadModel(inputs.metricCards, { categoryShare: inputs.categoryShare, investmentMoves: inputs.investmentMoves });
+function monthFigures(leadFor, month, moneyShown) {
+  const lead = leadFor(month);
   if (!lead) return null;
   const { hasPlan } = lead;
   const spentTone = hasPlan ? lead.spent.tone : lead.simple.spent.tone;
@@ -39,12 +44,12 @@ function monthFigures(page, month, moneyShown) {
 /**
  * "this month": the Home month's spent, in and kept; null until the page
  * has that month's row.
- * @param {any} page the Summary page DTO
+ * @param {LeadFor} leadFor
  * @param {string} month "YYYY-MM", the Home's month (newLookHomeMonth)
  * @param {{ moneyShown: boolean }} options
  */
-export function buildHomeMonthFigures(page, month, { moneyShown }) {
-  const figures = monthFigures(page, month, moneyShown);
+export function buildHomeMonthFigures(leadFor, month, { moneyShown }) {
+  const figures = monthFigures(leadFor, month, moneyShown);
   return figures ? { month, period: `${month}:${month}`, figures } : null;
 }
 
@@ -52,17 +57,18 @@ export function buildHomeMonthFigures(page, month, { moneyShown }) {
  * "the last 12 months": the page's months up to the Home's month, newest
  * first, at most 12, each with its own three figures and period.
  * @param {any} page the Summary page DTO
+ * @param {LeadFor} leadFor
  * @param {string} month "YYYY-MM", the Home's month
  * @param {{ moneyShown: boolean, limit?: number }} options
  */
-export function buildHomeHistory(page, month, { moneyShown, limit = 12 }) {
+export function buildHomeHistory(page, leadFor, month, { moneyShown, limit = 12 }) {
   return (page?.months ?? [])
     .map((row) => row.month)
     .filter((key) => key <= month)
     .sort((left, right) => right.localeCompare(left))
     .slice(0, limit)
     .flatMap((key) => {
-      const figures = monthFigures(page, key, moneyShown);
+      const figures = monthFigures(leadFor, key, moneyShown);
       return figures ? [{ month: key, period: `${key}:${key}`, figures }] : [];
     });
 }

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { buildHomeComingUp, buildHomeHistory, buildHomeMonthFigures } from "../src/client/new-look-home-figures-model.js";
-import { buildSummaryLeadModel } from "../src/client/summary-lead-model.js";
+import { buildSummaryLeadModel, monthLeadInputs } from "../src/client/summary-lead-model.js";
 import { buildComingUp } from "../src/client/subscriptions-model.js";
 import { createSeededTemplate, openSeededDatabase } from "./support/d1-workspace.mjs";
 
@@ -21,6 +21,11 @@ test.after(async () => {
   await template?.dispose();
 });
 
+// What summary-panel.jsx hands the Home: a month's lead from the page's month rows.
+const leadsOf = (page) => (month) => {
+  const inputs = monthLeadInputs(page, month);
+  return inputs ? buildSummaryLeadModel(inputs.metricCards, { categoryShare: inputs.categoryShare, investmentMoves: inputs.investmentMoves }) : null;
+};
 const byKey = (figures) => Object.fromEntries(figures.map((figure) => [figure.key, figure]));
 
 test("this month and each of the last 12 months are the lead a one-month Summary shows, in every view", async (t) => {
@@ -36,11 +41,11 @@ test("this month and each of the last 12 months are the lead a one-month Summary
   for (const view of ["household", "person-tim", "person-joyce"]) {
     const page = await get(`/api/summary-page?view=${view}&month=${last}&scope=direct_plus_shared`);
     const month = page.focusMonth;
-    const history = buildHomeHistory(page, month, { moneyShown: true });
+    const history = buildHomeHistory(page, leadsOf(page), month, { moneyShown: true });
     assert.equal(history.length, Math.min(12, page.months.length), `${view}: one line a month, at most 12`);
     assert.equal(history[0].month, month, `${view}: newest first, the Home's month on top`);
     assert.deepEqual(history.map((row) => row.month), [...history.map((row) => row.month)].sort().reverse());
-    const thisMonth = buildHomeMonthFigures(page, month, { moneyShown: true });
+    const thisMonth = buildHomeMonthFigures(leadsOf(page), month, { moneyShown: true });
     assert.deepEqual(thisMonth, history[0], `${view}: "this month" is the history's top line`);
     for (const row of history) {
       const one = await get(`/api/summary-page?view=${view}&month=${row.month}&scope=direct_plus_shared&summary_start=${row.month}&summary_end=${row.month}`);
@@ -65,14 +70,14 @@ test("hidden money: the same figures with no tone at all", async (t) => {
   const { api } = await openSeededDatabase(t, template);
   const { trackedMonths } = (await api("/api/app-shell")).payload;
   const page = (await api(`/api/summary-page?view=household&month=${trackedMonths.at(-1)}`)).payload.summaryPage;
-  const shown = buildHomeHistory(page, page.focusMonth, { moneyShown: true });
-  const hidden = buildHomeHistory(page, page.focusMonth, { moneyShown: false });
+  const shown = buildHomeHistory(page, leadsOf(page), page.focusMonth, { moneyShown: true });
+  const hidden = buildHomeHistory(page, leadsOf(page), page.focusMonth, { moneyShown: false });
   assert.ok(shown.some((row) => row.figures.some((figure) => figure.tone && figure.tone !== "neutral")), "shown money has tones");
   for (const row of hidden) {
     for (const figure of row.figures) assert.equal(figure.tone, null, `${row.month} ${figure.key}: no tone`);
   }
   assert.deepEqual(hidden.map((row) => row.figures.map((figure) => figure.minor)), shown.map((row) => row.figures.map((figure) => figure.minor)));
-  assert.equal(buildHomeMonthFigures(page, page.focusMonth, { moneyShown: false }).figures.every((figure) => figure.tone === null), true);
+  assert.equal(buildHomeMonthFigures(leadsOf(page), page.focusMonth, { moneyShown: false }).figures.every((figure) => figure.tone === null), true);
 });
 
 test("a month with no plan reads as Summary's Simple view: spent against what came in, nothing to open in a plan", () => {
@@ -91,22 +96,22 @@ test("a month with no plan reads as Summary's Simple view: spent against what ca
     plannedInvestByMonth: []
   };
   // May: no plan. Spending under what came in is plain ink; kept is mint.
-  const may = byKey(buildHomeMonthFigures(page, "2026-05", { moneyShown: true }).figures);
+  const may = byKey(buildHomeMonthFigures(leadsOf(page), "2026-05", { moneyShown: true }).figures);
   assert.deepEqual([may.spent.minor, may.in.minor, may.kept.minor], [120_000, 300_000, 180_000]);
   assert.deepEqual([may.spent.tone, may.in.tone, may.kept.tone], ["neutral", "in", "in"]);
   assert.deepEqual([may.spent.plan, may.in.plan, may.kept.plan], [null, null, null]);
   assert.equal(may.spent.ask, "");
   // June: no plan, more went out than came in: rose, and it asks why.
-  const june = byKey(buildHomeMonthFigures(page, "2026-06", { moneyShown: true }).figures);
+  const june = byKey(buildHomeMonthFigures(leadsOf(page), "2026-06", { moneyShown: true }).figures);
   assert.deepEqual([june.spent.tone, june.kept.tone, june.kept.minor], ["short", "short", -20_000]);
   assert.equal(june.spent.ask, "spentMore");
   // April has a plan and went over it: rose against the plan, with Open plan.
-  const april = byKey(buildHomeMonthFigures(page, "2026-04", { moneyShown: true }).figures);
+  const april = byKey(buildHomeMonthFigures(leadsOf(page), "2026-04", { moneyShown: true }).figures);
   assert.deepEqual([april.spent.tone, april.spent.plan, april.in.plan, april.spent.ask], ["short", "", "income", "spentOverPlan"]);
   // The history stops at the Home's month and leaves out a month it has no row for.
-  assert.deepEqual(buildHomeHistory(page, "2026-05", { moneyShown: true }).map((item) => item.month), ["2026-05", "2026-04"]);
-  assert.equal(buildHomeMonthFigures(page, "2026-07", { moneyShown: true }), null);
-  assert.deepEqual(buildHomeHistory({}, "2026-05", { moneyShown: true }), []);
+  assert.deepEqual(buildHomeHistory(page, leadsOf(page), "2026-05", { moneyShown: true }).map((item) => item.month), ["2026-05", "2026-04"]);
+  assert.equal(buildHomeMonthFigures(leadsOf(page), "2026-07", { moneyShown: true }), null);
+  assert.deepEqual(buildHomeHistory({}, leadsOf({}), "2026-05", { moneyShown: true }), []);
 });
 
 test("coming up is Summary's own by week, cut to the first charges, with how many more and no total", () => {
