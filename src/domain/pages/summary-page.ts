@@ -49,12 +49,20 @@ export async function buildSummaryPageDto(
   );
 
   const plannedSummaryMonthsByView = plannedWithRows.planned;
-  const overPlan = buildSummaryOverPlan(
-    summaryRangeMonths,
-    plannedWithRows.planRowsByMonth.get(summaryRangeMonths[0] ?? "") ?? [],
-    visibleSummaryEntries,
-    viewId
-  );
+  // A range nobody named opens on its last month (`focusMonth`): the lead
+  // and the over-plan line show that month, the rest keeps the history. A
+  // one-month range is its own focus for the over-plan line.
+  const isImplicitRange = !summaryStartMonth && !summaryEndMonth;
+  const focusMonth = isImplicitRange ? summaryRangeMonths.at(-1) : undefined;
+  const overPlanMonth = focusMonth ?? (summaryRangeMonths.length === 1 ? summaryRangeMonths[0] : undefined);
+  const overPlan = overPlanMonth
+    ? buildSummaryOverPlan(
+      overPlanMonth,
+      plannedWithRows.planRowsByMonth.get(overPlanMonth) ?? [],
+      visibleSummaryEntries,
+      viewId
+    )
+    : undefined;
   const summaryPage = buildSummaryPage(
     viewId,
     visibleSummaryEntries,
@@ -89,6 +97,7 @@ export async function buildSummaryPageDto(
       ...(bankFeesYear && (bankFeesYear.parts.length || bankFeesYear.refundedParts.length) ? { bankFeesYear } : {}),
       ...(spendChange ? { spendChange } : {}),
       ...(splitBalances.length ? { splitBalances } : {}),
+      ...(focusMonth ? { focusMonth } : {}),
       ...(overPlan ? { overPlan } : {})
     }
   };

@@ -11,7 +11,7 @@ import { formatMonthLabel, money, unmaskedMoney } from "./formatters";
 import "./summary-body.css";
 import { buildSummaryEntriesForIdsLocation, buildSummaryEntriesLocation } from "./summary-workflow";
 import { SummaryLead } from "./summary-lead";
-import { buildSummaryLeadModel } from "./summary-lead-model";
+import { buildSummaryLeadModel, focusLeadInputs } from "./summary-lead-model";
 import { useLeadView } from "./lead-view";
 import { packSummarySpans, showsAsTile, SUMMARY_CARD_LAYOUT, SUMMARY_LEAD_SPAN, summaryTileFromHash, summaryTileHash, useSummaryCards } from "./summary-card-order";
 import { FinancialInsight } from "./financial-insight";
@@ -91,10 +91,16 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
     document.body.dataset.summaryDashboard = "";
     return () => { delete document.body.dataset.summaryDashboard; };
   }, []);
-  const leadModel = useMemo(() => buildSummaryLeadModel(view.summaryPage?.metricCards, {
-    categoryShare: view.summaryPage?.categoryShareChart,
-    investmentMoves: view.summaryPage?.investmentMoves ?? null
-  }), [view.summaryPage]);
+  // A Summary nobody chose a range for opens on its answer: the lead shows
+  // the page's focus month alone (focusLeadInputs), while Money insights, the
+  // pace and the month cards keep the 12 months behind it.
+  const focus = useMemo(() => focusLeadInputs(view.summaryPage), [view.summaryPage]);
+  const leadModel = useMemo(() => (focus
+    ? buildSummaryLeadModel(focus.metricCards, { categoryShare: focus.categoryShare, investmentMoves: focus.investmentMoves })
+    : buildSummaryLeadModel(view.summaryPage?.metricCards, {
+      categoryShare: view.summaryPage?.categoryShareChart,
+      investmentMoves: view.summaryPage?.investmentMoves ?? null
+    })), [focus, view.summaryPage]);
   // Plan or Simple (lead-view.js): the lead and the month-by-month section
   // follow it. Until the figures arrive it is Plan, unless chosen before.
   const [leadView, setLeadView] = useLeadView();
@@ -399,10 +405,12 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
             model={leadModel}
             view={leadView}
             onViewChange={setLeadView}
-            categoryShare={safeSummaryPage.categoryShareChart}
-            rangeStartMonth={safeSummaryPage.rangeStartMonth}
-            rangeEndMonth={safeSummaryPage.rangeEndMonth}
-            spendChange={safeSummaryPage.spendChange}
+            categoryShare={focus ? focus.categoryShare : safeSummaryPage.categoryShareChart}
+            rangeStartMonth={focus ? focus.month : safeSummaryPage.rangeStartMonth}
+            rangeEndMonth={focus ? focus.month : safeSummaryPage.rangeEndMonth}
+            // The change note compares the range with the months before it,
+            // so a lead that shows one month leaves it out.
+            spendChange={focus ? undefined : safeSummaryPage.spendChange}
             overPlan={safeSummaryPage.overPlan}
           />
         </div>

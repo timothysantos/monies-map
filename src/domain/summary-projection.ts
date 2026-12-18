@@ -5,7 +5,7 @@
 import { buildPlanRowsForView } from "./month-projection";
 import { incomeMinor, spendingMinor } from "./category-offset";
 import { buildDonutChart } from "./donut-chart-projection";
-import { flowTone, signTone, spendTone } from "./money-tone";
+import { buildSummaryMetricCards } from "./summary-metric-cards";
 import { plannedInvestMinor } from "./money-job-plan";
 import { loadMonthIncomeRowsForMonths, loadMonthPlanRowsForMonths } from "./app-repository-months";
 import type {
@@ -61,12 +61,6 @@ export function buildSummaryPage(
     const base = summaryMonthByKey.get(month) ?? plannedFallbackMonthByKey.get(month) ?? buildEmptySummaryMonth(month);
     return applyActualsFromEntries(base, visibleEntries, month);
   });
-  const plannedTotalMinor = sumMinor(months, "estimatedExpensesMinor");
-  const actualTotalMinor = sumMinor(months, "realExpensesMinor");
-  const plannedIncomeTotalMinor = sumMinor(months, "plannedIncomeMinor");
-  const actualIncomeTotalMinor = sumMinor(months, "actualIncomeMinor");
-  const targetSavingsMinor = sumMinor(months, "savingsGoalMinor");
-  const realizedSavingsMinor = sumMinor(months, "realizedSavingsMinor");
   // The investment goal comes from the plan rows of the range's months (the
   // stored month totals have no field for it).
   const plannedInvestByMonth = rangeMonths.flatMap((month) => {
@@ -74,43 +68,7 @@ export function buildSummaryPage(
     return plannedInvestMinor ? [{ month, plannedInvestMinor }] : [];
   });
   const plannedInvestTotalMinor = plannedInvestByMonth.reduce((sum, month) => sum + month.plannedInvestMinor, 0);
-  const metricCards: MetricCardDto[] = [
-    {
-      label: "Planned income",
-      amountMinor: plannedIncomeTotalMinor,
-      tone: "plan"
-    },
-    {
-      label: "Actual income",
-      amountMinor: actualIncomeTotalMinor,
-      tone: flowTone(actualIncomeTotalMinor)
-    },
-    {
-      label: "Planned spend",
-      amountMinor: plannedTotalMinor,
-      tone: "plan"
-    },
-    {
-      label: "Actual spend",
-      amountMinor: actualTotalMinor,
-      tone: spendTone(actualTotalMinor, plannedTotalMinor)
-    },
-    {
-      label: "Savings target",
-      amountMinor: targetSavingsMinor,
-      tone: "plan"
-    },
-    {
-      label: "Realized savings",
-      amountMinor: realizedSavingsMinor,
-      tone: signTone(realizedSavingsMinor)
-    },
-    {
-      label: "Planned investments",
-      amountMinor: plannedInvestTotalMinor,
-      tone: "plan"
-    }
-  ];
+  const metricCards: MetricCardDto[] = buildSummaryMetricCards(months, plannedInvestTotalMinor);
 
   return {
     metricCards,
@@ -286,11 +244,13 @@ export function buildSummaryMonthsForView(personId: string, summaryMonthsByView:
   return summaryMonthsByView[personId] ?? summaryMonthsByView.household;
 }
 
-// How many months a Summary range nobody chose covers: this month alone
-// (owner decision, 2026-12-18, "every screen opens on its answer"). A range
-// the person picks, or a URL that names one, still wins; the header's ‹ ›
-// then step one month at a time.
-export const SUMMARY_DEFAULT_RANGE_MONTHS = 1;
+// How many months a Summary range nobody chose covers: the 12 ending this
+// month, so Money insights, the pace and Ask's brief keep their history. The
+// page still opens on its answer (2026-12-18): such a page carries
+// `focusMonth`, and its lead and over-plan line show that month alone
+// (summary-panel.jsx). A range the person picks, or a URL that names one,
+// wins and has no focus.
+export const SUMMARY_DEFAULT_RANGE_MONTHS = 12;
 
 export function buildSummaryRange(
   availableMonths: string[],
@@ -329,11 +289,4 @@ export function buildSummaryDonutMonths(
       categories
     )
   }));
-}
-
-function sumMinor(months: SummaryMonthDto[], key: keyof Pick<
-  SummaryMonthDto,
-  "plannedIncomeMinor" | "actualIncomeMinor" | "estimatedExpensesMinor" | "realExpensesMinor" | "savingsGoalMinor" | "realizedSavingsMinor"
->) {
-  return months.reduce((sum, month) => sum + month[key], 0);
 }
