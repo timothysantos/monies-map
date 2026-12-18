@@ -287,6 +287,15 @@ test.describe("phone", () => {
       expect(buttonBox.height).toBeGreaterThanOrEqual(44);
     }
     expect((await page.locator(`[data-pick-day="${MONTH}-05"]`).boundingBox()).height).toBeGreaterThanOrEqual(44);
+    // The tab bar's ••• menu is out of reach while picking, so the bar has
+    // the money eye (2026-12-18 review).
+    const eye = bar(page).getByRole("button", { name: /money totals/ });
+    await expect(eye).toBeVisible();
+    const hiddenBefore = await page.locator("html").getAttribute("data-money-privacy");
+    await eye.tap();
+    await expect(page.locator("html")).not.toHaveAttribute("data-money-privacy", hiddenBefore);
+    await eye.tap();
+    await expect(page.locator("html")).toHaveAttribute("data-money-privacy", hiddenBefore);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/slice4-phone-picking.png` });
 
     await bar(page).getByRole("button", { name: /Put on a trip or event/ }).tap();

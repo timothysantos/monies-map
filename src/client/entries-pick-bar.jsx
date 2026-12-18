@@ -19,7 +19,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CategoryPickerHost } from "./category-picker-host";
 import { tripEventsCopy as copy } from "./copy/trip-events-copy";
 import { CategoryGlyph } from "./ui-components";
-import { PrivateMoney } from "./money-privacy";
+import { PrivateMoney, TotalsVisibilityToggle } from "./money-privacy";
 import { moniesClient } from "./monies-client-service";
 import { pickSplitsCopy as splitsCopy } from "./copy/pick-splits-copy";
 import { addPickedToSplits, changeEntryCategories } from "./trip-events-api";
@@ -212,6 +212,10 @@ export function EntriesPickBar({ rows, summary, categories, splitGroups = [], pe
             </>
           ) : null}
         </p>
+        {/* The tab bar (and its ••• menu's money row) steps aside while
+            picking, so a phone shows or hides money here; a wide screen
+            keeps the header's eye. */}
+        <TotalsVisibilityToggle className="entries-pick-bar-eye" />
         <button type="button" className="lsd-quiet entries-pick-bar-cancel" onClick={onCancel}>
           {copy.cancel}
           <kbd className="entries-pick-key">Esc</kbd>

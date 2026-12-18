@@ -134,6 +134,15 @@ body:has(> .entries-pick-bar) .mobile-context-sticky-wrap.is-desktop-visible {
     display: none;
   }
 
+  /* The money eye, before Cancel on the head's line. */
+  .entries-pick-bar-eye {
+    order: 1;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+  }
+
   /* The keys are a computer's. */
   .entries-pick-key {
     display: none;
@@ -217,4 +226,10 @@ body:has(> .entries-pick-bar) .mobile-context-sticky-wrap.is-desktop-visible {
   align-content: start;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+@media (min-width: 761px) {
+  .entries-pick-bar-eye {
+    display: none;
+  }
 }
