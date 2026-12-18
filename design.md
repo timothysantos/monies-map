@@ -4452,6 +4452,52 @@ never what it records.
   total "of" the whole, which equals the page's Spent (its share instead
   while money is hidden), so one screen never shows two "spent" figures. The hold on the bar still
   magnifies. Styles for these additions are `new-look-strip.css`.
+- Fields and choices (component pass, 2026-12-19; `new-look-fields.css`,
+  loaded with `new-look.jsx`, every rule under `html[data-new-look]` and
+  keyed by the component's own class, never a page root, so a portalled
+  sheet gets it too; proved by `tests/new-look-fields.test.mjs` and
+  `tests/e2e/new-look-fields.spec.js`). One look, from the tokens:
+  - a field (`.trip-form-input`, `.sheet-dialog-field`, a
+    `.table-edit-input` outside a table) is a soft 13 px label
+    (`--nl-label-size`, 400, never small bold capitals) over a light 22 px
+    value on a `--nl-field-line` underline, turning to `--nl-field-focus`
+    while focused; no box, radius or shadow. A Detail row's own field
+    (`.lsd-row-input`) keeps the row's hairline and shows the accent
+    underline only while focused. View and scope's filters are a form:
+    each label over its field, the two days side by side;
+  - a select shows its value and a soft › (a native select draws it with
+    two hairline strokes; the phone trigger and the trips button with a
+    generated ›); a day or time shows its value with no calendar glyph,
+    the glyph's reach laid invisibly over the whole field so a tap anywhere
+    opens the picker;
+  - an amount being typed (entry, split, settle up, a plan line, an Ask
+    card) takes its own line under the name, left, at `--nl-amount-size`
+    and `--nl-amount-weight` (a step down to 16vw on the narrowest phones;
+    a long figure scrolls inside its field, never past the sheet), with
+    the accent underline while focused and the selection in the accent at
+    30%, not the system blue. Every typed amount carries `type="text"`,
+    `inputMode="decimal"` (which also masks it while money is hidden) and
+    an `enterKeyHint`, through `amountFieldProps()` in `field-keys.js`
+    for new code; `tests/new-look-fields.test.mjs` fails on a new amount
+    without them (its list of older ones only shrinks). Return: in a
+    sheet's form it is the form's Save (the entry sheet, a split, settle
+    up, a plan line); an amount on its own finishes and closes the
+    keyboard (`finishOnEnter`: the Ask card, step 1 of the plan setup);
+    a list of amounts goes on to the next one and finishes the last
+    (`advanceOnEnter`: the plan setup's lines). A note stays several lines,
+    so Return there is a line break;
+  - Support chips are plain words with no icons; one that opens a chooser
+    ends in a soft ›;
+  - a choice (Plan · Simple, the scope words, a split's share, the period
+    picker's years, the odd cent) is words: the picked one 800 in ink with
+    a 3 px accent underline, the rest 300 in the soft ink, each 44 px
+    tall; they keep their radios, `aria-checked` or `is-active`, and a
+    choice a page hides stays hidden;
+  - a switch (`.settings-switch`, `.ask-switch`) is "on · off" in words,
+    the current one 800 (owner-approved mock): the words are generated
+    with empty alt text, so the button keeps `role="switch"`,
+    `aria-checked`, its label as its name, a tap and Space, and a 44 px
+    reach.
 - Colours are tokens only (`--text`, `--muted`, `--line`, `--accent`,
   `--accent-strong`, `--on-strong`, the pastel inks), so every preset and
   light or dark works.
