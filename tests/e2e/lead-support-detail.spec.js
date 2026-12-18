@@ -4,7 +4,7 @@ import { gotoPageAfterApi, loadMonthPage, loadSummaryPage, reseedDemo } from "./
 
 // The Lead · Support · Detail language on the Month plan-row sheet and the
 // Summary top (design.md). The sheet must edit and save exactly as before,
-// with Done and Cancel in the bottom bar and every tappable at least 44px;
+// with Save and Cancel in the bottom bar and every tappable at least 44px;
 // the Summary lead must show the same figures the metric cards did.
 
 const MONTH = "2026-05";
@@ -63,7 +63,7 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
     await reseedDemo(page);
   });
 
-  test("the planned amount leads and edits, the fields edit in their rows, and Done saves exactly as before", async ({ page }) => {
+  test("the planned amount leads and edits, the fields edit in their rows, and Save saves exactly as before", async ({ page }) => {
     const savings = (await monthRows(page)).find((row) => row.sectionKey === "planned_items" && row.label === "Savings");
     expect(savings).toBeTruthy();
     await openMonth(page);
@@ -97,7 +97,7 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
     await sheet.locator("label").filter({ hasText: "Item name" }).locator("input").fill("Savings plan");
     await sheet.locator("label").filter({ hasText: "Note" }).locator("textarea").fill("Topped up in May");
     const saved = page.waitForResponse((response) => response.url().includes("/api/month-plan/save") && response.ok());
-    await sheet.locator(".lsd-bottom").getByRole("button", { name: "Done" }).click();
+    await sheet.locator(".lsd-bottom").getByRole("button", { name: "Save" }).click();
     const request = (await saved).request().postDataJSON();
     await expect(sheet).toHaveCount(0);
     expect(request).toMatchObject({ rowId: savings.id, month: MONTH, sectionKey: "planned_items", label: "Savings plan", plannedMinor: 182_550, note: "Topped up in May" });
@@ -138,7 +138,7 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
     await expect(page).toHaveURL(/\/entries\?/);
   });
 
-  test("Done and Cancel sit in the bottom bar, every tappable is at least 44px, and Cancel discards", async ({ page }) => {
+  test("Save and Cancel sit in the bottom bar, every tappable is at least 44px, and Cancel discards", async ({ page }) => {
     await openMonth(page);
     let saves = 0;
     page.on("request", (request) => { if (request.url().includes("/api/month-plan/save")) saves += 1; });
@@ -146,11 +146,11 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
     const viewport = page.viewportSize();
     const bar = await box(sheet.locator(".lsd-bottom"));
     const cancel = sheet.locator(".lsd-bottom").getByRole("button", { name: "Cancel" });
-    const done = sheet.locator(".lsd-bottom").getByRole("button", { name: "Done" });
+    const done = sheet.locator(".lsd-bottom").getByRole("button", { name: "Save" });
     const cancelBox = await box(cancel);
     const doneBox = await box(done);
 
-    // The bar is the bottom of the screen; Done on the right, Cancel left.
+    // The bar is the bottom of the screen; Save on the right, Cancel left.
     expect(bar.bottom).toBeGreaterThan(viewport.height - 2);
     expect(doneBox.x).toBeGreaterThan(cancelBox.right);
     expect(doneBox.x - cancelBox.right).toBeGreaterThanOrEqual(8);
@@ -188,7 +188,7 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
     await expect(reopened.getByRole("textbox", { name: "Planned" })).toHaveValue("1800.00");
   });
 
-  test("a failed save keeps the sheet, the draft and the inline error, and Done stays in reach", async ({ page }) => {
+  test("a failed save keeps the sheet, the draft and the inline error, and Save stays in reach", async ({ page }) => {
     await openMonth(page);
     const sheet = await openRowSheet(page, "Savings", "Edit bill or dated payment");
     await page.route("**/api/month-plan/save", (route) => route.fulfill({
@@ -197,7 +197,7 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
       body: JSON.stringify({ error: "Month plan save failed." })
     }));
     await sheet.getByRole("textbox", { name: "Planned" }).fill("1810.00");
-    const done = sheet.locator(".lsd-bottom").getByRole("button", { name: "Done" });
+    const done = sheet.locator(".lsd-bottom").getByRole("button", { name: "Save" });
     await done.click();
 
     await expect(sheet.getByRole("alert")).toHaveText("Month plan save failed.");

@@ -326,7 +326,7 @@ test.describe("Plan Studio on desktop", () => {
 test.describe("Plan Studio on a phone", () => {
   test.use({ ...iPhone13, hasTouch: true });
 
-  test("the amount opens a bottom sheet with the field, and Set amount applies it", async ({ page }) => {
+  test("the amount opens a bottom sheet with the field, and Apply to plan applies it", async ({ page }) => {
     await seed(page);
     await open(page);
     await planned(page, "Food").tap();
@@ -336,7 +336,7 @@ test.describe("Plan Studio on a phone", () => {
     const field = dialog.getByRole("textbox", { name: "Planned amount" });
     await expect(field).toHaveAttribute("inputmode", "decimal");
     await field.fill("137");
-    await dialog.getByRole("button", { name: "Set amount" }).tap();
+    await dialog.getByRole("button", { name: "Apply to plan" }).tap();
     await expect(dialog).toBeHidden();
     await expect(planned(page, "Food")).toHaveText("$137");
   });

@@ -36,7 +36,8 @@ export const monthMessages = {
   editBudgetBucket: "Edit monthly budget",
   newPlannedItemNote: "New bill or dated payment.",
   newBudgetBucketNote: "New monthly budget.",
-  doneEdit: "Done",
+  // A plan line, its note and the month note save as soon as this is pressed.
+  saveEdit: "Save",
   cancelEdit: "Cancel",
   // The plan-row sheet (month-plan-sheet.jsx, design.md "Lead · Support ·
   // Detail"): the planned amount leads, actual against it under the bar.

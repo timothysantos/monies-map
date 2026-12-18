@@ -1974,7 +1974,7 @@ export function MonthPanel({ view, accounts, people, categories, onCategoryAppea
           onChange={(draft) => setNoteDialog((current) => current ? { ...current, draft } : current)}
           errorMessage={rowNoteError}
           isSaving={isSavingRowNote}
-          saveLabel={isSavingRowNote ? messages.common.saving : monthMessages.doneEdit}
+          saveLabel={isSavingRowNote ? messages.common.saving : monthMessages.saveEdit}
           cancelLabel={monthMessages.cancelEdit}
           closeLabel="Close note editor"
           onSave={commitNoteDialog}

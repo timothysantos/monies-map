@@ -66,7 +66,7 @@ export function MonthPlanSheet({
   });
   const actualMoney = formatService.money(lead.progress.valueMinor);
   const isDirty = useDraftChanged(dialog, pickPlanSheetFields);
-  const saveLabel = isSaving ? messages.common.saving : monthMessages.doneEdit;
+  const saveLabel = isSaving ? messages.common.saving : monthMessages.saveEdit;
   const categoryLabelId = useId();
   const accountLabelId = useId();
 

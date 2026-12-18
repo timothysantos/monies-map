@@ -236,7 +236,7 @@ test.describe("@webkit phone: confirmations are bottom sheets with the destructi
 });
 
 test.describe("@webkit phone: note and Match bill or dated payment sheets", () => {
-  test("Monthly Note: Cancel keeps the note, Done saves it", async ({ page }) => {
+  test("Monthly Note: Cancel keeps the note, Save saves it", async ({ page }) => {
     await phone(page);
     await page.goto(`/month?view=person-tim&month=${MONTH}&scope=direct_plus_shared`);
     const note = `Dialog month note ${Date.now()}`;
@@ -244,7 +244,7 @@ test.describe("@webkit phone: note and Match bill or dated payment sheets", () =
     const surface = sheet(page, "Monthly Note");
     await expect(surface).toBeVisible();
     await expect(surface.locator(".lsd-title")).toContainText("May 2026");
-    await expectSheetFrame(page, surface, { primary: "Done" });
+    await expectSheetFrame(page, surface, { primary: "Save" });
     await surface.getByRole("textbox").fill(note);
 
     // A changed note is not dropped without asking: the close button asks
@@ -255,7 +255,7 @@ test.describe("@webkit phone: note and Match bill or dated payment sheets", () =
 
     await page.locator(".note-card-button").first().click();
     await sheet(page, "Monthly Note").getByRole("textbox").fill(note);
-    await sheet(page, "Monthly Note").getByRole("button", { name: "Done" }).click();
+    await sheet(page, "Monthly Note").getByRole("button", { name: "Save" }).click();
     await expect(sheet(page, "Monthly Note")).toHaveCount(0);
     await expect.poll(async () => (await loadMonthPage(page, { month: MONTH })).monthPage.monthNote).toBe(note);
   });

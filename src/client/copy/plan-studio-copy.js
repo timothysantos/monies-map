@@ -206,7 +206,8 @@ export const planStudioCopy = {
     saved: (amount) => `Saved: ${amount}`,
     change: (signedAmount) => `${signedAmount} from saved`,
     noChange: "Same as saved",
-    set: "Set amount",
+    // The same word as What if: both put a number in the plan until Save plan.
+    set: "Apply to plan",
     cancel: "Cancel",
     resetRow: "Use the saved amount",
     chips: ["+$5", "+$10", "+$50", "−$5", "−$10", "−$50"],

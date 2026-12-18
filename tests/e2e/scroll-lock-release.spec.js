@@ -451,7 +451,7 @@ const OTHER_PLACES = [
       const field = page.getByRole("textbox", { name: "Planned amount" });
       await field.fill("137");
       if (screen.phone) {
-        await page.getByRole("dialog").getByRole("button", { name: "Set amount" }).tap();
+        await page.getByRole("dialog").getByRole("button", { name: "Apply to plan" }).tap();
       } else {
         await field.press("Enter");
       }

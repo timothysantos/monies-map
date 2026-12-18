@@ -101,3 +101,17 @@ test("the retired names are rejected in plan copy, and their replacements pass",
   }
   assert.equal(RETIRED_NAMES.length, 12);
 });
+
+// One word per action (owner sweep, 2026-12-18): the amount sheet and What if
+// both put a number in the plan until Save plan, so they say the same thing;
+// only Save plan (and a plan line's own sheet, which saves at once) says Save.
+test("the buttons that hold a change say Apply to plan, the one that keeps it says Save plan", async () => {
+  const { monthMessages } = await import("../src/client/copy/en-SG-month.js");
+  assert.equal(planStudioCopy.amount.set, "Apply to plan");
+  assert.equal(planStudioCopy.whatIf.apply, planStudioCopy.amount.set);
+  assert.equal(planStudioCopy.toolbar.save, "Save plan");
+  assert.equal(monthMessages.saveEdit, "Save");
+  for (const [path, value] of strings) {
+    assert.ok(!/^(Set amount|Done)$/.test(value), `${path} uses an old saving word: ${value}`);
+  }
+});
