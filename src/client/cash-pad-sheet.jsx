@@ -280,7 +280,9 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
     if (result.kind === "saved") {
       setSaved(result.entry);
       // The category chosen on the pad shows as done among the chips.
-      if (body.categoryName) setAfter((current) => ({ ...current, category: body.categoryName }));
+      // A tap's amount answer carries no category, so only a body with one marks it.
+      const sentCategory = "categoryName" in body ? body.categoryName : "";
+      if (sentCategory) setAfter((current) => ({ ...current, category: sentCategory }));
       setTap(null);
       setAskWallet(false);
       reportSent(result.entry);
