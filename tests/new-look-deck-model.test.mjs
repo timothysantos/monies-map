@@ -49,7 +49,7 @@ const sharedGroup = {
 const pair = { fromEntryId: "t-out", toEntryId: "t-in", date: "2026-12-01", amountMinor: 150_000, currency: "SGD", fromAccountName: "DBS", toAccountName: "UOB One" };
 const others = (count, guess = "Groceries") => Array.from({ length: count }, (_, index) => ({ entry: entry({ id: `o${index}`, date: `2026-12-${String(10 + index).padStart(2, "0")}`, amountMinor: 1_000 + index }), guess }));
 
-test("only spending left in Other is a source, newest first, at most twelve", () => {
+test("only spending left in Other is a source, newest first, at most eight", () => {
   const entries = [
     entry({ id: "old", date: "2026-12-01" }),
     entry({ id: "new", date: "2026-12-17" }),
@@ -59,7 +59,7 @@ test("only spending left in Other is a source, newest first, at most twelve", ()
     ...Array.from({ length: 14 }, (_, index) => entry({ id: `x${index}`, date: "2026-12-10" }))
   ];
   const picked = entriesLeftInOther(entries);
-  assert.equal(picked.length, 12);
+  assert.equal(picked.length, 8);
   assert.equal(picked[0].id, "new");
   assert.ok(!picked.some((item) => ["income", "food", "refund"].includes(item.id)));
   assert.deepEqual(entriesLeftInOther(null), []);

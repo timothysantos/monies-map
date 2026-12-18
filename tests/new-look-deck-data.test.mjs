@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadDeckSources, readClearPairRows, readWaitingFiles, runCardYes } from "../src/client/new-look-deck-data.js";
+import { householdEntriesPageKey, loadDeckSources, readClearPairRows, readWaitingFiles, runCardYes } from "../src/client/new-look-deck-data.js";
+import { queryKeys } from "../src/client/query-keys.js";
 
 function fakeFetch(routes) {
   const calls = [];
@@ -118,4 +119,26 @@ test("yes on a group of usually shared adds them all in one request with one Und
   assert.equal(result.done, 1, "one changed since and was left");
   assert.equal(result.skipped, 1, "and it is counted, so the line can say so");
   assert.equal(pairs.calls[0].body.pairs.length, 2);
+});
+
+test("Home reads the household's Entries page under Entries' own cache key", () => {
+  assert.deepEqual(householdEntriesPageKey("2026-12"), queryKeys.entriesPage(new URLSearchParams({ view: "household", month: "2026-12" })));
+});
+
+test("the best guess is asked once per shop, for at most eight entries, through the injected Entries read", async () => {
+  const entries = Array.from({ length: 11 }, (_, index) => ({ ...otherEntry, id: `e${index}`, date: `2026-12-${String(10 + index).padStart(2, "0")}`, description: index % 2 ? "FairPrice" : "Cold Storage" }));
+  const guessed = [];
+  const pages = [];
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { ok: true, rows: [], groups: [], reminders: [] } }));
+  const sources = await loadDeckSources({
+    month: "2026-12",
+    fetchImpl,
+    readEntriesPage: async ({ month }) => { pages.push(month); return { monthPage: { entries } }; },
+    guess: async (shop) => { guessed.push(shop); return "Groceries"; }
+  });
+  assert.deepEqual(pages, ["2026-12"]);
+  assert.ok(calls.every((call) => !call.path.startsWith("/api/entries-page")), "no second copy of the Entries page");
+  assert.equal(sources.otherEntries.length, 8);
+  assert.deepEqual(guessed.sort(), ["Cold Storage", "FairPrice"], "two shops, two reads, not eight");
+  assert.ok(sources.otherEntries.every((item) => item.guess === "Groceries"));
 });

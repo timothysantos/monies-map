@@ -24,8 +24,9 @@
 const KIND_ORDER = { transfer: 0, files: 1, shared: 2, category: 3 };
 // A deck is a short run, not a backlog: the rest wait for another visit.
 export const DECK_MAX = 30;
-// The newest entries in Other asked for a best guess (one read each).
-export const DECK_GUESS_MAX = 12;
+// The newest entries in Other offered a best guess; one read per distinct
+// shop among them, so at most this many reads.
+export const DECK_GUESS_MAX = 8;
 export const OTHER_CATEGORY = "Other";
 
 /** An entry that sits in Other and is spending (the Other cards' source). */

@@ -85,18 +85,37 @@ async function optional(read) {
 }
 
 /**
- * The deck's sources for a month, as buildDeck reads them.
- * @param {{ month: string, signal?: AbortSignal, fetchImpl?: typeof fetch, guess?: typeof requestCategoryGuess }} options
+ * The Entries page's own cache key for the household's month (query-keys.js
+ * queryKeys.entriesPage, its params sorted), written out so this lazy chunk
+ * imports no first-screen module; tests/new-look-deck-data.test.mjs holds
+ * the two equal. Reading through it joins Entries: one copy, not two.
  */
-export async function loadDeckSources({ month, signal = undefined, fetchImpl = fetch, guess = requestCategoryGuess }) {
+export function householdEntriesPageKey(month) {
+  return ["entries-page", { month, view: "household" }];
+}
+
+export function entriesPagePath(month) {
+  return `/api/entries-page?${new URLSearchParams({ view: "household", month })}`;
+}
+
+/**
+ * The deck's sources for a month, as buildDeck reads them. `readEntriesPage`
+ * reads the household's Entries page (through the Entries cache in the app);
+ * the best guess is asked once per distinct shop, for at most
+ * DECK_GUESS_MAX entries.
+ * @param {{ month: string, signal?: AbortSignal, fetchImpl?: typeof fetch, guess?: typeof requestCategoryGuess, readEntriesPage?: (input: { month: string, signal?: AbortSignal }) => Promise<any> }} options
+ */
+export async function loadDeckSources({ month, signal = undefined, fetchImpl = fetch, guess = requestCategoryGuess, readEntriesPage = undefined }) {
   const [entriesPage, pairs, shared, reminders] = await Promise.all([
-    optional(() => readJson(fetchImpl, `/api/entries-page?${new URLSearchParams({ view: "household", month })}`, signal)),
+    optional(() => (readEntriesPage ? readEntriesPage({ month, signal }) : readJson(fetchImpl, entriesPagePath(month), signal))),
     optional(async () => readClearPairRows(await readJson(fetchImpl, "/api/ledger-checkup/clear-pairs", signal))),
     optional(() => readJson(fetchImpl, "/api/splits/usually-shared", signal)),
     optional(async () => readWaitingFiles(await readJson(fetchImpl, "/api/reminders?view=household", signal)))
   ]);
   const others = entriesLeftInOther(entriesPage?.monthPage?.entries, DECK_GUESS_MAX);
-  const guesses = await Promise.all(others.map((entry) => guess(entry.description, { signal, fetchImpl })));
+  const shops = [...new Set(others.map((entry) => String(entry.description ?? "").trim()))];
+  const byShop = new Map(await Promise.all(shops.map(async (shop) => [shop, await guess(shop, { signal, fetchImpl })])));
+  const guesses = others.map((entry) => byShop.get(String(entry.description ?? "").trim()) ?? null);
   return {
     otherEntries: others.map((entry, index) => ({ entry, guess: guesses[index] })),
     clearPairs: pairs ?? [],

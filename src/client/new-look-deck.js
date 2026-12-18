@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { newLookCopy } from "./copy/new-look-copy";
 import { newLookActions } from "./new-look-bridge";
 import { DECK_FOLD_STORAGE_KEY, buildDeck, deckDecisionCount, foldDeck, isDeckFolded, isFoldSwipe, readFold } from "./new-look-deck-model";
-import { deckQueryKey, loadDeckSources, runCardYes } from "./new-look-deck-data";
+import { deckQueryKey, entriesPagePath, householdEntriesPageKey, loadDeckSources, runCardYes } from "./new-look-deck-data";
 
 // Home's decisions, apart from how they are drawn (design.md "New look",
 // "Cards waiting"): the card source (the household's deck, grouped, with
@@ -73,7 +73,22 @@ function useDeckSources({ month, enabled, fetchRequiredQuery }) {
       bypassCache,
       signal: controller.signal,
       abortMessage: "Cards request aborted.",
-      fetcher: ({ signal }) => loadDeckSources({ month, signal })
+      fetcher: ({ signal }) => loadDeckSources({
+        month,
+        signal,
+        // The household's Entries page through Entries' own cache key, so
+        // Home and a later visit to Entries share one copy.
+        readEntriesPage: ({ month: pageMonth, signal: pageSignal }) => fetchRequiredQuery({
+          queryKey: householdEntriesPageKey(pageMonth),
+          signal: pageSignal,
+          abortMessage: "Cards request aborted.",
+          fetcher: async ({ signal: requestSignal }) => {
+            const response = await fetch(entriesPagePath(pageMonth), { cache: "no-store", signal: requestSignal });
+            if (!response.ok) throw new Error(`Entries page failed (${response.status}).`);
+            return response.json();
+          }
+        })
+      })
     }).then(() => setFailures(0)).catch((error) => {
       if (error?.name !== "AbortError") setFailures((count) => count + 1);
     });
