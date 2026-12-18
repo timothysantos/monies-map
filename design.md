@@ -4287,13 +4287,44 @@ never what it records.
   shortcut (`scroll-direction-fab.js`) sits at the left just above the
   foot, clear of the + and Add expense; on a page with an action bar over
   the foot (Imports' commit bar, Home's cards, a Splits group bar) it sits
-  at the top right; and it steps aside while it would cover a part marked
+  at the top right, below a stuck day header (`--nl-stuck-head-h`); and it steps aside while it would cover a part marked
   `data-keep-clear` (the strip). On the Ask page the foot is the word bar
   only (the page's message box is the ask field) and the box sits above
   it; with the keyboard up the bar steps aside.
+- Foot and edges (owner reports 2026-12-19; `new-look.css` "Foot and
+  edges", proved on every page and its open states by
+  `tests/e2e/new-look-foot-clearance.spec.js` at the three phone sizes with
+  an iPhone's safe areas emulated, light and dark). One mechanism, not a
+  patch per page: the shell measures the foot (the ask field and the word
+  bar, without the home bar's safe area) and sets `--nl-foot-h` on
+  `<html>`; every page ends that far plus the safe area above the bottom.
+  The page starts below the status bar (`env(safe-area-inset-top)`) and
+  scrolls under an opaque band of the page colour there (`.nl-status-band`),
+  so no title, row or stuck day header is drawn under the clock. A page's
+  own floating actions (Entries' +, Splits' add expense and group bar) sit
+  on the shelf (`.nl-shelf`, `--nl-shelf-h`), an opaque band just above
+  the foot that shows while one of them is a child of `<body>` (a child
+  `:has()`, no page search) and steps aside with Ask's layer; the page
+  then ends above the shelf too, so no row is ever drawn under the + or
+  left under add expense or the group bar (Entries' old 72 px list end for
+  the + is gone). While rows are picked the page ends above the picked
+  rows' bar, which publishes its height (`--nl-pick-bar-h`; it wraps on a
+  narrow phone). With the keyboard up Ask's layer is the visible part of
+  the screen (`attachKeyboardInset` on the layer, loaded with Ask's files),
+  so its way back stays in sight above and the message box below, and the
+  word bar, the floats and the scroll shortcut step aside while the layer
+  is open. Add expense keeps its whole
+  word (`--nl-add-expense-w`) and the group bar ends beside it. A stuck
+  day header, the foot, the shelf and the status band are the only things
+  allowed over the page's words; nothing small that floats may be.
 - Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,
-  popup placement) in a layer over the page, with a "where you were" card
-  and a round button back. The layer is a modal dialog ("Ask"): focus moves
+  popup placement) in a layer over the page. Its top is the way back
+  (owner report 2026-12-19): a grabber, and one row "‹ back to {page}"
+  (the word bar's word for the page under it, "Back to {page}" to a screen
+  reader, the whole row the target) where the "where you were" card was;
+  the round button stays ("Close Ask"). A mostly downward pull of more
+  than 60 px that starts on the grabber or the row closes it
+  (`isPullDown`). The layer is a modal dialog ("Ask"): focus moves
   into it, the page behind (`main`) is inert, closing returns focus to the
   ask field, and Escape closes a sheet, menu or picker open over Ask first
   (`overlayAboveAskLayer`), then the layer. The word bar stays live below
@@ -5136,7 +5167,10 @@ rules" in `docs/audits/macro-loading-baseline.md`).
   group bar, a direct child of `<body>`, stays `body:has(> .splits-group-bar)`)
   and `askKeyboard` (held by `useAskKeyboardFit` through
   `attachKeyboardInset`'s `onKeyboard` while the phone keyboard is up on the
-  Ask page: the shell's word bar steps aside).
+  Ask page, and by the shell while it is up in Ask's layer: the shell's word
+  bar steps aside). The shelf's floats (Entries' +, Splits' add expense and
+  group bar) and the picked rows' bar are direct children of `<body>` and
+  are read as `body:has(> …)`, no flag.
 - `tests/page-flags.test.mjs` fails on a descendant `:has()` in any
   stylesheet, on a body flag `public/styles.css` or a `new-look*.css` reads
   that the client does not set (or the other way round), and on a dialog overlay that is not a direct child
