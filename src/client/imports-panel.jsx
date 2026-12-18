@@ -18,6 +18,7 @@ import { ImportRecentHistorySection } from "./import-history";
 import { ImportInboxSection, ImportIntakeQueueSection } from "./import-inbox";
 import { findRepeatedPreviewRows } from "./import-repeated-rows-model";
 import { createOcrProgressTracker } from "./import-ocr-progress";
+import { useNewLookImportsStyles } from "./new-look-imports-styles";
 import { listAfterImportItems, summarizeAfterImportCheck } from "./import-after-check-model";
 import { requestCheckup } from "./check-api";
 import { requestImportFillIns, undoImportFillIns } from "./ask-habits-api";
@@ -172,6 +173,8 @@ function filterDeletedDiagnosticRowsFromBreakdown(breakdown, deletedLedgerIds) {
 // - stage 2 maps CSV columns into the app's import schema
 // - stage 3 reviews the server-built preview before commit
 export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categories, people, onRefresh, runBackgroundRefresh = runQuietly }) {
+  // The new look's styles for this page, in before its first frame.
+  useNewLookImportsStyles();
   // Imports can mount while the route payload is still hydrating, so keep a
   // minimal local shape instead of assuming the page slice is already present.
   const safeImportsPage = importsPage ?? {

@@ -103,7 +103,7 @@ export function CheckLinkTwoDialog({ entryIds, areTotalsVisible, formatMoney, on
 
   return (
     <SheetDialog
-      className="check-link-two"
+      className="check-link-two nl-imports-sheet"
       title={copy.title}
       description={copy.effect}
       descriptionHidden

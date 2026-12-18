@@ -1508,7 +1508,7 @@ function PostedDateDialog({ row, initialDate, statementEndLabel, onSetPostDate }
       </button>
       {open ? (
         <SheetDialog
-          className="statement-reconciliation-post-date-dialog"
+          className="statement-reconciliation-post-date-dialog nl-imports-sheet"
           title={importMessages.setDiagnosticPostDateTitle}
           description={importMessages.setDiagnosticPostDateDetail({ statementEndDate: statementEndLabel })}
           descriptionHidden

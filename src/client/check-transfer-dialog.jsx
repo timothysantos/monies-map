@@ -100,7 +100,7 @@ export function CheckTransferDialog({ entryId, categories, onClose, onLink, onSe
     // Reading, or nothing to show: a small dialog that says which.
     return (
       <SheetDialog
-        className="check-transfer-loading"
+        className="check-transfer-loading nl-imports-sheet"
         title={copy.title}
         description={copy.title}
         descriptionHidden

@@ -1,0 +1,784 @@
+/* The new look for Imports, Check my books, Subscriptions and bills, the
+   month wrap-up and the statement check (design.md "New look", "Imports and
+   checks"). Loaded by new-look-imports-styles.js only while Settings' "Try
+   the new look" is on, and every rule sits under html[data-new-look], so
+   with the switch off nothing here applies.
+
+   The calm style, on the pages' own markup: light page and section names,
+   heavy amounts, rows on hairlines instead of cards, chips and pills as
+   words, the accent only on the button that does the page's one thing,
+   other actions as plain words. Every colour is a new-look token
+   (new-look.css), so the colour presets and light or dark keep working;
+   money keeps its money-tone classes (text only). Only the look changes:
+   every control, state and message stays where the pages put it. */
+
+/* ---- The page roots ------------------------------------------------------ */
+html[data-new-look] .shell.is-new-look :is(.import-panel, .check-panel) {
+  padding: 2px 20px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html[data-new-look] :is(
+  .import-panel,
+  .check-panel,
+  .wrapup-card,
+  .subs-card,
+  .nl-imports-sheet
+) {
+  --nli-hit: 44px;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.1px;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(button, input, select, textarea, summary) {
+  font-family: var(--nl-font);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* No boxes: the surfaces the pages draw become the page, kept apart by a
+   hairline above. Round marks (dots, ticks, spinners, avatars, switches)
+   keep their shape. */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(
+    .panel-subsection,
+    .import-card,
+    .chart-card,
+    .note-card,
+    [class*="-card"]:not([class*="-card-"]),
+    .import-warning,
+    .import-post-cleanup-card,
+    .import-stage-card,
+    .import-dropzone,
+    .import-sidecar,
+    .import-inbox-session,
+    .import-intake-row,
+    .import-ready-row,
+    .import-visit,
+    .check-summary,
+    .check-tier,
+    .check-group,
+    .check-item,
+    .check-unavailable,
+    .statement-card,
+    .statement-fix-card,
+    .delete-popover,
+    .state-card,
+    .state-bubble,
+    .lsd-rows,
+    .lsd-bubble,
+    .import-how,
+    .import-inbox-metric,
+    .import-inbox-guidance,
+    .import-inbox-review-order,
+    .import-inbox-cleanup,
+    .import-account-check,
+    .import-intake-summary,
+    .import-overlap-entry-row,
+    .import-history-refreshing,
+    .check-tier-head
+  ) {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Those that were boxes inside a section: a hairline above, no frame. */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(
+    .statement-card,
+    .statement-fix-card,
+    .state-card,
+    .lsd-rows,
+    .import-how,
+    .import-inbox-metric,
+    .import-inbox-guidance,
+    .import-inbox-review-order,
+    .import-inbox-cleanup,
+    .import-account-check,
+    .import-intake-summary,
+    .import-stage-card,
+    .import-inbox-session,
+    .check-tier-head
+  ) {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(.import-overlap-entry-row, .lsd-row, .import-account-check-row, .import-history-refreshing) {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(.state-bubble, .lsd-bubble) {
+  border: 0;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .wrapup-card,
+html[data-new-look] .subs-card {
+  padding: 14px 0 6px;
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* ---- Words ------------------------------------------------------------- */
+/* The shell already shows the page's name large; the old heading stays for
+   screen readers and tests, out of sight. */
+html[data-new-look] .shell.is-new-look :is(.import-panel, .check-panel) > .panel-head h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+html[data-new-look] .shell.is-new-look :is(.import-panel, .check-panel) > .panel-head {
+  align-items: center;
+  margin: 0 0 10px;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) .panel-context,
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) .lede {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.45;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) :is(h3, h4) {
+  color: var(--nl-ink);
+  font-weight: 300;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) h3 {
+  font-size: 22px;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) h4 {
+  font-size: 18px;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) strong {
+  font-weight: 600;
+}
+
+/* Pills and chips are words: no fill, no border; their tone stays as ink. */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(
+    .pill,
+    .check-count,
+    .subs-chip,
+    .import-blocker-chip,
+    .import-blocker-matched,
+    .duplicate-row-pill,
+    .import-file-chip-state,
+    .import-stage-label,
+    .import-intake-remembered,
+    .statement-card-owner,
+    .meta-chip,
+    .lsd-chip
+  ) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---- Actions ----------------------------------------------------------- */
+/* The one thing to do: the accent, square, heavy, and named for the act. */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(.import-commit-button, .dialog-primary, .lsd-primary, .check-fix.is-primary) {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(.import-commit-button, .dialog-primary, .lsd-primary, .check-fix.is-primary):disabled {
+  background: color-mix(in srgb, var(--nl-gold-fill) 22%, transparent);
+  color: var(--nl-soft);
+}
+
+/* Every other action is a plain word in the sky ink, at a thumb's height. */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(
+    .subtle-action,
+    .lsd-quiet,
+    .subtle-cancel:not(.icon-action),
+    .import-outline-button,
+    .check-fix:not(.is-primary),
+    .check-again,
+    .wrapup-action,
+    .import-commit-button.is-secondary,
+    .settings-text-link,
+    .inline-link,
+    .statement-fix-keep,
+    .import-upload-status.is-waiting
+  ) {
+  min-height: var(--nli-hit);
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(.subtle-action, .lsd-quiet, .import-outline-button, .check-fix, .check-again, .inline-link):disabled {
+  color: var(--nl-soft);
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) .subtle-action.subtle-danger {
+  color: var(--nl-red);
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--nl-gold);
+  outline-offset: 2px;
+}
+
+/* ---- Fields: a line to write on --------------------------------------- */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  border: 0;
+  border-bottom: 2px solid var(--nl-line2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):focus {
+  border-bottom-color: var(--nl-gold);
+  outline: none;
+}
+
+html[data-new-look] :is(.import-panel, .nl-imports-sheet) textarea {
+  border: 1px solid var(--nl-line2);
+}
+
+/* ================================================================ Imports */
+
+/* The batch bar: the steps, the files and what stands before the commit.
+   When it sticks it is the page under a hairline, never a white band. */
+html[data-new-look] .import-panel .import-batch-bar-surface {
+  border: 0;
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+}
+
+html[data-new-look] .import-panel .import-batch-bar.is-sticky .import-batch-bar-surface::before {
+  background: var(--page);
+  border-bottom: 1px solid var(--nl-line);
+  clip-path: none;
+}
+
+html[data-new-look] .import-panel .import-batch-bar.is-sticky .import-batch-bar-surface::after {
+  box-shadow: none;
+}
+
+html[data-new-look] .import-panel .import-stepper {
+  gap: 0;
+}
+
+html[data-new-look] .import-panel .import-stepper-step {
+  min-height: var(--nli-hit);
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .import-panel .import-stepper-step :is(strong, .import-stepper-label) {
+  color: inherit;
+  font-size: 17px;
+  font-weight: 300;
+  letter-spacing: -0.3px;
+}
+
+html[data-new-look] .import-panel .import-stepper-step[aria-current="step"],
+html[data-new-look] .import-panel .import-stepper-step.is-current,
+html[data-new-look] .import-panel .import-stepper-step.current {
+  color: var(--nl-ink);
+  border-top: 2px solid var(--nl-ink);
+}
+
+html[data-new-look] .import-panel .import-stepper-step[aria-current="step"] :is(strong, .import-stepper-label),
+html[data-new-look] .import-panel .import-stepper-step.current :is(strong, .import-stepper-label) {
+  font-weight: 800;
+}
+
+html[data-new-look] .import-panel .import-file-chip {
+  min-height: 36px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-size: 15px;
+  font-weight: 300;
+}
+
+html[data-new-look] .import-panel .import-file-chip.is-reviewing,
+html[data-new-look] .import-panel .import-file-chip[aria-current="step"] {
+  border-bottom-color: var(--nl-ink);
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+html[data-new-look] .import-panel .import-file-chip.is-done {
+  color: var(--nl-green);
+}
+
+html[data-new-look] .import-panel :is(.import-blockers-title, .import-file-position) {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A blocker is the sentence that stops the commit, in its tone's ink. */
+html[data-new-look] .import-panel .import-blocker-chip {
+  min-height: 36px;
+  color: var(--nl-gold);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+html[data-new-look] .import-panel .import-blocker-chip.is-block,
+html[data-new-look] .import-panel .import-blocker-chip.is-blocks,
+html[data-new-look] .import-panel .import-blocker-chip.is-stop {
+  color: var(--nl-red);
+}
+
+html[data-new-look] .import-panel .import-blocker-matched {
+  color: var(--nl-green);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The commit bar sits on the page above the shell's ask field and words. */
+html[data-new-look] .import-panel .import-commit-bar {
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+}
+
+html[data-new-look] .import-panel.has-sticky-bar .import-commit-bar,
+html[data-new-look] .import-panel .import-commit-bar[data-sticky],
+html[data-new-look] .import-panel .import-commit-bar {
+  bottom: calc(var(--nl-foot-h) + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-new-look] .import-panel .import-commit-bar-summary {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+/* Bring files: the drop area is a ruled space, the choices words. */
+html[data-new-look] .import-panel .import-dropzone {
+  border: 1px dashed var(--nl-line2);
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .import-panel .import-dropzone.is-drag-active,
+html[data-new-look] .import-panel .import-dropzone:hover {
+  border-color: var(--nl-gold);
+  background: none;
+}
+
+html[data-new-look] .import-panel .import-dropzone-icon {
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .import-panel .import-dropzone-copy :is(strong, b) {
+  font-size: 20px;
+  font-weight: 300;
+  letter-spacing: -0.5px;
+}
+
+html[data-new-look] .import-panel :is(.import-stage-label, .entries-filter-label, .import-step-hint) {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Lists of files: rows on hairlines, name light on the left. */
+html[data-new-look] .import-panel :is(.import-intake-row, .import-ready-row, .import-inbox-file-row, .import-visit-row) {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .import-panel :is(.import-intake-row, .import-ready-row) strong {
+  font-size: 17px;
+  font-weight: 300;
+  letter-spacing: -0.3px;
+}
+
+html[data-new-look] .import-panel :is(.import-ready-section, .import-intake-section, .import-inbox-section, .import-history-section, .import-post-cleanup-card) {
+  padding: 14px 0 4px;
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+}
+
+html[data-new-look] .import-panel .import-ready-section .section-head h3 {
+  font-size: 30px;
+  font-weight: 200;
+  letter-spacing: -1px;
+}
+
+/* Warnings: the words carry their tone; no tinted box. */
+html[data-new-look] .import-panel .import-warning {
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .import-panel .import-warning.import-warning-attention :is(strong, h3, h4, p:first-child) {
+  color: var(--nl-red);
+}
+
+html[data-new-look] .import-panel .import-warning.import-warning-review :is(strong, h3, h4, p:first-child) {
+  color: var(--nl-gold);
+}
+
+/* Done: what changed, its Undo as a word. */
+html[data-new-look] .import-panel .import-done-card {
+  padding: 14px 0;
+  border: 0;
+  border-top: 2px solid var(--nl-green);
+}
+
+html[data-new-look] .import-panel .import-done-head :is(h3, strong) {
+  font-size: 26px;
+  font-weight: 200;
+  letter-spacing: -0.8px;
+}
+
+/* ============================================================ Check */
+html[data-new-look] .check-panel .check-intro {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] .check-panel .check-summary {
+  padding: 4px 0 10px;
+  border: 0;
+}
+
+html[data-new-look] .check-panel .check-summary-title {
+  font-size: 30px;
+  font-weight: 200;
+  letter-spacing: -1px;
+}
+
+html[data-new-look] .check-panel .check-summary-detail {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A tier is a label in its tone (needs fixing rose, worth checking gold,
+   good to know soft); its groups hang under it on hairlines. */
+html[data-new-look] .check-panel .check-tier {
+  padding: 0;
+  border: 0;
+}
+
+html[data-new-look] .check-panel .check-tier-head h3 {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[data-new-look] .check-panel .check-tier[data-tone="danger"] .check-tier-head h3,
+html[data-new-look] .check-panel .check-tier[data-tone="rose"] .check-tier-head h3 {
+  color: var(--nl-red);
+}
+
+html[data-new-look] .check-panel .check-tier[data-tone="warning"] .check-tier-head h3,
+html[data-new-look] .check-panel .check-tier[data-tone="butter"] .check-tier-head h3 {
+  color: var(--nl-gold);
+}
+
+html[data-new-look] .check-panel .check-tier-head p {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+html[data-new-look] .check-panel .check-group {
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+}
+
+html[data-new-look] .check-panel .check-group-toggle {
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .check-panel .check-group-title {
+  font-size: 19px;
+  font-weight: 300;
+  letter-spacing: -0.4px;
+}
+
+html[data-new-look] .check-panel .check-item {
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .check-panel .check-item-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html[data-new-look] .check-panel .check-item-summary {
+  color: var(--nl-ink);
+  font-size: 15px;
+  font-weight: 300;
+  line-height: 1.45;
+}
+
+html[data-new-look] .check-panel .check-item-money {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+html[data-new-look] .check-panel .check-evidence {
+  border: 0;
+  background: none;
+}
+
+html[data-new-look] .check-panel .check-evidence-label {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+html[data-new-look] .check-panel .check-item-actions {
+  align-items: center;
+  gap: 18px;
+}
+
+/* ===================================================== Wrap-up and Subs */
+html[data-new-look] :is(.wrapup-card, .subs-card) :is(.wrapup-row, .subs-row) {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  background: none;
+}
+
+/* The wrap-up names its checks; each check's action is a word, so the
+   card has no accent of its own (the month's one thing is elsewhere). */
+html[data-new-look] .wrapup-card :is(.wrapup-list, .wrapup-changed) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+html[data-new-look] .wrapup-card .wrapup-changed {
+  padding: 8px 0;
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .wrapup-card :is(.summary-card-title, .wrapup-done) {
+  color: var(--nl-ink);
+  font-size: 26px;
+  font-weight: 200;
+  letter-spacing: -0.8px;
+}
+
+html[data-new-look] .wrapup-card .summary-card-sub {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-new-look] .wrapup-card .wrapup-label {
+  font-size: 17px;
+  font-weight: 300;
+}
+
+html[data-new-look] .wrapup-card .wrapup-row.is-done .wrapup-mark {
+  color: var(--nl-green);
+}
+
+html[data-new-look] .wrapup-card .wrapup-row.is-open .wrapup-mark {
+  color: var(--nl-gold);
+}
+
+/* Subscriptions and bills: one big total, the charges as rows. */
+html[data-new-look] .subs-card :is(.subs-list, .subs-totals > *, .summary-figure-box) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .subs-card .summary-card-title {
+  color: var(--nl-ink);
+  font-size: 26px;
+  font-weight: 200;
+  letter-spacing: -0.8px;
+}
+
+html[data-new-look] .subs-card .subs-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html[data-new-look] .subs-card .subs-icon {
+  display: none;
+}
+
+html[data-new-look] .subs-card .subs-total-figure {
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: -2px;
+}
+
+html[data-new-look] .subs-card .subs-tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .subs-card .subs-tab[aria-selected="true"] {
+  border-bottom-color: var(--nl-ink);
+  background: none;
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+/* ===================================================== Sheets and dialogs */
+/* Imports' and the checks' own dialogs (the locked statement, link the
+   pairs, link two, the statement check, a repeating charge): a light title,
+   hairline rows, one accent button named for its act, the rest words. */
+html[data-new-look] .nl-imports-sheet :is(.note-dialog-head, .entry-composer-head) :is(h2, h3, .entry-composer-copy > strong) {
+  color: var(--nl-ink);
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.8px;
+}
+
+html[data-new-look] .nl-imports-sheet.note-dialog-content,
+html[data-new-look] .nl-imports-sheet.entry-mobile-sheet {
+  border: 0;
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+}
+
+html[data-new-look] .nl-imports-sheet .sheet-dialog-lead {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+}
+
+/* A desk: the opened thing in the right column, as the mocks' desk panel. */
+@media (min-width: 761px) {
+  html[data-new-look] .nl-imports-sheet.note-dialog-content {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    width: min(440px, 42vw);
+    max-width: none;
+    max-height: none;
+    height: 100dvh;
+    overflow: auto;
+    border-left: 1px solid var(--nl-line2);
+    transform: none;
+    translate: none;
+  }
+}
+
+/* The bar under a sheet is the page; Cancel and the other words stay words. */
+html[data-new-look] .nl-imports-sheet .lsd-bottom {
+  border-top: 1px solid var(--nl-line);
+  background: var(--page);
+  box-shadow: none;
+}
+
+html[data-new-look] .nl-imports-sheet .entry-composer-close,
+html[data-new-look] .nl-imports-sheet .note-dialog-head .icon-action {
+  background: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .nl-imports-sheet .lsd-row:focus-within {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Check my books: its tiers, groups and items line up on the page's edge. */
+html[data-new-look] .check-panel :is(.check-tier-head, .check-group-toggle, .check-group-body, .check-item, .check-items) {
+  padding-inline: 0;
+  margin-inline: 0;
+}

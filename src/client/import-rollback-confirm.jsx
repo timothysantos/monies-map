@@ -64,7 +64,7 @@ export function ImportRollbackConfirm({ triggerLabel, title = "", confirmLabel, 
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="note-dialog-overlay" />
-        <Dialog.Content className="note-dialog-content delete-popover import-rollback-sheet">
+        <Dialog.Content className="note-dialog-content delete-popover import-rollback-sheet nl-imports-sheet">
           <div className="import-rollback-head">
             <Dialog.Title>{title || triggerLabel}</Dialog.Title>
             <Dialog.Description>{prompt}</Dialog.Description>

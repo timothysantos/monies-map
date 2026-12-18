@@ -57,7 +57,7 @@ export function CheckLinkPairsDialog({ owner, viewId, pairCount, areTotalsVisibl
 
   return (
     <SheetDialog
-      className="check-link-pairs"
+      className="check-link-pairs nl-imports-sheet"
       title={title}
       description={checkCopy.clear.effect}
       descriptionHidden

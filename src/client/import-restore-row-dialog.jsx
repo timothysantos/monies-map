@@ -17,7 +17,7 @@ export function RestorePreviewRowDialog({ row, onClose, onRestore }) {
   const signedMinor = row.entryType === "expense" || row.transferDirection === "out" ? -row.amountMinor : row.amountMinor;
   return (
     <SheetDialog
-      className="settings-account-dialog"
+      className="settings-account-dialog nl-imports-sheet"
       title={importMessages.restorePreviewRow}
       description={importMessages.restoreExactCoveredRowConfirm}
       descriptionHidden

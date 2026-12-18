@@ -4495,6 +4495,32 @@ never what it records.
   app's own labels, titles and buttons are lowercased, as in the mock;
   whatever a person typed (group, trip and people's names, descriptions,
   notes, shops) keeps its case, and so does a sheet title that carries one.
+- Imports and checks (Imports, Check my books, Subscriptions and bills, the
+  month wrap-up, and their sheets: the locked statement, link the pairs,
+  link two, a statement's check in Settings, a repeating charge, an import
+  row, rollback): the pages keep their own markup, controls, states, test
+  ids and words; only the look changes, in `new-look-imports.css`, every
+  rule under `html[data-new-look]` and in tokens only
+  (`tests/new-look-imports-styles.test.mjs`). It loads through
+  `new-look-imports-styles.js`, never with the first screen: a page or card
+  calls `useNewLookImportsStyles()`, which with the switch on waits (React
+  `use`, the nearest Suspense) until the stylesheet is in, so no frame draws
+  in the old look; the statement check, which Settings mounts, loads it in
+  an effect instead so Settings never waits; a failed load is forgotten and
+  the page keeps the old look. Its sheets carry `nl-imports-sheet`. The calm
+  look on them: the shell names the page, so the panel's heading is kept
+  only for screen readers; cards, boxes, tinted banners and pills become
+  the page, sections and rows on hairlines, chips and blockers as words in
+  their tone's ink; the one accent button is the page's own act (Save all,
+  Commit, Link N pairs, Open statement, a sheet's primary), every other
+  action a word in the sky ink; fields are a line to write on. Imports'
+  sticky batch bar is the page under a hairline, and its commit bar sits
+  above the shell's ask field and words (`--nl-foot-h`). The wrap-up's
+  actions are words, so the classic Month it sits in keeps one accent. From
+  761 px these sheets open as the right-hand column (the mocks' desk
+  panel). Subscriptions and bills has its rules, but the new look reaches it
+  from nowhere yet (Home replaces Summary); a repeating charge's sheet is
+  reached from Entries. Proved by `tests/e2e/new-look-imports.spec.js`.
 
 ## Transfer purpose row ("What is this for?")
 
