@@ -1575,8 +1575,10 @@ export function EntriesPanel({
     }),
     [entriesPage.monthPage.rangeStartMonth, entryFilters, filteredEntries.length, tripName, wallets]
   );
+  // Arriving from Ask, the From Ask chip names the filters and clears them,
+  // so the island does not say the same again (one place for one filter).
   const filterStackProps = useMemo(() => ({
-    island: islandContext,
+    island: showAskChip ? null : islandContext,
     tripName,
     onOpenTrips: openTripsSheet,
     showMobileFilters,
@@ -1602,6 +1604,7 @@ export function EntriesPanel({
     entryCategoryOptions,
     entryFilters,
     islandContext,
+    showAskChip,
     onCloseMobileContext,
     refreshEntriesFilters,
     resetEntryFilters,

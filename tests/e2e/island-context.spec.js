@@ -252,11 +252,37 @@ test.describe("Entries on a phone", () => {
 
   test("Clear removes every narrowing together and keeps the person, month and non-default scope", async ({ page }) => {
     await phone(page);
-    await openUsable(page, `${ENTRIES.replace("direct_plus_shared", "shared")}&entry_category=Groceries&entry_wallet=UOB+One&entry_type=expense&entry_search=coffee&entry_min=1&entry_max=9000&entry_id=missing&entry_invest_moves=1&entry_figure=spent&entry_from=2025-09&entry_to=2025-10&from_ask=1`);
+    await openUsable(page, `${ENTRIES.replace("direct_plus_shared", "shared")}&entry_category=Groceries&entry_wallet=UOB+One&entry_type=expense&entry_search=coffee&entry_min=1&entry_max=9000&entry_id=missing&entry_invest_moves=1&entry_figure=spent&entry_from=2025-09&entry_to=2025-10`);
     await page.getByRole("button", { name: "Clear all filters" }).click();
     await expect.poll(() => params(page)).toEqual({ view: "person-tim", month: MONTH, entries_scope: "shared" });
     await expect(page.locator(".mobile-context-scope")).toHaveText("Shared");
     await expect(page.locator(".mobile-context-line-action")).toHaveCount(0);
+  });
+
+  // Arriving from Ask, the From Ask chip names the filter and clears it, so
+  // the island does not say it again (one filter, shown once beside the
+  // page's own search field). Without from_ask the same filter is the
+  // island's line.
+  test("a filter from Ask shows in the From Ask chip, not again in the island", async ({ page }) => {
+    await phone(page);
+    await openUsable(page, `${ENTRIES}&entry_search=coffee&from_ask=1`);
+    const chip = page.locator(".entries-ask-chip.is-floating");
+    await expect(chip).toContainText("From Ask");
+    await expect(chip).toContainText("coffee");
+    await expect(page.locator(".mobile-context-line")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Clear all filters" })).toHaveCount(0);
+    await expect(page.locator(".mobile-context-scope")).toHaveText("Direct + Shared");
+    // The chip sits just above the bar and clear of it.
+    const chipBox = await chip.boundingBox();
+    const barBox = await bar(page).boundingBox();
+    expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(barBox.y);
+
+    await chip.getByRole("button", { name: "Clear the filters from Ask" }).click();
+    await expect(chip).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.get("entry_search")).toBeNull();
+
+    await openUsable(page, `${ENTRIES}&entry_search=coffee`);
+    await expect(page.locator(".mobile-context-line-text")).toContainText("coffee");
   });
 
   test("with reduced motion the line does not animate", async ({ page }) => {
