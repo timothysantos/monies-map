@@ -17,7 +17,9 @@ import { MonthPlanSheet } from "./month-plan-sheet";
 import { useHashTarget } from "./use-hash-target";
 import { buildMonthSliceFacts } from "./month-slice-facts";
 import { FinancialInsight } from "./financial-insight";
-import { checkInMemoryKey, useCheckInClock } from "./checkin-visit-memory";
+import { useCheckInClock } from "./checkin-visit-memory";
+import { buildMonthCheckIn, monthCheckInActionTarget, monthEntriesLocation, selectedMonthSummaryOf } from "./month-check-in";
+import { useLeadView } from "./lead-view";
 import { moniesClient } from "./monies-client-service";
 import { MonthLead, MonthMoneyIn, MonthNotesAndAccounts, MonthPanelHeader, useMonthLead } from "./month-overview";
 import {
@@ -50,8 +52,6 @@ import { useRepeatingCharges, useRepeatingMonth } from "./use-repeating-charges"
 import { repeatsByPlanLine } from "./plan-repeats-model";
 import { useMoneyPrivacy } from "./money-privacy";
 import { useNewLook } from "./new-look-switch";
-import { buildMonthSignals, monthCalmLines, MONTH_TRIVIA_ROTATION } from "../domain/money-signals/month-signals";
-import { withoutPlanSignals } from "../domain/money-signals/plan-signals";
 import { monthWrapUpIsOpen } from "../domain/month-wrap-up";
 import { useRouteWorkReport } from "./use-route-work-status";
 import { isMonthSheetLayout, useIsMonthSheetLayout } from "./use-viewport";
@@ -139,10 +139,60 @@ export function MonthPanel(props) {
           }}
           onOpenFullPlan={() => setFullPlanKey(pageKey)}
         />
+        {/* Month's insights, published for the shell's insights button
+            (FinancialInsight draws nothing while the new look is on). */}
+        <NewLookMonthInsights view={view} cardsUsable={props.cardsUsable} fetchRequiredQuery={fetchRequiredQuery} />
       </Suspense>
     );
   }
   return <ClassicMonthPanel {...props} />;
+}
+
+/**
+ * Month's Money insights for the new look's Month page: the classic panel's
+ * check-in from the same inputs it starts from (the Month page DTO, the
+ * Summary page's month row, the pace read the panel makes, the lead view),
+ * handed to FinancialInsight, which publishes it and draws nothing.
+ */
+function NewLookMonthInsights({ view, cardsUsable = false, fetchRequiredQuery = undefined }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [leadView] = useLeadView();
+  const isSimple = leadView === "simple";
+  const checkInClock = useCheckInClock();
+  const insightEntries = useMemo(() => selectMonthInsightEntries(view.monthPage, view.id), [view.id, view.monthPage]);
+  const selectedMonthSummary = useMemo(() => selectedMonthSummaryOf(view), [view]);
+  const isPaceMonth = view.monthPage.month === checkInClock.today.slice(0, 7);
+  const { answer: repeatingAnswer } = useRepeatingCharges({
+    queryClient,
+    viewId: view.id,
+    scope: view.monthPage.selectedScope,
+    enabled: Boolean(cardsUsable && fetchRequiredQuery && isPaceMonth),
+    fetchRequiredQuery: fetchRequiredQuery ?? rejectRead
+  });
+  const pace = isPaceMonth && repeatingAnswer?.pace?.month === view.monthPage.month && repeatingAnswer.pace.range ? repeatingAnswer.pace : null;
+  const checkIn = useMemo(() => buildMonthCheckIn({
+    view,
+    isSimple,
+    clock: checkInClock,
+    entries: insightEntries,
+    planSections: view.monthPage.planSections ?? [],
+    incomeRows: view.monthPage.incomeRows ?? [],
+    summary: selectedMonthSummary,
+    pace,
+    formatMoney: formatService.unmaskedMoney
+  }), [checkInClock, insightEntries, isSimple, pace, selectedMonthSummary, view]);
+  return (
+    <FinancialInsight
+      audienceName={view.id === "household" ? "" : view.label}
+      checkIn={checkIn}
+      onCheckInAction={(action) => {
+        const target = monthCheckInActionTarget(view, action);
+        if (target) navigate(target);
+      }}
+      className="financial-insight-month"
+    />
+  );
 }
 
 function ClassicMonthPanel({ view, accounts, people, categories, onCategoryAppearanceChange, onRefresh, runBackgroundRefresh = runQuietly, isDemoEnvironment = false, cardsUsable = false, fetchRequiredQuery = undefined, rangeSummaryMonths = null }) {
@@ -231,10 +281,7 @@ function ClassicMonthPanel({ view, accounts, people, categories, onCategoryAppea
 
   // Summary cards borrow the selected month's rollup from the already-loaded
   // summary payload instead of refetching anything here.
-  const selectedMonthSummary = useMemo(
-    () => view.summaryPage?.months?.find((month) => month.month === view.monthPage.month) ?? null,
-    [view]
-  );
+  const selectedMonthSummary = useMemo(() => selectedMonthSummaryOf(view), [view]);
   const planLinkRowId = planLinkDialog?.rowId ?? null;
   // Only the ticked entries are the draft; the filters are just the view.
   const hasPlanLinkChanges = useDraftChanged(planLinkDialog, pickPlanLinkSelection);
@@ -403,32 +450,18 @@ function ClassicMonthPanel({ view, accounts, people, categories, onCategoryAppea
     && monthWrapUpIsOpen(view.monthPage.month, checkInClock.today);
   const showChanged = isPaceMonth || changedSeeAllMonth === view.monthPage.month;
   const pace = isPaceMonth && repeatingAnswer?.pace?.month === view.monthPage.month && repeatingAnswer.pace.range ? repeatingAnswer.pace : null;
-  const checkIn = useMemo(() => ({
-    memoryKey: checkInMemoryKey("month", view.id),
-    contextKey: `${view.monthPage.month}|${view.monthPage.selectedScope}${isSimple ? "|simple" : ""}`,
-    // Simple shows no plan, so it leaves out the insights about the plan.
-    signals: (isSimple ? withoutPlanSignals : (signals) => signals)(buildMonthSignals({
-      audience: view.id === "household" ? "household" : "person",
-      viewLabel: view.label,
-      month: view.monthPage.month,
-      today: checkInClock.today,
-      entries: insightEntries,
-      planSections,
-      incomeRows,
-      summary: selectedMonthSummary,
-      accountPills: view.accountPills,
-      formatMoney: formatService.unmaskedMoney,
-      pace
-    })),
-    page: "month",
-    period: view.monthPage.month,
-    triviaRotation: MONTH_TRIVIA_ROTATION,
-    calmLines: monthCalmLines(view.monthPage.month),
-    alsoLabel: "Also this month",
+  const checkIn = useMemo(() => buildMonthCheckIn({
+    view,
+    isSimple,
     clock: checkInClock,
-    // Wallet health arrives beside the month page; until it does, nothing
-    // may be called sorted from a partial picture.
-    ready: Array.isArray(view.accountPills)
+    entries: insightEntries,
+    planSections,
+    incomeRows,
+    summary: selectedMonthSummary,
+    pace,
+    formatMoney: formatService.unmaskedMoney
+    // Only the view's parts the check-in reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [checkInClock, incomeRows, insightEntries, isSimple, pace, planSections, selectedMonthSummary, view.accountPills, view.id, view.label, view.monthPage.month, view.monthPage.selectedScope]);
   const visibleAccountOptions = useMemo(
     () => accountService.getSelectOptions(visibleAccounts),
@@ -1294,42 +1327,12 @@ function ClassicMonthPanel({ view, accounts, people, categories, onCategoryAppea
   }
 
   function handleCheckInAction(action) {
-    if (action.id === "review-statement") {
-      navigate("/imports");
-    } else if (action.id === "show-entries") {
-      handleOpenEntriesForActual({ entryIds: action.entryIds ?? [], month: action.month });
-    } else if (action.id === "open-category") {
-      handleOpenEntriesForActual({ categoryName: action.categoryName });
-    }
+    const target = monthCheckInActionTarget(view, action);
+    if (target) navigate(target);
   }
 
-  function handleOpenEntriesForActual({ categoryName = undefined, entryIds = [], entryType = "", month = undefined }) {
-    const next = new URLSearchParams();
-    next.set("view", view.id);
-    next.set("month", month ?? view.monthPage.month);
-    next.set("scope", view.monthPage.selectedScope);
-    next.set("entries_scope", view.monthPage.selectedScope);
-
-    if (view.id !== "household") {
-      next.set("entry_person", view.label);
-    }
-
-    if (entryIds.length) {
-      entryIds.forEach((entryId) => next.append("entry_id", entryId));
-    } else {
-      // The wrap-up's "Left in Other" names both: expenses in Other.
-      if (entryType) {
-        next.set("entry_type", entryType);
-      }
-      if (categoryName) {
-        next.set("entry_category", categoryName);
-      }
-    }
-
-    navigate({
-      pathname: "/entries",
-      search: `?${next.toString()}`
-    });
+  function handleOpenEntriesForActual(filters) {
+    navigate(monthEntriesLocation(view, filters));
   }
 
   // The wrap-up's one action per check opens the place that deals with it.
