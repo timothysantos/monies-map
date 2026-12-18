@@ -1,0 +1,193 @@
+/* The figures under the new look's Home (design.md "New look", "Home"):
+   this month, the last 12 months and coming up, in the calm style: light
+   labels over heavy figures, hairlines, no boxes, money tone as text only.
+   Loaded with new-look-home-figures.jsx, while Settings' "Try the new look"
+   is on. Every colour is a new-look token (new-look.css). */
+.nl-figures {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 14px 0 24px;
+}
+
+.nl-figures-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--nl-line);
+}
+
+.nl-figures-title {
+  margin: 0;
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* This month: three columns, a light word over a heavy figure. */
+.nl-figures-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.nl-figures-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nl-figures-cell dt {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+.nl-figures-cell dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+.nl-figure {
+  cursor: pointer;
+}
+
+.nl-figure:not(.money-in):not(.money-short) {
+  color: var(--nl-ink);
+}
+
+/* The last 12 months: the month light, its three figures heavy, one line
+   each between hairlines; the words over the columns once. */
+.nl-history-head,
+.nl-history-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 1.1fr) repeat(3, minmax(0, 1fr));
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.nl-history-head {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.nl-history-head span:not(:first-child),
+.nl-history-row .nl-figure {
+  text-align: right;
+}
+
+.nl-history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nl-history-row {
+  min-height: 44px;
+  border-bottom: 1px solid var(--nl-line);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.nl-history-row:last-child {
+  border-bottom: 0;
+}
+
+.nl-history-month {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-soft);
+  font: inherit;
+  font-weight: 300;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nl-history-row .nl-figure {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Coming up: one tap target that opens the sheet; the weeks' names light,
+   each charge's name, day and usual amount on one line. */
+.nl-coming {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nl-coming:focus-visible {
+  outline: 2px solid var(--nl-gold);
+  outline-offset: 4px;
+}
+
+.nl-coming-week {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nl-coming-week-name {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.nl-coming-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  column-gap: 10px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.nl-coming-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nl-coming-day {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+.nl-coming-amount {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nl-coming-more {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 600;
+}

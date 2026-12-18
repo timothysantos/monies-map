@@ -120,6 +120,12 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
     accountPills: [],
     ...view.summaryPage
   }), [view.summaryPage]);
+  // The new look's Home: any month's lead, as a one-month Summary shows it,
+  // for the figures under its card (this month and the last 12).
+  const homeLeadFor = useMemo(() => (month) => {
+    const inputs = monthLeadInputs(safeSummaryPage, month);
+    return inputs ? buildSummaryLeadModel(inputs.metricCards, { categoryShare: inputs.categoryShare, investmentMoves: inputs.investmentMoves }) : null;
+  }, [safeSummaryPage]);
   // The column + line chart above the month-by-month list: only for two or
   // more months, and never while money is hidden (it would show the money).
   const { areTotalsVisible: isMoneyShown } = useMoneyPrivacy();
@@ -405,6 +411,13 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
           enabled={cardsUsable}
           fetchRequiredQuery={fetchRequiredQuery}
           areTotalsVisible={isMoneyShown}
+          // The figures under the card: this month, the last 12 months
+          // (the page's own month rows) and Coming up, which opens its sheet.
+          page={safeSummaryPage}
+          leadFor={homeLeadFor}
+          view={view}
+          onOpenMonth={onOpenMonth}
+          onOpenComing={() => openTile("coming")}
         />
         {/* Summary's insights, published for the shell's insights button
             (FinancialInsight draws nothing while the new look is on). */}
@@ -415,12 +428,13 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
           className="financial-insight-summary"
         />
         {/* Subscriptions and bills, reached from Settings' rows in the new
-            look (settings-places.jsx), opens as the card's sheet, as from
-            its tile; its new-look styles come with it. */}
-        {sheetId === "subs" ? (
+            look (settings-places.jsx), and Coming up, from Home's own
+            section, open as the card's sheet, as from its tile; its
+            new-look styles come with it. */}
+        {sheetId === "subs" || sheetId === "coming" ? (
           <Suspense fallback={null}>
             <SummaryTileSheet
-              id="subs"
+              id={sheetId}
               view={view}
               categories={categories}
               enabled={cardsUsable}
@@ -428,8 +442,9 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
               runBackgroundRefresh={runBackgroundRefresh}
               rangeEndMonth={safeSummaryPage.rangeEndMonth}
               // Back to the page it was opened from (Settings), when this
-              // visit has one; opened from a link, Home stays.
-              onClose={() => (location.key !== "default" ? navigate(-1) : navigate({ pathname: location.pathname, search: location.search }, { replace: true }))}
+              // visit has one; opened from a link, Home stays. Coming up
+              // closes as a tile's sheet: back, focus on what opened it.
+              onClose={sheetId === "coming" ? closeTile : () => (location.key !== "default" ? navigate(-1) : navigate({ pathname: location.pathname, search: location.search }, { replace: true }))}
             />
           </Suspense>
         ) : null}
