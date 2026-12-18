@@ -330,12 +330,12 @@ export function NewLookShell({
   }, [askOpen]);
   // With the phone keyboard up the layer rests on it (--keyboard-inset,
   // new-look.css), so its way back stays in sight above and the message box
-  // below. The helper comes with Ask's own files, not the shell's.
+  // below. The helper comes with Ask's chunk, which the layer loads anyway.
   useEffect(() => {
     if (!askOpen) return undefined;
     let detach = () => {};
     let gone = false;
-    import("./use-keyboard-inset.js").then(({ attachKeyboardInset }) => {
+    import("./ask-panel.jsx").then(({ attachKeyboardInset }) => {
       if (gone) return;
       // The word bar steps aside while typing, as on the Ask page.
       let release = null;
