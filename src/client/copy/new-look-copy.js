@@ -50,7 +50,16 @@ export const newLookCopy = {
     label: "Home",
     allClear: "all clear.",
     allClearSub: "nothing needs either of you",
-    nothingWaiting: "nothing waiting"
+    nothingWaiting: "nothing waiting",
+    // The figures under the card (owner decision, 2026-12-19): the three
+    // section names as the owner approved them, and Summary's lead's three
+    // figures in Home's lower case.
+    figures: {
+      thisMonth: "this month",
+      history: "the last 12 months",
+      comingUp: "coming up · subscriptions and bills",
+      names: { spent: "spent", in: "in", kept: "kept" }
+    }
   },
   card: {
     position: (index, total) => `${index} of ${total}`,

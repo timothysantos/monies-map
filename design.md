@@ -4384,6 +4384,34 @@ never what it records.
   drawing in `new-look-deck.js` (`useHomeDeck`); their rules (sources,
   grouping, order, the fold, "either of you") in `new-look-deck-model.js`;
   their reads and existing commands in `new-look-deck-data.js`.
+- Home's figures (owner decision, 2026-12-19; `new-look-home-figures.jsx`,
+  `new-look-home-figures.css`, pure rules in `new-look-home-figures-model.js`,
+  `tests/new-look-home-figures.test.mjs`): under the card (under the strip
+  when no card shows; the card stays sticky at the thumb, so Home's top is
+  unchanged) three sections in the calm style, light words over heavy
+  figures between hairlines, no boxes, money tone as text only, named as
+  the owner approved them: "this month" (spent, in, kept), "the last 12
+  months" (one line a month, newest first, the month's name light, its
+  three figures heavy in whole dollars; the name opens that month through
+  Summary's `onOpenMonth`) and "coming up · subscriptions and bills".
+  Every month's three figures are Summary's lead for that month, the lead
+  a one-month Summary shows: `summary-panel.jsx` hands in `leadFor`
+  (`monthLeadInputs` and `buildSummaryLeadModel` over the page's own month
+  rows; importing `summary-lead-model.js` from the new look's chunk would
+  split it into first-screen files). A month with a plan reads as
+  Summary's Plan view (spent against the plan, each figure with Open plan),
+  one without as its Simple view (spent against what came in). Each amount
+  is an openable figure (`spending`, `earned`, `kept`; the month as its
+  `data-fig-period`), so View entries totals it. Coming up is Summary's
+  (`buildComingUp`, the next 30 days by week), cut to its first 5 charges
+  and "N more by …", with no total (a total of what has not happened is a
+  pace); not figures. The whole list is one button that opens Summary's
+  Coming up sheet (`#summary-coming`, `SummaryTileSheet`, closed as a
+  tile's). Its one read is Summary's own Subscriptions and bills answer
+  (`useRepeatingCharges`, `GET /api/repeating-charges`, once the page is
+  usable; the sheet joins the same cache entry): 180 B gzip on the demo
+  data, about 3.1 kB with 12 monthly charges over 6 months. Hidden money:
+  dots, no tone, no sign; the section names and words stay.
 - The strip (`new-look-strip.jsx`, `new-look-strip-model.js`): a thin bar
   in category colours (`--cat-*` with the palette fallback, as
   `paletteColour`) and the names as plain words sized by share (square

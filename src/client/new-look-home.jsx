@@ -6,6 +6,7 @@ import { newLookCopy } from "./copy/new-look-copy";
 import { useHomeDeck } from "./new-look-deck";
 import { cardWhoseLine } from "./new-look-deck-model";
 import { buildMonthGauge, monthGaugeWords, msUntilNextAppDay } from "./new-look-month-model";
+import { HomeFigures } from "./new-look-home-figures";
 import { NewLookStrip } from "./new-look-strip";
 import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 
@@ -59,8 +60,11 @@ function useAppToday() {
  * yes, and "other" and "later" beside it. The deck's source and actions live
  * in new-look-deck.js (useHomeDeck); this only draws them. "I paid" is the
  * ask field's. Figures are Summary's own (summary-lead-model.js), handed in.
+ * Under the card (or the strip, with no card) the figures the classic
+ * Summary showed: this month, the last 12 months and coming up
+ * (new-look-home-figures.jsx), from the same Summary page (`page`).
  */
-export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, categories, enabled, fetchRequiredQuery, areTotalsVisible }) {
+export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, categories, enabled, fetchRequiredQuery, areTotalsVisible, page = null, leadFor = null, view = null, onOpenMonth = undefined, onOpenComing = undefined }) {
   const navigate = useNavigate();
   const location = useLocation();
   const today = useAppToday();
@@ -132,6 +136,17 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
           ) : null}
         </div>
       )}
+      <HomeFigures
+        page={page}
+        leadFor={leadFor}
+        month={month}
+        view={view}
+        moneyShown={areTotalsVisible}
+        enabled={enabled}
+        fetchRequiredQuery={fetchRequiredQuery}
+        onOpenMonth={onOpenMonth}
+        onOpenComing={onOpenComing}
+      />
     </section>
   );
 }
