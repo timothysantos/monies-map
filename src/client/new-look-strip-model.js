@@ -33,7 +33,9 @@ export function buildStrip(share, { zoom = false } = {}) {
       categoryName: item.categoryName ?? item.label,
       categoryId: item.categoryId,
       valueMinor: item.valueMinor,
-      entryCount: item.entryCount ?? 0
+      entryCount: item.entryCount ?? 0,
+      count: 0,
+      isRest: false
     }))
     .sort((left, right) => right.valueMinor - left.valueMinor || left.label.localeCompare(right.label));
   const totalMinor = items.reduce((sum, item) => sum + item.valueMinor, 0);
@@ -43,7 +45,7 @@ export function buildStrip(share, { zoom = false } = {}) {
   const shown = zoom && grouped
     ? tail
     : grouped
-      ? [...head, { key: REST_KEY, label: "everything else", categoryName: "", valueMinor: tail.reduce((sum, item) => sum + item.valueMinor, 0), entryCount: 0, count: tail.length, isRest: true }]
+      ? [...head, { key: REST_KEY, label: "everything else", categoryName: "", categoryId: undefined, valueMinor: tail.reduce((sum, item) => sum + item.valueMinor, 0), entryCount: 0, count: tail.length, isRest: true }]
       : head;
   const shownTotal = shown.reduce((sum, item) => sum + item.valueMinor, 0);
   const floor = shownTotal * MIN_SEGMENT_SHARE;
