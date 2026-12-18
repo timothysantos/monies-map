@@ -306,7 +306,11 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   days left, the month against the money (two thin lines and one sentence),
   and where it went: a thin coloured bar with the category names under it,
   bigger for a bigger share. Tap a name to see those entries; "+N more"
-  shows the smaller ones. Hold the bar and slide to read each one.
+  shows the smaller ones. Hold the bar and slide to read each one. Scroll
+  down for **this month** (spent, in and kept), **the last 12 months** (the
+  same three, one line a month; tap a month's name to open it) and **coming
+  up · subscriptions and bills** (the next charges by week; tap to see them
+  all). Tap any amount to see the entries behind it.
 - **Things to decide**: when something needs one of you, a card sits at
   the bottom of Home, above the ask field: entries left in Other with a
   best guess, transfers to link, entries you usually share, bank files
