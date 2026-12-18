@@ -369,7 +369,7 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
     grid-area: icon;
     align-self: center;
     justify-self: start;
-    padding-left: 5px;
+    padding-left: 6px;
   }
 
   html[data-new-look] .entries-panel-root .entry-row-amount {
@@ -419,7 +419,7 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
   html[data-new-look] .entries-panel-root .entry-row-category .category-icon::after {
     content: "";
     position: absolute;
-    inset: -5px;
+    inset: -6px;
   }
 
   /* A trip chip on the second line: a word with a 40 px reach. */

@@ -134,13 +134,15 @@ test("the + sits over the foot: clear of the strip at rest and of the last row a
   const strip = await page.locator(".entries-panel-new-look-strip").boundingBox();
   expect(strip.y + strip.height, "the strip ends above the +").toBeLessThanOrEqual(plus.y);
   // At the end of the list the last row scrolls clear of the +.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await page.waitForTimeout(300);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // Rows drawn as they scroll in (content-visibility) change the height, so
+  // scroll to the end until it holds still.
   const last = page.locator(".entry-row").last();
-  await expect(last).toBeInViewport();
-  const lastBox = await last.boundingBox();
-  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(plus.y);
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const lastBox = await last.boundingBox();
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(plus.y);
+  }).toPass({ timeout: 10_000 });
   // The + still opens Just paid.
   const pad = await openJustPaid(page);
   await expect(pad.locator(".cash-pad-save")).toBeVisible();
@@ -281,7 +283,8 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { 
     await expectFits(page);
     // The longest shop's row and its sheet.
     const row = page.locator(".entry-row").filter({ hasText: STRESS.longShop.slice(0, 20) }).first();
-    await row.scrollIntoViewIfNeeded();
+    // In the middle of the screen, clear of the pinned day.
+    await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await expectFits(page);
     await row.locator(".entry-row-amount").click();
     const sheet = page.getByRole("dialog", { name: "Edit entry" });
