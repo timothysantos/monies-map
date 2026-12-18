@@ -519,7 +519,19 @@ function EntryRow({
   }, [isEditing, renderInlineEditor]);
 
   return (
-    <div ref={rowRef} className={`entry-row ${isEditing ? "is-editing" : ""} ${renderInlineEditor && isEditing ? "is-inline-editing" : ""}`} id={entry.id}>
+    <div
+      ref={rowRef}
+      className={`entry-row ${isEditing ? "is-editing" : ""} ${renderInlineEditor && isEditing ? "is-inline-editing" : ""}`}
+      id={entry.id}
+      onClick={(event) => {
+        // A row that has just scrolled in is not drawn yet (content-visibility),
+        // so a quick tap lands on this outer box, not the row's button: pass
+        // it on, or the tap would do nothing.
+        if (event.target === event.currentTarget) {
+          event.currentTarget.querySelector(":scope > .entry-row-main")?.click();
+        }
+      }}
+    >
       {!isEditing || !renderInlineEditor ? (
         <div
           className={`entry-row-main has-owner-cue motion-row ${entry.isPendingDerived ? "is-pending" : ""}${isPicked ? " is-picked" : ""}`}
