@@ -160,7 +160,7 @@ export function EntriesFilterStack({
           <div className="entries-filter-reset">
             {onTogglePicking ? (
               <button type="button" className="subtle-action entries-filter-pick" aria-pressed={isPicking} onClick={onTogglePicking}>
-                {tripEventsCopy.pick}
+                {tripEventsCopy.pickSeveral}
               </button>
             ) : null}
             <button type="button" className="subtle-action" onClick={onResetFilters}>

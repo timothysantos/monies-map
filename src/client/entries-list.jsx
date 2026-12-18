@@ -312,7 +312,7 @@ export function EntriesDateGroups({
                   {pickDayLabel}
                 </button>
               ) : null}
-              <span>{entriesMessages.dateNet}: <PrivateMoney className={moneyToneClass(flowTone(group.netMinor))}>{formatService.money(group.netMinor)}</PrivateMoney></span>
+              <span><span className="sr-only">{entriesMessages.dateNet}: </span><PrivateMoney className={moneyToneClass(flowTone(group.netMinor))}>{formatService.money(group.netMinor)}</PrivateMoney></span>
               {onRefreshEntries ? (
                 <button
                   type="button"

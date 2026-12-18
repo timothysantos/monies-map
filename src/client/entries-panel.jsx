@@ -1644,6 +1644,21 @@ export function EntriesPanel({
           <h2>{messages.tabs.entries}</h2>
           <span className="panel-context">{entriesMessages.viewing(entryView.label)}</span>
         </div>
+        {/* The one search, always in view (design.md "Entries search"): in
+              the title row on a wide screen, the full width under the title on
+              a phone, above the totals and filters, so finding an entry never
+              starts with a scroll or a sheet. */}
+        <div className="entries-search-row">
+          <SearchFilterInput
+            className="entries-search-top"
+            label={messages.common.search}
+            value={entryFilters.search}
+            placeholder={entriesMessages.searchPlaceholder}
+            suggestions={entrySearchSuggestions}
+            listId="entries-search-suggestions"
+            onChange={updateEntrySearch}
+          />
+        </div>
         <div className="scope-toggle pill-row scope-toggle-row desktop-scope-toggle">
           {entryView.monthPage.scopes.map((scope) => (
               <button
@@ -1662,21 +1677,6 @@ export function EntriesPanel({
               </button>
           ))}
         </div>
-      </div>
-
-      {/* The one search, always in view (design.md "Entries search"): at the
-          top of the page on a phone and a desktop, above the totals and
-          filters, so finding an entry never starts with a scroll or a sheet. */}
-      <div className="entries-search-row">
-        <SearchFilterInput
-          className="entries-search-top"
-          label={messages.common.search}
-          value={entryFilters.search}
-          placeholder={entriesMessages.searchPlaceholder}
-          suggestions={entrySearchSuggestions}
-          listId="entries-search-suggestions"
-          onChange={updateEntrySearch}
-        />
       </div>
 
       {!showAskChip && (entryFilters.figure || entriesPage.monthPage.rangeStartMonth || entryFilters.dayFrom) ? (
@@ -1763,13 +1763,18 @@ export function EntriesPanel({
             onOpenFilters={useMobileEntrySheet ? onOpenMobileContext : undefined}
           />
 
-          <FinancialInsight
-            audienceName={entryView.id === "household" ? "" : entryView.label}
-            checkIn={checkIn}
-            onCheckInAction={handleCheckInAction}
-            isCheckInActionShown={isCheckInActionShown}
-            className="financial-insight-entries"
-          />
+          {/* With money hidden the block could only say "Reveal money totals"
+              above the entries the person came for (2026-12-18): Entries
+              leaves it out; Summary keeps it. */}
+          {areTotalsVisible ? (
+            <FinancialInsight
+              audienceName={entryView.id === "household" ? "" : entryView.label}
+              checkIn={checkIn}
+              onCheckInAction={handleCheckInAction}
+              isCheckInActionShown={isCheckInActionShown}
+              className="financial-insight-entries"
+            />
+          ) : null}
           </>
           )}
         </>

@@ -91,6 +91,8 @@ export const tripEventsCopy = Object.freeze({
   done: "Done",
   // Picking many rows and the floating bar.
   pick: "Pick",
+  // The wide filter bar's switch that starts picking rows (named by what it does).
+  pickSeveral: "Pick several",
   pickWholeDay: "Pick the whole day",
   pickDay: "Pick day",
   picked: (count) => `${count} picked`,
