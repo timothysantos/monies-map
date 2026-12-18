@@ -294,7 +294,7 @@ const SHOTS = [
     name: "month-household", device: "desktop",
     run: async (page) => {
       await open(page, `/month?view=household&month=${MONTH}`);
-      await scrollToLocator(page, page.getByText("Combined household view is read-only.", { exact: false }), 200);
+      await scrollToLocator(page, page.getByText("Household adds everyone's plans together", { exact: false }), 200);
     }
   },
   {
@@ -422,7 +422,7 @@ const SHOTS = [
     name: "splits-settle-group", device: "desktop",
     run: async (page) => {
       await open(page, splitsUrl("person-ethan", "&split_group=split-group-dinners"));
-      await page.getByRole("button", { name: "Settle group" }).first().click();
+      await page.getByRole("button", { name: "Settle up", exact: true }).first().click();
       await page.getByRole("dialog").first().waitFor();
       await page.waitForTimeout(400);
     }
