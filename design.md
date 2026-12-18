@@ -757,8 +757,37 @@ words later (DOMAIN.md "Cash Entry", "Quick Entry";
 opens Ask's new entry card as before (on a phone with the pad already
 open, below), and the first chip of an empty card is **Just paid** (`ask-chips.js`, `actions.cash`; called **Cash** until the
 pad took cards too, when "Cash" no longer said what it does). Its sheet is
-titled **Just paid**. It opens `cash-pad-sheet.jsx`,
-part of Ask's lazy route chunk with its own `cash-pad.css` (a chunk of its own split the first screen's shared code into one more file).
+titled **Just paid**. It opens `cash-pad-sheet.jsx`, a lazy chunk of
+its own with `cash-pad.css` (2026-12-19): Ask loads it with a dynamic
+import that starts with Ask's own chunk, and the new look's + loads only
+it (below). Its copy's Close is en-SG's own word, which also keeps the
+first screen's shared code in one file (without it Rolldown split
+`copy/en-SG.js` into a tenth first-screen file; `npm run check:bundle`).
+
+The new look's add screen (owner-approved mock "add · i paid",
+2026-12-19; `useNewLook()` in the pad, rules in `new-look-undo.css` under
+`.cash-pad.is-type-first`): on a phone the Entries + opens the pad
+straight over Entries (App's `NewLookPadHost`, a small store so opening it
+re-renders only the host, and the chunk loaded before it renders, not
+through Suspense, whose reveal React holds back up to 300 ms; the load
+starts on the +'s pointer down). Ask's code is not loaded. **Type it
+instead** opens Ask's new entry with `newEntryPadShown` already set, so
+the pad does not open again there. The screen: close as a word top left
+and the quiet line top right (never rose when no wallet is chosen); the
+amount at `--nl-amount-big`, heavy, with an accent caret; **where** as a
+label over an underline (the shop box; Enter saves) with the recent shops
+under it as teal words (`recentShopWords`: the shops of the pad's own Again
+chips, so no request of its own; a word sets the shop and its last
+category, never the amount); **category** and **who** as hairline rows
+with › (who opens the change panel); the keys flat under a hairline; and
+one accent **save $84.20** naming the amount (`padSaveLabel`; the plain
+"save" with nothing typed or money hidden). The Again chips are not shown
+there (the shop words take their place). On a short phone (height up to
+700) the keys are 42 px and save 48 px; with the phone keyboard up the
+keys and the quiet line step aside. Measured (built app, CPU 4x, 390x844,
+5 runs, median, tap to the first key drawn): + to the pad 326 ms → 185 ms
+on the first open, 279 ms → 116 ms on a later visit, 15 → 6 requests
+(`tests/e2e/new-look-undo.spec.js` keeps a loose ceiling).
 
 Amount first (17 Nov 2026; `new-entry-pad.js`, each part a switch in
 `quick-pad-config.ts` `NEW_ENTRY_PAD`, a test override
@@ -4557,6 +4586,35 @@ never what it records.
   no money rail, the name bars not filled at all (nothing shows a category
   at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
+- Undo bar (owner-approved mock "no confirm · undo instead", 2026-12-19;
+  `undo-bar.jsx`, `undo-bar-model.js`, `new-look-undo.css`): the new look's
+  one notice line, "deleted Cold Storage · undo", on a hairline on the page
+  colour just above the foot, lifted above the shelf or the picked rows'
+  bar when one shows, so it never covers the +, Add expense or the word
+  bar. One queue for the page (`undoBar`): the newest line shows, an older
+  one comes back when the newer leaves if its own time is not up (two quick
+  deletes each keep their Undo), a line from the same source replaces its
+  older one (the trip note), and a line's time stands still while the
+  pointer or focus is on it. An Undo runs once; it then says what happened
+  for 2.5 s, or keeps the refusal in the line with no action. The words go
+  in a polite live region; a close × dismisses. While a modal sheet is
+  open (the page under it is inert) the line goes inside it, just above
+  its top edge, or at the top of the screen when the sheet is tall. Users:
+  the background refresh notice ("saved · couldn't refresh · try again",
+  no timer, cleared by a route change, as before; App renders the host
+  in place of the banner, keeping `.refresh-failure-notice`); the trip note
+  and every note it carries (trips, Add to Splits from Pick several,
+  category changes, repeats; 9 s, as before); Remove from Splits on an
+  entry and delete a Splits row, which in the new look happen at once with
+  Undo instead of their ask: the split is archived to Splits history as
+  before and Undo is the history's Restore of the same record (link,
+  shares, group and batch, a "restored" history event), with the entry's
+  link put back in the open editor; a refusal opens the old dialog with
+  its reason. Delete entry keeps its ask, because a deleted entry cannot be
+  brought back (no restore command; its transfer and plan links go too):
+  the ask's lead is type first (`.nl-delete-lead`: the name light and
+  large, the amount heavy, the day and the consequence soft, no icon disc).
+  No line names an amount.
 - Entries (phase 4, `new-look-entries.css`, loaded with `new-look.jsx`;
   CSS only, over the same components, controls and test ids). The shell's
   people row and month say who and when, so the page's "Entries" title and
