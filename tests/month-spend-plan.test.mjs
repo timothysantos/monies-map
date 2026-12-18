@@ -16,6 +16,7 @@ import {
   planReadMonths
 } from "../src/domain/month-spend-plan.ts";
 import { isoDateInAppTimeZone } from "../src/lib/app-calendar.ts";
+import { derivePlanRowActuals } from "../src/domain/month-projection.ts";
 
 const TIM = { id: "person-tim", name: "Tim" };
 const JOYCE = { id: "person-joyce", name: "Joyce" };
@@ -170,7 +171,7 @@ test("a category's usual is its average spending over the last 3 complete months
     // This month's spending is not part of the usual.
     entry("2026-12-02", 99_000)
   ];
-  const { months, usual } = categoryUsuals({ month: "2026-12", today: TODAY, entries });
+  const { months, usual } = categoryUsuals({ month: "2026-12", today: TODAY, entries, earliestEntryDate: "2026-08-01" });
   assert.deepEqual(months, ["2026-09", "2026-10", "2026-11"]);
   assert.equal(usual.get("groceries").usualMinor, 40_000);
   assert.equal(usual.get("dining").usualMinor, 3_000);
@@ -208,7 +209,7 @@ const DECEMBER = [
   entry("2026-12-05", 20_000, { categoryName: "Transport" }),
   entry("2026-12-05", 50_000, { categoryName: "Investments", description: "INDEX FUND" })
 ];
-const USUAL = new Map([["groceries", { name: "Groceries", usualMinor: 55_000 }], ["transport", { name: "Transport", usualMinor: 18_000 }], ["housing", { name: "Housing", usualMinor: 200_000 }]]);
+const USUAL = new Map([["groceries", { name: "Groceries", usualMinor: 55_000 }], ["transport", { name: "Transport", usualMinor: 18_000 }]]);
 
 test("set aside first: left to spend is the funding less bills, saving and investing; left to split is what no category got", () => {
   const plan = buildMonthSpendPlan({ month: "2026-12", today: TODAY, stored: { basis: "typed", amountMinor: 1_000_000 }, plannedIncomeMinor: 900_000, planRows: PLAN_ROWS, entries: DECEMBER, usual: USUAL });
@@ -223,8 +224,8 @@ test("set aside first: left to spend is the funding less bills, saving and inves
     ["Groceries", 60_000, 30_000, 30_000, 0, 55_000],
     ["Dining", 40_000, 50_000, 0, 10_000, 0]
   ]);
-  // Transport has spending and a usual but no line; Housing's usual is the
-  // rent already set aside, so it is not offered.
+  // Transport has spending and a usual but no line; the rent paid its bill,
+  // so Housing has no everyday spending.
   assert.deepEqual(plan.otherCategories, [{ name: "Transport", spentMinor: 20_000, usualMinor: 18_000 }]);
 
   // Everyday spent: groceries, dining and transport (the rent went to its
@@ -283,7 +284,7 @@ test("a bill is covered by its linked entries; what it costs over its plan count
   assert.deepEqual(plan.categories.map((line) => [line.name, line.spentMinor]), [["Utilities", 2_000]]);
 });
 
-test("a bill with nothing linked is covered by its category's spending, once, so a category line never counts it again", () => {
+test("a bill with nothing linked is paid by the one entry that matches it, and a category line never counts that entry", () => {
   const rows = [
     row("phone", "planned_items", "Utilities", "Phone", 5_000, { planDate: "2026-12-08" }),
     row("utilities", "budget_buckets", "Utilities", "Utilities", 10_000)
@@ -325,4 +326,114 @@ test("a future month divides its whole plan by its days and has nothing spent ye
   // Entries of another month never count towards this one.
   const leaked = buildMonthSpendPlan({ month: "2027-01", today: TODAY, stored: { basis: "typed", amountMinor: 710_000 }, plannedIncomeMinor: 0, planRows: PLAN_ROWS, entries: DECEMBER, usual: USUAL });
   assert.equal(leaked.rails.spentMinor, 0);
+});
+
+// --- Review fixes (2026-12-18) ---------------------------------------------
+
+test("a recurring expense claim under $500 from the employer is never the salary", () => {
+  const entries = ["2026-08", "2026-09", "2026-10", "2026-11"].flatMap((month) => [
+    timPay(`${month}-25`),
+    timPay(`${month}-12`, 8_000, { description: "HARBOURLINE CLAIM" })
+  ]);
+  const [tim] = detectSalaries({ month: "2026-12", today: TODAY, people: [TIM], entries }).people;
+  assert.deepEqual({ amountMinor: tim.amountMinor, extraMinor: tim.extraMinor, matched: tim.matchedLastThree, date: tim.date }, { amountMinor: 600_000, extraMinor: 0, matched: true, date: "2026-11-25" });
+});
+
+test("pay that arrives twice a month is added up, not halved", () => {
+  const entries = ["2026-08", "2026-09", "2026-10", "2026-11"].flatMap((month) => [timPay(`${month}-10`, 300_000), timPay(`${month}-25`, 300_000)]);
+  const [tim] = detectSalaries({ month: "2026-12", today: TODAY, people: [TIM], entries }).people;
+  assert.deepEqual({ amountMinor: tim.amountMinor, extraMinor: tim.extraMinor, matched: tim.matchedLastThree, date: tim.date }, { amountMinor: 600_000, extraMinor: 0, matched: true, date: "2026-11-25" });
+});
+
+test("a 13th-month payment the same size as the salary is extra, not a second salary", () => {
+  const entries = [...salaryMonths(timPay, "25", ["2026-08", "2026-09", "2026-10", "2026-11"]), timPay("2026-11-28", 600_000)];
+  const [tim] = detectSalaries({ month: "2026-12", today: TODAY, people: [TIM], entries }).people;
+  assert.deepEqual({ amountMinor: tim.amountMinor, extraMinor: tim.extraMinor, matched: tim.matchedLastThree }, { amountMinor: 600_000, extraMinor: 600_000, matched: true });
+});
+
+test("after a job change only the current employer counts: the new one arrived, the old one dropped out", () => {
+  const entries = [
+    ...salaryMonths((date, amount) => timPay(date, amount, { description: "SALARY OLDCO HOLDINGS" }), "25", ["2026-08", "2026-09"], 550_000),
+    timPay("2026-11-28", 700_000, { description: "SALARY NEWCO VENTURES" })
+  ];
+  const [tim] = detectSalaries({ month: "2026-12", today: TODAY, people: [TIM], entries }).people;
+  assert.deepEqual({ status: tim.status, amountMinor: tim.amountMinor, payers: tim.payers, matched: tim.matchedLastThree }, { status: "arrived", amountMinor: 700_000, payers: ["Newco Ventures"], matched: false });
+});
+
+test("money from another person of the household is never a salary, so the household never counts it twice", () => {
+  const entries = [
+    ...salaryMonths(timPay, "25", ["2026-08", "2026-09", "2026-10", "2026-11"]),
+    ...["2026-08", "2026-09", "2026-10", "2026-11"].map((month) => entry(`${month}-26`, 100_000, { entryType: "income", categoryName: "Income", ownerName: "Joyce", description: "PAYNOW TRANSFER FROM TIM" })),
+    ...["2026-08", "2026-09", "2026-10", "2026-11"].map((month) => entry(`${month}-27`, 80_000, { entryType: "income", categoryName: "Income", ownerName: "Joyce", description: "FAST PAYMENT", linkedTransfer: { id: "t", accountName: "UOB One" } }))
+  ];
+  const salaries = detectSalaries({ month: "2026-12", today: TODAY, people: [TIM, JOYCE], entries });
+  assert.deepEqual(salaries.people.map((person) => [person.name, person.status, person.amountMinor]), [["Tim", "arrived", 600_000], ["Joyce", "none", 0]]);
+  assert.equal(salaries.amountMinor, 600_000);
+  // In Joyce's own view Tim is still household: still not a salary.
+  const joyce = detectSalaries({ month: "2026-12", today: TODAY, people: [JOYCE], householdPeople: [TIM, JOYCE], entries });
+  assert.equal(joyce.people[0].status, "none");
+});
+
+test("what usually comes in averages only months recorded from their first day", () => {
+  const entries = [timPay("2026-10-25"), timPay("2026-11-25"), entry("2026-10-15", 1_000)];
+  const options = fundingOptions({ month: "2026-12", today: TODAY, people: [TIM], entries, earliestEntryDate: "2026-10-15" });
+  assert.deepEqual(options.usual, { amountMinor: 600_000, months: ["2026-11"] });
+  const none = fundingOptions({ month: "2026-12", today: TODAY, people: [TIM], entries: [timPay("2026-11-25")], earliestEntryDate: "2026-11-25" });
+  assert.equal(none.usual, null, "no complete month: no usual");
+});
+
+const DINNER_ROWS = [
+  row("dining", "budget_buckets", "Dining", "Eating out", 60_000),
+  row("anniversary", "planned_items", "Dining", "Anniversary dinner", 20_000, { planDate: "2026-12-28" })
+];
+const DINNER_ENTRIES = [entry("2026-12-10", 25_000, { categoryName: "Dining", description: "ORDINARY DINNER" })];
+
+test("a bill is only paid by an entry that matches it: ordinary spending in its category stays everyday spending", () => {
+  const plan = buildMonthSpendPlan({ month: "2026-12", today: TODAY, stored: { basis: "typed", amountMinor: 300_000 }, plannedIncomeMinor: 0, planRows: DINNER_ROWS, entries: DINNER_ENTRIES, usual: new Map() });
+  assert.deepEqual(plan.categories.map((line) => [line.name, line.spentMinor, line.leftMinor]), [["Dining", 25_000, 35_000]]);
+  const [bill] = plan.setAside.rows;
+  assert.deepEqual({ covered: bill.coveredMinor, status: bill.status }, { covered: 0, status: "not_paid_yet" });
+  assert.equal(plan.rails.spentMinor, 25_000);
+  // The Month page's Dining line counts the same 25,000.
+  const monthPage = derivePlanRowActuals(DINNER_ROWS, DINNER_ENTRIES, "household").find((item) => item.id === "dining");
+  assert.equal(plan.categories[0].spentMinor, monthPage.actualMinor);
+
+  // The dinner itself: $210 on the 27th matches it (within 10% and 7 days).
+  const paid = buildMonthSpendPlan({ month: "2026-12", today: "2026-12-29", stored: { basis: "typed", amountMinor: 300_000 }, plannedIncomeMinor: 0, planRows: DINNER_ROWS, entries: [...DINNER_ENTRIES, entry("2026-12-27", 21_000, { categoryName: "Dining", description: "ANNIVERSARY" })], usual: new Map() });
+  assert.deepEqual({ covered: paid.setAside.rows[0].coveredMinor, status: paid.setAside.rows[0].status, over: paid.setAside.rows[0].overMinor }, { covered: 20_000, status: "paid", over: 1_000 });
+  assert.equal(paid.categories[0].spentMinor, 25_000);
+  assert.equal(paid.rails.spentMinor, 26_000);
+});
+
+test("every line adds up to the everyday spent figure, a bill's overage as its own line", () => {
+  const rows = [
+    row("power", "planned_items", "Utilities", "SP bill", 15_000, { planDate: "2026-12-12", linkedEntryIds: ["sp"], actualEntryIds: ["sp"], actualMinor: 18_000 }),
+    row("groceries", "budget_buckets", "Groceries", "Groceries", 60_000)
+  ];
+  const entries = [entry("2026-12-12", 18_000, { id: "sp", categoryName: "Utilities" }), entry("2026-12-03", 30_000), entry("2026-12-04", 7_000, { categoryName: "Transport" })];
+  const plan = buildMonthSpendPlan({ month: "2026-12", today: TODAY, stored: { basis: "typed", amountMinor: 300_000 }, plannedIncomeMinor: 0, planRows: rows, entries, usual: new Map() });
+  assert.equal(plan.billsOverMinor, 3_000);
+  const lines = plan.categories.reduce((sum, line) => sum + line.spentMinor, 0) + plan.otherCategories.reduce((sum, line) => sum + line.spentMinor, 0) + plan.billsOverMinor;
+  assert.equal(lines, plan.rails.spentMinor);
+  assert.equal(plan.rails.spentMinor, 40_000);
+});
+
+test("a category's usual leaves out the entries that paid this month's bills", () => {
+  const entries = ["2026-09", "2026-10", "2026-11"].flatMap((month) => [
+    entry(`${month}-01`, 200_000, { categoryName: "Housing", description: "RENT" }),
+    entry(`${month}-15`, 9_000, { categoryName: "Housing", description: "PLUMBER" }),
+    entry(`${month}-03`, 30_000)
+  ]);
+  const bills = [{ categoryName: "Housing", plannedMinor: 200_000, dueDay: 1 }];
+  const { usual } = categoryUsuals({ month: "2026-12", today: TODAY, entries, earliestEntryDate: "2026-08-01", bills });
+  assert.equal(usual.get("housing").usualMinor, 9_000);
+  assert.equal(usual.get("groceries").usualMinor, 30_000);
+});
+
+test("a saved basis read in another scope shows as the amount it was saved at", () => {
+  const stored = { basis: "salaries", amountMinor: 600_000, scope: "direct" };
+  const same = buildMonthSpendPlan({ month: "2026-12", today: TODAY, scope: "direct", stored, plannedIncomeMinor: 0, planRows: [], entries: [], usual: new Map() });
+  assert.deepEqual(same.funding, { source: "salaries", amountMinor: 600_000 });
+  const other = buildMonthSpendPlan({ month: "2026-12", today: TODAY, scope: "direct_plus_shared", stored, plannedIncomeMinor: 0, planRows: [], entries: [], usual: new Map() });
+  assert.deepEqual(other.funding, { source: "typed", amountMinor: 600_000 });
 });
