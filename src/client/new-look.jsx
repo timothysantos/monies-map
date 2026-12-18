@@ -11,7 +11,9 @@
 import "./new-look.css";
 import "./new-look-entries.css";
 import "./new-look-splits.css";
+import "./new-look-strip.css";
 
 export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";
 export { NewLookStrip } from "./new-look-strip";
+export { NewLookFilterWords, NewLookStripFilter } from "./new-look-strip-filter";

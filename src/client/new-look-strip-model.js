@@ -39,16 +39,10 @@ export function stripShareText(valueMinor, totalMinor) {
   return percent < 1 ? "<1%" : `${Math.round(percent)}%`;
 }
 
-/**
- * The strip's segments. Shares are always of all the spending, so zooming
- * into "everything else" does not change a category's words.
- * @param {Array<{ key?: string, label: string, valueMinor: number, categoryId?: string, entryCount?: number, categoryName?: string }>} share
- * @param {{ zoom?: boolean, top?: number, wordMax?: number }} [options]
- *   zoom: the categories inside "+N more"; top: how many words before "+N
- *   more" (Home's one-line strip shows 4); wordMax: the biggest word's size
- */
-export function buildStrip(share, { zoom = false, top = STRIP_TOP, wordMax = WORD_SIZE.max } = {}) {
-  const items = (Array.isArray(share) ? share : [])
+// The share as the strip orders it: spending only, biggest first, a tie by
+// name.
+function stripItems(share) {
+  return (Array.isArray(share) ? share : [])
     .filter((item) => item && typeof item.label === "string" && item.valueMinor > 0)
     .map((item) => ({
       key: item.key ?? item.label,
@@ -61,12 +55,29 @@ export function buildStrip(share, { zoom = false, top = STRIP_TOP, wordMax = WOR
       isRest: false
     }))
     .sort((left, right) => right.valueMinor - left.valueMinor || left.label.localeCompare(right.label));
+}
+
+/**
+ * The strip's segments. Shares are always of all the spending, so zooming
+ * into "everything else" does not change a category's words.
+ * @param {Array<{ key?: string, label: string, valueMinor: number, categoryId?: string, entryCount?: number, categoryName?: string }>} share
+ * @param {{ zoom?: boolean, zoomFrom?: number | null, top?: number, wordMax?: number }} [options]
+ *   zoom: the categories inside "+N more"; zoomFrom: where the zoom starts
+ *   in the strip's order when it is not at `top` (Entries opened from
+ *   Home's "+N more", whose four words leave more behind it); top: how many
+ *   words before "+N more" (Home's one-line strip shows 4); wordMax: the
+ *   biggest word's size
+ */
+export function buildStrip(share, { zoom = false, zoomFrom = null, top = STRIP_TOP, wordMax = WORD_SIZE.max } = {}) {
+  const items = stripItems(share);
   const totalMinor = items.reduce((sum, item) => sum + item.valueMinor, 0);
   const grouped = items.length > top + 1;
   const head = grouped ? items.slice(0, top) : items;
   const tail = grouped ? items.slice(top) : [];
-  const shown = zoom && grouped
-    ? tail
+  const zoomStart = zoom ? (Number.isInteger(zoomFrom) ? zoomFrom : top) : -1;
+  const zoomTail = zoomStart >= 1 && items.length - zoomStart >= 2 ? items.slice(zoomStart) : null;
+  const shown = zoomTail
+    ? zoomTail
     : grouped
       ? [...head, { key: REST_KEY, label: `+${tail.length} more`, categoryName: "", categoryId: undefined, valueMinor: tail.reduce((sum, item) => sum + item.valueMinor, 0), entryCount: 0, count: tail.length, isRest: true }]
       : head;
@@ -79,7 +90,7 @@ export function buildStrip(share, { zoom = false, top = STRIP_TOP, wordMax = WOR
     totalMinor,
     shownTotalMinor: shownTotal,
     grouped,
-    zoomed: Boolean(zoom && grouped),
+    zoomed: Boolean(zoomTail),
     restCount: tail.length,
     segments: shown.map((item, index) => ({
       ...item,
@@ -91,6 +102,161 @@ export function buildStrip(share, { zoom = false, top = STRIP_TOP, wordMax = WOR
       // "+N more" is a plain light word; a category's word follows its share.
       word: item.isRest ? { size: WORD_SIZE.min, weight: WORD_WEIGHT.light } : stripWordStyle(item.valueMinor, biggest, wordMax, totalMinor)
     }))
+  };
+}
+
+// A category's colour as the colour preset shows it (palette-colour.js),
+// read from the category list. Written here rather than imported: a module
+// the first screen and this lazy chunk both import is split into a
+// first-screen file of its own (scripts/check-initial-bundle.mjs).
+export function categoryColour(categories, name) {
+  const hex = (categories ?? []).find((category) => category.name === name)?.colorHex;
+  return typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) ? `var(--cat-${hex.slice(1).toLowerCase()}, ${hex})` : "var(--muted)";
+}
+
+// --- The strip as the Entries category filter (owner decision, 2026-12-19) ---
+// With the new look on, the strip always changes what the list shows: "+N
+// more" filters to those N smaller categories, a word inside narrows to
+// that one, "all ›" clears it. These read the zoom back from the filter so
+// the strip and the filters sheet agree both ways.
+
+/** The names behind the strip's "+N more" (none when it has none). */
+export function restCategoryNames(share, top = STRIP_TOP) {
+  const items = stripItems(share);
+  return items.length > top + 1 ? items.slice(top).map((item) => item.categoryName) : [];
+}
+
+/** The smaller categories from a place in the strip's order onwards. */
+export function smallerCategoryNames(share, from) {
+  return stripItems(share).slice(from).map((item) => item.categoryName);
+}
+
+/**
+ * Where a category filter of exactly the smaller categories starts in the
+ * strip's order (the tail a "+N more" stands for, on Entries or on Home),
+ * or null: at least two, the biggest left out, starting no later than `top`.
+ * @param {any[]} share
+ * @param {string[]} categories the Entries category filter
+ */
+export function smallerCategoriesFrom(share, categories, top = STRIP_TOP) {
+  const names = new Set(Array.isArray(categories) ? categories : []);
+  if (names.size < 2) return null;
+  const items = stripItems(share);
+  const from = items.length - names.size;
+  if (from < 1 || from > top) return null;
+  return items.slice(from).every((item) => names.has(item.categoryName)) ? from : null;
+}
+
+/**
+ * The strip's zoom read from the category filter (the sync rule): zoomed
+ * when the filter is the smaller categories, or one of them picked inside
+ * the zoom (`lastFrom`: where the last zoom started, so one picked from
+ * Home's longer "+N more" stays in it), or one category that only shows
+ * inside "+N more". `picked` is that one category, "" for all of them.
+ * @returns {{ from: number, picked: string } | null}
+ */
+export function stripZoomForFilter(share, categories, { lastFrom = null, top = STRIP_TOP } = {}) {
+  const list = Array.isArray(categories) ? categories : [];
+  const from = smallerCategoriesFrom(share, list, top);
+  if (from !== null) return { from, picked: "" };
+  if (list.length !== 1) return null;
+  const items = stripItems(share);
+  const index = items.findIndex((item) => item.categoryName === list[0]);
+  const inTail = (start) => Number.isInteger(start) && start >= 1 && start <= top && items.length - start >= 2 && index >= start;
+  if (inTail(lastFrom)) return { from: lastFrom, picked: list[0] };
+  if (items.length > top + 1 && inTail(top)) return { from: top, picked: list[0] };
+  return null;
+}
+
+/**
+ * The next category filter for a tap on the Entries strip. "+N more": its
+ * N smaller categories. Inside the zoom a word narrows to that one, and the
+ * same word again goes back to the N. Outside it a word is added or taken
+ * away, as before.
+ * @param {{ share: any[], categories: string[], zoom: { from: number, picked: string } | null, tap: { rest?: boolean, back?: boolean, categoryName?: string }, top?: number }} input
+ * @returns {{ categories: string[], from: number | null }}
+ */
+export function nextStripFilter({ share, categories, zoom, tap, top = STRIP_TOP }) {
+  const list = Array.isArray(categories) ? categories : [];
+  if (tap.back) return { categories: [], from: null };
+  if (tap.rest) return { categories: restCategoryNames(share, top), from: top };
+  const name = tap.categoryName ?? "";
+  if (zoom) {
+    return zoom.picked === name
+      ? { categories: smallerCategoryNames(share, zoom.from), from: zoom.from }
+      : { categories: [name], from: zoom.from };
+  }
+  return { categories: list.includes(name) ? list.filter((item) => item !== name) : [...list, name], from: null };
+}
+
+/**
+ * What the filters row says the category filter is: the smaller
+ * categories' count, or the one category by name; null otherwise (the row
+ * then counts the filters as before).
+ * @returns {{ smaller: number } | { name: string } | null}
+ */
+export function describeStripFilter(share, categories, top = STRIP_TOP) {
+  const list = Array.isArray(categories) ? categories : [];
+  if (smallerCategoriesFrom(share, list, top) !== null) return { smaller: new Set(list).size };
+  return list.length === 1 ? { name: list[0] } : null;
+}
+
+/**
+ * How many whole words Home's one-line strip shows before "+N more" (owner
+ * decision, 2026-12-19: no word is cut short). `rights` are the words' right
+ * edges laid out in one line from 0, biggest first; `restWidth` is the
+ * widest "+N more"; `gap` the space between words. As many as fit with
+ * "+N more" after them, at most `max` (where Entries' zoom starts). Two
+ * or more on any phone line; only a second word too long for the line
+ * leaves one, rather than a word cut short. Every word when all of them fit
+ * without "+N more", which always stands for two or more.
+ * @param {{ rights: number[], gap: number, restWidth: number, available: number, max?: number }} input
+ */
+export function fitWordCount({ rights, gap, restWidth, available, max = STRIP_TOP }) {
+  const count = rights.length;
+  if (count === 0) return 0;
+  if (rights[count - 1] <= available) return count;
+  const most = Math.max(1, Math.min(max, count - 2));
+  for (let shown = most; shown >= 1; shown -= 1) {
+    if (rights[shown - 1] + gap + restWidth <= available) return shown;
+  }
+  return 1;
+}
+
+/**
+ * The strip opened into a donut (owner decision, 2026-12-19): the slices in
+ * the strip's order (its words and "everything else", hatched), each an arc
+ * of the whole by its spending, and every category under it. With a
+ * category filter (`picked`) it shows the selection: the picked slices and
+ * rows, and the picked total (`pickedMinor`, the same rows as the list
+ * shows) over the whole. "Everything else" is picked when any category in
+ * it is.
+ * @param {any[]} share
+ * @param {number} [top]
+ * @param {string[]} [picked] the category filter
+ */
+export function buildDonut(share, top = STRIP_TOP, picked = []) {
+  const strip = buildStrip(share, { top });
+  const items = stripItems(share);
+  const names = new Set(Array.isArray(picked) ? picked : []);
+  const restNames = strip.grouped ? items.slice(top).map((item) => item.categoryName) : [];
+  const filtered = items.some((item) => names.has(item.categoryName));
+  let start = 0;
+  const slices = strip.segments.map((segment) => {
+    const part = strip.totalMinor > 0 ? segment.valueMinor / strip.totalMinor : 0;
+    const isPicked = filtered && (segment.isRest ? restNames.some((name) => names.has(name)) : names.has(segment.categoryName));
+    const slice = { key: segment.key, label: segment.label, categoryName: segment.categoryName, isRest: segment.isRest, picked: isPicked, start, end: start + part };
+    start += part;
+    return slice;
+  });
+  const pickedMinor = filtered ? items.filter((item) => names.has(item.categoryName)).reduce((sum, item) => sum + item.valueMinor, 0) : strip.totalMinor;
+  return {
+    totalMinor: strip.totalMinor,
+    filtered,
+    pickedMinor,
+    pickedShare: stripShareText(pickedMinor, strip.totalMinor),
+    slices,
+    rows: items.map((item) => ({ key: item.key, label: item.label, categoryName: item.categoryName, valueMinor: item.valueMinor, share: stripShareText(item.valueMinor, strip.totalMinor), picked: filtered && names.has(item.categoryName) }))
   };
 }
 

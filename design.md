@@ -4378,7 +4378,7 @@ never what it records.
   (`--nl-number-font`: Barlow Condensed Light, self-hosted in `public/fonts/` under the SIL OFL, about 118 px on a 390 phone,
   stepping down for a long amount), "about $X a day for N days" (`new-look-month-model.js`),
   hairline rails with one day marker and one sentence, and the strip on
-  one line (top four words and "+N more"). Decision cards come last, at
+  one line (as many whole words as fit, then "+N more"). Decision cards come last, at
   the thumb above the ask field, with the only accent on Home: the button
   that names the yes. The cards' source and actions live apart from their
   drawing in `new-look-deck.js` (`useHomeDeck`); their rules (sources,
@@ -4390,7 +4390,40 @@ never what it records.
   root, 15–28 px; 300, or 500 over 15%) with a small share number; more
   than seven shows six and "+N more" (zooms with "all ›"); a hold on the
   bar magnifies with a readout and picks on release. On Entries it stands
-  for Spending by category and sets `entry_category`.
+  for Spending by category and sets `entry_category`, and it always changes
+  what the list shows (owner decision, 2026-12-19): "+N more" filters to
+  exactly those N smaller categories, a word inside the zoom narrows to
+  that one and the same word goes back to the N, "all ›" clears the
+  category filter (person, type and other filters stay). The zoom is read
+  from the filter (`stripZoomForFilter`), so clearing it in the filters
+  sheet zooms out and a filter of the smaller categories shows zoomed; the
+  filters row names it ("11 smaller categories", or the one category,
+  `describeStripFilter`) with an × beside it (44 px, "Clear the category
+  filter") that clears the category filter in one tap; a top word tapped
+  again clears it too. Taps go through `nextStripFilter`; the Entries
+  wiring and the filters row's words are `new-look-strip-filter.jsx`,
+  loaded through `new-look.jsx` (entries-panel.jsx imports no new-look
+  module). Home's "+N more" opens Entries with its own smaller categories
+  (`buildStrip`'s `zoomFrom` zooms Entries where Home's words end), as a
+  word opens it on that one.
+- Home's one line shows whole words only (owner decision, 2026-12-19): an
+  out-of-sight row of every word is measured and `fitWordCount` picks as
+  many as fit before "+N more" (at most six; a second word too long for
+  the line leaves one rather than a word cut short), again on resize and
+  when the font arrives.
+- A tap on the bar (not a word) opens the strip in place into a donut
+  (`new-look-strip-donut.jsx`, a lazy chunk of its own loaded on the first
+  open; `buildDonut`): a large ring in the category colours, the slices in
+  the strip's order with "everything else" hatched, the total in the hole
+  (not while money is hidden), and every category under it in two columns
+  (name, share, amount while money shows). A slice or a category filters
+  as a word does; "close" folds it back. With a category filter it shows
+  the selection (owner decision, 2026-12-19): the picked slices in colour
+  and the rest faded ("everything else" picked when any category in it
+  is), picked rows heavy and the others soft, and in the hole the picked
+  total "of" the whole, which equals the page's Spent (its share instead
+  while money is hidden), so one screen never shows two "spent" figures. The hold on the bar still
+  magnifies. Styles for these additions are `new-look-strip.css`.
 - Colours are tokens only (`--text`, `--muted`, `--line`, `--accent`,
   `--accent-strong`, `--on-strong`, the pastel inks), so every preset and
   light or dark works.

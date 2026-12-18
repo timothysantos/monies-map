@@ -269,9 +269,10 @@ test("the calm home with nothing waiting: the month and the strip, no card and n
   await expect(page.locator(".nl-rails-sentence")).toBeVisible();
   await expect(page.locator(".nl-month-block .nl-strip")).toBeVisible();
   await expect(page.locator(".nl-card, .nl-thumb, .nl-orb, .nl-verb")).toHaveCount(0);
-  // One line of words on Home: the top four, then "+N more".
+  // One line of words on Home: as many whole words as fit, at most six
+  // (owner decision, 2026-12-19), then "+N more".
   const words = page.locator(".nl-month-block .nl-strip-word");
-  expect(await words.count()).toBeLessThanOrEqual(5);
+  expect(await words.count()).toBeLessThanOrEqual(7);
   // Nothing on the calm home uses the accent with nothing waiting.
   const accentUsers = await page.evaluate(() => {
     const probe = document.createElement("span");
@@ -381,7 +382,7 @@ test("later folds the deck to one line until a new decision arrives; a swipe dow
   await expect(folded).toHaveCount(0);
 });
 
-test("the strip: a word filters Entries, +N more zooms, a hold magnifies and picks", async ({ page }) => {
+test("the strip: a word filters Entries, +N more opens Entries on those, a hold magnifies and picks", async ({ page }) => {
   await start(page);
   await openHome(page);
   const strip = page.locator(".nl-month-block .nl-strip");
@@ -390,19 +391,29 @@ test("the strip: a word filters Entries, +N more zooms, a hold magnifies and pic
   // The biggest word is the largest.
   const sizes = await words.evaluateAll((nodes) => nodes.filter((node) => !node.classList.contains("is-rest")).map((node) => parseFloat(getComputedStyle(node).fontSize)));
   expect(sizes[0]).toBe(Math.max(...sizes));
+  // "+N more" opens Entries filtered to the N smaller categories, zoomed
+  // there (owner decision, 2026-12-19), as a word opens it on that one.
   const more = strip.locator("[data-strip-word='more']");
-  if (await more.count()) {
-    await more.click();
-    await expect(strip.locator(".nl-strip-trail")).toContainText("smaller categories");
-    await strip.locator("[data-strip-back]").click();
-    await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
-  }
+  await expect(more).toBeVisible();
+  const count = Number((await more.getAttribute("aria-label")).match(/\d+/)[0]);
+  await more.click();
+  await expect.poll(() => path(page)).toBe("/entries");
+  expect(new URL(page.url()).searchParams.getAll("entry_category")).toHaveLength(count);
+  const zoomedStrip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await expect(zoomedStrip.locator(".nl-strip-trail")).toBeVisible();
+  await expect(zoomedStrip.locator(".nl-strip-word")).toHaveCount(count);
+  await expect(page.locator(".entries-totals-rows .lsd-row[data-row='filters']")).toContainText(`${count} smaller categories`);
+  await expect(page.getByRole("button", { name: "Clear the category filter" })).toBeVisible();
+  await openHome(page);
   const held = await hold(page, strip.locator(".nl-strip-bar"));
   await held.move(0.02);
   await expect(strip.locator(".nl-strip-readout strong")).toHaveText(first);
   await held.release();
   await expect.poll(() => path(page)).toBe("/entries");
   expect(new URL(page.url()).searchParams.getAll("entry_category")).toEqual([first]);
+  // Entries opens already filtered, named in the filters row with its ×.
+  await expect(page.locator(".entries-totals-rows .lsd-row[data-row='filters']")).toContainText(first);
+  await expect(page.getByRole("button", { name: "Clear the category filter" })).toBeVisible();
   // On Entries the strip stands for Spending by category: a tap filters,
   // the rest fade, a second tap clears.
   await open(page, `/entries?month=${MONTH}`);
@@ -623,6 +634,39 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { 
     await expectFits(page);
     await word(page, "entries").click();
     await expect(page.locator(".entries-panel-new-look-strip .nl-strip")).toBeVisible({ timeout: 30_000 });
+    await expectFits(page);
+  });
+}
+
+// Home's one line shows whole words only (owner decision, 2026-12-19): as
+// many as fit, at least two, then "+N more"; none is cut short.
+for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+  test(`Home's strip never cuts a word short, and its donut fits, at ${size.width}x${size.height}`, async ({ page }) => {
+    await start(page, { size, seed: seedStressHousehold });
+    await openHome(page);
+    const words = page.locator(".nl-month-block .nl-strip-words").first();
+    await expect(words.locator(".nl-strip-word").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const report = await words.evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      return [...row.querySelectorAll(".nl-strip-word")].map((word) => {
+        const name = word.querySelector(".nl-strip-name");
+        const edge = word.getBoundingClientRect();
+        return {
+          label: name.textContent,
+          rest: word.classList.contains("is-rest"),
+          cut: name.scrollWidth > name.clientWidth + 1,
+          outside: edge.right > box.right + 1 || edge.left < box.left - 1
+        };
+      });
+    });
+    // The heavy household's names run to 45 letters: one may stand alone.
+    expect(report.filter((word) => !word.rest).length).toBeGreaterThanOrEqual(1);
+    expect(report.filter((word) => word.cut || word.outside)).toEqual([]);
+    // A tap on the bar opens the donut in place; it fits too.
+    await page.locator(".nl-month-block .nl-strip-bar").click();
+    await expect(page.locator(".nl-month-block .nl-donut [data-donut-row]").first()).toBeVisible();
+    await expectFits(page, { root: ".nl-donut" });
     await expectFits(page);
   });
 }

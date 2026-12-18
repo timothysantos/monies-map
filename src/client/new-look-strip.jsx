@@ -1,23 +1,17 @@
-import { useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { newLookCopy } from "./copy/new-look-copy";
-import { buildStrip, segmentIndexAt } from "./new-look-strip-model";
+import { buildStrip, categoryColour, fitWordCount, restCategoryNames, segmentIndexAt } from "./new-look-strip-model";
 import { useHold } from "./new-look-hold";
+
+// The donut loads on the first tap of the bar, never before.
+const NewLookStripDonut = lazy(() => import("./new-look-strip-donut.jsx"));
 
 const copy = newLookCopy.strip;
 const moneyFormat = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" });
 const money = (minor) => moneyFormat.format(minor / 100);
 // The magnifier shows this many segments around the one under the thumb.
 const BAND_SIZE = 5;
-
-// A category's colour as the colour preset shows it (palette-colour.js),
-// read from the category list. Written here rather than imported: a module
-// the first screen and this lazy chunk both import is split into a
-// first-screen file of its own (scripts/check-initial-bundle.mjs).
-function categoryColour(categories, name) {
-  const hex = (categories ?? []).find((category) => category.name === name)?.colorHex;
-  return typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) ? `var(--cat-${hex.slice(1).toLowerCase()}, ${hex})` : "var(--muted)";
-}
 
 /**
  * The strip (design.md "New look", "The strip"; owner change 2026-12-18):
@@ -28,17 +22,33 @@ function categoryColour(categories, name) {
  * word goes heavy and the rest fade to grey, a second tap clears it. More
  * than seven: the top six and "+N more", which zooms the bar and the words
  * into the rest with "all ›" to go back. A hold on the bar magnifies it
- * with a readout of the category under the thumb; letting go picks it.
+ * with a readout of the category under the thumb; letting go picks it. A
+ * tap on the bar opens it into a donut with every category
+ * (new-look-strip-donut.jsx); "close" folds it back.
  * Shares stay when money is hidden; amounts do not.
- * Compact (Home's month block): one line, the top four words and "+N more".
- * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean, compact?: boolean }} props
+ * Compact (Home's month block): one line, as many whole words as fit (at
+ * least two, measured; owner decision 2026-12-19) and "+N more".
+ * With `onZoom` the page owns the zoom (owner decision, 2026-12-19): Entries
+ * reads it from its category filter (`zoomFrom`, where the zoom starts in
+ * the strip's order, null when out), so "+N more" and "all ›" change the
+ * list; Home's "+N more" opens Entries instead.
+ * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean, compact?: boolean, filter?: string[], zoomFrom?: number | null, onZoom?: (on: boolean, restNames: string[]) => void }} props
  */
-export function NewLookStrip({ share, categories, selected = [], onPick, label = copy.label, areTotalsVisible, compact = false }) {
-  const [zoom, setZoom] = useState(false);
+export function NewLookStrip({ share, categories, selected = [], onPick, label = copy.label, areTotalsVisible, compact = false, filter = undefined, zoomFrom = null, onZoom = undefined }) {
+  const [ownZoom, setOwnZoom] = useState(false);
+  const zoom = onZoom ? zoomFrom !== null : ownZoom;
+  const [open, setOpen] = useState(false);
+  // The donut shows the page's category filter (Entries), else what is picked.
+  const donutFilter = filter ?? selected;
+  const fit = useCompactFit(compact, share);
+  const top = compact ? fit.top : undefined;
+  // "+N more" hands the page the names behind it (Home opens Entries with them).
+  const setZoom = (on) => (onZoom ? onZoom(on, on ? restCategoryNames(share, top) : []) : setOwnZoom(on));
   const [scrub, setScrub] = useState(/** @type {number | null} */ (null));
   const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const scrubRef = useRef(/** @type {number | null} */ (null));
-  const strip = useMemo(() => buildStrip(share, compact ? { zoom, top: 4, wordMax: 18 } : { zoom }), [compact, share, zoom]);
+  const from = onZoom ? zoomFrom : null;
+  const strip = useMemo(() => buildStrip(share, compact ? { zoom, zoomFrom: from, top, wordMax: 18 } : { zoom, zoomFrom: from }), [compact, from, share, top, zoom]);
 
   const fractionAt = (clientX) => {
     const box = barRef.current?.getBoundingClientRect();
@@ -80,6 +90,26 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
   const faded = (segment) => anySelected && !isSelected(segment);
   const colour = (segment) => (segment.isRest ? undefined : categoryColour(categories, segment.categoryName));
 
+  if (open) {
+    return (
+      <section className={`nl-strip is-open${compact ? " is-compact" : ""}`} aria-label={label} data-no-page-swipe="" data-keep-clear="">
+        <Suspense fallback={null}>
+          <NewLookStripDonut
+            share={share}
+            categories={categories}
+            selected={selected}
+            filter={donutFilter}
+            top={top}
+            areTotalsVisible={areTotalsVisible}
+            onPick={onPick}
+            onRest={() => setZoom(true)}
+            onClose={() => setOpen(false)}
+          />
+        </Suspense>
+      </section>
+    );
+  }
+
   return (
     <section className={`nl-strip${compact ? " is-compact" : ""}`} aria-label={label} data-no-page-swipe="" data-keep-clear="">
       {strip.zoomed ? (
@@ -115,7 +145,8 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
         className="nl-strip-bar"
         aria-hidden="true"
         {...hold}
-        onClick={(event) => pick(strip.segments[segmentIndexAt(strip.segments, fractionAt(event.clientX))])}
+        data-strip-open=""
+        onClick={() => setOpen(true)}
       >
         {strip.segments.map((segment, index) => (
           <span
@@ -147,6 +178,56 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
           </button>
         ))}
       </div>
+      {compact ? <MeasureRow share={share} measureRef={fit.measureRef} /> : null}
     </section>
+  );
+}
+
+// Home's one-line strip shows as many whole words as fit: every word and
+// the widest "+N more" are laid out once, out of sight, in one line, and
+// fitWordCount picks the count from their edges. Measured again when the
+// strip's width or the words' font changes.
+function useCompactFit(compact, share) {
+  const measureRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [top, setTop] = useState(4);
+  useLayoutEffect(() => {
+    const row = measureRef.current;
+    const words = row?.previousElementSibling;
+    if (!compact || !row || !(words instanceof HTMLElement)) return undefined;
+    const measure = () => {
+      const parts = [...row.children].map((node) => /** @type {HTMLElement} */ (node));
+      const rest = parts.pop();
+      if (!rest || !parts.length) return;
+      const rights = parts.map((node) => node.offsetLeft + node.offsetWidth);
+      const gap = parts.length > 1 ? parts[1].offsetLeft - rights[0] : 0;
+      const shown = fitWordCount({ rights, gap, restWidth: rest.offsetWidth, available: words.clientWidth });
+      setTop((current) => (current === shown ? current : shown));
+    };
+    measure();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(words);
+    observer?.observe(row);
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => observer?.disconnect();
+  }, [compact, share]);
+  return { top, measureRef };
+}
+
+function MeasureRow({ share, measureRef }) {
+  const all = useMemo(() => buildStrip(share, { top: Number.MAX_SAFE_INTEGER, wordMax: 18 }), [share]);
+  const restCount = Math.max(2, all.segments.length - 2);
+  return (
+    <div ref={measureRef} className="nl-strip-words nl-strip-measure" aria-hidden="true">
+      {all.segments.map((segment) => (
+        <span
+          key={segment.key}
+          style={/** @type {import("react").CSSProperties} */ ({ "--nl-word-size": `${segment.word.size}px`, "--nl-word-weight": segment.word.weight })}
+        >
+          <span className="nl-strip-name">{segment.label}</span>
+          <span className="nl-strip-share">{segment.shareNumber}</span>
+        </span>
+      ))}
+      <span><span className="nl-strip-name">{`+${restCount} more`}</span></span>
+    </div>
   );
 }

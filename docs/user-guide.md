@@ -307,8 +307,11 @@ starts Off, and takes effect at once; turn it Off to go straight back.
 - **Home**: what is left to spend this month, about how much a day for the
   days left, the month against the money (two thin lines and one sentence),
   and where it went: a thin coloured bar with the category names under it,
-  bigger for a bigger share. Tap a name to see those entries; "+N more"
-  shows the smaller ones. Hold the bar and slide to read each one.
+  bigger for a bigger share, as many whole names as fit on one line. Tap a
+  name to see those entries; "+N more" shows the entries of the smaller
+  ones. Hold the bar and slide to read each one. Tap the bar to open it
+  into a ring with every category, its share and (when money shows) its
+  amount; tap one to see its entries, or "close" to fold it back.
 - **Things to decide**: when something needs one of you, a card sits at
   the bottom of Home, above the ask field: entries left in Other with a
   best guess, transfers to link, entries you usually share, bank files
@@ -320,6 +323,13 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   any card.
 - **Entries**: the same bar and names stand in for Spending by category.
   Tap a name to show only that category; tap it again to show them all.
+  "+N more" shows only the entries of those smaller categories, and the
+  Filters line says so ("11 smaller categories"). Tap one of them to see
+  just that one, and tap it again to go back to all the smaller ones.
+  "all ›" shows every category again; so does Reset filters, or the ×
+  beside the Filters line. The bar opens into the same ring as on Home;
+  while the list is filtered the ring shows what you picked in colour,
+  with its total out of all the spending in the middle.
 - **Month**: what is left to spend this month, about how much a day for
   the days left, the month against the money, and each category as a big
   name with a thin line under it: how much is left of its plan, or how far

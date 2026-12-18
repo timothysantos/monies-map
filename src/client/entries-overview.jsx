@@ -37,8 +37,11 @@ export function EntriesTotals({
   showExpenseBreakdown,
   onToggleExpenseBreakdown,
   breakdownSummary = [],
-  filtersValue = "",
+  filtersValue = /** @type {import("react").ReactNode} */ (""),
   onOpenFilters = undefined,
+  // The new look's way back (owner decision, 2026-12-19): an × beside the
+  // filters row that clears the category filter in one tap.
+  onClearCategory = undefined,
   // The new look shows its strip instead of this row (new-look-strip.jsx).
   hideBreakdownRow = false
 }) {
@@ -46,6 +49,23 @@ export function EntriesTotals({
   const shareAside = model.spent.shareMinor === null ? null : (
     <>{copy.shareAside(model.personLabel)} <PrivateMoney>{formatService.money(model.spent.shareMinor)}</PrivateMoney></>
   );
+  const filtersButton = onOpenFilters ? (
+    <DetailRow
+      label={copy.filters}
+      value={filtersValue}
+      data-row="filters"
+      aria-haspopup="dialog"
+      onClick={onOpenFilters}
+    />
+  ) : null;
+  const filtersRow = filtersButton && onClearCategory ? (
+    <div className="entries-filters-line">
+      {filtersButton}
+      <button type="button" className="entries-filters-clear" aria-label={copy.clearCategory} data-clear-category="" onClick={onClearCategory}>
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+  ) : filtersButton;
   return (
     <section className="entries-totals" aria-label={entriesMessages.totalsLabel}>
       <div className="entries-totals-main">
@@ -67,15 +87,7 @@ export function EntriesTotals({
             aria-expanded={showExpenseBreakdown}
             onClick={onToggleExpenseBreakdown}
           />}
-          {onOpenFilters ? (
-            <DetailRow
-              label={copy.filters}
-              value={filtersValue}
-              data-row="filters"
-              aria-haspopup="dialog"
-              onClick={onOpenFilters}
-            />
-          ) : null}
+          {filtersRow}
         </DetailRows>
       </div>
       <div className="entries-totals-pills">
