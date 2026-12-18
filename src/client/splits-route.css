@@ -696,7 +696,8 @@ button.split-activity-card:hover {
 
   .panel-splits {
     overflow-x: clip;
-    padding-bottom: calc(250px + env(safe-area-inset-bottom, 0px));
+    /* Clear of the person bar and Add expense (their top is 206px up). */
+    padding-bottom: calc(222px + env(safe-area-inset-bottom, 0px));
   }
 
   .split-head-actions {

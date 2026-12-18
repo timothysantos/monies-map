@@ -104,10 +104,8 @@ test.describe("mobile continuity", () => {
       expect(fit.left, path).toBeGreaterThanOrEqual(0);
       expect(fit.right, path).toBeLessThanOrEqual(fit.viewport);
 
-      // The floating money toggle sits above the bar, not over its caret or arrows.
-      const barBox = await page.locator(".mobile-context-sticky-bar").boundingBox();
-      const toggleBox = await page.locator(".totals-visibility-toggle--floating").boundingBox();
-      expect(toggleBox.y + toggleBox.height, path).toBeLessThanOrEqual(barBox.y);
+      // Nothing floats over the bar's caret: money hides from the ••• menu.
+      await expect(page.locator(".totals-visibility-toggle--floating"), path).toHaveCount(0);
     }
   });
 

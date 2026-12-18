@@ -126,10 +126,9 @@ test.describe("Entries on a phone", () => {
     expect(await clear.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     const summaryBox = await summary.boundingBox();
     expect(summaryBox.height).toBeGreaterThanOrEqual(44);
+    // The month arrows are the header's only (the bar repeats none on a phone).
     for (const name of ["Previous period", "Next period"]) {
-      const box = await page.getByRole("button", { name }).first().boundingBox();
-      expect(box.x + box.width).toBeLessThanOrEqual(filtered.x + filtered.width);
-      expect(box.width).toBeGreaterThanOrEqual(44);
+      await expect(bar(page).getByRole("button", { name })).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // The polite status says what is applied.
@@ -200,9 +199,10 @@ test.describe("Entries on a phone", () => {
     expect(stacked.height).toBeGreaterThan(baseline.height + 40);
     // The island grows upward; its bottom edge, and the tab bar below it, do not move.
     expect(Math.abs(stacked.y + stacked.height - (baseline.y + baseline.height))).toBeLessThanOrEqual(1);
-    // The round buttons above lift clear of it.
+    // The + button stays beside the bar's bottom row, clear of the line above.
     const fab = await page.locator(".entries-fab").first().boundingBox();
-    expect(fab.y + fab.height).toBeLessThanOrEqual(stacked.y);
+    expect(fab.x).toBeGreaterThanOrEqual(stacked.x + stacked.width + 8);
+    expect(fab.y + fab.height).toBeGreaterThan(stacked.y + stacked.height - 4);
     expect(await page.evaluate(() => document.body.hasAttribute("data-island-stacked"))).toBe(true);
 
     await line.getByRole("button", { name: "Clear all filters" }).click();
@@ -287,7 +287,8 @@ test.describe("Summary tab on a phone", () => {
     const box = await back.boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(inRow.x + inRow.width);
-    for (const selector of [".mobile-month-choice-step", ".mobile-month-choice-open"]) {
+    await expect(page.locator(".mobile-month-choice-step:visible")).toHaveCount(0);
+    for (const selector of [".mobile-month-choice-open"]) {
       for (const control of await page.locator(selector).all()) {
         const bounds = await control.boundingBox();
         expect(bounds.x + bounds.width).toBeLessThanOrEqual(inRow.x + inRow.width);

@@ -176,24 +176,13 @@
   font-size: 0.78rem;
 }
 
-/* On a phone the money-privacy eye button floats at the right edge (46px
-   wide, 16px in: .totals-visibility-toggle--floating in styles.css), so the
-   insights keep their text out of that column; nothing reads under the
-   button as the page scrolls. */
-@media (max-width: 760px) {
-  .financial-insight .financial-insight-content {
-    padding-inline-end: 56px;
-  }
-}
-
 /* The fold (financial-insight.jsx). Open, a plain row at the top (the
    eyebrow and a chevron) folds the block again. Folded, the eyebrow sits
    above a teaser card that is one button: the top insight's chip and
    headline (two lines at most), a "+N more" pill and a chevron. The card
    takes the pastel surface of its kind (existing tokens, ink text); with
    more insights behind it, two thin offset edges under it read as a deck.
-   Both at least 44px to tap. On a phone they keep clear of the floating eye
-   button like the content does. */
+   Both at least 44px to tap. */
 .financial-insight:has(> .financial-insight-fold) {
   display: block;
   padding: 0;
@@ -337,8 +326,3 @@
   padding-bottom: 12px;
 }
 
-@media (max-width: 760px) {
-  .financial-insight-fold[aria-expanded="true"] {
-    width: calc(100% - 56px);
-  }
-}

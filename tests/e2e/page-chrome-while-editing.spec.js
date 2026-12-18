@@ -75,7 +75,7 @@ test.describe("page chrome while editing on a phone", () => {
     await expect(tabStrip).toBeVisible();
   });
 
-  test("a dialog hides the floating add and totals buttons and the sticky scope bar until it closes", async ({ page }) => {
+  test("a dialog hides the floating add button and the sticky scope bar until it closes", async ({ page }) => {
     await gotoPageAfterApi(
       page,
       "/entries?view=person-tim&month=2026-04",
@@ -83,17 +83,16 @@ test.describe("page chrome while editing on a phone", () => {
       () => page.locator(".mobile-context-sticky-wrap")
     );
     const addButton = page.locator(".entries-fab:not(.splits-fab)");
-    const totalsButton = page.locator(".totals-visibility-toggle--floating");
     const stickyBar = page.locator(".mobile-context-sticky-wrap");
     const tabStrip = page.locator("nav.tab-strip");
     await expect(addButton).toBeVisible();
-    await expect(totalsButton).toBeVisible();
+    // Money shows and hides from the ••• menu, not a floating button.
+    await expect(page.locator(".totals-visibility-toggle--floating")).toHaveCount(0);
 
     await stickyBar.locator(".mobile-context-trigger").click();
     const dialog = page.locator(".mobile-context-dialog");
     await expect(dialog).toBeVisible();
     await expect(addButton).toBeHidden();
-    await expect(totalsButton).toBeHidden();
     await expect(stickyBar).toBeHidden();
     // A dialog, unlike a sheet or an inline editor, keeps the tab strip.
     await expect(tabStrip).toBeVisible();
@@ -101,11 +100,10 @@ test.describe("page chrome while editing on a phone", () => {
     await page.getByRole("dialog", { name: "View and scope" }).getByRole("button", { name: "Done", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(addButton).toBeVisible();
-    await expect(totalsButton).toBeVisible();
     await expect(stickyBar).toBeVisible();
   });
 
-  test("a Splits dialog hides the floating totals button and group bar, and Splits keeps its own background", async ({ page }) => {
+  test("a Splits dialog hides Add expense and the group bar, and Splits keeps its own background", async ({ page }) => {
     await gotoPageAfterApi(
       page,
       "/splits?view=person-tim&month=2025-10&split_group=split-group-baby-river",
@@ -113,7 +111,6 @@ test.describe("page chrome while editing on a phone", () => {
       () => page.locator(".split-activity-card").filter({ hasText: "Family support" }).first()
     );
     const addButton = page.locator(".splits-fab");
-    const totalsButton = page.locator(".totals-visibility-toggle--floating");
     const groupRow = page.locator(".splits-group-bar");
     const splitsBackground = await page.evaluate(() => {
       const probe = document.createElement("span");
@@ -131,7 +128,6 @@ test.describe("page chrome while editing on a phone", () => {
     expect(splitsBackground.body).toBe(splitsBackground.surface);
     expect(splitsBackground.shell).toBe(splitsBackground.surface);
     await expect(addButton).toBeVisible();
-    await expect(totalsButton).toBeVisible();
     // The group bar takes over from the strip once the strip has scrolled away.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(groupRow).toBeVisible();
@@ -140,14 +136,12 @@ test.describe("page chrome while editing on a phone", () => {
     await page.locator(".split-activity-card").filter({ hasText: "Family support" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Edit split" });
     await expect(dialog).toBeVisible();
-    await expect(totalsButton).toBeHidden();
     await expect(groupRow).toBeHidden();
     // The receipt button gives way to a dialog too, as the Entries + does.
     await expect(addButton).toBeHidden();
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(totalsButton).toBeVisible();
     await expect(addButton).toBeVisible();
     await expect(groupRow).toBeVisible();
 
@@ -189,8 +183,8 @@ test.describe("the Splits receipt button and its Add expense dialog", () => {
     const dialogBox = await dialog.boundingBox();
     expect(dialogBox).not.toBeNull();
     expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".splits-fab") ?? null, [
-      iPhone.width - 16 - 27,
-      iPhone.height - 190 - 27
+      iPhone.width - 12 - 40,
+      iPhone.height - 160 - 22
     ])).toBeNull();
 
     await dialog.getByRole("button", { name: "Cancel" }).click();

@@ -3446,7 +3446,7 @@ export function App() {
 
       {/* The mobile sticky sheet mirrors the desktop chrome without forcing the user to scroll back to the top. */}
       {showMobileContextSticky ? (
-        <section className={`mobile-context-sticky-wrap${desktopContextVisible ? " is-desktop-visible" : ""}${renderedTabId === "splits" ? " is-splits-view" : ""}`} aria-label={stickyScopeConfig.label}>
+        <section className={`mobile-context-sticky-wrap${desktopContextVisible ? " is-desktop-visible" : ""}${renderedTabId === "splits" ? ` is-splits-view${pageView.id !== "household" ? " has-splits-add" : ""}` : ""}${renderedTabId === "entries" ? " is-entries-view" : ""}`} aria-label={stickyScopeConfig.label}>
           {desktopContextVisible && renderedTabId !== "splits" ? desktopFloatingTabs : null}
           <div className="mobile-context-sticky-bar" data-scope={stickyScopeConfig?.selectedKey}>
             <MobileContextStatus message={islandStatus} />
@@ -3598,16 +3598,8 @@ export function App() {
           )
         : null}
 
-      {["summary", "month", "entries", "splits"].includes(renderedTabId) && typeof document !== "undefined"
-        ? createPortal(
-            <TotalsVisibilityToggle
-              className={`totals-visibility-toggle--floating totals-visibility-toggle--${renderedTabId}${
-                renderedTabId === "splits" && pageView.id === "household" ? " totals-visibility-toggle--splits-standalone" : ""
-              }`}
-            />,
-            document.body
-          )
-        : null}
+      {/* A phone shows and hides money from the ••• menu (ShellRouteTabs),
+          not a floating button; a wide screen keeps the header's eye. */}
 
       {renderedTabId === "splits" && pageView.id !== "household" && typeof document !== "undefined"
         ? createPortal(
@@ -3627,7 +3619,9 @@ export function App() {
                 openAskDock({ intent: { mode: "expense", from: "splits", splitGroupId: splitGroup } });
               }
             }} aria-label={messages.shell.addSplitsExpense} title={messages.shell.addSplitsExpense}>
-              <Receipt size={24} />
+              <Receipt size={24} aria-hidden="true" />
+              {/* A phone names it beside the person bar; a wide screen keeps the round button. */}
+              <span className="splits-fab-label" aria-hidden="true">{messages.shell.addSplitsExpenseShort}</span>
             </button>,
             document.body
           )

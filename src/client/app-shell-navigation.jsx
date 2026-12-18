@@ -1,8 +1,9 @@
-import { Ellipsis, Sparkles } from "lucide-react";
+import { Ellipsis, Eye, EyeOff, Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { messages } from "./copy/en-SG";
+import { useMoneyPrivacy } from "./money-privacy";
 import { useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
 
 // A tab is active on every route it stands for: Summary covers /summary
@@ -78,9 +79,24 @@ export function ShellRouteTabs({
       {includeOverflow ? (
         <OverflowMenu modal={selectedTabId === "month" || selectedTabId === "summary"} isActive={secondaryTabs.some((tab) => isRouteTabActive(tab, selectedTabId))}>
           {secondaryTabs.map((tab) => renderTabLink(tab, "tab-overflow-link"))}
+          <MoneyMenuRow />
         </OverflowMenu>
       ) : null}
     </nav>
+  );
+}
+
+// Show or hide money, the last row of the ••• menu on a phone (design.md
+// "Phone Chrome"): the phone has no floating eye, so the bottom chrome covers
+// less of the page. A wide screen keeps the header's eye and hides this row.
+function MoneyMenuRow() {
+  const { areTotalsVisible, toggleTotalsVisibility } = useMoneyPrivacy();
+  const Icon = areTotalsVisible ? Eye : EyeOff;
+  return (
+    <button type="button" className="tab-overflow-link tab-overflow-money" aria-pressed={areTotalsVisible} onClick={toggleTotalsVisibility}>
+      <Icon size={18} aria-hidden="true" />
+      <span>{areTotalsVisible ? messages.shell.hideMoney : messages.shell.showMoney}</span>
+    </button>
   );
 }
 

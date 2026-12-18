@@ -231,10 +231,6 @@ h3 {
   background: rgb(var(--accent-strong-rgb) / 0.1);
 }
 
-.totals-visibility-toggle--floating {
-  display: none;
-}
-
 .private-money {
   white-space: nowrap;
 }
@@ -458,7 +454,7 @@ html[data-money-privacy="hidden"] input[inputmode="decimal"] {
 
 .tab-overflow-popover {
   z-index: 95;
-  width: min(180px, calc(100vw - 32px));
+  width: min(212px, calc(100vw - 32px));
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--chrome-radius);
@@ -485,6 +481,24 @@ html[data-money-privacy="hidden"] input[inputmode="decimal"] {
 .tab-overflow-link.is-active {
   background: rgb(var(--accent-strong-rgb) / 0.1);
   color: var(--accent-strong);
+}
+
+/* The phone's show or hide money row (app-shell-navigation.jsx). */
+.tab-overflow-money {
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (min-width: 761px) {
+  .tab-overflow-money {
+    display: none;
+  }
 }
 
 .panel-context {
@@ -2353,9 +2367,6 @@ body[data-split-inline-editor] .splits-fab {
   display: none;
 }
 
-body:has(> .note-dialog-overlay) .totals-visibility-toggle--floating,
-body[data-entry-inline-editor] .totals-visibility-toggle--floating,
-body[data-split-inline-editor] .totals-visibility-toggle--floating,
 body:has(> .note-dialog-overlay) .ask-dock-field,
 body:has(> [data-radix-popper-content-wrapper]) .ask-dock-field,
 body[data-entry-inline-editor] .ask-dock-field,
@@ -4494,6 +4505,10 @@ body[data-ask-dock="docked"] .environment-banner {
   box-shadow:
     0 18px 44px rgba(74, 36, 18, 0.28),
     0 0 0 8px rgb(var(--paper-rgb) / 0.12);
+}
+
+.splits-fab-label {
+  display: none;
 }
 
 .entries-fab svg {
@@ -6790,51 +6805,14 @@ th {
   }
 
   .shell {
-    padding: 12px 0 calc(208px + env(safe-area-inset-bottom, 0px));
+    /* Room for the tab bar and the Support bar above it (124px), and a gap. */
+    padding: 12px 0 calc(152px + env(safe-area-inset-bottom, 0px));
     max-width: 100%;
     overflow-x: clip;
   }
 
   .totals-visibility-toggle--header {
     display: none;
-  }
-
-  .totals-visibility-toggle--floating {
-    position: fixed;
-    right: var(--chrome-edge);
-    /* Above the Support bar (80px up, 48px tall) with the same 8px gap. */
-    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
-    z-index: 59;
-    display: inline-grid;
-    width: 44px;
-    height: 44px;
-    border-color: var(--line);
-    border-radius: 999px;
-    background: var(--chrome-surface);
-    box-shadow: var(--chrome-shadow);
-  }
-
-  .totals-visibility-toggle--floating[aria-pressed="false"] {
-    background: rgb(var(--blush-rgb, 255 243 234) / 0.98);
-  }
-
-  /* Clear of the View and scope bar. */
-  .totals-visibility-toggle--month,
-  .totals-visibility-toggle--summary {
-    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .totals-visibility-toggle--entries {
-    bottom: calc(218px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .totals-visibility-toggle--splits {
-    bottom: calc(256px + env(safe-area-inset-bottom, 0px));
-    z-index: 83;
-  }
-
-  .totals-visibility-toggle--splits-standalone {
-    bottom: calc(190px + env(safe-area-inset-bottom, 0px));
   }
 
   body:has(> .entry-mobile-sheet) .shell {
@@ -7748,9 +7726,15 @@ th {
     position: fixed;
     left: var(--chrome-edge);
     right: var(--chrome-edge);
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    /* Sits on the tab bar (72px tall with its inset), one dock with it. */
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
     z-index: 58;
     display: block;
+  }
+
+  /* Entries: the + button sits beside the bar, not above it. */
+  .mobile-context-sticky-wrap.is-entries-view {
+    right: calc(var(--chrome-edge) + 62px);
   }
 
   .mobile-context-sticky-bar {
@@ -7783,10 +7767,13 @@ th {
     cursor: pointer;
   }
 
+  /* A long name gives way (ellipsis); the scope and month never do. */
   .mobile-context-person-chip {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
     height: 26px;
     padding: 0 9px;
     border: 1px solid var(--person-chip-border, var(--line));
@@ -7795,12 +7782,13 @@ th {
     color: var(--person-ink, var(--text));
     font-size: 0.84rem;
     font-weight: 700;
-    line-height: 1.25;
+    line-height: 24px;
     letter-spacing: -0.01em;
     white-space: nowrap;
   }
 
   .mobile-context-scope {
+    flex: 0 0 auto;
     min-width: 0;
     color: var(--muted);
     font-size: 0.8rem;
@@ -7815,10 +7803,10 @@ th {
     flex: 0 0 auto;
   }
 
+  /* A phone has the month and its arrows in the header at the top, so the
+     bar carries no second pair (the desktop floating bar keeps them). */
   .mobile-month-jump {
-    display: flex;
-    align-items: center;
-    margin-left: auto;
+    display: none;
   }
 
   #mobile-plan-actions:empty { display: none; }
@@ -7905,20 +7893,6 @@ th {
     border-bottom: 1px solid var(--line);
   }
 
-  /* The round buttons above the island lift by the line's row (44px + its hairline). */
-  body[data-island-stacked] .totals-visibility-toggle--month,
-  body[data-island-stacked] .totals-visibility-toggle--summary {
-    bottom: calc(181px + env(safe-area-inset-bottom, 0px));
-  }
-
-  body[data-island-stacked] .totals-visibility-toggle--entries {
-    bottom: calc(263px + env(safe-area-inset-bottom, 0px));
-  }
-
-  body[data-island-stacked] .entries-fab:not(.splits-fab) {
-    bottom: calc(197px + env(safe-area-inset-bottom, 0px));
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     .mobile-context-line.is-stacked {
       animation: island-line-in 150ms ease-out;
@@ -7956,7 +7930,7 @@ th {
   }
 
   /* The Summary tab's month control: a 44px button around a quiet chip,
-     "All months ▾", or "‹ Sep 2026 ▾ ›" with a month picked
+     "All months ▾", or "Sep 2026 ▾" with a month picked
      (summary-month-picker.jsx). */
   .mobile-month-choice {
     flex: 0 0 auto;
@@ -8002,15 +7976,10 @@ th {
     font-size: 0.8rem;
   }
 
+  /* A phone picks the month from the chip's sheet; the steps stay on the
+     desktop floating bar. */
   .mobile-month-choice-step {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font-size: 1.35rem;
-    cursor: pointer;
+    display: none;
   }
 
   .mobile-month-choice-step:disabled,
@@ -8120,16 +8089,35 @@ th {
      shade. */
   .entries-fab {
     right: var(--chrome-edge);
-    bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+    /* Beside the Support bar, centred on its 48px row. */
+    bottom: calc(73px + env(safe-area-inset-bottom, 0px));
     width: 54px;
     height: 54px;
     z-index: 60;
     box-shadow: 0 12px 30px rgb(var(--accent-strong-rgb) / 0.28);
   }
 
+  /* Splits: "Add expense" with its receipt, beside the person bar. */
   .splits-fab {
-    bottom: calc(190px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(160px + env(safe-area-inset-bottom, 0px));
     z-index: 84;
+    gap: 6px;
+    width: auto;
+    height: 44px;
+    padding: 0 16px 0 12px;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .splits-fab svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .splits-fab .splits-fab-label {
+    display: inline;
   }
 
   .entry-edit-grid {
@@ -8455,7 +8443,7 @@ td:is(.money-in, .money-short, .money-out) {
    colour, with lucide chevrons drawn by scroll-direction-fab.js. */
 .scroll-direction-fab {
   position: fixed;
-  bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(140px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   z-index: 57;
   display: inline-grid;
@@ -8722,7 +8710,7 @@ td:is(.money-in, .money-short, .money-out) {
      island (lifted by its context row when that is stacked), the From Ask
      chip on Entries, or the Splits group bar. */
   body[data-island-stacked] .scroll-direction-fab {
-    bottom: calc(189px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(185px + env(safe-area-inset-bottom, 0px));
   }
 
   body:has(> .splits-group-bar) .scroll-direction-fab {
@@ -8730,11 +8718,11 @@ td:is(.money-in, .money-short, .money-out) {
   }
 
   body:has(> .entries-ask-chip.is-floating) .scroll-direction-fab {
-    bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(192px + env(safe-area-inset-bottom, 0px));
   }
 
   body[data-island-stacked]:has(> .entries-ask-chip.is-floating) .scroll-direction-fab {
-    bottom: calc(241px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(237px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -8988,6 +8976,11 @@ body:has(> .entry-mobile-sheet) .scroll-direction-fab {
     bottom: calc(158px + env(safe-area-inset-bottom, 0px));
     width: max-content;
     max-width: calc(100vw - 24px);
+  }
+
+  /* Leaves the row's right end to "Add expense". */
+  .mobile-context-sticky-wrap.is-splits-view.has-splits-add {
+    max-width: calc(100vw - 24px - 160px);
   }
 }
 @media (min-width: 761px) {

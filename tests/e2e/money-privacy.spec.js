@@ -3,6 +3,15 @@ import { addRepeatingSubscriptions } from "./repeating-fixture";
 
 import { gotoPageAfterApi, openPasteRowsAndDefaults, reseedDemo } from "./helpers";
 
+// A phone shows and hides money from the ••• menu's last row (design.md
+// "Phone Chrome"); the menu stays open on its new state.
+async function phoneMoneyRow(page, name) {
+  await page.locator("nav.tab-strip").getByRole("button", { name: "More pages" }).click();
+  const row = page.locator(".tab-overflow-popover").getByRole("button", { name });
+  await expect(row).toBeVisible();
+  return row;
+}
+
 test("money values start hidden, reveal together, and cover individual activity", async ({ page }) => {
   await reseedDemo(page);
 
@@ -19,9 +28,10 @@ test("money values start hidden, reveal together, and cover individual activity"
   await expect(page.locator(".financial-insight-summary")).toContainText("Reveal money totals to read these insights.");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(toggle).toBeVisible();
   await expect(page.locator(".totals-visibility-toggle--header")).toBeHidden();
-  await expect(page.locator(".totals-visibility-toggle--summary")).toBeVisible();
+  await expect(page.locator(".totals-visibility-toggle--floating")).toHaveCount(0);
+  await expect(await phoneMoneyRow(page, "Show money totals")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
   const mobileWidth = await page.evaluate(() => ({
     viewportWidth: window.innerWidth,
     documentWidth: document.documentElement.scrollWidth
@@ -47,15 +57,11 @@ test("money values start hidden, reveal together, and cover individual activity"
   );
   await expect(page.locator(".entries-totals")).toContainText("••••");
   await expect(page.locator(".entry-row-amount").first()).toContainText("••••");
-  await expect(page.locator(".totals-visibility-toggle--entries")).toBeVisible();
-  const entriesToggleBox = await page.locator(".totals-visibility-toggle--entries").boundingBox();
-  const entriesFabBox = await page.locator(".entries-fab:not(.splits-fab)").boundingBox();
-  expect(entriesToggleBox.y + entriesToggleBox.height).toBeLessThanOrEqual(entriesFabBox.y - 8);
-
-  await page.getByRole("button", { name: "Show money totals" }).click();
+  await (await phoneMoneyRow(page, "Show money totals")).click();
   await expect(page.locator(".entry-row-amount").first()).not.toContainText("••••");
-  await page.getByRole("button", { name: "Hide money totals" }).click();
+  await page.locator(".tab-overflow-popover").getByRole("button", { name: "Hide money totals" }).click();
   await expect(page.locator(".entry-row-amount").first()).toContainText("••••");
+  await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await gotoPageAfterApi(
@@ -78,22 +84,20 @@ test("money values start hidden, reveal together, and cover individual activity"
     page,
     "/splits?view=person-tim&month=2026-05&split_group=split-group-none",
     "/api/splits-page",
-    () => page.locator(".totals-visibility-toggle--splits")
+    () => page.locator(".splits-fab")
   );
   await expect(page.locator(".splits-strip-tile").first()).toContainText("Balance hidden");
   await expect(page.locator(".split-activity-card").first()).toContainText("••••");
-  await expect(page.locator(".totals-visibility-toggle--splits")).toBeVisible();
-  const splitsToggleBox = await page.locator(".totals-visibility-toggle--splits").boundingBox();
-  const splitsFabBox = await page.locator(".splits-fab").boundingBox();
-  expect(splitsToggleBox.y + splitsToggleBox.height).toBeLessThanOrEqual(splitsFabBox.y - 8);
+  await expect(await phoneMoneyRow(page, "Show money totals")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await gotoPageAfterApi(
     page,
     "/month?view=household&month=2026-05&scope=direct_plus_shared",
     "/api/month-page",
-    () => page.locator(".totals-visibility-toggle--month")
+    () => page.locator(".mobile-context-sticky-bar")
   );
-  await expect(page.locator(".totals-visibility-toggle--month")).toBeVisible();
+  await expect(await phoneMoneyRow(page, "Show money totals")).toBeVisible();
 });
 
 // A page that loaded with totals hidden used to keep "••••" in its money

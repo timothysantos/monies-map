@@ -11,8 +11,9 @@ const copy = messages.summary.monthChoice;
 
 // Phone: a chip in the floating Support bar beside the View and scope
 // trigger, on one line. "All months ▾" opens the sheet; with a month picked
-// it reads "‹ Sep 2026 ›", where the arrows step through the range's
-// months and the middle opens the sheet. "Pick a month" is heard, not shown.
+// it reads "Sep 2026 ▾" and opens the sheet too. The arrows that step
+// through the range's months show on the desktop floating bar only (a phone
+// hides them to keep its bar short). "Pick a month" is heard, not shown.
 // Disabled until the range's months are known.
 export function SummaryMonthIslandControl({
   pickedMonth,
@@ -63,6 +64,7 @@ export function SummaryMonthIslandControl({
         <span className="mobile-month-chip">
           <strong>{formatMonthLabel(pickedMonth)}</strong>
           <span className="sr-only">{copy.label}</span>
+          <span className="mobile-month-choice-caret" aria-hidden="true">▾</span>
         </span>
       </button>
       <button

@@ -147,14 +147,16 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
         await expect(trigger.locator(".mobile-context-scope"), url).toHaveCount(0);
         await expect(trigger, url).toHaveAccessibleName("Household View");
       }
-      // The month control is a chip in the same bar (Summary tab), or the
-      // month arrows (Entries).
+      // The month control is a chip in the same bar (Summary tab). Entries
+      // has its month and arrows in the header only: the bar repeats no
+      // arrows (design.md "Phone Chrome").
       if (month) {
         await expect(bar.locator(".mobile-month-chip"), url).toHaveText(month);
       } else {
-        await expect(bar.getByRole("button", { name: "Previous period" }), url).toBeVisible();
-        await expect(bar.getByRole("button", { name: "Next period" }), url).toBeVisible();
+        await expect(bar.getByRole("button", { name: "Previous period" }), url).toHaveCount(0);
+        await expect(page.locator(".period-nav-cluster").getByRole("button", { name: "Previous period" }), url).toBeVisible();
       }
+      await expect(bar.locator(".mobile-month-choice-step:visible"), url).toHaveCount(0);
 
       // One bar: one surface with the chrome radius and shadow, nothing
       // inside it floats on its own.
@@ -173,9 +175,13 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
       expect(await smallTargets(bar), url).toEqual([]);
       await noHorizontalOverflow(page);
 
-      // The money toggle floats above the bar, not over it.
-      const toggleBox = await page.locator(".totals-visibility-toggle--floating").boundingBox();
-      expect(toggleBox.y + toggleBox.height, url).toBeLessThanOrEqual(barBox.y);
+      // No money toggle floats above the bar (it is in the ••• menu), and
+      // the bar sits on the tab bar as one dock: together they cover at
+      // most 124 px of the bottom (it was 180 px with the eye).
+      await expect(page.locator(".totals-visibility-toggle--floating"), url).toHaveCount(0);
+      const tabsBox = await page.locator("nav.tab-strip").boundingBox();
+      expect(tabsBox.y - (barBox.y + barBox.height), url).toBeLessThanOrEqual(6);
+      expect(PHONE.height - barBox.y, url).toBeLessThanOrEqual(124);
     }
   });
 
@@ -402,23 +408,23 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     const tabs = page.locator("nav.tab-strip");
     expect(await style(tabs, "borderTopLeftRadius")).toBe(radius);
     expect(await style(tabs, "boxShadow")).toBe(shadow);
-    const eye = page.locator(".totals-visibility-toggle--floating");
-    expect(await style(eye, "boxShadow")).toBe(shadow);
     const fab = page.locator(".entries-fab:not(.splits-fab)");
     // The + button is the accent: the same lift, in the accent's shade.
     const geometry = (value) => value.replace(/rgba?\([^)]*\)/g, "").trim();
     expect(geometry(await style(fab, "boxShadow"))).toBe(geometry(shadow));
-    for (const target of [eye, fab, ...await tabs.locator("> a.tab:visible, > button.tab").all()]) {
+    for (const target of [fab, ...await tabs.locator("> a.tab:visible, > button.tab").all()]) {
       const box = await target.boundingBox();
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
     }
-    // The round buttons line up with the bars' edge.
+    // The + button lines up with the bars' edge, beside the Support bar
+    // (not above it), clear of it by 8 px.
     const tabsBox = await tabs.boundingBox();
-    const eyeBox = await eye.boundingBox();
     const fabBox = await fab.boundingBox();
-    expect(Math.round(eyeBox.x + eyeBox.width)).toBe(Math.round(tabsBox.x + tabsBox.width));
+    const barBox = await page.locator(".mobile-context-sticky-bar").boundingBox();
     expect(Math.round(fabBox.x + fabBox.width)).toBe(Math.round(tabsBox.x + tabsBox.width));
+    expect(fabBox.x - (barBox.x + barBox.width)).toBeGreaterThanOrEqual(8);
+    expect(Math.abs((fabBox.y + fabBox.height / 2) - (barBox.y + barBox.height / 2))).toBeLessThanOrEqual(2);
 
     await tabs.getByRole("button", { name: "More pages" }).click();
     const popover = page.locator(".tab-overflow-popover");
@@ -428,6 +434,16 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     for (const link of await popover.getByRole("link").all()) {
       expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
     }
+    // Money shows and hides from the menu's last row, which stays open on
+    // its new state.
+    const money = popover.getByRole("button", { name: "Hide money totals" });
+    expect((await money.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(money).toHaveAttribute("aria-pressed", "true");
+    await money.click();
+    await expect(page.locator("html")).toHaveAttribute("data-money-privacy", "hidden");
+    await expect(popover.getByRole("button", { name: "Show money totals" })).toHaveAttribute("aria-pressed", "false");
+    await popover.getByRole("button", { name: "Show money totals" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-money-privacy", "visible");
     await page.keyboard.press("Escape");
 
     // The Pick a month sheet: the same sheet radius and title type as the

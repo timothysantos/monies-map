@@ -99,7 +99,7 @@ test.describe("Spending Mix for a picked month on a phone", () => {
     await reseedDemo(page);
   });
 
-  test("picking a month shows its Spending Mix, the arrows update it, and All months shows the range", async ({ page }) => {
+  test("picking a month shows its Spending Mix, picking another updates it, and All months shows the range", async ({ page }) => {
     const summary = await rangeSummary(page);
     const { earlier, later } = pickTwoMonths(summary);
     await page.goto(SUMMARY_URL);
@@ -125,15 +125,13 @@ test.describe("Spending Mix for a picked month on a phone", () => {
     const { monthPage } = await loadMonthPage(page, { view: "person-tim", month: later });
     expect(monthPage.categoryShareChart).toEqual(monthShare(summary, later));
 
-    // Step back to the earlier month with the arrow, one month at a time
-    // (each step waits for its URL): the donut follows.
+    // Pick the earlier month from the chip's sheet (a phone's bar has no
+    // month arrows, design.md "Phone Chrome"): the donut follows.
     const control = island.getByRole("group", { name: "Month" });
-    const steps = summary.rangeMonths.slice(summary.rangeMonths.indexOf(earlier), summary.rangeMonths.indexOf(later)).reverse();
-    for (const month of steps) {
-      await control.getByRole("button", { name: "Previous month" }).click();
-      await expect(page).toHaveURL(new RegExp(`month=${month}(&|$)`));
-      await expect(control).toContainText(monthLabel(month));
-    }
+    await control.locator(".mobile-month-choice-open").click();
+    await sheet.getByRole("button", { name: new RegExp(`^${monthLabel(earlier)}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`month=${earlier}(&|$)`));
+    await expect(control).toContainText(monthLabel(earlier));
     await waitUsable(page);
     await expectMix(page, monthShare(summary, earlier));
 

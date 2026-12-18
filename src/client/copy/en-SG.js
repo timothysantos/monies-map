@@ -97,7 +97,12 @@ export const messages = {
     importInboxBannerAction: "Open import inbox",
     // The floating bar's two Add buttons (their pages' copy repeats these words).
     addEntry: "+ Add entry",
-    addSplitsExpense: "+ Add expense"
+    addSplitsExpense: "+ Add expense",
+    // The phone's Splits add button names itself beside its receipt icon.
+    addSplitsExpenseShort: "Add expense",
+    // The ••• menu's money row on a phone (the eye's own words).
+    hideMoney: "Hide money totals",
+    showMoney: "Show money totals"
   },
   // An account's statement health: Summary's account pills and Settings.
   accountHealth: {

@@ -124,33 +124,26 @@ test.describe("Summary tab month choice on a phone", () => {
     await expect(page.locator(".control-bar .period-range-segment")).toHaveCount(2);
   });
 
-  test("the island arrows step through the range's months and stop at its ends", async ({ page }) => {
+  // A phone's bar carries no month arrows (design.md "Phone Chrome",
+  // 2026-12-18): the chip opens Pick a month, which moves to another month
+  // of the range and keeps the range.
+  test("the island has no month arrows; its chip picks another month of the range", async ({ page }) => {
     const { rangeMonths } = await rangeSummary(page);
     const first = rangeMonths[0];
     const second = rangeMonths[1];
     await page.goto(`/month?view=person-tim&month=${second}&summary_start=${RANGE.summaryStart}&summary_end=${RANGE.summaryEnd}`);
     await waitUsable(page);
     const control = page.locator(".mobile-context-sticky-wrap").getByRole("group", { name: "Month" });
-    const previous = control.getByRole("button", { name: "Previous month" });
-    const next = control.getByRole("button", { name: "Next month" });
-    await expect(previous).toBeEnabled();
+    await expect(control.getByRole("button", { name: "Previous month" })).toHaveCount(0);
+    await expect(control.getByRole("button", { name: "Next month" })).toHaveCount(0);
 
-    await previous.click();
+    await control.getByRole("button", { name: new RegExp(monthLabel(second)) }).click();
+    const sheet = page.getByRole("dialog", { name: "Pick a month" });
+    await sheet.getByRole("button", { name: new RegExp(`^${monthLabel(first)}`) }).click();
     await expect(page).toHaveURL(new RegExp(`month=${first}(&|$)`));
     await expect(control).toContainText(monthLabel(first));
     // The range stays where it was.
     await expect(page).toHaveURL(new RegExp(`summary_start=${RANGE.summaryStart}`));
-    // The range's first month has nothing before it.
-    await expect(previous).toBeDisabled();
-
-    await next.click();
-    await expect(page).toHaveURL(new RegExp(`month=${second}(&|$)`));
-
-    // At the range's last month Next is disabled.
-    await page.goto(`/month?view=person-tim&month=${rangeMonths.at(-1)}&summary_start=${RANGE.summaryStart}&summary_end=${RANGE.summaryEnd}`);
-    await waitUsable(page);
-    await expect(control.getByRole("button", { name: "Next month" })).toBeDisabled();
-    await expect(control.getByRole("button", { name: "Previous month" })).toBeEnabled();
   });
 
   test("All months in the sheet returns to Summary with the same range", async ({ page }) => {

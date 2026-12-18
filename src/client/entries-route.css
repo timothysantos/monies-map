@@ -1263,21 +1263,21 @@
   border-radius: 12px;
 }
 
-/* A phone: just above the View and scope bar (bottom 80 px, about 52 px
-   tall) and left of the + button (54 px at the right). */
+/* A phone: just above the View and scope bar (bottom 76 px, 48 px tall;
+   the + button sits beside the bar, so the chip may span the width). */
 .entries-ask-chip.is-floating {
   position: fixed;
   left: 16px;
-  bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(132px + env(safe-area-inset-bottom, 0px));
   z-index: 58;
-  max-width: calc(100vw - 96px);
+  max-width: calc(100vw - 32px);
   margin: 0;
   box-shadow: 0 10px 26px rgba(27, 24, 21, 0.12);
   backdrop-filter: blur(10px);
 }
 
 body[data-island-stacked] .entries-ask-chip.is-floating {
-  bottom: calc(185px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(177px + env(safe-area-inset-bottom, 0px));
 }
 
 body:has(> .note-dialog-overlay) > .entries-ask-chip,
