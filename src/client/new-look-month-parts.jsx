@@ -26,12 +26,13 @@ export function planFigure(name) {
  */
 export function FillNumber({ top, text, level, tone, sub, figure = null }) {
   return (
-    <div className="nl-month nlm-fill">
+    // The block is the figure: the tall number itself takes no tap (as on
+    // Home), so a tap on it reaches the block and opens the plan menu.
+    <div className="nl-month nlm-fill" {...(figure ?? {})}>
       <span className="nl-fill-top">{top}</span>
       <span
         className="nl-fillnum nlm-fillnum"
         data-tone={tone}
-        {...(figure ?? {})}
         style={/** @type {import("react").CSSProperties} */ ({
           "--nl-level": `${Math.round(Math.max(0, Math.min(1, level)) * 100)}%`,
           // Six characters ("$1,240") at full size; longer ones step down.
@@ -122,7 +123,7 @@ export function WordSplit({ top, bigText, state, items, totalMinor }) {
       <span className="nlm-wordsplit-big" data-word-free="">{bigText}</span>
       <p className="nlm-words">
         {items.map((item) => (
-          <span key={item.key} className="nlm-word" data-word={item.name} style={{ fontSize: `${wordSize(item.amountMinor, totalMinor)}px` }}>
+          <span key={item.key} className="nlm-word" data-word={item.name} style={{ fontSize: `${wordSize(item.amountMinor, totalMinor, { name: item.name })}px` }}>
             {item.name}<span className="nlm-word-amount">{item.amountText}</span>
           </span>
         ))}

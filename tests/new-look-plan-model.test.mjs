@@ -317,4 +317,7 @@ test("words grow with their share of the money, never past the cap", () => {
   assert.equal(wordSize(25, 100), 30);
   assert.equal(wordSize(500, 100), 44);
   assert.equal(wordSize(10, 0), 16);
+  // A long name grows less.
+  assert.equal(wordSize(100, 100, { name: "Kids' enrichment classes and weekend tuition" }), 26);
+  assert.equal(wordSize(100, 100, { name: "Groceries" }), 44);
 });

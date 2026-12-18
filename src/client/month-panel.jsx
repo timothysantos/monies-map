@@ -118,6 +118,7 @@ function runQuietly(task, _retry) {
  */
 export function MonthPanel(props) {
   const newLook = useNewLook();
+  const { areTotalsVisible } = useMoneyPrivacy();
   const [fullPlanKey, setFullPlanKey] = useState("");
   const pageKey = `${props.view.id}:${props.view.monthPage.month}`;
   if (newLook && fullPlanKey !== pageKey) {
@@ -127,6 +128,7 @@ export function MonthPanel(props) {
         <NewLookMonth
           view={view}
           people={people}
+          moneyShown={areTotalsVisible}
           fetchRequiredQuery={fetchRequiredQuery}
           runBackgroundRefresh={runBackgroundRefresh}
           // A plan line saved from the setup: the Month page's rows catch up

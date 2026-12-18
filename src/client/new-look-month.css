@@ -74,13 +74,12 @@
   --nl-fill-ink: var(--nl-green);
 }
 
-/* The big number opens its plan menu (design.md "Openable figures"). */
-.nlm-fillnum[data-fig] {
-  pointer-events: auto;
+/* The big number's block opens its plan menu (design.md "Openable figures"). */
+.nlm-fill[data-fig] {
   cursor: pointer;
 }
 
-.nlm-fillnum[data-fig]:focus-visible {
+.nlm-fill[data-fig]:focus-visible {
   outline: 2px solid var(--nl-gold);
   outline-offset: 2px;
 }
@@ -452,6 +451,8 @@
 }
 
 .nlm-wordsplit-big {
+  /* The tall face reaches above its line; it is no control (as on Home). */
+  pointer-events: none;
   color: transparent;
   font-family: var(--nl-number-font);
   font-size: 64px;
@@ -545,6 +546,11 @@
 
   .nlm-side-title {
     display: block;
+  }
+
+  /* Half the width: the big number steps down to stay in its column. */
+  .nlm-fillnum {
+    font-size: calc(96px * var(--nl-number-scale, 1));
   }
 
   .nlm-grid {

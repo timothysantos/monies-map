@@ -267,7 +267,7 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
       // is given less than it usually takes.
       fill: given > 0 ? Math.min(1, line.usualMinor / given) : line.usualMinor > 0 ? 1 : 0,
       over: line.usualMinor > given,
-      right: money(line.usualMinor),
+      right: line.usualMinor > 0 ? money(line.usualMinor) : words.noUsual,
       rightSub: moneyShown ? words.givenOf(money(given)) : ""
     };
   });
@@ -393,6 +393,8 @@ function AmountLine({ line, name, sub, text, invalid, moneyShown, money, onChang
             aria-invalid={invalid || undefined}
             value={text}
             placeholder="0"
+            // Clear of the ask field and the word bar fixed at the foot.
+            onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: "center" })}
             onChange={(event) => onChange(event.target.value)}
           />
         </span>

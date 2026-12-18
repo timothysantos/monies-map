@@ -365,11 +365,16 @@ export function buildPlanChanges(lines, held, { newRowId = () => `month-plan-${c
   return changes;
 }
 
+// A name longer than this many letters is held to a smaller size.
+const LONG_WORD = 14;
+
 /**
  * Words sized by money (the mocks' wordsplit): a word's size grows with the
  * square root of its share, so a line twice the money is not twice as tall.
  */
-export function wordSize(amountMinor, totalMinor, { min = 16, max = 44 } = {}) {
+export function wordSize(amountMinor, totalMinor, { name = "", min = 16, max = 44 } = {}) {
   const share = totalMinor > 0 ? Math.max(0, Math.min(1, amountMinor / totalMinor)) : 0;
-  return Math.round(min + (max - min) * Math.sqrt(share));
+  // A long name grows less, so it stays a word, not a paragraph.
+  const top = String(name).length > LONG_WORD ? Math.min(max, 26) : max;
+  return Math.round(min + (top - min) * Math.sqrt(share));
 }

@@ -1,0 +1,321 @@
+import { expect, test } from "@playwright/test";
+
+import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check";
+import { STRESS, seedStressHousehold } from "./fit-stress-fixture";
+import { postJson, reseedDemo } from "./helpers";
+
+// The new look's Month page and plan setup (design.md "New look", "Month";
+// DOMAIN.md "Month Spend Plan"), with Settings' "Try the new look" on: the
+// month in progress (left to spend, about a day, the rails, the name bars,
+// the cash line slot, the pace), the three setup steps with Back, saving
+// what the month can spend from the salaries or a typed amount, and the
+// month end. The month in progress is this calendar month, so the seed
+// writes salaries into the months before it and a plan into it.
+
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1100, height: 900 };
+const NEW_LOOK_KEY = "monies.newLook.v1";
+const addMonths = (month, count) => {
+  const [year, number] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, number - 1 + count, 1));
+  return date.toISOString().slice(0, 7);
+};
+const THIS_MONTH = STRESS.month;
+const LAST_MONTH = addMonths(THIS_MONTH, -1);
+const TODAY = STRESS.today;
+// A day already gone this month (the 1st when today is the 1st).
+const EARLY_DAY = `${THIS_MONTH}-01`;
+
+test.use({ hasTouch: true });
+
+async function start(page, { size = PHONE, seed = reseedDemo, moneyShown = true } = {}) {
+  await page.addInitScript(({ key, shown }) => {
+    window.localStorage.setItem("monies-map:money-totals-visible", shown ? "true" : "false");
+    window.localStorage.setItem(key, "on");
+  }, { key: NEW_LOOK_KEY, shown: moneyShown });
+  await page.setViewportSize(size);
+  await seed(page);
+}
+
+// Tim is paid $6,000 on the 25th and Joyce $4,000 on the 3rd, each of the 4
+// months before this one: the salaries that fund this month add up to $10,000.
+async function seedSalaries(page, { tim = "Tim", joyce = "Joyce" } = {}) {
+  for (const offset of [-4, -3, -2, -1]) {
+    const month = addMonths(THIS_MONTH, offset);
+    await postJson(page, "/api/entries/create", { date: `${month}-25`, description: "SALARY HARBOURLINE LOGISTICS PTE LTD", accountName: "UOB One", categoryName: "Salary", amountMinor: 600_000, entryType: "income", ownershipType: "direct", ownerName: tim });
+    await postJson(page, "/api/entries/create", { date: `${month}-03`, description: "GIRO SALA LUMEN STUDIO", accountName: "UOB Lady's", categoryName: "Salary", amountMinor: 400_000, entryType: "income", ownershipType: "direct", ownerName: joyce });
+  }
+}
+
+const planRow = (page, fields) => postJson(page, "/api/month-plan/save", {
+  month: THIS_MONTH, note: "", ownershipType: "direct", ownerName: "Tim", planDate: null, accountName: null, ...fields
+});
+
+// This month's plan: rent set aside, saving, and two everyday categories,
+// with groceries already over its line.
+async function seedPlan(page, { owner = "Tim" } = {}) {
+  await planRow(page, { rowId: "nl-rent", sectionKey: "planned_items", categoryName: "Home", label: "Rent", planDate: `${THIS_MONTH}-01`, accountName: "UOB One", plannedMinor: 200_000, ownerName: owner });
+  await planRow(page, { rowId: "nl-save", sectionKey: "budget_buckets", categoryName: "Savings", label: "Savings", plannedMinor: 100_000, ownerName: owner });
+  await planRow(page, { rowId: "nl-groceries", sectionKey: "budget_buckets", categoryName: "Groceries", label: "Groceries", plannedMinor: 60_000, ownerName: owner });
+  await planRow(page, { rowId: "nl-food", sectionKey: "budget_buckets", categoryName: "Food & Drinks", label: "Food & Drinks", plannedMinor: 40_000, ownerName: owner });
+  const spend = (fields) => postJson(page, "/api/entries/create", { date: EARLY_DAY, accountName: "UOB One", entryType: "expense", ownershipType: "direct", ownerName: owner, ...fields });
+  await spend({ description: "RENT DECEMBER", categoryName: "Home", amountMinor: 200_000 });
+  await spend({ description: "FAIRPRICE XTRA", categoryName: "Groceries", amountMinor: 70_200 });
+  await spend({ description: "KOPITIAM", categoryName: "Food & Drinks", amountMinor: 20_000 });
+}
+
+async function seedFunding(page, amountMinor = 1_000_000) {
+  await postJson(page, "/api/month-plan/funding", { month: THIS_MONTH, viewId: "household", basis: "typed", amountMinor, scope: "direct_plus_shared" });
+}
+
+async function openMonth(page, { month = THIS_MONTH, view = "household" } = {}) {
+  await page.goto(`/month?view=${view}&month=${month}&scope=direct_plus_shared`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".nlm-page[data-month-screen]")).toBeVisible({ timeout: 60_000 });
+}
+
+const screen = (page) => page.locator(".nlm-page").getAttribute("data-month-screen");
+const step = (page) => page.locator("[data-setup-step]").getAttribute("data-setup-step");
+const action = (page, name) => page.locator(`[data-setup-action='${name}']`);
+
+async function spendPlan(page) {
+  return (await page.request.get(`/api/month-plan/spend?view=household&month=${THIS_MONTH}&scope=direct_plus_shared`)).json();
+}
+
+test("with the switch off the Month page is as it was and no new-look Month code loads", async ({ page }) => {
+  const requested = [];
+  page.on("request", (request) => { if (/new-look-month|new-look-plan/.test(request.url())) requested.push(request.url()); });
+  await page.setViewportSize(PHONE);
+  await reseedDemo(page);
+  await page.goto(`/month?view=household&month=${THIS_MONTH}&scope=direct_plus_shared`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".month-panel-header, .panel").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".nlm-page")).toHaveCount(0);
+  expect(requested).toEqual([]);
+});
+
+test("the month in progress: left to spend, about a day for the days left, the rails' sentence, name bars and no cash line", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); await seedFunding(current); } });
+  const plan = await spendPlan(page);
+  await openMonth(page);
+  expect(await screen(page)).toBe("month");
+  // $10,000 less rent $2,000 and saving $1,000: $7,000 to spend; groceries
+  // $702 and food $200 spent (rent paid its bill, so it is not everyday).
+  expect(plan.rails.planMinor).toBe(700_000);
+  expect(plan.rails.spentMinor).toBe(90_200);
+  const left = Math.floor(plan.rails.leftMinor / 100);
+  await expect(page.locator(".nlm-fillnum")).toHaveText(`$${left.toLocaleString("en-SG")}`);
+  await expect(page.locator(".nlm-fillnum")).toHaveAttribute("data-tone", "left");
+  await expect(page.locator(".nlm-fill .nl-fill-sub")).toContainText("of $7,000 · about $");
+  await expect(page.locator(".nlm-fill .nl-fill-sub")).toContainText(`a day for ${plan.clock.daysLeft === 1 ? "1 day" : `${plan.clock.daysLeft} days`}`);
+  await expect(page.locator(".nlm-rails .nl-rail.is-money .nl-rail-head")).toContainText("$902 spent");
+  await expect(page.locator(".nlm-rails-sentence")).toHaveAttribute("data-rails-verdict", /ahead|behind|in_step/);
+  // No shortfall this month: no cash line at all.
+  await expect(page.locator(".nlm-cash")).toHaveCount(0);
+  // Groceries is over its $600 line, rose; food has $200 left of $400.
+  const groceries = page.locator(".nlm-typebar[data-category='Groceries']");
+  await expect(groceries).toHaveAttribute("data-over", "true");
+  await expect(groceries.locator(".nlm-typebar-figure")).toHaveText("+$102");
+  await expect(groceries.locator(".nlm-typebar-figure")).toHaveClass(/money-short/);
+  await expect(groceries.locator(".nlm-typebar-sub")).toHaveText("over $600");
+  const food = page.locator(".nlm-typebar[data-category='Food & Drinks']");
+  await expect(food).not.toHaveAttribute("data-over", "true");
+  await expect(food.locator(".nlm-typebar-figure")).toHaveText("$200");
+  await expect(food.locator(".nlm-typebar-sub")).toHaveText("left of $400");
+  await expectFits(page);
+  // The big number and the category figures open the plan figure menu.
+  await page.locator(".nlm-fill").click();
+  await expect(page.locator("[data-figure-menu='plan']")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await groceries.locator(".nlm-typebar-figure").click();
+  await expect(page.locator("[data-figure-menu='plan']")).toContainText("Groceries");
+});
+
+test("with money hidden the month shows the days, no amounts, no tone and no sentence", async ({ page }) => {
+  await start(page, { moneyShown: false, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  await expect(page.locator(".nlm-fillnum")).toHaveText("••••");
+  await expect(page.locator(".nlm-fillnum")).toHaveAttribute("data-tone", "hidden");
+  await expect(page.locator(".nlm-fill .nl-fill-sub")).toHaveText(/days? left$/);
+  await expect(page.locator(".nlm-rails .nl-rail.is-money")).toHaveCount(0);
+  await expect(page.locator(".nlm-rails-sentence")).toHaveCount(0);
+  const groceries = page.locator(".nlm-typebar[data-category='Groceries']");
+  await expect(groceries).not.toHaveAttribute("data-over", "true");
+  await expect(groceries.locator(".nlm-typebar-figure")).toHaveText("••••");
+});
+
+test("a month with no funding opens on step 1; choosing the salaries saves them and moves on, Back goes back step by step", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); } });
+  await openMonth(page);
+  expect(await screen(page)).toBe("setup");
+  expect(await step(page)).toBe("1");
+  await expect(page.locator(".nlm-step-of")).toHaveText("set up your month · 1 of 3");
+  // Salaries are chosen: each person's, the day it came and whether it matched.
+  await expect(page.locator("[data-funding-basis='salaries']")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-funding-basis='salaries']")).toHaveText("your salaries · $10,000");
+  await expect(page.locator("[data-funding-amount]")).toHaveText("$10,000");
+  const tim = page.locator(".nlm-salary[data-salary-person='Tim']");
+  await expect(tim).toContainText(`found on 25 `);
+  await expect(tim).toContainText("same as last 3 months");
+  await expect(tim.locator(".nlm-line-amount")).toHaveText("$6,000");
+  await expect(page.locator(".nlm-salary[data-salary-person='Joyce'] .nlm-line-amount")).toHaveText("$4,000");
+  await expectFits(page);
+
+  const saves = [];
+  page.on("request", (request) => { if (request.url().endsWith("/api/month-plan/funding")) saves.push(request.postDataJSON()); });
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  expect(saves).toEqual([{ month: THIS_MONTH, viewId: "household", basis: "salaries", amountMinor: 1_000_000, scope: "direct_plus_shared" }]);
+  // Step 2: rent and saving set aside, $7,000 left to spend.
+  await expect(page.locator(".nlm-step-of")).toHaveText("set up your month · 2 of 3");
+  await expect(page.locator(".nlm-wordsplit-big").first()).toHaveText("$7,000");
+  await expect(page.locator(".nlm-line[data-line='Rent'] .nlm-amount")).toHaveValue("2000");
+  await expect.poll(async () => (await spendPlan(page)).funding).toEqual({ source: "salaries", amountMinor: 1_000_000 });
+
+  // Back to step 1 keeps the saved choice; Next again saves nothing new.
+  await action(page, "back").click();
+  expect(await step(page)).toBe("1");
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  expect(saves).toHaveLength(1);
+
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='3']")).toBeVisible();
+  await expect(page.locator(".nlm-step-title")).toHaveText("split the $7,000");
+  await action(page, "back").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='3']")).toBeVisible();
+  // Step 3: give groceries $650; left to split follows, saved only on Done.
+  const groceries = page.locator(".nlm-line[data-line='Groceries'] .nlm-amount");
+  await groceries.fill("650");
+  await expect(page.locator(".nlm-wordsplit-big").first()).toHaveText("$5,950");
+  expect((await spendPlan(page)).categories.find((line) => line.name === "Groceries").plannedMinor).toBe(60_000);
+  await action(page, "next").click();
+  await expect(page.locator(".nlm-page[data-month-screen='month']")).toBeVisible();
+  await expect.poll(async () => (await spendPlan(page)).categories.find((line) => line.name === "Groceries").plannedMinor).toBe(65_000);
+});
+
+test("typing an amount saves it as typed; a refused amount saves nothing", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); } });
+  await openMonth(page);
+  await page.locator("[data-funding-basis='typed']").click();
+  const field = page.locator("[data-funding-typed]");
+  await field.fill("abc");
+  await expect(action(page, "next")).toBeDisabled();
+  await field.fill("7,500");
+  // Against the salaries: $2,500 less, and that difference stays out of the plan.
+  await expect(page.locator(".nlm-note.is-plan")).toHaveText("$2,500 less than your salaries ($10,000). The difference stays out of the plan.");
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await expect.poll(async () => (await spendPlan(page)).funding).toEqual({ source: "typed", amountMinor: 750_000 });
+  await expect(page.locator(".nlm-wordsplit-big").first()).toHaveText("$4,500");
+});
+
+test("salaries that changed since the page read them: 409 reads again and shows the new amount, nothing saved", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); } });
+  await openMonth(page);
+  await expect(page.locator("[data-funding-basis='salaries']")).toHaveText("your salaries · $10,000");
+  // Joyce's November salary is $500 more by the time the person taps Next.
+  const november = (await (await page.request.get(`/api/entries-page?view=household&month=${LAST_MONTH}`)).json()).monthPage.entries
+    .find((entry) => entry.description === "GIRO SALA LUMEN STUDIO");
+  await postJson(page, "/api/entries/update", {
+    entryId: november.id, date: november.date, description: november.description, accountName: november.accountName,
+    categoryName: november.categoryName, entryType: november.entryType, ownershipType: november.ownershipType, ownerName: november.ownerName, amountMinor: 410_000
+  });
+  await action(page, "next").click();
+  await expect(page.locator(".nlm-message")).toContainText("changed since you looked");
+  expect(await step(page)).toBe("1");
+  await expect(page.locator("[data-funding-basis='salaries']")).toHaveText("your salaries · $10,100");
+  expect((await spendPlan(page)).funding).toBeNull();
+});
+
+test("step 1's Back returns to the month when there is one; change the plan opens the setup again", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  await page.locator("[data-month-action='change-plan']").click();
+  expect(await step(page)).toBe("1");
+  // The typed amount saved before is chosen again.
+  await expect(page.locator("[data-funding-basis='typed']")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-funding-typed]")).toHaveValue("10000");
+  await action(page, "back").click();
+  await expect(page.locator(".nlm-page[data-month-screen='month']")).toBeVisible();
+});
+
+test("a month that ended shows what was kept and each category under or over", async ({ page }) => {
+  const ended = addMonths(THIS_MONTH, -1);
+  await start(page, {
+    seed: async (current) => {
+      await reseedDemo(current);
+      await postJson(current, "/api/month-plan/save", { rowId: "nl-end-groceries", month: ended, sectionKey: "budget_buckets", categoryName: "Groceries", label: "Groceries", plannedMinor: 60_000, note: "", ownershipType: "direct", ownerName: "Tim" });
+      await postJson(current, "/api/month-plan/save", { rowId: "nl-end-food", month: ended, sectionKey: "budget_buckets", categoryName: "Food & Drinks", label: "Food & Drinks", plannedMinor: 40_000, note: "", ownershipType: "direct", ownerName: "Tim" });
+      await postJson(current, "/api/entries/create", { date: `${ended}-10`, description: "FAIRPRICE", accountName: "UOB One", categoryName: "Groceries", amountMinor: 56_000, entryType: "expense", ownershipType: "direct", ownerName: "Tim" });
+      await postJson(current, "/api/entries/create", { date: `${ended}-11`, description: "KOPITIAM", accountName: "UOB One", categoryName: "Food & Drinks", amountMinor: 43_000, entryType: "expense", ownershipType: "direct", ownerName: "Tim" });
+      await postJson(current, "/api/month-plan/funding", { month: ended, viewId: "household", basis: "typed", amountMinor: 200_000, scope: "direct_plus_shared" });
+    }
+  });
+  const plan = (await (await page.request.get(`/api/month-plan/spend?view=household&month=${ended}&scope=direct_plus_shared`)).json());
+  await openMonth(page, { month: ended });
+  expect(await screen(page)).toBe("end");
+  const kept = plan.monthEnd.keptMinor;
+  await expect(page.locator(".nl-fill-top")).toHaveText(kept > 0 ? "you kept" : "you went over");
+  await expect(page.locator(".nlm-fillnum")).toHaveText(`$${Math.floor((kept || plan.monthEnd.overMinor) / 100).toLocaleString("en-SG")}`);
+  await expect(page.locator(".nlm-typebar[data-category='Groceries'] .nlm-typebar-figure")).toHaveText("$40");
+  await expect(page.locator(".nlm-typebar[data-category='Groceries'] .nlm-typebar-sub")).toHaveText("under $600");
+  await expect(page.locator(".nlm-typebar[data-category='Food & Drinks'] .nlm-typebar-figure")).toHaveText("+$30");
+  await expect(page.locator(".nlm-typebar[data-category='Food & Drinks']")).toHaveAttribute("data-over", "true");
+  await expectFits(page);
+});
+
+test("on a desktop the month is two columns: how it's going on the right", async ({ page }) => {
+  await start(page, { size: DESKTOP, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  const big = await page.locator(".nlm-area-big").boundingBox();
+  const rails = await page.locator(".nlm-area-rails").boundingBox();
+  expect(rails.x).toBeGreaterThan(big.x + big.width - 1);
+  await expect(page.locator(".nlm-area-rails .nlm-side-title")).toBeVisible();
+  await page.locator("[data-month-action='change-plan']").click();
+  await expect(page.locator(".nlm-area-side .nlm-side-title")).toBeVisible();
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+  test(`the new look's Month and its setup fit a ${size.width}x${size.height} phone with the heavy household`, async ({ page }) => {
+    await fakeKeyboard(page);
+    await start(page, {
+      size,
+      seed: async (current) => {
+        await seedStressHousehold(current);
+        await seedSalaries(current, { tim: STRESS.tim, joyce: STRESS.joyce });
+        await seedPlan(current, { owner: STRESS.tim });
+        await planRow(current, { rowId: "nl-long", sectionKey: "budget_buckets", categoryName: "Kids' enrichment classes and weekend tuition", label: "Kids' enrichment classes and weekend tuition", plannedMinor: 12_345_600, ownerName: STRESS.tim });
+      }
+    });
+    await openMonth(page);
+    for (const current of ["1", "2", "3"]) {
+      await expect(page.locator(`[data-setup-step='${current}']`)).toBeVisible();
+      await expectFits(page);
+      if (current !== "3") await action(page, "next").click();
+    }
+    // Typing the amount with the keyboard up.
+    await action(page, "back").click();
+    await action(page, "back").click();
+    await page.locator("[data-funding-basis='typed']").click();
+    const field = page.locator("[data-funding-typed]");
+    await field.focus();
+    await setKeyboard(page, 300);
+    await expectFits(page, { mustSee: ["[data-funding-typed]"] });
+    await setKeyboard(page, 0);
+    await field.fill("123,456.78");
+    await action(page, "next").click();
+    await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+    // An amount in step 3 with the keyboard up.
+    await action(page, "next").click();
+    const amount = page.locator(".nlm-line .nlm-amount").first();
+    await amount.focus();
+    await setKeyboard(page, 300);
+    await expectFits(page, { mustSee: [".nlm-line .nlm-amount:focus"] });
+    await setKeyboard(page, 0);
+    await action(page, "next").click();
+    await expect(page.locator(".nlm-page[data-month-screen='month']")).toBeVisible();
+    await expectFits(page);
+    expect(TODAY.slice(0, 7)).toBe(THIS_MONTH);
+  });
+}

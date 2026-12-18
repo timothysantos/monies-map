@@ -3,7 +3,6 @@ import "./new-look-month.css";
 import { useState } from "react";
 
 import { newLookMonthCopy } from "./copy/new-look-month-copy";
-import { useMoneyPrivacy } from "./money-privacy";
 import { FillNumber, MonthRails, TypeBars, moneyText, planFigure } from "./new-look-month-parts";
 import { useSpendPlan } from "./new-look-plan-data";
 import { buildMonthEnd, buildMonthView, openingScreen } from "./new-look-plan-model";
@@ -28,8 +27,10 @@ const copy = newLookMonthCopy;
  *
  * From 761 px the page is two columns: the mocks' desk panel on the right.
  */
-export function NewLookMonth({ view, people, fetchRequiredQuery, onPlanLinesSaved, runBackgroundRefresh, onOpenFullPlan }) {
-  const { areTotalsVisible: moneyShown } = useMoneyPrivacy();
+// `moneyShown` comes from the Month route (money-privacy.jsx): importing it
+// here would split it out of the first screen's chunks into a file of its
+// own (scripts/check-initial-bundle.mjs).
+export function NewLookMonth({ view, people, moneyShown, fetchRequiredQuery, onPlanLinesSaved, runBackgroundRefresh, onOpenFullPlan }) {
   const month = view.monthPage.month;
   const scope = view.monthPage.selectedScope;
   const { plan, failed, retry, reload } = useSpendPlan({ viewId: view.id, month, scope, fetchRequiredQuery });
@@ -37,7 +38,11 @@ export function NewLookMonth({ view, people, fetchRequiredQuery, onPlanLinesSave
   // from Back on step 1); null follows what the month opens on.
   const [chosen, setChosen] = useState(/** @type {{ key: string, screen: string } | null} */ (null));
   const pageKey = `${view.id}:${month}:${scope}`;
-  const screen = chosen?.key === pageKey ? chosen.screen : openingScreen(plan);
+  const opening = openingScreen(plan);
+  // The screen is chosen once the plan is first read for this view, month
+  // and scope, and stays: saving step 1 must not swap the setup for the month.
+  if (opening && chosen?.key !== pageKey) setChosen({ key: pageKey, screen: opening });
+  const screen = chosen?.key === pageKey ? chosen.screen : opening;
   const go = (next) => setChosen({ key: pageKey, screen: next });
 
   if (failed) {
@@ -112,7 +117,8 @@ function MonthScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
     name: line.name,
     fill: line.fill,
     over: line.over,
-    right: line.over ? words.over(money(line.overMinor)) : money(line.leftMinor),
+    // With money hidden no sign shows: the figure is dots either way.
+    right: moneyShown && line.over ? words.over(money(line.overMinor)) : money(line.leftMinor),
     rightSub: !moneyShown ? "" : line.over ? words.overOf(money(line.plannedMinor)) : words.leftOf(money(line.plannedMinor)),
     figure: planFigure(line.name)
   }));
@@ -173,7 +179,7 @@ function MonthEndScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
     name: line.name,
     fill: line.fill,
     over: line.over,
-    right: line.over ? words.overBy(money(line.overMinor)) : words.under(money(line.underMinor)),
+    right: moneyShown && line.over ? words.overBy(money(line.overMinor)) : words.under(money(line.underMinor)),
     rightSub: !moneyShown ? "" : line.over ? words.overOf(money(line.plannedMinor)) : words.underOf(money(line.plannedMinor)),
     figure: planFigure(line.name)
   }));
