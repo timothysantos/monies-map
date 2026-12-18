@@ -110,7 +110,7 @@ function noticeText(notice, fmt) {
  *
  * @param {{
  *   month: string, monthLabel: string, categories: any[], incomeRows: any[], planSections: any[],
- *   readOnly?: boolean, readOnlyHint?: string, figures: null | { income: number, spending: number, invested: number, kept: number },
+ *   readOnly?: boolean, readOnlyHint?: import("react").ReactNode, figures: null | { income: number, spending: number, invested: number, kept: number },
  *   today: string, onSave: (request: { changes: any[], updates: any[], created: Array<{ sectionKey: string, row: any }> }) => Promise<void>,
  *   menuActionsFor?: (row: any) => any, onAddLine?: (kind: "income" | "line") => void,
  *   onDirtyChange?: (dirty: boolean) => void, onSavingChange?: (saving: boolean) => void, visible?: boolean, modeSwitch?: any,
@@ -119,7 +119,7 @@ function noticeText(notice, fmt) {
  * }} props
  */
 export default function PlanStudio({
-  month, monthLabel, categories, incomeRows, planSections, figures, today, onSave, readOnly = false, readOnlyHint = "",
+  month, monthLabel, categories, incomeRows, planSections, figures, today, onSave, readOnly = false, readOnlyHint = null,
   menuActionsFor = () => ({}), onAddLine = undefined, onDirtyChange = undefined, onSavingChange = undefined, visible = true,
   modeSwitch = null, makeLine = undefined, ownerName = "", repeatsFor = undefined
 }) {

@@ -441,4 +441,33 @@ test.describe("phone fit", () => {
     await shot(page, "S7e-done-for-you");
     await expectFitsOnPhones(page);
   });
+
+  // Owner sweep, 2026-12-18: the Month Actions sheet with Delete month in its
+  // own group, and the read-only Household plan's line with a button for
+  // each person's plan (both long names).
+  test("Month: the Actions sheet with Delete month apart, and the Household plan's person buttons, fit", async ({ page }) => {
+    await page.goto(`/month?view=person-tim&month=${STRESS.month}&scope=direct_plus_shared`);
+    await page.getByRole("button", { name: "Actions", exact: true }).click({ timeout: 60_000 });
+    const actions = page.getByRole("dialog", { name: "Actions" });
+    await expect(actions.getByRole("group", { name: "Delete month", exact: true })).toBeVisible();
+    await expectFitsOnPhones(page);
+    await actions.getByRole("button", { name: "Done" }).click();
+    await expect(actions).toHaveCount(0);
+
+    await page.goto(`/month?view=household&month=${STRESS.month}&scope=direct_plus_shared`);
+    const hint = page.locator(".month-plan-stack-hint.is-readonly, [data-ps-readonly]").first();
+    await expect(hint.getByRole("button", { name: `Edit ${STRESS.tim}'s plan` })).toBeVisible({ timeout: 60_000 });
+    await expect(hint.getByRole("button", { name: `Edit ${STRESS.joyce}'s plan` })).toBeVisible();
+    await hint.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expectFitsOnPhones(page);
+  });
+
+  test("Check my books: the shorter intro and the filled fix buttons fit", async ({ page }) => {
+    await page.goto("/check?view=household");
+    await expect(page.locator(".check-intro")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("#check-summary-title")).toBeVisible({ timeout: 60_000 });
+    const fix = page.locator(".check-fix.is-primary").first();
+    if (await fix.count()) await fix.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expectFitsOnPhones(page);
+  });
 });

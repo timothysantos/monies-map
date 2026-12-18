@@ -107,7 +107,7 @@ export function MonthPlanStack({
   // "$48 of this repeats" under a line's planned amount (plan-repeats-model.js).
   repeatsFor = undefined,
   // The read-only Household line (month-household-plan-hint.jsx).
-  readOnlyHint = monthMessages.readOnlyCombinedHint
+  readOnlyHint = /** @type {import("react").ReactNode} */ (monthMessages.readOnlyCombinedHint)
 }) {
   const sortedIncomeRows = sortRows(incomeRows, tableSorts.income, monthKey);
   const sortedSections = [...planSections].sort((left, right) => SECTION_ORDER[left.key] - SECTION_ORDER[right.key]);
