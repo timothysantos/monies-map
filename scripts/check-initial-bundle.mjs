@@ -79,6 +79,15 @@ export function findDeferredCopy(files, readAsset) {
   return found;
 }
 
+// The new look (Settings' "Try the new look") loads only while it is on: no
+// chunk built from its modules may be a first-screen file. Its switch
+// (new-look-switch.js) is part of the entry and is not a chunk of its own.
+export function findNewLookInFirstScreen(manifest, files) {
+  return Object.entries(manifest)
+    .filter(([key, chunk]) => /(^|\/)new-look(?!-switch)[^/]*$/.test(key.replace(/^_/, "")) && files.includes(chunk.file))
+    .map(([key, chunk]) => `${chunk.file} (${key}) is a first-screen file; the new look must load with a dynamic import.`);
+}
+
 // Returns a list of human-readable failures; empty means within budget.
 export function compareWithBudget(measured, budget, tolerance = TOLERANCE) {
   const failures = [];
@@ -138,7 +147,8 @@ async function main(argv) {
   const failures = [
     ...findMissingChunks(manifest, (file) => existsSync(path.join(root, "dist", file)), ROUTE_PANEL_KEYS),
     ...compareWithBudget(summary, budget),
-    ...findDeferredCopy(measured.files, (file) => assets.get(file)).map((item) => `${item.file} holds the ${item.pool} copy pool, which must load after the first screen.`)
+    ...findDeferredCopy(measured.files, (file) => assets.get(file)).map((item) => `${item.file} holds the ${item.pool} copy pool, which must load after the first screen.`),
+    ...findNewLookInFirstScreen(manifest, measured.files)
   ];
   console.log(`Initial bundle: ${JSON.stringify(summary)} (budget ${JSON.stringify(budget)})`);
   if (failures.length) {

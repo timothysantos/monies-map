@@ -31,8 +31,18 @@ const AFTER_FIRST_SCREEN = [
   // The barrel and what only it pulls in (selects, the category list host).
   "src/client/ui-components.jsx",
   "src/client/responsive-select.jsx",
-  "src/client/category-picker-host.jsx"
+  "src/client/category-picker-host.jsx",
+  // The new look (Settings' "Try the new look"): only its switch is
+  // first-screen; everything else loads with new-look.jsx while it is on.
+  ...NEW_LOOK_FILES()
 ];
+
+function NEW_LOOK_FILES() {
+  return readdirSync(path.join(ROOT, "src/client"))
+    .filter((name) => name.startsWith("new-look") && name !== "new-look-switch.js")
+    .map((name) => `src/client/${name}`)
+    .concat("src/client/copy/new-look-copy.js");
+}
 
 function resolveImport(fromFile, specifier) {
   if (!specifier.startsWith(".")) return null;
@@ -163,4 +173,23 @@ test("the first-screen copy keeps what every page needs, and the route sections 
   assert.equal(typeof modules.monthMessages.planLinkNoCandidates, "string");
   assert.equal(typeof modules.splitsMessages.categoryBreakdown, "string");
   assert.equal(typeof modules.entriesMessages.addEntry, "string");
+});
+
+// Settings' "Try the new look" is off by default and, off, must not grow the
+// first screen: the switch is the only new-look module there, and the shell,
+// Home, the strip, their models and styles come with a dynamic import only.
+test("the new look is not in the first screen: only its switch is", () => {
+  const closure = firstScreenClosure();
+  const files = NEW_LOOK_FILES();
+  assert.ok(files.includes("src/client/new-look.jsx"), "the new look's way in is found");
+  assert.ok(files.includes("src/client/new-look.css"));
+  assert.ok(files.length >= 10, "every new-look file is checked");
+  const offenders = files.filter((relative) => closure.has(path.join(ROOT, relative)));
+  assert.deepEqual(offenders, []);
+  assert.ok(closure.has(path.join(CLIENT, "new-look-switch.js")), "the switch itself is first-screen (App reads it)");
+  for (const file of ["App.jsx", "summary-panel.jsx", "entries-panel.jsx"]) {
+    const source = readFileSync(path.join(CLIENT, file), "utf8");
+    assert.match(source, /import\("\.\/new-look\.jsx"\)/, `${file} loads the new look lazily`);
+    assert.doesNotMatch(source, /from\s+["']\.\/new-look(?!-switch)[^"']*["']/, `${file} has no static new-look import`);
+  }
 });

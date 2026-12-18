@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { collectStaticFiles, compareWithBudget, DEFERRED_COPY_MARKERS, findDeferredCopy, findMissingChunks, measureInitialBundle } from "../../scripts/check-initial-bundle.mjs";
+import { collectStaticFiles, compareWithBudget, DEFERRED_COPY_MARKERS, findDeferredCopy, findMissingChunks, findNewLookInFirstScreen, measureInitialBundle } from "../../scripts/check-initial-bundle.mjs";
 
 // A small manifest in the shape Vite writes: the entry lazily imports the
 // Summary route, which statically imports shared chunks; the chart is only a
@@ -99,4 +99,19 @@ test("every chunk, stylesheet and import the build refers to exists, and each la
     "The route panel src/client/settings-panel.jsx is not a lazy chunk in the build.",
     "The route panel index.html is not a lazy chunk in the build."
   ]);
+});
+
+test("the new look's chunk is never a first-screen file", () => {
+  const manifest = {
+    "index.html": { file: "assets/index.js", isEntry: true, imports: [], dynamicImports: ["src/client/new-look.jsx"] },
+    "src/client/summary-panel.jsx": { file: "assets/summary.js", imports: [] },
+    "src/client/new-look.jsx": { file: "assets/new-look.js", isDynamicEntry: true, imports: ["index.html"] }
+  };
+  const files = collectStaticFiles(manifest, ["index.html", "src/client/summary-panel.jsx"]);
+  assert.deepEqual(findNewLookInFirstScreen(manifest, files), [], "lazy: not a first-screen file");
+  // Imported statically by the Summary route: it would load with the first screen.
+  const eager = { ...manifest, "src/client/summary-panel.jsx": { file: "assets/summary.js", imports: ["src/client/new-look.jsx"] } };
+  const eagerFiles = collectStaticFiles(eager, ["index.html", "src/client/summary-panel.jsx"]);
+  assert.equal(findNewLookInFirstScreen(eager, eagerFiles).length, 1);
+  assert.match(findNewLookInFirstScreen(eager, eagerFiles)[0], /new-look\.js \(src\/client\/new-look\.jsx\)/);
 });
