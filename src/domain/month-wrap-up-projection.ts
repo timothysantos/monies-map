@@ -24,7 +24,7 @@ import { loadSummarySplitBalances } from "./pages/summary-split-balances";
 import { buildUsuallySharedDto } from "./pages/usually-shared";
 import { buildImportInbox } from "./import-inbox";
 import { MONTH_WRAP_UP_CONFIG, lastDayOfMonth, monthWrapUpEndDate, monthWrapUpIsOpen } from "./month-wrap-up";
-import { isLeftInOther, MONTH_ESTIMATES_SQL, monthDoneState, monthHasEnded } from "./month-done";
+import { isLeftInOther, MONTH_ESTIMATES_SQL, monthDoneState, monthHasEnded, statementAccountCountsFor } from "./month-done";
 import { buildSplitsFacts, loadSplitRecords } from "./pages/reminders";
 import { openSplitsAsOf } from "./reminders/splits-reminders";
 import type { ReminderSplitsFacts } from "./reminders/facts";
@@ -53,6 +53,10 @@ export interface MonthWrapUpFacts {
   // The view's spending and money-in entries of the month and the 6 before
   // (loadUsualEntries).
   entries: UsualEntry[];
+  // The same, read as Direct + Shared, when the page's scope is another:
+  // the done rule's Other and estimates always count Direct + Shared, as To
+  // do does, so the two never disagree (month-done.ts). Absent: `entries`.
+  doneEntries?: UsualEntry[];
   // Ids of the month's foreign currency estimates no statement has confirmed.
   estimateIds: string[];
   // The view's active bank and card accounts, as the Import inbox reads them.
@@ -92,7 +96,9 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     .filter((row) => biggest.has(row.category))
     .map((row) => ({ category: row.category, direction: row.direction, diffMinor: row.diffMinor, amountMinor: row.amountMinor, ids: row.ids }));
 
-  const expenses = monthEntries.filter((entry) => entry.entryType === "expense");
+  // Other and estimates are blockers: read as Direct + Shared whatever the
+  // page's scope (What changed above follows the page).
+  const expenses = (facts.doneEntries ?? facts.entries).filter(inMonth(month)).filter((entry) => entry.entryType === "expense");
   const other = expenses.filter(isLeftInOther);
   const estimateIds = new Set(facts.estimateIds);
   const estimates = expenses.filter((entry) => estimateIds.has(entry.id));
@@ -112,9 +118,24 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     now: inboxNow,
     statementDue: inProgress ? "month_after" : "expected_date"
   });
-  const missing = inbox.reviewQueue
-    .filter((file) => file.sourceType === "pdf_statement" && file.periodMonth === month)
+  // Only the accounts the done rule counts for this month (statements, and
+  // the first of them for this month or before); a statement the Import
+  // inbox expects is missing, and so is a gap: a later statement is in and
+  // this month's never was, so it is out and was not brought in.
+  const firstOf = (account: StatementAccount) => account.firstCheckpointMonth ?? account.latestCheckpointMonth;
+  const counted = facts.statementAccounts.filter((account) => statementAccountCountsFor(firstOf(account), month));
+  const countedNames = new Set(counted.map((account) => account.name));
+  // (hasMonthStatement is the read's; facts built by hand give the latest month.)
+  const withoutMonth = counted.filter((account) => !(account.hasMonthStatement ?? account.latestCheckpointMonth === month));
+  const isGap = (account: StatementAccount) => String(account.latestCheckpointMonth) > month;
+  const inboxMissing = inbox.reviewQueue
+    .filter((file) => file.sourceType === "pdf_statement" && file.periodMonth === month && countedNames.has(file.accountName))
     .map((file) => ({ id: file.id, name: file.accountName }));
+  const inboxNames = new Set(inboxMissing.map((file) => file.name));
+  const missing = [
+    ...inboxMissing,
+    ...withoutMonth.filter((account) => isGap(account) && !inboxNames.has(account.name)).map((account) => ({ id: `${account.id}:${month}:statement`, name: account.name }))
+  ];
 
   // Splits: what is owed right now, biggest first. The household view names
   // both people ("Ethan owes Serene"): splitBalanceWords names them for a
@@ -138,23 +159,20 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     .map((entry) => entry.id)
     .sort();
 
-  // Done or not (month-done.ts, the rule To do reads too). A statement
-  // account with statements counts as in for the month only once it has the
-  // month's; for a month that has ended, the ones not out from the bank yet
-  // (the Import inbox does not expect them) are named as waiting.
+  // Done or not (month-done.ts, the rule To do reads too). A counted
+  // account is in for the month only once it has the month's statement; for
+  // a month that has ended, one with nothing after this month yet that the
+  // Import inbox does not expect is named as waiting (not out from the bank).
   const ended = monthHasEnded(month, today);
-  const withStatements = facts.statementAccounts.filter((account) => account.latestCheckpointMonth);
-  // (hasMonthStatement is the read's; facts built by hand give the latest month.)
-  const withoutMonth = withStatements.filter((account) => !(account.hasMonthStatement ?? account.latestCheckpointMonth === month));
   const missingNames = new Set(missing.map((file) => file.name));
   const waiting = ended ? withoutMonth.filter((account) => !missingNames.has(account.name)).map((account) => ({ id: account.id, name: account.name })) : [];
   const splitsOpenCount = facts.splitsFacts && facts.people
-    ? openSplitsAsOf({ today, viewId, people: facts.people, splits: facts.splitsFacts }, lastDayOfMonth(month)).count
+    ? openSplitsAsOf({ today, viewId, people: facts.people, splits: facts.splitsFacts }, lastDayOfMonth(month)).total
     : balances.length;
   const done = monthDoneState({
     month,
     today,
-    statementAccountCount: withStatements.length,
+    statementAccountCount: counted.length,
     statementsMissingCount: withoutMonth.length,
     otherCount: other.length,
     estimateCount: estimates.length,
@@ -168,7 +186,7 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     changed: changedRows.length && card ? { baseMonth: card.baseMonth, rowCount: card.rows.length, rows: changedRows } : null,
     other: { ids: other.map((entry) => entry.id).sort(), amountMinor: total(other) },
     estimates: { ids: estimates.map((entry) => entry.id).sort(), amountMinor: total(estimates) },
-    statements: { accountCount: facts.statementAccounts.length, missing, ...(waiting.length ? { waiting } : {}) },
+    statements: { accountCount: counted.length, missing, ...(waiting.length ? { waiting } : {}) },
     splits: { balances, usuallySharedIds },
     done
   };
@@ -188,6 +206,8 @@ export const WRAP_UP_ACCOUNTS_SQL = `
     institutions.name AS institution_name, people.display_name AS owner_name,
     (SELECT MAX(checkpoints.checkpoint_month) FROM account_balance_checkpoints AS checkpoints
       WHERE checkpoints.household_id = accounts.household_id AND checkpoints.account_id = accounts.id) AS latest_checkpoint_month,
+    (SELECT MIN(checkpoints.checkpoint_month) FROM account_balance_checkpoints AS checkpoints
+      WHERE checkpoints.household_id = accounts.household_id AND checkpoints.account_id = accounts.id) AS first_checkpoint_month,
     EXISTS (SELECT 1 FROM account_balance_checkpoints AS checkpoints
       WHERE checkpoints.household_id = accounts.household_id AND checkpoints.account_id = accounts.id
         AND checkpoints.checkpoint_month = ?) AS has_month_statement
@@ -207,9 +227,10 @@ interface AccountRow {
   owner_name: string | null;
   latest_checkpoint_month: string | null;
   has_month_statement: number;
+  first_checkpoint_month: string | null;
 }
 
-type StatementAccount = AccountDto & { hasMonthStatement?: boolean };
+type StatementAccount = AccountDto & { hasMonthStatement?: boolean; firstCheckpointMonth?: string };
 
 // A person sees the accounts they own and joint ones, as reminders do.
 async function loadStatementAccounts(db: D1Database, viewId: string, month: string): Promise<StatementAccount[]> {
@@ -228,7 +249,8 @@ async function loadStatementAccounts(db: D1Database, viewId: string, month: stri
       isJoint: row.is_joint === 1,
       isActive: true,
       latestCheckpointMonth: row.latest_checkpoint_month ?? undefined,
-      hasMonthStatement: row.has_month_statement === 1
+      hasMonthStatement: row.has_month_statement === 1,
+      firstCheckpointMonth: row.first_checkpoint_month ?? undefined
     }));
 }
 
@@ -247,8 +269,11 @@ export async function buildMonthWrapUpDto(
   const { viewId, personNameById, household } = await loadRoutePageContext(db, selectedViewId);
   const scope = effectiveScopeForView(viewId, selectedScope);
   // Every read starts at once: none needs another's answer.
-  const [entries, estimates, statementAccounts, recentImports, splitBalances, usuallyShared, splitRecords] = await Promise.all([
+  const [entries, doneEntries, estimates, statementAccounts, recentImports, splitBalances, usuallyShared, splitRecords] = await Promise.all([
     loadUsualEntries(db, viewId, scope, month),
+    // The done rule counts Direct + Shared (as To do does): a second read only
+    // when the page shows another scope.
+    scope === "direct_plus_shared" ? Promise.resolve(undefined) : loadUsualEntries(db, viewId, "direct_plus_shared", month),
     db.prepare(WRAP_UP_ESTIMATES_SQL).bind(DEFAULT_HOUSEHOLD_ID, `${month}-01`, end).all<{ id: string }>(),
     loadStatementAccounts(db, viewId, month),
     // The latest imports only: the inbox reads them for statements one PDF
@@ -268,6 +293,7 @@ export async function buildMonthWrapUpDto(
       month,
       today,
       entries,
+      doneEntries,
       estimateIds: estimates.results.map((row) => row.id),
       statementAccounts,
       recentImports,

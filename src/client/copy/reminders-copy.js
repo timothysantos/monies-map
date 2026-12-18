@@ -233,6 +233,8 @@ export const remindersCopy = {
     title: (monthName, allDone) => (allDone ? `${monthName} is all in` : `${monthName} is nearly done`),
     allInSentence: "Every statement is in and nothing is left to check.",
     sentence: (leftCount) => (leftCount === 1 ? "One thing is left. Everything else checks out." : `${leftCount} things are left. Everything else checks out.`),
+    // Part of what is left is a Splits balance its own card already shows.
+    sentenceSplitsElsewhere: (leftCount) => (leftCount === 1 ? "One thing is left here, and Splits has its own card." : `${leftCount} things are left here, and Splits has its own card.`),
     open: (monthName) => `Open ${monthName}`,
     laterTitle: (monthName) => `${monthName}'s checks`,
     skip: { label: "Not for this month", hint: "back for the next month" },

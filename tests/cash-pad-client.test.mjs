@@ -160,6 +160,14 @@ test("the shop and category typed and chosen before Save go with the payment, ov
   // What the person typed wins over an Again chip's name and category.
   const again = { description: "Coffee", categoryName: "Groceries" };
   assert.deepEqual([buildCashBody({ ...base, again, description: "Kopi", categoryName: "Food & Drinks" }).description, buildCashBody({ ...base, again, description: "Kopi", categoryName: "Food & Drinks" }).categoryName], ["Kopi", "Food & Drinks"]);
+  // A typed shop is another payment: the Again chip's category and note stay behind.
+  const againWithNote = { description: "Coffee", categoryName: "Groceries", note: "Warung" };
+  const typedOnly = buildCashBody({ ...base, again: againWithNote, description: "Koufu" });
+  assert.deepEqual([typedOnly.description, "categoryName" in typedOnly, "note" in typedOnly], ["Koufu", false, false]);
+  // Other chosen on purpose is no category, never the Again chip's.
+  assert.equal("categoryName" in buildCashBody({ ...base, again: againWithNote, categoryName: "Other" }), false);
+  // The Again chip alone still fills its name, category and note.
+  assert.deepEqual(buildCashBody({ ...base, again: againWithNote }), { ...buildCashBody(base), description: "Coffee", categoryName: "Groceries", note: "Warung" });
   // Blank words keep the Again chip's (or none: the pad's own name on the server).
   assert.equal(buildCashBody({ ...base, again, description: "   " }).description, "Coffee");
   assert.equal("description" in buildCashBody({ ...base, description: "   " }), false);

@@ -49,8 +49,10 @@ for (const size of [{ width: 390, height: 844, name: "phone" }, { width: 1440, h
     await open(page, monthUrl(OCTOBER));
     await expect(card(page)).toBeVisible({ timeout: 30_000 });
     await expect(card(page).locator(".summary-card-title")).toHaveText("Wrap up");
-    // Only the four checks that hold a month open count (src/domain/month-done.ts).
-    await expect(card(page).locator(".summary-card-sub")).toHaveText("October: 2 of 4 checks done");
+    // Only the checks that hold a month open count (src/domain/month-done.ts);
+    // Tim's statements on the demo start after October, so Statements does
+    // not apply and is left out.
+    await expect(card(page).locator(".summary-card-sub")).toHaveText("October: 1 of 3 checks done");
 
     // The checks in order, done ones as quiet ticks; the plan and the note
     // are information, with no mark.
@@ -58,13 +60,12 @@ for (const size of [{ width: 390, height: 844, name: "phone" }, { width: 1440, h
     expect(rows).toEqual([
       ["other", "false", "", "mark", "Left in Other (no category)", "Open in Entries"],
       ["estimates", "true", "", "mark", "Foreign currency estimates", null],
-      ["statements", "true", "", "mark", "Statements imported", null],
       ["splits", "false", "", "mark", "Splits to settle", "Open Splits"],
       ["plan", "false", "true", "", "Over plan", "Open plan"],
       ["note", "true", "true", "", "Monthly note", null]
     ]);
     await expect(check(page, "other").locator(".wrapup-value")).toHaveText("1 entry · $45.00");
-    await expect(check(page, "statements").locator(".wrapup-value")).toHaveText("All 3");
+    await expect(check(page, "statements")).toHaveCount(0);
     await expect(check(page, "note").locator(".wrapup-value")).toHaveText("Written");
     await expect(check(page, "splits").locator(".wrapup-lines li")).toHaveText(["Non-group expenses: You owe Joyce $260.25", "Baby River: You owe Joyce $117.03"]);
     // A debt is rose text; Food is over its plan, in rose.

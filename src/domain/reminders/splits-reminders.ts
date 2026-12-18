@@ -68,26 +68,39 @@ function homeEquivalentMinor(group: ReminderSplitGroup) {
   return group.homeRateBasisPoints ? Math.round((amount * group.homeRateBasisPoints) / 10000) : null;
 }
 
-// What is still to settle as of a date, for the month-close checklist: open
+// What is still to settle as of a date, for a month's leftovers: open
 // settle-ups the view is in and groups with an open balance, from records
 // dated on or before it. With exactly one item it also says how much and
 // with whom ("$1,047.24 with Ethan"); the household view names both people.
-export function openSplitsAsOf(input: SplitsInput, date: string) {
-  const items: Array<{ amountMinor: number; currency: string; withName: string }> = [];
+// `covered` maps a subject ("settle_up:<id>", "group:<id>") to the key of
+// the Splits reminder that already says it: those items are counted apart
+// (`coveredKeys`), never in the row.
+export function openSplitsAsOf(input: SplitsInput, date: string, covered: Map<string, string> = new Map()) {
+  const items: Array<{ subject: string; amountMinor: number; currency: string; withName: string }> = [];
   for (const settleUp of input.splits.settleUps) {
     const sides = settleUpSides(input, settleUp);
     if (isOpenSettleUp(settleUp) && settleUp.settlementDate <= date && sides && settleUp.amountMinor > 0) {
-      items.push({ amountMinor: settleUp.amountMinor, currency: settleUp.currency, withName: withNameFor(input, sides) });
+      items.push({ subject: `settle_up:${settleUp.id}`, amountMinor: settleUp.amountMinor, currency: settleUp.currency, withName: withNameFor(input, sides) });
     }
   }
   for (const group of input.splits.groups) {
     const sides = groupSides(input, group);
     if (group.balanceMinor !== 0 && group.oldestOpenDate && group.oldestOpenDate <= date && sides) {
-      items.push({ amountMinor: Math.abs(group.balanceMinor), currency: group.currency, withName: withNameFor(input, sides) });
+      items.push({ subject: `group:${group.id}`, amountMinor: Math.abs(group.balanceMinor), currency: group.currency, withName: withNameFor(input, sides) });
     }
   }
-  const [only] = items;
-  return items.length === 1 && only ? { count: 1, ...only } : { count: items.length };
+  const coveredKeys = [...new Set(items.flatMap((item) => (covered.has(item.subject) ? [covered.get(item.subject) as string] : [])))];
+  const own = items.filter((item) => !covered.has(item.subject));
+  const [only] = own;
+  const row = own.length === 1 && only ? { count: 1, amountMinor: only.amountMinor, currency: only.currency, withName: only.withName } : { count: own.length };
+  return { ...row, total: items.length, coveredKeys };
+}
+
+// The subject a Splits reminder is about ("settle_up:<id>", "group:<id>"),
+// from its key, so a month's leftovers leave out exactly what it says.
+export function splitsReminderSubject(reminder: SplitsWaitingReminderDto) {
+  const [, variant, id] = reminder.key.split(":");
+  return variant === "settle_up" ? `settle_up:${id}` : `group:${id}`;
 }
 
 function withNameFor(input: SplitsInput, sides: { fromName: string; toName: string; direction: string }) {

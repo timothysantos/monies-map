@@ -25,7 +25,7 @@ Route entry:
   switch on for that group, from the Splits receipt button on a phone (on a
   wide screen, in the Ask panel).
 - `/ask?mode=add&from=ask` and `/ask?mode=expense&from=ask`: add mode from the
-  chat mode's Add entry and Add expense chips.
+  chat mode's Add entry and Split a cost chips.
 - `/ask?view&month&scope` with `state.askInsight`: a Money insights
   line's "Ask about this" on a phone (see "Insight questions"). The
   insight rides in history state, never in the URL, and is dropped from

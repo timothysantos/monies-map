@@ -71,7 +71,7 @@ test.describe("Month cards wear Summary's design", () => {
       const heads = await readMonthHeads(page);
       expect(heads.map(({ id, title, sub }) => [id, title, sub])).toEqual([
         ["insights", "Money insights", "Needs a look, and went well"],
-        ["wrapUp", "Wrap up", "October: 3 of 4 checks done"],
+        ["wrapUp", "Wrap up", "October: 2 of 3 checks done"],
         ["mix", "Spending mix", "By category, Oct 2025"],
         ["monthNote", "Monthly note", "Why the month looked like this"],
         ["accounts", "Accounts", "Balances on the latest statements"]

@@ -140,10 +140,23 @@ export function reminderTarget(reminder, row = null) {
   }
 }
 
+// The month's Splits balances another card says, when this device put
+// every such card away: the month's own card says Splits instead (a count).
+function splitsTakenBack(reminder, options) {
+  const keys = reminder.coveredBy ?? [];
+  return keys.length > 0 && keys.some((key) => isReminderHidden(options.state?.items?.[key], options.today)) ? reminder.coveredSplitsCount ?? 0 : 0;
+}
+
 // Only the leftovers: every row is something still to do, with its one action.
 function checkRows(reminder, options) {
   const rows = copy.monthClose.checks;
-  return reminder.checks.map((check) => {
+  const takenBack = splitsTakenBack(reminder, options);
+  const checks = takenBack
+    ? reminder.checks.some((check) => check.id === "splits")
+      ? reminder.checks.map((check) => (check.id === "splits" ? { id: "splits", done: false, count: check.count + takenBack } : check))
+      : [...reminder.checks, { id: "splits", done: false, count: takenBack }]
+    : reminder.checks;
+  return checks.map((check) => {
     if (check.id === "other") {
       return { id: "other", done: false, label: rows.other.label, value: rows.other.value(check.count), amountText: "", amountTone: "neutral", opens: true };
     }
@@ -341,12 +354,17 @@ function buildCard(reminder, options) {
     case "month_close": {
       const monthName = reminderMonthName(reminder.month);
       const rows = checkRows(reminder, options);
+      // Nothing of its own to show (another card says the rest): no card.
+      if (!rows.length) return null;
+      // "Everything else checks out" only when it does: not while a Splits
+      // card says part of what is left.
+      const elsewhere = (reminder.coveredBy?.length ?? 0) > 0 && !splitsTakenBack(reminder, options);
       return {
         ...base,
         icon: "calendar",
         tone: "sky",
         title: copy.monthClose.title(monthName, false),
-        sentence: copy.monthClose.sentence(rows.length),
+        sentence: elsewhere ? copy.monthClose.sentenceSplitsElsewhere(rows.length) : copy.monthClose.sentence(rows.length),
         rows: rows.map((row) => ({ ...row, target: row.opens ? reminderTarget(reminder, row.id) : null })),
         primaryLabel: copy.monthClose.open(monthName),
         quiet: "later"
@@ -387,7 +405,7 @@ function foldedLine(key, choice) {
  * }} input
  */
 export function buildReminderList({ reminders, state, today, hidden, formatMoney, folded = {}, allInKeys = new Set(), expanded = false, limit, waitingOnBankCount = 0, todoIncomplete = false }) {
-  const options = { today, hidden, formatMoney };
+  const options = { today, hidden, formatMoney, state };
   const entries = [];
   for (const reminder of reminders) {
     const item = state.items[reminder.key];
@@ -397,7 +415,8 @@ export function buildReminderList({ reminders, state, today, hidden, formatMoney
       // Finished: one line, once, and only for a checklist this device showed open.
       if ((item?.open && !item.doneShown && !isReminderHidden(item, today)) || allInKeys.has(reminder.key)) entries.push(allInLine(reminder));
     } else if (!isReminderHidden(item, today)) {
-      entries.push(buildCard(reminder, options));
+      const built = buildCard(reminder, options);
+      if (built) entries.push(built);
     }
   }
   const shown = expanded ? entries : entries.slice(0, limit);
@@ -435,4 +454,13 @@ export function allInKeysToShow(reminders, state, today) {
       return item?.open && !item.doneShown && !isReminderHidden(item, today);
     })
     .map((reminder) => reminder.key);
+}
+
+// Whether a month's leftovers card shows on this device (it has a row of its
+// own, or a Splits row taken back from a card put away). Only a card that
+// showed is remembered as open, so its "all in" line never follows a card
+// the person never saw.
+export function monthCardShows(reminder, state, today) {
+  return reminder.kind === "month_close" && !reminder.allDone
+    && (reminder.checks.length > 0 || splitsTakenBack(reminder, { state, today }) > 0);
 }

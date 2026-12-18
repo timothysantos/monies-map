@@ -3,7 +3,7 @@ import { cardBillReminders, statementMissingReminders } from "./account-reminder
 import type { ReminderInputs } from "./facts";
 import { monthCloseReminders } from "./month-close-reminder";
 import { priceChangeReminders } from "./price-change-reminders";
-import { splitsWaitingReminders } from "./splits-reminders";
+import { splitsReminderSubject, splitsWaitingReminders } from "./splits-reminders";
 import { taxReliefReminders } from "./tax-relief-reminder";
 import { quickWordsReminders } from "./quick-words-reminder";
 import { categorySuggestionsReminders, needsFixingReminders, scheduledCheckReminders, splitLinksReminders, waitingFilesReminders } from "./todo-reminders";
@@ -64,7 +64,7 @@ function moneyOf(reminder: ReminderDto) {
 // database or a model.
 export function buildReminders(input: ReminderInputs): ReminderDto[] {
   const splitsWaiting = splitsWaitingReminders(input);
-  const monthClose = monthCloseReminders(input, { splits: splitsWaiting.length > 0 });
+  const monthClose = monthCloseReminders(input, new Map(splitsWaiting.map((reminder) => [splitsReminderSubject(reminder), reminder.key])));
   const reminders: ReminderDto[] = [
     ...quickWordsReminders(input),
     ...cardBillReminders(input),
@@ -77,8 +77,8 @@ export function buildReminders(input: ReminderInputs): ReminderDto[] {
     ...statementMissingReminders(input),
     ...taxReliefReminders(input),
     ...priceChangeReminders(input),
-    // One card per subject: a Splits reminder says what is owed, so a
-    // month's leftovers leave their Splits row out while one shows.
+    // One card per subject: a Splits reminder says what is owed for its
+    // balance, so a month's leftovers leave out that balance (only that one).
     ...splitsWaiting
   ];
   return reminders.sort((left, right) => (

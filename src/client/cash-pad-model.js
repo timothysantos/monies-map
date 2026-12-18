@@ -110,7 +110,10 @@ export function cashCategoryChips({ current, guess = null, usual = [], categoryN
  * `newPayment`: saved although a tap on that card waits.
  */
 // `description` and `categoryName`: what the person typed and chose on the
-// pad before Save (2026-12-18); they win over an Again chip's own.
+// pad before Save (2026-12-18). A typed shop is a different payment from the
+// Again chip's: none of the chip's words, category or note go with it. A
+// category chosen on the pad, Other included, is the person's: the chip's
+// never replaces it (Other is sent as no category).
 export function buildCashBody({ requestId, personId, padText, currency, date, accountId = "", again = null, cardId = "", tapId = "", newPayment = false, description = "", categoryName = "" }) {
   const amountMinor = padTextToMinor(padText, currency);
   if (!amountMinor) return null;
@@ -125,9 +128,16 @@ export function buildCashBody({ requestId, personId, padText, currency, date, ac
     date,
     ...(cardId ? { way: "card", accountId: cardId } : accountId ? { accountId } : {}),
     ...(cardId && newPayment ? { newPayment: true } : {}),
-    ...(description.trim() ? { description: description.trim() } : again?.description ? { description: again.description } : {}),
-    ...(categoryName && categoryName !== "Other" ? { categoryName } : again?.categoryName && again.categoryName !== "Other" ? { categoryName: again.categoryName } : {}),
-    ...(again?.note ? { note: again.note } : {})
+    ...((() => {
+      const typed = description.trim();
+      const fromAgain = typed ? null : again;
+      const category = categoryName || fromAgain?.categoryName || "";
+      return {
+        ...(typed ? { description: typed } : fromAgain?.description ? { description: fromAgain.description } : {}),
+        ...(category && category !== "Other" ? { categoryName: category } : {}),
+        ...(fromAgain?.note ? { note: fromAgain.note } : {})
+      };
+    })())
   };
 }
 

@@ -2428,6 +2428,10 @@ export interface MonthCloseReminderDto extends ReminderBaseDto {
   // The month is done: the device shows one "all in" line once (only after
   // it showed the card open), then nothing.
   allDone: boolean;
+  // Splits balances of the month that a Splits reminder in the list says
+  // (its keys) and how many: left out of `checks`.
+  coveredBy?: string[];
+  coveredSplitsCount?: number;
 }
 
 // December, while a relief the person has started still has room before

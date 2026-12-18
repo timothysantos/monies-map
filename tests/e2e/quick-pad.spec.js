@@ -169,6 +169,24 @@ for (const [layout, use] of [["phone", PHONE], ["desktop", { viewport: { width: 
       expect(all.filter((item) => item.description === "Card payment")).toHaveLength(0);
     });
 
+    test("a category chosen on the pad stays with a waiting tap the payment turns out to be", async ({ page }) => {
+      await seed(page);
+      await holdTap(page, "Bintang Supermarket");
+      const pad = await openPad(page);
+      await payByCard(pad, "UOB One");
+      await press(pad, ["1", "2", "0", "000"]);
+      await pad.locator(".cash-pad-what .cash-pad-category").click();
+      await page.getByRole("listbox", { name: "Categories" }).getByRole("option", { name: "Groceries", exact: true }).click();
+      await pad.getByRole("button", { name: "Save", exact: true }).click();
+      const offer = pad.locator(".cash-pad-offer");
+      await expect(offer).toBeVisible();
+      await offer.getByRole("button", { name: "Yes, that one" }).click();
+      await expect(pad.locator(".cash-pad-saved-line")).toHaveText("Saved: Bintang Supermarket, Rp 120,000");
+      // The tap keeps its shop and card; the category the person chose follows it.
+      await expect.poll(async () => (await entries(page)).find((item) => item.description === "Bintang Supermarket")?.categoryName).toBe("Groceries");
+      await expect(pad.locator(".cash-pad-chip.is-done")).toHaveText("Groceries");
+    });
+
     test("Ask's reminder gathers today's payments that need a few words and each gets its words in the list", async ({ page }) => {
       const { uobOneId } = await seed(page);
       for (const amountMinor of [8_500_000, 3_000_000]) {

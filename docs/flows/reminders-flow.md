@@ -95,8 +95,11 @@ line. No new page, tab or route.
   (`src/domain/month-done.ts`; DOMAIN.md "Done Month"): expenses in Other,
   unconfirmed foreign currency estimates and Splits to settle, one row each
   with its action; nothing that passed, no progress dots, never the note. A
-  Splits row is left out while a Splits reminder is on the list (one card
-  per subject), and a month whose only leftover that was shows no card. A
+  Splits balance that a Splits reminder on the list says is left out (one
+  card per subject; `coveredBy`), with "…and Splits has its own card" in
+  place of "Everything else checks out"; it comes back as a row on a device
+  that put that reminder away. A month whose only leftover is such a
+  balance shows no card. A
   card shown with something left is remembered as open; once the month is
   done the next visit shows one mint line, "September is all in", once, and
   then nothing. A done month this device never showed open shows nothing.

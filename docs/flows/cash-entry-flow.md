@@ -129,9 +129,13 @@ entry is three steps: amount, Save, a few words.
 
 - Before Save (2026-12-18) the pad has an optional shop box and a Category
   chip (the one category list); they go in the create body as
-  `description` and `categoryName` (over an Again chip's, never with a
-  tap, never Other), so the entry is found by its shop and is not "need a
-  few words". Blank, the pad's own name is saved as before.
+  `description` and `categoryName`, so the entry is found by its shop and is
+  not "need a few words". Blank, the pad's own name is saved as before. A
+  typed shop leaves the Again chip's category and note behind; a category
+  chosen on the pad (Other included, sent as none) is never replaced by the
+  chip's. A waiting tap keeps its own shop (the shop box hides); a category
+  chosen for it is set right after the tap completes, through the existing
+  `update-category` command, as a chip tap would.
 - After Save the chips stay (categories, More categories) with Shared in its
   own row under them (it is not a category), and one
   words box replaces Add a note: "What was it?", for example "dinner ramen
