@@ -3,7 +3,7 @@
 // locked: it sits in a collapsed settled section, so suggesting it a bank row
 // was noise, and scanning ~350 of them against every imported row in their
 // date windows was ~2.1 s of the Splits page on the 10k fixture. A closed
-// batch's records are still scanned: Settle group files its own settle-up
+// batch's records are still scanned: Settle up files its own settle-up
 // record in the batch it closes, and that record waits for its transfer.
 //
 // The old scan is frozen in tests/support/split-match-candidates-before.ts.
@@ -118,7 +118,7 @@ test("reopening or voiding the checkpoint brings its records' suggestions back",
   assert.deepEqual(await loadSplitMatchCandidates(db, MONTH), reopened.after, "a voided checkpoint covers nothing");
 });
 
-// Settle group files its settle-up record in the batch it closes, and the
+// Settle up files its settle-up record in the batch it closes, and the
 // bank transfer that pays it arrives later: that record (and the batch's
 // expenses) keep their suggestions, as before.
 test("a closed batch's records keep their suggestions: a group settle-up still waits for its transfer", async (t) => {

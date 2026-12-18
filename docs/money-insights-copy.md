@@ -1739,7 +1739,7 @@ Way to think about it, in turn:
 
 Said once when it clears (Going well): Sorted: nothing is left to pay back {groupFrom}. / Neither of you owes the other anything here.
 
-Action: Settle group
+Action: Settle up
 
 ### youOwe (To do)
 
@@ -1760,7 +1760,7 @@ Way to think about it, in turn:
 
 Said once when it clears (Going well): Sorted: nothing is left to pay back {groupFrom}. / Neither of you owes the other anything here.
 
-Action: Settle group
+Action: Settle up
 
 ### openBetweenYou (To do)
 
@@ -1781,7 +1781,7 @@ Way to think about it, in turn:
 
 Said once when it clears (Going well): Sorted: nothing is left to pay back {groupFrom}. / Neither of you owes the other anything here.
 
-Action: Settle group
+Action: Settle up
 
 ### settleRegularly (To do)
 

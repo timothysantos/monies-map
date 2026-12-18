@@ -25,6 +25,11 @@ Route entry:
 
 - `/summary`
 
+On desktop and tablet the month row is left out while the range is one
+month and no month is picked (`SummaryMonthSelector`; 2026-12-18): All
+months and that month are the same page, and the header's Range and ‹ ›
+are the one way to change the period. A longer range brings it back.
+
 Summary is the "All months" choice of the one `Summary` tab, which also
 covers the Month page (`/month`, one month of the range picked; see
 `month-flow.md`). The tab's month control picks between them: on a phone
@@ -35,6 +40,15 @@ the range on screen into the URL (`summary_start`, `summary_end`), reusing
 the Summary page already loaded under the pinned key
 (`seedPinnedSummaryPage`), so no request repeats. The Summary tab link
 always opens `/summary`. Design: design.md, "Summary Tab Month Choice".
+
+Opening on its answer (owner decision, 2026-12-18): a Summary request with
+no range bounds covers the anchor month alone (`SUMMARY_DEFAULT_RANGE_MONTHS`
+in `summary-projection.ts`, the latest month with data when this month has
+none), not the 12 months ending it. A range the person picks is written to
+the URL (`summary_start`, `summary_end`) and wins, as does a link that names
+one; the header's ‹ › move a one-month range one month at a time. A start
+month without data begins at the next month with data, so a named range
+never shrinks to the default (`tests/summary-default-range.test.mjs`).
 
 The route may include view, scope and range parameters (`summary_focus`, the
 old Spending mix month chip, is ignored). `App.jsx` reads
@@ -90,6 +104,14 @@ the note. Every figure is the summary DTO's month row
 (`buildIntentMonthCard`); nothing scrolls sideways at 390 px, and hidden
 money shows dots with only the bar's track
 (`tests/e2e/summary-month-lsd.spec.js`).
+
+Under the lead, a one-month Summary in Plan names its categories over plan
+(at most 3, rose, each an openable `plan` figure) from the DTO's optional
+`overPlan` (`summary-over-plan.ts`, the Month page's plan rows and the
+`budgetLinesOverPlan` rule; left out for a longer range or with nothing
+over). It reuses the plan rows the planned months already read
+(`loadPlannedSummaryMonthsWithRows`), so no read is added
+(`tests/summary-over-plan.test.mjs`; design.md "Summary lead").
 
 The Plan | Simple switch (`lead-view.js`, DOMAIN.md "Lead View") sets the
 page's mode. The panel builds the lead model once (`buildSummaryLeadModel`);

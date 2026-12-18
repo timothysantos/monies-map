@@ -312,7 +312,7 @@ export function EntriesDateGroups({
                   {pickDayLabel}
                 </button>
               ) : null}
-              <span>{entriesMessages.dateNet}: <PrivateMoney className={moneyToneClass(flowTone(group.netMinor))}>{formatService.money(group.netMinor)}</PrivateMoney></span>
+              <span><span className="sr-only">{entriesMessages.dateNet}: </span><PrivateMoney className={moneyToneClass(flowTone(group.netMinor))}>{formatService.money(group.netMinor)}</PrivateMoney></span>
               {onRefreshEntries ? (
                 <button
                   type="button"
@@ -519,7 +519,20 @@ function EntryRow({
   }, [isEditing, renderInlineEditor]);
 
   return (
-    <div ref={rowRef} className={`entry-row ${isEditing ? "is-editing" : ""} ${renderInlineEditor && isEditing ? "is-inline-editing" : ""}`} id={entry.id}>
+    <div
+      ref={rowRef}
+      className={`entry-row ${isEditing ? "is-editing" : ""} ${renderInlineEditor && isEditing ? "is-inline-editing" : ""}`}
+      id={entry.id}
+      onClick={(event) => {
+        // A row that has just scrolled in is not drawn yet (content-visibility),
+        // so a quick tap lands on this outer box, not the row's button: pass
+        // it on, or the tap would do nothing.
+        if (event.target === event.currentTarget) {
+          const main = event.currentTarget.querySelector(":scope > .entry-row-main");
+          if (main instanceof HTMLElement) main.click();
+        }
+      }}
+    >
       {!isEditing || !renderInlineEditor ? (
         <div
           className={`entry-row-main has-owner-cue motion-row ${entry.isPendingDerived ? "is-pending" : ""}${isPicked ? " is-picked" : ""}`}

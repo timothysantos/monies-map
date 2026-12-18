@@ -116,7 +116,8 @@ test.describe("desktop chrome tokens", () => {
       await expect(inactive, where).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(page.locator(".context-block .pill-row"), where).toHaveCSS("background-color", await computedColour(page, "var(--track)"));
 
-      await openPage(page, "/summary?view=household&month=2026-05", layout);
+      // A named range: a fresh Summary is one month (2026-12-18).
+      await openPage(page, "/summary?view=household&month=2026-05&summary_start=2025-06&summary_end=2026-05", layout);
       const household = page.locator(".context-block .pill.is-active");
       await expect(household, `Household at ${layout.name}`).toHaveText("Household");
       await expect(household, `Household at ${layout.name}`).toHaveCSS("background-color", WHITE);
@@ -154,7 +155,8 @@ test.describe("desktop chrome tokens", () => {
       const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-strong").trim());
       expect(await selected.evaluate((element) => getComputedStyle(element).color), where).not.toBe(await computedColour(page, accent));
 
-      await openPage(page, "/summary?view=person-tim&month=2026-05", layout);
+      // A named range: a one-month Summary has no month row (2026-12-18).
+      await openPage(page, "/summary?view=person-tim&month=2026-05&summary_start=2025-06&summary_end=2026-05", layout);
       const row = page.locator(".summary-focus-button.is-active");
       await expect(row, where).toHaveCount(1);
       await expect(row, where).toHaveCSS("background-color", WHITE);
@@ -175,19 +177,21 @@ test.describe("desktop chrome tokens", () => {
       const entries = await page.evaluate(() => {
         // The Entries top is r9's (entries-overview.jsx, tests/e2e/entries-lsd.spec.js).
         const strip = document.querySelector(".entries-totals");
-        const search = document.querySelector(".entries-filter-bar .search-filter-input");
-        const label = document.querySelector(".entries-filter-bar .search-filter .entries-filter-label");
+        // The search is the full-width row at the top (2026-12-18), its
+        // label for screen readers only.
+        const search = document.querySelector(".entries-search-row .search-filter-input");
         return {
           stripClipped: strip.scrollWidth > strip.clientWidth + 1,
           searchWidth: Math.round(search.getBoundingClientRect().width),
-          labelAboveField: label.getBoundingClientRect().bottom <= search.getBoundingClientRect().top
+          searchAboveTotals: search.getBoundingClientRect().bottom <= strip.getBoundingClientRect().top
         };
       });
       expect(entries.stripClipped, `${where}: Entries totals`).toBe(false);
       expect(entries.searchWidth, `${where}: Entries search`).toBeGreaterThanOrEqual(150);
-      expect(entries.labelAboveField, `${where}: search label above the field`).toBe(true);
+      expect(entries.searchAboveTotals, `${where}: search above the totals`).toBe(true);
 
-      await openPage(page, "/summary?view=household&month=2026-05", layout);
+      // A named range: a fresh Summary is one month (2026-12-18).
+      await openPage(page, "/summary?view=household&month=2026-05&summary_start=2025-06&summary_end=2026-05", layout);
       const chips = await page.evaluate(() => {
         const edge = document.querySelector(".summary-month-selector").getBoundingClientRect().right;
         return [...document.querySelectorAll(".summary-month-selector .summary-focus-button")].map((chip) => chip.getBoundingClientRect().right <= edge + 0.5);

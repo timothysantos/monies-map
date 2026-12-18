@@ -217,17 +217,23 @@ export function EntryEditorFields({
             onChange={(event) => onChange({ time: event.target.value })}
           />
         </label>
-        <label>
-          <span>{entriesMessages.editPostDate}</span>
-          <input
-            className="table-edit-input"
-            type="date"
-            value={entry.postDate ?? ""}
-            disabled={bankFactsLocked}
-            enterKeyHint="next"
-            onChange={(event) => onChange({ postDate: event.target.value || undefined })}
-          />
-        </label>
+        {/* The posted date is the bank's (when the charge settles): a new
+            entry typed by hand has none, and the statement fills it in. Only
+            a draft that already carries one shows it (2026-12-18); the
+            entry's card can still set it once saved. */}
+        {entry.postDate ? (
+          <label>
+            <span>{entriesMessages.editPostDate}</span>
+            <input
+              className="table-edit-input"
+              type="date"
+              value={entry.postDate ?? ""}
+              disabled={bankFactsLocked}
+              enterKeyHint="next"
+              onChange={(event) => onChange({ postDate: event.target.value || undefined })}
+            />
+          </label>
+        ) : null}
         <label>
           <span>{entriesMessages.editWallet}</span>
           <ResponsiveSelect

@@ -32,7 +32,9 @@ async function openSummary(page, lead = "plan") {
     window.localStorage.setItem("monies-map:money-totals-visible", "true");
     window.localStorage.setItem("monies-map:lead-view", view);
   }, lead);
-  await page.goto("/?view=household");
+  // A named range: a fresh Summary is one month since 2026-12-18; these
+  // checks are about every card of a several-month Summary.
+  await page.goto(`/?view=household&summary_start=2025-06&summary_end=${new Date().toISOString().slice(0, 7)}`);
   await expect(page.locator(".summary-cards-arrange button")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".summary-tiles .summary-tile").first()).toBeVisible({ timeout: 30_000 });
   // Lazy cards load as they come into view: walk down the page.

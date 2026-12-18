@@ -296,7 +296,7 @@ export function SplitsCard({ balances }) {
       <ul className="bankfees-list splits-balance-list" aria-label={cardTitle("splits")}>
         {balances.map((balance) => {
           const settled = balance.balanceMinor === 0;
-          const tone = settled || balance.owes === "Net balance" ? "" : balance.balanceMinor > 0 ? "money-in" : "money-short";
+          const tone = settled || balance.between ? "" : balance.balanceMinor > 0 ? "money-in" : "money-short";
           return (
             <li key={balance.id} className="bankfees-row">
               <span>{balance.name}{areTotalsVisible ? <small> · {balance.owes}</small> : null}</span>

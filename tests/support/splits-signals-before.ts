@@ -18,7 +18,7 @@ import type { Audience, MoneySignal } from "../../src/domain/money-signals/types
 
 // A balance's think lines pair with every phrasing, for either direction
 // and the household view, so none names who pays whom. The first teaches
-// "settling up", the Settle group button's word for paying the balance back.
+// "settling up", the Settle up button's word for paying the balance back.
 const TRIP_THINKS = [
   "Paying back the balance (\"settling up\") while the trip is fresh keeps it easy for both of you.",
   "The balance is simplest to clear while everyone still remembers who paid for what.",
@@ -36,7 +36,7 @@ export const SPLITS_COPY = {
     ],
     think: TRIP_THINKS,
     sorted: SPLIT_SORTED,
-    action: "Settle group"
+    action: "Settle up"
   },
   youOwe: {
     phrasings: [
@@ -46,7 +46,7 @@ export const SPLITS_COPY = {
     ],
     think: TRIP_THINKS,
     sorted: SPLIT_SORTED,
-    action: "Settle group"
+    action: "Settle up"
   },
   openBetweenYou: {
     phrasings: [
@@ -56,7 +56,7 @@ export const SPLITS_COPY = {
     ],
     think: TRIP_THINKS,
     sorted: SPLIT_SORTED,
-    action: "Settle group"
+    action: "Settle up"
   },
   settleRegularly: {
     phrasings: [],
@@ -396,7 +396,7 @@ export function splitBalanceSignal(input: SplitsSignalInput): MoneySignal | null
     primaryText: amount,
     phrasings: phrase(copy, values, { think: isTrip(group) ? copy.think : SPLITS_COPY.settleRegularly.think }),
     sorted: sortedLine(copy.sorted, values),
-    // Settle group is a person view's control; the household view has none.
+    // Settle up is a person view's control; the household view has none.
     action: input.audience === "person" ? { id: "settle-group", label: copy.action } : undefined,
     basis: {
       lines: [

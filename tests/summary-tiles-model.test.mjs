@@ -283,9 +283,14 @@ test("Splits tile: the biggest balance as the headline with who owes whom, every
     { label: "Home", value: { kind: "currency", minor: 4500, currency: "SGD" }, tone: "rose" },
     { label: "Old dinner", value: null, tone: null }
   ]);
-  // A debt is a rose chip; the household has no direction, so sky.
+  // A debt is a rose chip; the household names both people with no side of
+  // its own (`between`), so sky, and its rows have no tone.
   assert.equal(buildSplitsTile({ balances: [balances[1]], hidden: false, labels: splitsLabels }).chip.tone, "rose");
-  assert.equal(buildSplitsTile({ balances: [{ ...balances[0], owes: "Net balance" }], hidden: false, labels: splitsLabels }).chip.tone, "sky");
+  const household = buildSplitsTile({ balances: [{ ...balances[0], owes: "Ethan owes Serene", between: true }], hidden: false, labels: splitsLabels });
+  assert.deepEqual(household.chip, { text: "Ethan owes Serene", tone: "sky" });
+  assert.equal(household.rows[0].tone, null);
+  // Hidden money: no chip, so no words that say who owes whom.
+  assert.equal(buildSplitsTile({ balances: [{ ...balances[0], owes: "Ethan owes Serene", between: true }], hidden: true, labels: splitsLabels }).chip, null);
 });
 
 test("Splits tile: all settled reads Settled up; none used has no tile; hidden money keeps group names only", () => {

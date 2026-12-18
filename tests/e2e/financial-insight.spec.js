@@ -332,7 +332,7 @@ test.describe("financial insights", () => {
     await expect(splitsInsight.locator(".checkin-fact")).toContainText(/Joyce (still )?owes you JP¥9,000/);
     // A trip's own think lines, not the ones for a group that is not a trip.
     expect(thinksOf(SPLITS_COPY.owedToYou)).toContain((await splitsInsight.locator(".checkin-think").innerText()).trim());
-    await expect(splitsInsight.getByRole("button", { name: "Settle group" })).toBeVisible();
+    await expect(splitsInsight.getByRole("button", { name: "Settle up" })).toBeVisible();
 
     // Joyce's view speaks from her side.
     await page.locator(".context-block .pill[title='Joyce']").click();
@@ -340,8 +340,8 @@ test.describe("financial insights", () => {
     await expect(splitsInsight).toContainText("Joyce's money insights");
     await expect(splitsInsight.locator(".checkin-fact")).toContainText(/you (still )?owe Tim JP¥9,000/i);
 
-    // Settle group opens the page's own settlement dialog.
-    await splitsInsight.getByRole("button", { name: "Settle group" }).click();
+    // Settle up opens the page's own settlement dialog.
+    await splitsInsight.getByRole("button", { name: "Settle up" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 });

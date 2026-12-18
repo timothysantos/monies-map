@@ -403,6 +403,7 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
             rangeStartMonth={safeSummaryPage.rangeStartMonth}
             rangeEndMonth={safeSummaryPage.rangeEndMonth}
             spendChange={safeSummaryPage.spendChange}
+            overPlan={safeSummaryPage.overPlan}
           />
         </div>
         {blocks.map((block, index) => (block.tiles ? (

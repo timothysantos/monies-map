@@ -388,12 +388,12 @@ const OTHER_PLACES = [
     }
   },
   {
-    name: "Record settlement, Cancel",
+    name: "Settle up, Cancel",
     scrollable: false,
     async run(page, screen) {
       await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-baby-river");
-      await press(screen, page.getByRole("button", { name: "Settle group" }).first());
-      const dialog = page.getByRole("dialog", { name: "Record settlement" });
+      await press(screen, page.getByRole("button", { name: "Settle up" }).first());
+      const dialog = page.getByRole("dialog", { name: "Settle up" });
       await expect(dialog).toBeVisible({ timeout: 60_000 });
       await press(screen, dialog.getByRole("button", { name: "Cancel" }));
       await expect(dialog).toHaveCount(0);

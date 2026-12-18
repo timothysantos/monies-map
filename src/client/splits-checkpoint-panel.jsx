@@ -12,7 +12,7 @@ const GROUP_BUBBLE_COLOUR = "#BF7D51";
 //   split records · open").
 // - Detail: View included activity, the transfers already matched and the
 //   transfer to match (the page passes those two as ready nodes).
-// - Bottom: Mark paid, the one primary, and Undo simplification.
+// - Bottom: Mark settled up, the one primary, and Undo simplification.
 // SplitsPanel keeps every handler and the money formatting.
 export function SplitsCheckpointPanel({
   checkpoint,
@@ -63,7 +63,7 @@ export function SplitsCheckpointPanel({
         <BottomActions
           className="split-checkpoint-actions-bar"
           primary={(
-            <button type="button" className="lsd-primary" onClick={onMarkPaid} disabled={isBusy}>Mark paid</button>
+            <button type="button" className="lsd-primary" onClick={onMarkPaid} disabled={isBusy}>{splitsMessages.markSettledUp}</button>
           )}
           destructive={(
             <button type="button" className="lsd-quiet split-checkpoint-reopen" onClick={onReopen} disabled={isBusy}>Undo simplification</button>

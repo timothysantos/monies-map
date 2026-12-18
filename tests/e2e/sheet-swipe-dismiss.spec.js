@@ -209,12 +209,12 @@ async function openMonthSheet(page) {
   return { sheet, body };
 }
 
-// The phone Splits "Record settlement" sheet, from the group's Settle group.
+// The phone Splits "Settle up" sheet, from the group's Settle up.
 async function openSettlementSheet(page) {
   await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
   await waitUsable(page);
-  await page.getByRole("button", { name: "Settle group" }).filter({ visible: true }).first().click();
-  const sheet = page.getByRole("dialog", { name: "Record settlement" });
+  await page.getByRole("button", { name: "Settle up" }).filter({ visible: true }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Settle up" });
   await expect(sheet).toBeVisible();
   return sheet;
 }
@@ -533,7 +533,7 @@ test.describe("Swipe down to close a phone sheet", { tag: "@webkit" }, () => {
     sheet = await openSettlementSheet(page);
     const note = sheet.getByLabel("Note");
     await note.fill("Half-typed settle-up note");
-    await sheet.getByRole("heading", { name: "Record settlement" }).click();
+    await sheet.getByRole("heading", { name: "Settle up" }).click();
     await swipeDown(page, sheet, SETTLEMENT_SHEET);
     const confirm = page.getByRole("alertdialog", { name: "Discard changes?" });
     await expect(confirm).toBeVisible();
@@ -602,8 +602,8 @@ test.describe("Swipe down to close a phone sheet", { tag: "@webkit" }, () => {
     await reseedDemo(page);
     await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
     await waitUsable(page);
-    await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click();
-    const sheet = page.getByRole("dialog", { name: "Record settlement" });
+    await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
+    const sheet = page.getByRole("dialog", { name: "Settle up" });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator(".sheet-drag-handle")).toHaveCount(0);
   });

@@ -2,37 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, postJson, reseedDemo } from "./helpers";
 
-async function expectInlineSearch(root) {
-  const label = root.locator(".entries-filter-label");
-  const control = root.locator(".search-filter-control");
-  const icon = control.locator("svg").first();
-  const input = control.locator("input");
-  const [labelBox, controlBox, iconBox, inputBox] = await Promise.all([
-    label.boundingBox(),
-    control.boundingBox(),
-    icon.boundingBox(),
-    input.boundingBox()
-  ]);
-
-  expect(labelBox).not.toBeNull();
-  expect(controlBox).not.toBeNull();
-  expect(iconBox).not.toBeNull();
-  expect(inputBox).not.toBeNull();
-
-  const labelMidline = labelBox.y + labelBox.height / 2;
-  const controlMidline = controlBox.y + controlBox.height / 2;
-  const iconMidline = iconBox.y + iconBox.height / 2;
-  const inputMidline = inputBox.y + inputBox.height / 2;
-  const inputPaddingLeft = Number.parseFloat(await input.evaluate((element) => getComputedStyle(element).paddingLeft));
-
-  expect(Math.abs(labelMidline - controlMidline)).toBeLessThanOrEqual(12);
-  expect(Math.abs(iconMidline - inputMidline)).toBeLessThanOrEqual(8);
-  expect(controlBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
-  expect(iconBox.x).toBeGreaterThanOrEqual(controlBox.x);
-  expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(controlBox.x + controlBox.width);
-  expect(inputPaddingLeft).toBeGreaterThanOrEqual(44);
-}
-
 test("entries search filters visible rows and preserves the query in the URL", async ({ page }) => {
   const month = "2026-06";
   const targetDescription = `Playwright search FairPrice ${Date.now()}`;
@@ -100,7 +69,10 @@ test("entries search keeps every key typed quickly right after the page loads", 
   expect(new URL(page.url()).searchParams.get("entry_search")).toBeNull();
 });
 
-test("entries mobile search keeps the label, icon, and field on one line", async ({ page }) => {
+// The phone's one search is at the top of Entries since 2026-12-18 ("every
+// screen opens on its answer"), not in the View and scope sheet: its icon
+// and field share one line, and its label is for screen readers.
+test("entries mobile search sits at the top with its icon and field on one line", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await reseedDemo(page);
 
@@ -111,10 +83,13 @@ test("entries mobile search keeps the label, icon, and field on one line", async
     () => page.locator(".mobile-context-sticky-wrap")
   );
 
+  const control = page.locator(".entries-search-row .search-filter-control");
+  const [iconBox, inputBox] = await Promise.all([control.locator("svg").first().boundingBox(), control.locator("input").boundingBox()]);
+  expect(Math.abs((iconBox.y + iconBox.height / 2) - (inputBox.y + inputBox.height / 2))).toBeLessThanOrEqual(8);
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeInViewport();
   await page.locator(".mobile-context-trigger").click();
-  const dialog = page.locator(".mobile-context-dialog");
-  await expect(dialog).toBeVisible();
-  await expectInlineSearch(dialog.locator(".search-filter").first());
+  await expect(page.locator(".mobile-context-dialog")).toBeVisible();
+  await expect(page.locator(".mobile-context-dialog .search-filter")).toHaveCount(0);
 });
 
 test("splits search filters activity and preserves the query in the URL", async ({ page }) => {

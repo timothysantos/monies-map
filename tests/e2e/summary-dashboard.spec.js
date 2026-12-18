@@ -13,7 +13,9 @@ const box = (locator) => locator.evaluate((element) => {
 });
 
 async function openSummary(page) {
-  await page.goto("/?view=household");
+  // A named range: a fresh Summary is one month since 2026-12-18; these
+  // checks are about the month list of a several-month Summary.
+  await page.goto("/?view=household&summary_start=2025-06&summary_end=2026-05");
   await expect(page.locator(".summary-cards-arrange button")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".summary-intent .summary-intent-tile").first()).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 45_000 }).toBe(true);
@@ -110,7 +112,7 @@ test.describe("Summary dashboard", () => {
 
   test("a link that targets one month opens the month cards at once", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/?view=household#month-2026-05");
+    await page.goto("/?view=household&summary_start=2025-06&summary_end=2026-05#month-2026-05");
     await expect(page.locator(".summary-intent-month").first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".summary-intent .summary-intent-tile")).toHaveCount(6);
   });

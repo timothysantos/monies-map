@@ -774,3 +774,27 @@ html[data-money-privacy="hidden"] .money-job .money-job-status {
 .summary-lead-change b {
   font-weight: 700;
 }
+
+/* The categories over plan this month under the lead (summary-lead.jsx,
+   design.md "Summary lead"): one quiet line, the amounts rose text only. */
+.summary-over-plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 4px 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.summary-over-plan-label {
+  font-weight: 600;
+}
+
+.summary-over-plan-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-over-plan-item > [data-fig] {
+  white-space: nowrap;
+}

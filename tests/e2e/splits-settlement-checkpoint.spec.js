@@ -149,7 +149,7 @@ test("a paid simplified settlement collapses until its later bank transfer is ma
   });
   await page.reload();
   await expect(page.locator(".split-checkpoint-panel")).toContainText("Simplified settlement");
-  await page.getByRole("button", { name: "Mark paid" }).click();
+  await page.getByRole("button", { name: "Mark settled up" }).click();
   await expect(page.locator(".split-checkpoint-panel")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Settled, awaiting bank match \(1\)/ })).toBeVisible();
 
@@ -160,7 +160,7 @@ test("a paid simplified settlement collapses until its later bank transfer is ma
   await page.getByRole("button", { name: /Settled, awaiting bank match \(1\)/ }).click();
   await page.getByRole("button", { name: "Undo paid" }).click();
   await expect(page.locator(".split-checkpoint-panel")).toContainText("Simplified settlement");
-  await page.getByRole("button", { name: "Mark paid" }).click();
+  await page.getByRole("button", { name: "Mark settled up" }).click();
   await expect(page.locator(".split-checkpoint-panel")).toHaveCount(0);
 
   await postJson(page, "/api/splits/expenses/create", {

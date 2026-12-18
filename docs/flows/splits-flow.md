@@ -53,7 +53,7 @@ share" while never settled). Every figure on the page reads the one open set
 (DOMAIN.md, "Group Spend (open period)"); the Just for fun lines count the
 whole group and, once anything was settled, say "(settled or not, since 2
 Apr)". Its buttons call the same handlers the old summary strip and
-page head did (Settle group, Activity history, + Add expense, Simplify
+page head did (Settle up, Activity history, + Add expense, Simplify
 settlement, the category breakdown); the page head keeps Review matches and,
 on a wide screen, Simplify settlement. In the bank-match review
 (`split_mode=matches`) the card is not rendered and the review shows its own
@@ -348,7 +348,7 @@ Watch area:
   content rides the main splits payload
 - split settle and linked-entry flows should stay narrow unless the mutation
   truly changes shared ledger evidence
-- `Settle group` closes only the selected group's current batch and does not
+- `Settle up` closes only the selected group's current batch and does not
   create a checkpoint; simplification remains optional
 - active simplified checkpoints are scoped by currency, so an SGD checkpoint
   does not block an independent JPY checkpoint

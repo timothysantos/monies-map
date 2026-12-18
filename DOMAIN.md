@@ -3224,7 +3224,7 @@ Rules:
 
 The spend a group's lead card shows is the spend of its open period, not of
 everything ever recorded: the group's live expenses that no settle-up has
-covered. An expense is covered when it is in a closed batch (Settle group) or
+covered. An expense is covered when it is in a closed batch (Settle up) or
 in a settlement checkpoint whose status is not `reopened` or `voided`
 (`open`, `partially_matched`, `matched` and `internally_offset` all cover
 their items, the same rule as the settlement lock below). It is the same open
@@ -3317,7 +3317,7 @@ an active settlement checkpoint covers (any status but reopened or voided)
 is locked in a collapsed settled section and is never suggested a bank row,
 in the Matches review, its count, the Imports count or Ask. Reopening or
 voiding the checkpoint brings its records back. A closed batch's records
-are still suggested: Settle group files its own settle-up record in the
+are still suggested: Settle up files its own settle-up record in the
 batch it closes, and that record waits for the transfer that pays it.
 
 ### Settlement Checkpoint
@@ -3397,7 +3397,7 @@ Rules:
   person's stored share of the extra copy, in the group's own currency, so the
   balance moves by the settled over-charge and by nothing else
 - it joins the group's open batch and is open activity until a simplification
-  or Settle group covers it; then it is locked like any settled record, and
+  or Settle up covers it; then it is locked like any settled record, and
   the next settle-up's amount includes it
 - it is not an expense: the lead chip ("Spent since last settle-up"), the
   donut, the entry count of costs, the money insight and the fun facts never

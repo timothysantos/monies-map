@@ -17,7 +17,7 @@ const GROUP_BUBBLE_COLOUR = "#BF7D51";
 // The lead card for the open group (design.md, "Lead · Support · Detail"):
 // the group bubble, its name and "JPY · 10 entries", the balance as the one
 // figure in its money tone with who owes whom under it, the person and group
-// spend as Support chips, then History (quiet) and Settle group (the one
+// spend as Support chips, then History (quiet) and Settle up (the one
 // primary). A wide screen adds + Add expense. The group spend chip opens the
 // category breakdown, as the old summary strip's chevron did.
 // `lead` comes from buildSplitsLead; every handler stays in SplitsPanel.

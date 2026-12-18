@@ -27,7 +27,10 @@ export const splitsMessages = {
   expenseMatches: "Expense matches",
   settlementMatches: "Settlement matches",
   addExpense: messages.shell.addSplitsExpense,
-  settleUp: "Settle group",
+  // One verb family for paying back on Splits (2026-12-18): Settle up, Settled up.
+  settleUp: "Settle up",
+  // A simplified settlement paid before its bank transfer shows (it said "Mark paid").
+  markSettledUp: "Mark settled up",
   settledUp: "Settled up",
   noGroups: "No split groups yet.",
   noGroupsDetail: "A group keeps the costs you share, like a trip or a home.",
@@ -85,13 +88,13 @@ export const splitsMessages = {
     paymentMethods: { cash: "Cash", card: "Card", bank: "Bank", other: "Other" },
     evidenceOptions: { recorded: "Recorded", awaiting_statement: "Awaiting statement", certified: "Statement certified" }
   },
-  createSettlement: "Record settlement",
+  createSettlement: "Settle up",
   settlementFrom: "Paid by",
   settlementTo: "Received by",
   settlementAmount: "Amount",
   settlementDate: "Date",
-  saveSettlement: "Save settlement",
-  groupSettlementDetail: (groupName) => `Record payment for ${groupName || "this group"} only. This closes its current batch; Simplify settlement remains optional for combining open groups in the same currency.`,
+  saveSettlement: "Settle up",
+  groupSettlementDetail: (groupName) => `Settle up ${groupName || "this group"} only. This closes its current batch; Simplify settlement remains optional for combining open groups in the same currency.`,
   includedSplitRecords: (count) => countOf(count, "included split record"),
   keepSeparate: "Keep separate",
   match: "Match",

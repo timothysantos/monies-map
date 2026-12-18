@@ -109,10 +109,11 @@ test("tracked months span 17 months ending at the seed month", async (t) => {
   assert.deepEqual(shell.trackedMonths, MONTHS);
   assert.deepEqual(shell.availableViewIds, ["household", ETHAN, SERENE]);
 
-  // The default Summary range is the last 12 months; a range from the first
+  // The default Summary range is the seed month alone (owner decision,
+  // 2026-12-18, "every screen opens on its answer"); a range from the first
   // month holds the same month a year earlier (the same-season comparison).
   const defaultRange = await get(api, `/api/summary-page?view=household&month=${SEED_MONTH}&scope=direct_plus_shared`);
-  assert.deepEqual(defaultRange.summaryPage.rangeMonths, MONTHS.slice(5));
+  assert.deepEqual(defaultRange.summaryPage.rangeMonths, [SEED_MONTH]);
   const fullRange = await get(api, `/api/summary-page?view=household&month=${SEED_MONTH}&scope=direct_plus_shared&summary_start=2025-01&summary_end=${SEED_MONTH}`);
   assert.deepEqual(fullRange.summaryPage.rangeMonths, MONTHS);
   const april = Object.fromEntries(fullRange.summaryPage.months.filter((month) => month.month.endsWith("-04")).map((month) => [month.month, month]));

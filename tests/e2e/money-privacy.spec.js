@@ -114,7 +114,11 @@ test("revealing totals after a hidden load shows the real money check-in on ever
   for (const [path, api, heading, insightClass] of pages) {
     await gotoPageAfterApi(page, path, api, () => page.getByRole("heading", { name: heading, exact: true }));
     const insight = page.locator(insightClass);
-    await expect(insight, heading).toContainText("Reveal money totals to read these insights.");
+    // Entries leaves the block out while money is hidden (2026-12-18): it
+    // could only say this line above the entries the person came for.
+    const hiddenBlockShows = heading !== "Entries";
+    if (hiddenBlockShows) await expect(insight, heading).toContainText("Reveal money totals to read these insights.");
+    else await expect(insight, heading).toHaveCount(0);
 
     await page.getByRole("button", { name: "Show money totals" }).first().click();
     const narrative = insight.locator(".financial-insight-narrative");
@@ -132,9 +136,10 @@ test("revealing totals after a hidden load shows the real money check-in on ever
     await insight.getByRole("button", { name: "Show less" }).click();
 
     await page.getByRole("button", { name: "Hide money totals" }).first().click();
-    await expect(insight, heading).toContainText("Reveal money totals to read these insights.");
+    if (hiddenBlockShows) await expect(insight, heading).toContainText("Reveal money totals to read these insights.");
+    else await expect(insight, heading).toHaveCount(0);
     await expect(narrative, heading).toHaveCount(0);
-    await expect(insight, heading).not.toContainText("$");
+    if (hiddenBlockShows) await expect(insight, heading).not.toContainText("$");
   }
 });
 

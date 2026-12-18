@@ -65,7 +65,8 @@ test("a travel group's pill balance is written in the group currency", () => {
 
 test("the household and the partner view also use the group currency", () => {
   const household = buildPage("household").groups.find((group) => group.id === "split-group-tokyo");
-  assert.equal(household.summaryText, "Net balance JP¥6,000");
+  // The household names both people (2026-12-18; it said "Net balance").
+  assert.equal(household.summaryText, "Tim owes Joyce JP¥6,000");
   const joyce = buildPage("person-joyce").groups.find((group) => group.id === "split-group-tokyo");
   assert.equal(joyce.summaryText, "Tim owes you JP¥6,000");
 });

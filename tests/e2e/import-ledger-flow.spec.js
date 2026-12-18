@@ -1181,12 +1181,13 @@ test.describe("import flow", () => {
     await page.goto("/month?view=person-tim&month=2025-10");
     await expect(page.getByRole("heading", { name: "Month", exact: true })).toBeVisible();
 
-    await page.goto("/summary?view=person-tim&month=2025-10");
+    // A named range: a one-month Summary has no month row (2026-12-18).
+    await page.goto("/summary?view=person-tim&month=2025-10&summary_start=2025-06&summary_end=2025-10");
     await expect(page.getByRole("heading", { name: "Summary" })).toBeVisible();
     await page.getByRole("button", { name: "Show money totals" }).click();
     await expect(page.getByRole("group", { name: "Month" }).getByRole("button", { name: "Oct 2025" })).toBeVisible();
     // Summary is All months: Spending Mix shows the range, with the import in it.
-    const pageRange = await (await page.request.get("/api/summary-page?view=person-tim&month=2025-10&scope=direct_plus_shared")).json();
+    const pageRange = await (await page.request.get("/api/summary-page?view=person-tim&month=2025-10&scope=direct_plus_shared&summary_start=2025-06&summary_end=2025-10")).json();
     const rangeFood = pageRange.summaryPage.categoryShareChart.find((item) => item.label === "Food & Drinks")?.valueMinor ?? 0;
     expect(rangeFood).toBeGreaterThanOrEqual(afterFoodDonut);
     // The ranked list shows the top five; Food & Drinks may be further down.

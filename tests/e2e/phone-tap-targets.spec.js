@@ -24,7 +24,9 @@ const GAP = 8;
 const SCREENS = [
   {
     name: "Summary",
-    path: "/summary?view=person-tim&month=2026-05#month-2026-05",
+    // A named range (a fresh Summary is one month since 2026-12-18), so the
+    // month chart and cards are there to measure.
+    path: "/summary?view=person-tim&month=2026-05&summary_start=2025-06&summary_end=2026-05#month-2026-05",
     required: [".period-range-segment"],
     optional: [
       ".financial-insight-fold", ".financial-insight-toggle", ".summary-mix-arrow", ".summary-mix-main", ".summary-mix-more", ".summary-wallet-row", ".summary-note-trigger", ".summary-intent-tile", ".summary-accounts-more",
@@ -212,8 +214,10 @@ test.describe("phone tap targets", () => {
   // The measure itself must be able to fail: a control with no hit area is
   // reported short, so the checks above are not vacuous.
   test("the measure reports a small control as short", async ({ page }) => {
-    await page.goto("/summary?view=person-tim&month=2026-05");
+    await page.goto("/summary?view=person-tim&month=2026-05&summary_start=2025-06&summary_end=2026-05");
     await page.locator(".period-range-segment").first().waitFor({ state: "visible", timeout: 60_000 });
+    // It shows before the range has loaded, disabled; measure it once usable.
+    await expect(page.locator(".period-range-segment").first()).toBeEnabled({ timeout: 30_000 });
     await page.addStyleTag({ content: ".period-range-segment::before { display: none !important; }" });
     const [result] = await measureAll(page, ".period-range-segment");
     expect(result.height).toBeLessThan(MIN);

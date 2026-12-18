@@ -120,7 +120,7 @@ export async function loadSplitGroups(db: D1Database): Promise<SplitGroupDto[]> 
 //     checkpoint covers, the only ones the bank-match suggestions are for. A
 //     covered record is settled and locked (a collapsed settled section), so
 //     it is never suggested a bank row; reopening or voiding the checkpoint
-//     brings it back. A closed batch's records stay in: Settle group puts
+//     brings it back. A closed batch's records stay in: Settle up puts
 //     its own settle-up record in the batch it closes, and that record still
 //     waits for its bank transfer.
 export type SplitRecordScope =

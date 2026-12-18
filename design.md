@@ -142,7 +142,7 @@ segmented control (`lead-view-switch`, radio group "What the chart adds up",
 default Your share, remembered per device (`splits-donut-mode.js`), kept when
 the group changes, absent in the everyone reading. Whole group's centre equals
 the chip. The slices are not openable figures in either mode. History (the `lsd-quiet` action, named
-"Activity history") and Settle group (the one `lsd-primary`; off at zero) share
+"Activity history") and Settle up (the one `lsd-primary`; off at zero) share
 the bottom row; a wide screen adds "+ Add expense" between them, in a column
 at the card's right. Simplify settlement stays in the page head on a wide
 screen (with "Review matches (n)") and is a Detail row on the card on a phone,
@@ -208,7 +208,7 @@ closes the sheet and opens the section in place, so there is one place to
 find everything settled without a second copy of the rows.
 
 The Splits dialogs and panels use the same blocks (no behaviour change):
-Record settlement (`split-settlement-card.jsx`, in the phone sheet, the wide
+Settle up (`split-settlement-card.jsx`, in the phone sheet, the wide
 dialog and inline in the list, sharing the split expense card's layout:
 lead with the amount typed in place, the date and payment chips, then Group,
 Paid by, Received by, Date, Note, Paid using, Currency, Evidence and a Linked
@@ -217,7 +217,7 @@ Group currency and Purchase source rows), Split activity history and Archived
 batches (`splits-list-sheets.css`: a head, one rounded group of rows, Close in
 the bottom bar), the simplified settlement (`splits-checkpoint-panel.jsx`: lead
 with who pays whom, Detail rows for View included activity, the matched
-transfers and the transfer to match, Mark paid as the one primary) and the
+transfers and the transfer to match, Mark settled up as the one primary) and the
 bank-match review (`splits-matches.jsx`: a lead, then a white card per candidate
 with the two records as rows and the confidence as a chip). The old Edit linked
 entry dialog (`splits-linked-entry-dialog.jsx`) is never rendered and was left
@@ -228,7 +228,7 @@ group card. It uses the splits color contract, stays compact and
 newest-first, labels archived actions clearly, and places Restore beside a
 recoverable record without exposing destructive controls in the history list.
 
-Simplified settlement uses two distinct user facts: `Mark paid` records the
+Simplified settlement uses two distinct user facts: `Mark settled up` records the
 people's confirmation and collapses the checkpoint into a follow-up queue;
 `Match bank transfer` records the independent ledger evidence. The queue is
 collapsed by default, retains the included-record manifest, supports `Undo
@@ -1203,6 +1203,20 @@ Where it is used:
   the Investments plan rows, so the "under / over plan" line always agrees
   with the spend job, and Saved is the bar's kept (realized savings plus
   money moved to Savings). The tones follow (`spendTone`, `signTone`).
+  Over plan (owner decision, 2026-12-18, "every screen opens on its
+  answer"): when Summary shows one month (its default) in Plan, one quiet
+  line under the lead names the (at most 3) category budgets over plan,
+  furthest over first: "Over plan: Shopping $474.96 Groceries $102.51 Food
+  $63.19" (`data-summary-over-plan`, `.summary-over-plan`). The rows are
+  the DTO's `overPlan` (`summary-over-plan.ts`: `budgetLinesOverPlan` on
+  the Month page's own plan rows and actuals, the rule the "category over
+  plan" insight and the Month wrap-up read). Each amount is rose text
+  (`short`, never a fill) and an openable `plan` figure: Open plan and Ask
+  about this, never View entries, since an over-plan amount is no entries
+  total. No line with nothing over plan, no plan, a range of several
+  months, in Simple, or with money hidden ("over plan" tells which side of
+  the plan the money fell). Long category names wrap; the amount does not
+  (`tests/e2e/open-on-answer.spec.js`, phone fit check).
   Summary lead layout (owner decision, 2026-10-20: the Plan view wasted
   space beside two tall, mostly empty Income and Saved cards that repeated
   the lead; before/after in `docs/audits/summary-plan-layout/`). Wider than
@@ -1756,9 +1770,14 @@ Where it is used:
   to the month's whole list (`EntriesFigureChip`). A Summary range lists all
   its months (`entry_from`, `entry_to`; the page asks
   `/api/entries-page?from=`); the money check-in still reads the page's own
-  month. The wide
-  filter bar stacks the Search label over its field and, from 961 to 1,099
-  px, puts the search on its own row.
+  month. Entries search (owner decision, 2026-12-18, "every screen opens
+  on its answer"): the one search sits in the title row between the title
+  and the scope switch on a wide screen (up to 560 px) and is a full-width
+  row under the title on a phone, above the lead (`.entries-search-row`,
+  the Splits search's look: 46 px, its label for screen readers, ✕ beside
+  the words rather than over the field, placeholder "Shop, note or
+  amount"). The filter bar and the phone's View and scope sheet no longer
+  carry one (`hideSearch`).
 - Entries list rows and day headers (`entries-list.jsx`, `entries-route.css`).
   The hierarchy is spacing, not weight: the category is a quiet line above
   the merchant (regular weight; a bolder merchant was declined), the wallet a
@@ -1766,7 +1785,8 @@ Where it is used:
   empty note or wallet detail renders nothing, and a matched transfer is
   plain muted text (an unmatched one keeps its pill). The person's colour edge
   stays on every row. The day header is a hairline divider (small caps date,
-  rule, "Daily net" and the refresh button at the right) and a day's rows sit
+  rule, the day's net amount and the refresh button at the right; "Daily
+  net" is said once, to screen readers, not on every header, 2026-12-18) and a day's rows sit
   in one rounded white group. The day header is not a box at rest: it is
   sticky and paints `--page` (the panel behind the list), flat, so no lighter
   band or square corner shows above the group in any colour preset or mode.
@@ -2582,9 +2602,11 @@ card in a dialog or sheet.
   with the Splits page's own open-balance rule, no list copy, left out when no
   group was used so the tile is not drawn). The headline is the biggest
   balance in its group's own currency with a chip for who owes whom in the
-  Splits page's words ("Serene owes you", "You owe Serene", "Net balance" for
-  the household; mint when owed to you, rose for a debt, sky for the
-  household), the rows are the groups, and an all-settled household reads
+  Splits page's words ("Serene owes you", "You owe Serene", and for the
+  household both names, "Serene owes Ethan", read from the first person's
+  side with `between` and no tone of its own (2026-12-18; it said "Net
+  balance"); mint when owed to you, rose for a debt, sky for the
+  household; hidden money drops the chip, so no words say who owes whom), the rows are the groups, and an all-settled household reads
   "Settled up". The card it opens lists each group; its amount is an openable
   figure (`data-fig="splits"`: Open Splits at that group, and Ask about this).
   Hidden money keeps the group names only.

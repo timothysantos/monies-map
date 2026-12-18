@@ -212,8 +212,8 @@ export function buildSplitsTile({ balances, hidden, labels }) {
   if (!balances?.length) return null;
   const amount = (balance) => ({ kind: "currency", minor: Math.abs(balance.balanceMinor), currency: balance.currency });
   // Who owes whom reads from the viewer: owed to you is mint, a debt rose;
-  // the household has no direction ("Net balance"), so it is sky.
-  const toneOf = (balance) => (balance.balanceMinor === 0 ? null : balance.owes === "Net balance" ? "sky" : balance.balanceMinor > 0 ? "mint" : "rose");
+  // the household names both people with no side of its own, so it is sky.
+  const toneOf = (balance) => (balance.balanceMinor === 0 ? null : balance.between ? "sky" : balance.balanceMinor > 0 ? "mint" : "rose");
   const top = balances[0];
   return finish({
     id: "splits",

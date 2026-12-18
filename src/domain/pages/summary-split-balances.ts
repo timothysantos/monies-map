@@ -13,7 +13,7 @@ import type { SummarySplitBalanceDto } from "../../types/dto";
 // expense is the other person's share when the viewer paid it, minus the
 // viewer's share when the other paid; a settle-up moves the balance the other
 // way. A person sees only the records they share in or paid or received; the
-// household view reads the first person's side. A group with any record at
+// household view reads the first person's side (settle-ups included). A group with any record at
 // all is listed (a balance of zero reads "Settled up"); a group never used is
 // left out, and so is the whole field when there is none.
 const MAX_GROUPS = 6;
@@ -82,16 +82,24 @@ export async function loadSummarySplitBalances(
   personNameById: Record<string, string>
 ): Promise<SummarySplitBalanceDto[]> {
   const household = DEFAULT_HOUSEHOLD_ID;
+  // Whose side the balance reads from: the viewer's, or for the household
+  // the first person's (positive: the second owes the first), so a
+  // settle-up either way moves it the right way and the words can name
+  // both people ("Joyce owes Tim"; 2026-12-18, it said "Net balance").
+  const isHousehold = viewId === "household";
+  const side = isHousehold ? Object.keys(personNameById)[0] ?? viewId : viewId;
   const result = await db.prepare(SPLIT_BALANCES_SQL).bind(
     household,
-    viewId, household, viewId, viewId,
-    viewId, viewId, household, viewId, viewId, viewId
+    side, household, viewId, viewId,
+    side, side, household, viewId, viewId, viewId
   ).all<BalanceRow>();
   return result.results.map((row) => ({
     id: row.group_id,
     name: row.group_name,
     currency: normalizeSplitCurrency(row.currency),
     balanceMinor: row.balance_minor,
-    owes: splitBalanceWords(row.balance_minor, viewId, personNameById)
+    // The household names both people; no side is "you", so no tone.
+    owes: splitBalanceWords(row.balance_minor, viewId, personNameById),
+    ...(isHousehold && row.balance_minor !== 0 ? { between: true as const } : {})
   }));
 }

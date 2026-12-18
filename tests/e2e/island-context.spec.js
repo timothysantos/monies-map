@@ -60,15 +60,22 @@ async function filterByCategory(page, name) {
 }
 
 test.describe("Entries on a phone", () => {
-  test("search summary focuses search; the person chip opens without a search keyboard @webkit", async ({ page }) => {
+  // The search is on the page above the totals since 2026-12-18 ("every
+  // screen opens on its answer"), so the sheet has no second one: a search
+  // summary opens the sheet at its filters with no keyboard, and the page's
+  // search keeps the words.
+  test("search summary opens the filters without a keyboard; the page's search keeps the words @webkit", async ({ page }) => {
     await phone(page);
     await openUsable(page, `${ENTRIES}&entry_search=coffee`);
+    await expect(page.locator(".entries-search-row .search-filter-input")).toHaveValue("coffee");
     await page.locator(".mobile-context-line-text").click();
     const sheet = page.locator(".mobile-context-dialog");
-    await expect(sheet.locator(".search-filter-input")).toBeFocused();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(".search-filter-input")).toHaveCount(0);
+    await expect(page.locator("input:focus")).toHaveCount(0);
     await sheet.getByRole("button", { name: "Done", exact: true }).last().click();
     await page.locator(".mobile-context-trigger").click();
-    await expect(sheet.locator(".search-filter-input")).not.toBeFocused();
+    await expect(page.locator("input:focus")).toHaveCount(0);
   });
 
   test("category summary opens the category picker directly @webkit", async ({ page }) => {
