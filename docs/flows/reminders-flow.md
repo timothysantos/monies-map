@@ -7,8 +7,8 @@ approved proposal and its mockups,
 the false-positive analysis, the budgets and the decisions on the proposal's
 open questions). Up to a few short cards at the top of the Ask conversation:
 a card bill due soon, a statement that should be out but is not imported, a
-Splits settle-up that has waited, a subscription whose price changed and a
-month ready to close. Fixed rules decide when each shows. No AI, nothing
+Splits settle-up that has waited, a subscription whose price changed and
+what is left of a month that has ended (its leftovers). Fixed rules decide when each shows. No AI, nothing
 pushed, nothing stored on the server.
 
 Owner decision, 2026-12-18 ("To do, one list for what needs the person"):
@@ -34,9 +34,10 @@ line. No new page, tab or route.
   `goTo` (so the view, month and scope carry over, and in the dock the page
   opens beside the panel): card bill `/entries` filtered to that card
   (`entry_wallet`), statement `/imports`, Splits `/splits`, price change
-  `/entries` searched for the payee (`entry_search`), month checklist `/month`
-  for that month, and its rows `/imports`, `/entries` in Other for the month
-  (`entry_category=Other`), `/splits` and `/month`; the scheduled check
+  `/entries` searched for the payee (`entry_search`), a month's leftovers
+  `/month#month-wrap-up` for that month, and its rows `/entries` in Other for
+  the month (`entry_category=Other`), the same `/month#month-wrap-up` for
+  unconfirmed estimates (its row opens exactly them) and `/splits`; the scheduled check
   `/summary`, Needs fixing `/check` (when it has no clear pair), waiting files
   `/imports`, split links `/splits?split_mode=matches` (Splits' review of
   possible links) and category suggestions
@@ -89,10 +90,16 @@ line. No new page, tab or route.
   "N more" line says the rest exist), so the dot comes back only for a new
   reminder or one returning from Later. Later clears the reminder's seen
   mark, so its day brings the dot back.
-- Month checklist: a card shown with something to do is remembered as open;
-  when it is later finished the next visit shows one mint line, "September is
-  all in", once, and then nothing. A finished checklist this device never
-  showed open shows nothing.
+- A month's leftovers (2026-12-18, "the month closes itself"): only what is
+  left of the month by the done rule the Month page's wrap-up reads
+  (`src/domain/month-done.ts`; DOMAIN.md "Done Month"): expenses in Other,
+  unconfirmed foreign currency estimates and Splits to settle, one row each
+  with its action; nothing that passed, no progress dots, never the note. A
+  Splits row is left out while a Splits reminder is on the list (one card
+  per subject), and a month whose only leftover that was shows no card. A
+  card shown with something left is remembered as open; once the month is
+  done the next visit shows one mint line, "September is all in", once, and
+  then nothing. A done month this device never showed open shows nothing.
 
 ## Data Flow
 
@@ -108,9 +115,10 @@ line. No new page, tab or route.
   `REPEATING_REMINDER_SQL`, plus one read of the choices and marks, with
   each account's latest entry date on the accounts read; any category,
   owner decision 2026-12-02: never a category's name), Splits (the
-  Splits page's own loaders and `buildSplitsPage`), and per month a month
-  checklist can show for (every statement account has its statement), that
-  month's entries and note. The To do reads
+  Splits page's own loaders and `buildSplitsPage`), and per month a month's
+  leftovers can show for (every statement account has its statement), that
+  month's entries and its unconfirmed estimates (`MONTH_ESTIMATES_SQL`, the
+  wrap-up's own read), the months read together. The To do reads
   (`src/domain/pages/reminders-todo.ts`) start in the same wave: one
   `db.batch()` with the check-up's unlinked-transfer read and its "This is
   fine" list, the category suggestions and rules, the split records waiting
@@ -122,15 +130,15 @@ line. No new page, tab or route.
   10k household (`docs/audits/reminders.md`).
 - Rules: `src/domain/reminders/` is pure. `account-reminders.ts` (card bill,
   statement), `splits-reminders.ts`, `price-change-reminders.ts`,
-  `month-close-reminder.ts`, `build-reminders.ts` (order, the Splits
-  replacement, the cap) over `facts.ts`, with every number in
+  `month-close-reminder.ts` (over `month-done.ts`), `build-reminders.ts`
+  (order, one card per subject, the cap) over `facts.ts`, with every number in
   `thresholds.ts`. Reuses `card-bill-projection.ts`, `payeeKey` from
   `account-routines.ts` and the Splits projection; nothing is re-derived.
 - Words: `src/client/copy/reminders-copy.js`, fixed templates over the facts,
   linted for jargon (`tests/reminders-copy-lint.test.mjs`).
 - Order: payments that need a few words, overdue bills, bills due soonest,
   the scheduled check, Needs fixing, waiting files, split links, category
-  suggestions, month checklists (oldest month first), statements (oldest
+  suggestions, months' leftovers (oldest month first), statements (oldest
   first), Splits (longest waiting first), price changes; ties, more money
   first, then key.
 - Views: a person view reads that person's accounts plus joint ones and

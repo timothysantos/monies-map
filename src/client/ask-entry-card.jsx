@@ -55,11 +55,13 @@ function partnerName(context, ownerName) {
 }
 
 const SAVED_STATE_TONES = { statement_certified: "mint", import_provisional: "sky", manual_provisional: "butter" };
-const SAVED_STATE_LABELS = { statement_certified: "Statement certified", import_provisional: "Import provisional", manual_provisional: "Manual provisional" };
 
-// A saved card's bank state chip, as on the Edit entry card: the tool that
-// saved a provisional entry ("Ask · provisional", "Apple Pay · provisional"),
-// else its bank state. A card Ask saved before the chip existed is Ask's.
+// A saved card's bank state chip, in plain words (2026-12-18: "provisional"
+// is not a word people use): the tool that saved an entry the bank has not
+// checked yet ("Ask · not checked yet", "Apple Pay · not checked yet"), the
+// sending app's "From … · not checked", else "Not checked by the bank yet";
+// a checked one keeps "Statement certified". A card Ask saved before the
+// chip existed is Ask's. The Edit entry card's chip (Entries) is unchanged.
 export function savedCardState(card) {
   if (card?.status !== "saved") {
     return null;
@@ -70,8 +72,14 @@ export function savedCardState(card) {
     return null;
   }
   const addedBy = saved.addedBy ?? (card.origin === "saved" ? undefined : "ask");
+  const checked = status === "statement_certified";
+  const label = checked
+    ? saved.bankCertificationLabel || askCopy.card.bankState.checked
+    : addedBy === "receipt"
+      ? bankStateChipLabel({ addedBy, bankCertificationStatus: status, sourceLink: saved.sourceLink }, "")
+      : askCopy.card.bankState.notChecked(addedBy);
   return {
-    label: bankStateChipLabel({ addedBy, bankCertificationStatus: status }, saved.bankCertificationLabel || SAVED_STATE_LABELS[status] || ""),
+    label,
     tone: SAVED_STATE_TONES[status],
     locked: status === "statement_certified"
   };

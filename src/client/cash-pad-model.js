@@ -109,7 +109,9 @@ export function cashCategoryChips({ current, guess = null, usual = [], categoryN
  * waiting Apple Pay tap (its shop and card come from the tap).
  * `newPayment`: saved although a tap on that card waits.
  */
-export function buildCashBody({ requestId, personId, padText, currency, date, accountId = "", again = null, cardId = "", tapId = "", newPayment = false }) {
+// `description` and `categoryName`: what the person typed and chose on the
+// pad before Save (2026-12-18); they win over an Again chip's own.
+export function buildCashBody({ requestId, personId, padText, currency, date, accountId = "", again = null, cardId = "", tapId = "", newPayment = false, description = "", categoryName = "" }) {
   const amountMinor = padTextToMinor(padText, currency);
   if (!amountMinor) return null;
   if (tapId) {
@@ -123,8 +125,8 @@ export function buildCashBody({ requestId, personId, padText, currency, date, ac
     date,
     ...(cardId ? { way: "card", accountId: cardId } : accountId ? { accountId } : {}),
     ...(cardId && newPayment ? { newPayment: true } : {}),
-    ...(again?.description ? { description: again.description } : {}),
-    ...(again?.categoryName && again.categoryName !== "Other" ? { categoryName: again.categoryName } : {}),
+    ...(description.trim() ? { description: description.trim() } : again?.description ? { description: again.description } : {}),
+    ...(categoryName && categoryName !== "Other" ? { categoryName } : again?.categoryName && again.categoryName !== "Other" ? { categoryName: again.categoryName } : {}),
     ...(again?.note ? { note: again.note } : {})
   };
 }

@@ -229,16 +229,15 @@ export const remindersCopy = {
   },
 
   monthClose: {
-    title: (monthName, allDone) => (allDone ? `${monthName} is all in` : `${monthName} is ready to close`),
+    // Only what is left of a month whose statements are all in (month-done.ts).
+    title: (monthName, allDone) => (allDone ? `${monthName} is all in` : `${monthName} is nearly done`),
     allInSentence: "Every statement is in and nothing is left to check.",
-    sentence: (doneCount, total) => `Every statement is in. ${doneCount} of ${total} checks done.`,
-    progressLabel: (doneCount, total) => `${doneCount} of ${total} checks done`,
+    sentence: (leftCount) => (leftCount === 1 ? "One thing is left. Everything else checks out." : `${leftCount} things are left. Everything else checks out.`),
     open: (monthName) => `Open ${monthName}`,
     laterTitle: (monthName) => `${monthName}'s checks`,
     skip: { label: "Not for this month", hint: "back for the next month" },
     laterNote: "This only hides it on this device.",
     checks: {
-      statements: { label: "Statements imported", value: (count) => (count === 1 ? "The only one" : `All ${count}`) },
       other: {
         label: "Left in Other (no category)",
         value: (count) => (count === 0 ? "None" : plural(count, "entry", "entries"))
@@ -249,7 +248,7 @@ export const remindersCopy = {
         many: (count) => `${count} to settle`,
         withName: (name) => `with ${name}`
       },
-      note: { label: "Month note", written: "Written", notWritten: "Not written yet" }
+      estimates: { label: "Foreign currency estimates", value: (count) => `${count} not confirmed by the bank yet` }
     }
   },
 

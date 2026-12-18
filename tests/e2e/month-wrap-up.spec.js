@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 import { loadMonthPage, postJson, reseedDemo } from "./helpers";
+import { expectFits } from "./fit-check.js";
+import { STRESS, seedStressHousehold } from "./fit-stress-fixture.js";
 
 // The month wrap-up (design.md "Month wrap-up"; DOMAIN.md "Month Wrap-up"):
 // on the Month page, for a month that has ended, one calm checklist after
@@ -47,17 +49,19 @@ for (const size of [{ width: 390, height: 844, name: "phone" }, { width: 1440, h
     await open(page, monthUrl(OCTOBER));
     await expect(card(page)).toBeVisible({ timeout: 30_000 });
     await expect(card(page).locator(".summary-card-title")).toHaveText("Wrap up");
-    await expect(card(page).locator(".summary-card-sub")).toHaveText("October: 3 of 6 checks done");
+    // Only the four checks that hold a month open count (src/domain/month-done.ts).
+    await expect(card(page).locator(".summary-card-sub")).toHaveText("October: 2 of 4 checks done");
 
-    // The checks in order, done ones as quiet ticks.
-    const rows = await card(page).locator("[data-wrapup-check]").evaluateAll((items) => items.map((item) => [item.dataset.wrapupCheck, item.dataset.done, item.querySelector(".wrapup-label").textContent, item.querySelector(".wrapup-action")?.textContent ?? null]));
+    // The checks in order, done ones as quiet ticks; the plan and the note
+    // are information, with no mark.
+    const rows = await card(page).locator("[data-wrapup-check]").evaluateAll((items) => items.map((item) => [item.dataset.wrapupCheck, item.dataset.done, item.dataset.info ?? "", item.querySelector(".wrapup-mark svg") ? "mark" : "", item.querySelector(".wrapup-label").textContent, item.querySelector(".wrapup-action")?.textContent ?? null]));
     expect(rows).toEqual([
-      ["other", "false", "Left in Other (no category)", "Open in Entries"],
-      ["estimates", "true", "Foreign currency estimates", null],
-      ["statements", "true", "Statements imported", null],
-      ["splits", "false", "Splits to settle", "Open Splits"],
-      ["plan", "false", "Over plan", "Open plan"],
-      ["note", "true", "Monthly note", null]
+      ["other", "false", "", "mark", "Left in Other (no category)", "Open in Entries"],
+      ["estimates", "true", "", "mark", "Foreign currency estimates", null],
+      ["statements", "true", "", "mark", "Statements imported", null],
+      ["splits", "false", "", "mark", "Splits to settle", "Open Splits"],
+      ["plan", "false", "true", "", "Over plan", "Open plan"],
+      ["note", "true", "true", "", "Monthly note", null]
     ]);
     await expect(check(page, "other").locator(".wrapup-value")).toHaveText("1 entry · $45.00");
     await expect(check(page, "statements").locator(".wrapup-value")).toHaveText("All 3");
@@ -123,7 +127,7 @@ test("the monthly note's action opens the note dialog, and saving the note ticks
   await expect(note).toHaveAttribute("data-done", "true", { timeout: 30_000 });
 });
 
-test("with everything done the card is one line; hidden money shows no amount, no tone and never who owes whom", async ({ page }) => {
+test("a done month is one line with no visit needed; a missing note shows under it; hidden money shows no amount, no tone and never who owes whom", async ({ page }) => {
   await reseedDemo(page);
   // September in Tim's view: settle Splits and raise Food to what was spent.
   await postJson(page, "/api/splits/checkpoints/create", { viewerPersonId: "person-tim", date: new Date().toISOString().slice(0, 10), currency: "SGD" });
@@ -140,6 +144,19 @@ test("with everything done the card is one line; hidden money shows no amount, n
     await expect(card(page)).toHaveText("September is wrapped up");
     expect(await card(page).boundingBox().then((box) => box.height)).toBeLessThan(80);
   }
+
+  // No note for September: still wrapped up (a note is optional), with the
+  // note under the line as information and its one action.
+  await postJson(page, "/api/month-note/update", { month: SEPTEMBER, personScope: "person-tim", note: "" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, monthUrl(SEPTEMBER));
+  await expect(card(page)).toHaveAttribute("data-wrapped-up", "true", { timeout: 30_000 });
+  await expect(card(page).locator(".wrapup-done")).toHaveText("September is wrapped up");
+  await expect(card(page).locator("[data-wrapup-check]")).toHaveCount(1);
+  await expect(check(page, "note")).toHaveAttribute("data-info", "true");
+  await expect(check(page, "note").locator(".wrapup-mark svg")).toHaveCount(0);
+  await expect(check(page, "note").locator(".wrapup-value")).toHaveText("Not written yet");
+  await expect(check(page, "note").getByRole("button", { name: "Write the note" })).toBeVisible();
 
   // October with money hidden: counts and names only.
   await seedOctober(page);
@@ -187,4 +204,56 @@ test("the month checklist reminder's link (#month-wrap-up) lands on the card", a
   await open(page, `${monthUrl(OCTOBER)}#month-wrap-up`);
   await expect(card(page)).toBeVisible({ timeout: 30_000 });
   await expect(card(page)).toBeInViewport();
+});
+
+// Phone fit check (docs/code-spec.md "Phone fit check") for the changed card,
+// on the heavy household's long names: a month not done yet with a statement
+// not out from the bank (named, no action) and a settled Splits row with its
+// usually shared line, and a done month with the plan and the note under
+// its line as information.
+const heavyWrapUp = (done) => ({
+  wrapUp: {
+    viewId: "person-tim", scope: "direct_plus_shared", month: OCTOBER, changed: null,
+    other: { ids: [], amountMinor: 0 },
+    estimates: { ids: [], amountMinor: 0 },
+    statements: { accountCount: 4, missing: [], waiting: done ? [] : [{ id: "a", name: STRESS.wallets[1] }, { id: "b", name: STRESS.wallets[3] }] },
+    splits: { balances: [], usuallySharedIds: ["u1", "u2", "u3"] },
+    done: done ? { ended: true, left: [], done: true } : { ended: true, left: ["statements"], done: false }
+  }
+});
+
+test.describe("the wrap-up card fits a phone", () => {
+  for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+    test(`not done and done, at ${size.width}x${size.height}`, async ({ page }) => {
+      await seedStressHousehold(page);
+      await postJson(page, "/api/month-note/update", { month: OCTOBER, personScope: "person-tim", note: "" });
+      await postJson(page, "/api/month-plan/save", {
+        rowId: "wrap-up-fit", month: OCTOBER, sectionKey: "budget_buckets", categoryName: "Kids' enrichment classes and weekend tuition", label: "Kids' enrichment classes and weekend tuition",
+        plannedMinor: 1, planDate: null, accountName: "", note: "", ownershipType: "direct", ownerName: STRESS.tim
+      });
+      await postJson(page, "/api/entries/create", {
+        date: "2025-10-12", description: STRESS.longShop, accountName: "UOB One", categoryName: "Kids' enrichment classes and weekend tuition",
+        entryType: "expense", ownershipType: "direct", ownerName: STRESS.tim, amountMinor: 12_345_678
+      });
+      let answer = heavyWrapUp(false);
+      await page.route("**/api/month-wrap-up?**", (route) => route.fulfill({ json: answer }));
+      await page.setViewportSize(size);
+      await open(page, monthUrl(OCTOBER));
+      await expect(card(page)).toHaveAttribute("data-wrapped-up", "false", { timeout: 30_000 });
+      await expect(check(page, "statements").locator(".wrapup-value")).toHaveText(`Not out from the bank yet: ${STRESS.wallets[1]} and ${STRESS.wallets[3]}`);
+      await card(page).scrollIntoViewIfNeeded();
+      // The card itself: the Month page's month bar has its own known
+      // overflow with the heavy household's long names (not this card's).
+      await expectFits(page, { root: '[data-month-card="wrapUp"]' });
+
+      answer = heavyWrapUp(true);
+      await page.reload();
+      await expect(card(page)).toHaveAttribute("data-wrapped-up", "true", { timeout: 30_000 });
+      await expect(card(page).locator("[data-wrapup-check]")).toHaveCount(2);
+      await card(page).scrollIntoViewIfNeeded();
+      // The card itself: the Month page's month bar has its own known
+      // overflow with the heavy household's long names (not this card's).
+      await expectFits(page, { root: '[data-month-card="wrapUp"]' });
+    });
+  }
 });

@@ -15,6 +15,11 @@ export const cashPadCopy = Object.freeze({
   today: "Today",
   yesterday: "Yesterday",
   amountLabel: "Amount paid",
+  // Before Save (2026-12-18): the shop, so search finds the payment, and its
+  // category from the one category list. Both optional.
+  shopLabel: "Shop",
+  shopPlaceholder: "Shop or what it was (optional)",
+  chooseCategory: "Category",
   again: "Again",
   save: "Save",
   saving: "Saving…",

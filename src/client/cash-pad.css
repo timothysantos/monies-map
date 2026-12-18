@@ -33,6 +33,12 @@
   overflow: hidden;
 }
 
+/* After Save there are no keys: the sheet is only as tall as what it says,
+   with no empty band above the saved line (2026-12-18). */
+.cash-pad.is-saved {
+  min-height: 0;
+}
+
 @media (min-width: 761px) {
   .cash-pad {
     left: 50%;
@@ -275,6 +281,37 @@
 
 .cash-pad.is-details .cash-pad-amount-figure {
   font-size: 1.9rem;
+}
+
+/* Before Save: the shop on one line, its category beside it. */
+.cash-pad-what {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cash-pad-shop {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.cash-pad-what .cash-pad-category {
+  display: block;
+  line-height: 42px;
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-height: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cash-pad-again-chosen {
@@ -578,5 +615,38 @@
 @media (max-height: 640px) {
   .cash-pad-key {
     min-height: 56px;
+  }
+}
+
+/* A small phone (600 px tall or less): keys at the 44 px target and a
+   lower amount, so the shop box fits above them (2026-12-18). */
+@media (max-width: 760px) and (max-height: 600px) {
+  .cash-pad-key {
+    min-height: 44px;
+  }
+
+  .cash-pad-grid {
+    gap: 6px;
+  }
+
+  .cash-pad-keys > .cash-pad-save {
+    min-height: 52px;
+  }
+
+  .cash-pad-amount {
+    padding: 0;
+  }
+
+  .cash-pad-amount-figure {
+    font-size: clamp(2.2rem, 11vw, 2.8rem);
+  }
+}
+
+/* The phone's keyboard is up for the shop box (use-keyboard-inset.js sets
+   data-keyboard): the number keys step aside, as for the details panel, so
+   the box, the amount and Save stay in sight above the keyboard. */
+@media (max-width: 760px) {
+  .cash-pad[data-keyboard] .cash-pad-grid {
+    display: none;
   }
 }

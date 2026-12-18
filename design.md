@@ -589,7 +589,12 @@ while the card is active.
 
 `buildAskChips` derives the card's row from the mode and the card:
 
-- chat, no card: Scan receipt, Paste, Add entry, Add expense;
+- chat, no card: Scan receipt, Add entry, Split a cost (a Splits
+  expense, named by what it does, 2026-12-18; Paste is in the + menu); with
+  no conversation yet, three example questions sit under the greeting
+  (`askCopy.examples`: "Where did my money go this month?", "Am I on
+  track?", "Who owes who?"), fixed and answered by the rules with AI off, a
+  tap sends one;
 - add mode: `‹ Entries` / `‹ Splits` / `‹ Ask` first (with the header's
   back link, the phone's Ask page after the + or the receipt button, only
   while the card is untouched: `headerBack`); then a pending
@@ -785,7 +790,11 @@ Amount first (17 Nov 2026; `new-entry-pad.js`, each part a switch in
   opens the change panel (Paid with: Cash then the person's cards; Cash
   from (only for cash); currency; day; who paid, as chips); the amount,
   large, with the currency's sign; a chosen tap's or Again chip's line under
-  it; "Apple Pay missed the amount" with one chip per waiting tap ("Periplus
+  it; (2026-12-18) the shop box ("Shop or what it was (optional)", an Again
+  chip's name as its placeholder) with a **Category** chip beside it that
+  opens the one category list, both optional, hidden while a tap is chosen
+  (the tap knows its shop), so a payment saves with a name search finds;
+  "Apple Pay missed the amount" with one chip per waiting tap ("Periplus
   Bali, 14:02", no figure); the Again chips (hidden while a tap is chosen);
   then, anchored at the bottom under the
   thumb, a 3x4 pad (keys at least 56 px, 60 px on a normal phone) and a
@@ -1104,7 +1113,9 @@ not fields there, and a saved Ask card's chips are not editors.
 
 Source chip: the bank state chip names the tool that saved a provisional
 entry, "Apple Pay · provisional" (the Apple Pay Shortcut) or "Ask ·
-provisional", on the Edit entry card and Ask's saved card; a certified
+provisional", on the Edit entry card ("Apple Pay · not checked yet", "Ask ·
+not checked yet" or "Not checked by the bank yet" on Ask's saved card,
+2026-12-18); a certified
 entry says "Statement certified" and other entries keep "Manual
 provisional" or "Import provisional". More details then has a read-only
 "Added by" row (Apple Pay shortcut, Ask), and its folded hint names it
@@ -2212,19 +2223,26 @@ Wrap-up"; `month-wrap-up-section.jsx`, `month-wrap-up-model.js`,
   `GET /api/month-wrap-up?view=&scope=&month=` through `fetchRequiredQuery`
   once the page is usable, only for a month that can be wrapped up and has
   entries. A failed read shows nothing.
-- Head: "Wrap up", "October: 3 of 6 checks done". Then a What changed box
+- Head: "Wrap up", "October: 2 of 4 checks done" (the four blockers of
+  DOMAIN.md "Done Month" only). Then a What changed box
   (the 3 biggest rows: name, "down $450.00", the month's amount as a
   `spent` figure; "Against September"; "See all" mounts the What changed card
   for that month and scrolls to it). Then one row per check: a dashed circle
   in the accent and one action while something is left, a quiet tick in
-  plain ink when done (not hidden). On a phone the action sits under the
-  words (44 px target).
-- All done: one line, a tick and "October is wrapped up".
+  plain ink when done (not hidden). Over plan and the monthly note are
+  information: no mark, a muted label, their action kept (`is-info`). A
+  statement not out from the bank yet is named with no action. On a phone the
+  action sits under the words (44 px target).
+- Done (`wrapUp.done`, `month-done.ts`): one line, a tick and "October is
+  wrapped up", with no visit needed; under it, only the information still
+  worth saying (over plan, a note not written) as info rows. The month in
+  progress is never done.
 - Colours: tokens only; money tones as text (a debt or over plan rose, owed
   to you mint, the household's "Tim owes Joyce" plain).
 - Hidden money: counts and names only, What changed A to Z, no tone, never
   who owes whom ("2 to settle").
-- Proof: `tests/e2e/month-wrap-up.spec.js` (390 and 1440).
+- Proof: `tests/e2e/month-wrap-up.spec.js` (390 and 1440, and the phone fit
+  check at 320x568, 375x557 and 390x844 on the heavy household).
 
 ## Miles and cashback
 

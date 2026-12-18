@@ -69,8 +69,8 @@ const strings = [
 test("the walk reaches the copy: titles, sentences, the Later choices, checklist rows and the tab's labels", () => {
   const text = strings.map(([, value]) => value).join("\n");
   for (const expected of ["Remind me later", "Tomorrow", "In 3 days", "Next week", "Not for this bill", "Paid from another account", "Not for this statement",
-    "Statements imported", "Left in Other (no category)", "Splits to settle", "Month note", "Got it", "Back on", "bill due in 6 days", "waiting 5 weeks",
-    "is ready to close", "left to use this year's tax reliefs", "Not for this year", "would still count", "Ask, 3 things to do", "Ask, 1 thing to do", "conversation in progress and 3 things to do",
+    "Left in Other (no category)", "Foreign currency estimates", "not confirmed by the bank yet", "Splits to settle", "Got it", "Back on", "bill due in 6 days", "waiting 5 weeks",
+    "is nearly done", "things are left. Everything else checks out.", "left to use this year's tax reliefs", "Not for this year", "would still count", "Ask, 3 things to do", "Ask, 1 thing to do", "conversation in progress and 3 things to do",
     // To do (owner decision, 2026-12-18).
     "To do", "Nothing needs you", "Waiting on the bank: 1 card payment will fill in when its statement comes in.",
     "Waiting on the bank: 3 card payments will fill in when their statements come in.",

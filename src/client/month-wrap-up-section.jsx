@@ -18,8 +18,9 @@ import { CardHead } from "./summary-card-head";
 // one calm checklist on the Month page for a month that has ended (or the
 // month in progress in its last days). Each row is a check with a count or
 // figure and one action that opens the place that deals with it; a done
-// check stays as a quiet tick, and once every check is done the card is
-// one line. It rides Spending mix's lazy chunk with the other Summary
+// check stays as a quiet tick. The plan and the note are information with
+// no mark. Once the month is done (month-done.ts) the card is one line,
+// with any information still worth saying under it. It rides Spending mix's lazy chunk with the other Summary
 // cards, and its data (GET /api/month-wrap-up) is read once the Month page
 // is usable. The plan and the monthly note come from the Month page itself.
 
@@ -65,10 +66,11 @@ function ChangedBlock({ changed, onSeeAll }) {
 
 function Row({ row, onAction }) {
   return (
-    <li className={`wrapup-row ${row.done ? "is-done" : "is-open"}`} data-wrapup-check={row.id} data-done={row.done ? "true" : "false"}>
+    <li className={`wrapup-row ${row.info ? "is-info" : row.done ? "is-done" : "is-open"}`} data-wrapup-check={row.id} data-done={row.done ? "true" : "false"} data-info={row.info ? "true" : undefined}>
+      {/* The plan and the note are information, not boxes to tick: no mark. */}
       <span className="wrapup-mark">
-        {row.done ? <Check size={18} aria-hidden="true" /> : <CircleDashed size={18} aria-hidden="true" />}
-        <span className="sr-only">{row.done ? copy.done : copy.toDo}</span>
+        {row.info ? null : row.done ? <Check size={18} aria-hidden="true" /> : <CircleDashed size={18} aria-hidden="true" />}
+        {row.info ? null : <span className="sr-only">{row.done ? copy.done : copy.toDo}</span>}
       </span>
       <div className="wrapup-body">
         <span className="wrapup-label">{row.label}</span>
@@ -134,6 +136,11 @@ export function MonthWrapUpSection({ view, month, planSections, monthNote, enabl
     return (
       <section ref={ref} id="month-wrap-up" className="chart-card wrapup-card is-wrapped" data-wrapped-up="true" aria-label={card.line}>
         <p className="wrapup-done"><Check size={18} aria-hidden="true" />{card.line}</p>
+        {card.rows.length ? (
+          <ul className="wrapup-list" aria-label={copy.listLabel(monthName)}>
+            {card.rows.map((row) => <Row key={row.id} row={row} onAction={onAction} />)}
+          </ul>
+        ) : null}
       </section>
     );
   }

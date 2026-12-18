@@ -30,8 +30,8 @@ const payment = (accountId, date, amountMinor) => ({
 });
 
 // The month-close facts the loader reads for each candidate month: nothing
-// left in Other and a note written, unless a test says otherwise.
-const closeFacts = (facts = { otherEntryCount: 0, hasNote: true }) => Object.fromEntries(
+// left in Other and no estimate waiting, unless a test says otherwise.
+const closeFacts = (facts = { otherEntryCount: 0, estimateCount: 0 }) => Object.fromEntries(
   ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((month) => [month, facts])
 );
 
@@ -320,7 +320,7 @@ const septemberAccounts = [
   account("uob-prvi", "UOB PRVI Miles", "credit_card", [statement("2026-08", "2026-08-28"), statement("2026-09", "2026-09-28")])
 ];
 
-test("the last complete month is ready to close once every statement account has its statement", () => {
+test("a month with its statements in lists only what is left, never what passed", () => {
   const card = monthCloseReminder(inputs({
     accounts: septemberAccounts,
     monthClose: closeFacts(),
@@ -332,28 +332,43 @@ test("the last complete month is ready to close once every statement account has
     month: "2026-09",
     allDone: false,
     checks: [
-      { id: "statements", done: true, count: 2 },
-      { id: "other", done: true, count: 0 },
-      { id: "splits", done: false, count: 1, amountMinor: 104724, currency: "SGD", withName: "Ethan" },
-      { id: "note", done: true, count: 1 }
+      { id: "splits", done: false, count: 1, amountMinor: 104724, currency: "SGD", withName: "Ethan" }
     ]
   });
 });
 
-test("month close counts entries left in Other, an unwritten note, and is allDone only when every check is", () => {
-  const open = monthCloseReminder(inputs({ accounts: septemberAccounts, monthClose: closeFacts({ otherEntryCount: 3, hasNote: false }) }));
-  assert.deepEqual(open.checks.map((check) => [check.id, check.done, check.count]), [
-    ["statements", true, 2], ["other", false, 3], ["splits", true, 0], ["note", false, 0]
-  ]);
+test("Other and unconfirmed estimates hold a month open; a missing note never does", () => {
+  const open = monthCloseReminder(inputs({ accounts: septemberAccounts, monthClose: closeFacts({ otherEntryCount: 3, estimateCount: 0 }) }));
+  assert.deepEqual(open.checks, [{ id: "other", done: false, count: 3 }]);
   assert.equal(open.allDone, false);
+  // One foreign currency estimate the bank has not confirmed: not done.
+  const estimate = monthCloseReminder(inputs({ accounts: septemberAccounts, monthClose: closeFacts({ otherEntryCount: 0, estimateCount: 1 }) }));
+  assert.deepEqual(estimate.checks, [{ id: "estimates", done: false, count: 1 }]);
+  assert.equal(estimate.allDone, false);
+  // Nothing left: done, with no rows (the note is not read at all).
   const done = monthCloseReminder(inputs({ accounts: septemberAccounts }));
-  assert.equal(done.allDone, true);
+  assert.deepEqual([done.allDone, done.checks], [true, []]);
   // Records dated after the month do not hold it open.
   const later = monthCloseReminder(inputs({ accounts: septemberAccounts, splits: { settleUps: [settleUp({ settlementDate: "2026-10-03" })], groups: [] } }));
   assert.equal(later.allDone, true);
   // A group with an open balance dated in September does.
   const grouped = monthCloseReminder(inputs({ accounts: septemberAccounts, splits: { settleUps: [], groups: [group({ oldestOpenDate: "2026-09-10" })] } }));
-  assert.equal(grouped.checks[2].done, false);
+  assert.deepEqual([grouped.allDone, grouped.checks.map((check) => check.id)], [false, ["splits"]]);
+});
+
+test("a Splits balance that has its own Splits reminder is not repeated on the month's card", () => {
+  const card = monthCloseReminder(inputs({ accounts: septemberAccounts, splits: { settleUps: [settleUp()], groups: [] } }), { splits: true });
+  // Splits was the only thing left and another card says it: no month card.
+  assert.equal(card, null);
+  const withOther = monthCloseReminder(inputs({
+    accounts: septemberAccounts, monthClose: closeFacts({ otherEntryCount: 2, estimateCount: 0 }), splits: { settleUps: [settleUp()], groups: [] }
+  }), { splits: true });
+  assert.deepEqual([withOther.allDone, withOther.checks.map((check) => check.id)], [false, ["other"]]);
+});
+
+test("the month in progress is never done, whatever its facts", () => {
+  // On 31 Oct September is the last complete month; October is never a candidate.
+  assert.deepEqual(monthCloseReminders(inputs({ accounts: septemberAccounts.map((item) => ({ ...item, checkpoints: [...item.checkpoints, statement("2026-10", "2026-10-30")] })), today: "2026-10-31" })).map((card) => card.month), ["2026-09"]);
 });
 
 test("no month-close card while a statement is missing or for no statement accounts, and the month follows the calendar", () => {
@@ -412,17 +427,24 @@ test("reminders come in order: overdue bills, bills due soonest, month close, st
   ]);
 });
 
-test("while the month-close card asks about Splits it replaces the standalone Splits reminder", () => {
+test("one card per subject: the Splits reminder stands, and the month's card leaves Splits out", () => {
   const splits = { settleUps: [settleUp()], groups: [] };
-  const withCard = buildReminders(inputs({ accounts: septemberAccounts, splits }));
-  // 12 Oct is 42 days after August ended, so August's (finished) card is also in the list.
-  assert.deepEqual(withCard.map((reminder) => [reminder.kind, reminder.month, reminder.allDone]), [
+  const list = buildReminders(inputs({ accounts: septemberAccounts, splits }));
+  // 12 Oct is 42 days after August ended, so August's (done) card is also in
+  // the list; September's only leftover is Splits, which its reminder says.
+  assert.deepEqual(list.map((reminder) => [reminder.kind, reminder.month ?? "", reminder.allDone ?? ""]), [
     ["month_close", "2026-08", true],
-    ["month_close", "2026-09", false]
+    ["splits_waiting", "", ""]
   ]);
-  // Without a month-close card the Splits reminder stands on its own.
+  // Without the statements in, the Splits reminder stands on its own as before.
   const without = buildReminders(inputs({ accounts: [], splits }));
   assert.deepEqual(without.map((reminder) => reminder.kind), ["splits_waiting"]);
+});
+
+test("a late statement is its own card, never a row of the month's leftovers", () => {
+  const missing = [...septemberAccounts, account("dbs", "DBS Account", "bank", [statement("2026-07", "2026-07-15"), statement("2026-08", "2026-08-15")])];
+  const list = buildReminders(inputs({ accounts: missing, monthClose: closeFacts({ otherEntryCount: 4, estimateCount: 0 }) }));
+  assert.deepEqual(list.filter((reminder) => reminder.month === "2026-09" || reminder.statementMonth === "2026-09").map((reminder) => reminder.kind), ["statement_missing"]);
 });
 
 test("ties on rank put the larger amount first, and the same facts always give the same list", () => {

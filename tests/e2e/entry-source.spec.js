@@ -194,7 +194,7 @@ test.describe("entry source", { tag: "@webkit" }, () => {
     }
   });
 
-  test("Ask's saved cards name the tool: Ask · provisional, Apple Pay · provisional", async ({ page }) => {
+  test("Ask's saved cards name the tool in plain words: Ask · not checked yet, Apple Pay · not checked yet", async ({ page }) => {
     await page.goto(`/entries?view=person-tim&month=${MONTH}`);
     await tapAddEntry(page, { tap: true });
     const draft = page.locator('[data-ask-card="draft"]');
@@ -205,7 +205,7 @@ test.describe("entry source", { tag: "@webkit" }, () => {
     await page.getByRole("button", { name: "Save", exact: true }).tap();
     const saved = page.locator('[data-ask-card="saved"]');
     await expect(saved).toBeVisible();
-    await expect(saved.locator('[data-chip="state"]')).toHaveText("Ask · provisional");
+    await expect(saved.locator('[data-chip="state"]')).toHaveText("Ask · not checked yet");
     // A saved card is not edited from its chips: the state chip is plain text,
     // and the one tappable chip is the wallet, which opens the saved wallet
     // picker (459ddc25, kept for saved cards by 25b093c9).
@@ -218,6 +218,6 @@ test.describe("entry source", { tag: "@webkit" }, () => {
     await page.goto(`/ask?view=person-tim&month=${MONTH}&saved_entry=${shortcutId}&from=shortcut`);
     const shortcutCard = page.locator('[data-ask-card="saved"]');
     await expect(shortcutCard).toBeVisible({ timeout: 60_000 });
-    await expect(shortcutCard.locator('[data-chip="state"]')).toHaveText("Apple Pay · provisional");
+    await expect(shortcutCard.locator('[data-chip="state"]')).toHaveText("Apple Pay · not checked yet");
   });
 });

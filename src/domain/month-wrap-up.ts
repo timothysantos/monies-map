@@ -3,7 +3,8 @@
 // money: every check reads an existing projection (What changed, the Import
 // inbox's expected statements, the Splits balance, the "Usually shared"
 // rule, the plan variance, the monthly note) and says whether something is
-// left to do. Guidance only: nothing records a month as closed, and nothing
+// left to do. Whether the month is done is month-done.ts's rule, the one To
+// do reads too. Derived: nothing records a month as closed, and nothing
 // here predicts.
 //
 // Pure and small, so the server projection (month-wrap-up-projection.ts)
@@ -60,6 +61,9 @@ interface PlanRowFacts {
 export interface MonthWrapUpCheck {
   id: MonthWrapUpCheckId;
   done: boolean;
+  // Information, not a blocker (month-done.ts): the monthly note and Over
+  // plan. Never counted in "N of M checks done", never a box to tick.
+  optional?: boolean;
 }
 
 export interface MonthWrapUpPlanLine {
@@ -76,20 +80,25 @@ export interface MonthWrapUpChecks {
   overPlan: MonthWrapUpPlanLine[];
   // Whether the month has a plan at all (a category budget with an amount).
   hasPlan: boolean;
+  // The blockers passed, out of `blockerCount`.
   doneCount: number;
-  // Every check done: the card folds to one line.
+  blockerCount: number;
+  // The month is done (month-done.ts): the card folds to one line, with the
+  // information still worth saying under it.
   wrappedUp: boolean;
 }
 
 /**
  * The checklist: the server's facts plus the two the Month page already
- * holds (its plan sections and its note). A check with nothing to do is
- * done, never hidden; a check that cannot apply is left out (no statement
- * accounts in the view, no plan for the month). "What changed" is
- * information, not a check.
+ * holds (its plan sections and its note). The blockers (statements, Other,
+ * estimates, Splits) are ticked or not by the one done rule
+ * (month-done.ts), which the server already ran (`wrapUp.done`); the plan
+ * and the note are information (`optional`). A check that cannot apply is
+ * left out (no statement accounts in the view, no plan for the month).
+ * "What changed" is information, not a check.
  */
 export function buildMonthWrapUpChecks(input: {
-  wrapUp: Pick<MonthWrapUpDto, "other" | "estimates" | "statements" | "splits">;
+  wrapUp: Pick<MonthWrapUpDto, "other" | "estimates" | "statements" | "splits" | "done">;
   planSections: Array<{ key: string; rows?: PlanRowFacts[] }>;
   monthNote: string | null | undefined;
 }): MonthWrapUpChecks {
@@ -102,18 +111,27 @@ export function buildMonthWrapUpChecks(input: {
     actualMinor: row.actualMinor,
     overMinor: row.actualMinor - row.plannedMinor
   }));
+  // An answer from before the done rule (an old cached one) reads its own
+  // facts and is never wrapped up.
+  const left = new Set<string>(wrapUp.done?.left ?? [
+    ...(wrapUp.other.ids.length ? ["other"] : []),
+    ...(wrapUp.estimates.ids.length ? ["estimates"] : []),
+    ...(wrapUp.statements.missing.length ? ["statements"] : []),
+    ...(wrapUp.splits.balances.length ? ["splits"] : [])
+  ]);
   const checks: MonthWrapUpCheck[] = [
-    { id: "other", done: wrapUp.other.ids.length === 0 },
-    { id: "estimates", done: wrapUp.estimates.ids.length === 0 }
+    { id: "other", done: !left.has("other") },
+    { id: "estimates", done: !left.has("estimates") }
   ];
   if (wrapUp.statements.accountCount > 0) {
-    checks.push({ id: "statements", done: wrapUp.statements.missing.length === 0 });
+    checks.push({ id: "statements", done: !left.has("statements") });
   }
-  checks.push({ id: "splits", done: wrapUp.splits.balances.length === 0 && wrapUp.splits.usuallySharedIds.length === 0 });
+  checks.push({ id: "splits", done: !left.has("splits") });
   if (hasPlan) {
-    checks.push({ id: "plan", done: overPlan.length === 0 });
+    checks.push({ id: "plan", done: overPlan.length === 0, optional: true });
   }
-  checks.push({ id: "note", done: Boolean(String(input.monthNote ?? "").trim()) });
-  const doneCount = checks.filter((check) => check.done).length;
-  return { checks, overPlan, hasPlan, doneCount, wrappedUp: doneCount === checks.length };
+  checks.push({ id: "note", done: Boolean(String(input.monthNote ?? "").trim()), optional: true });
+  const blockers = checks.filter((check) => !check.optional);
+  const doneCount = blockers.filter((check) => check.done).length;
+  return { checks, overPlan, hasPlan, doneCount, blockerCount: blockers.length, wrappedUp: Boolean(wrapUp.done?.done) };
 }

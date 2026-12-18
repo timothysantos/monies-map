@@ -767,19 +767,32 @@ Each line has one button that takes you to the place to sort it out:
 - **Foreign currency estimates**: purchases in another currency whose amount
   the bank has not confirmed yet. **Open in Entries** lists them.
 - **Statements imported**: the bank and card statements for the month that
-  are not brought in yet, by name. **Open Imports** takes you there.
-- **Splits to settle**: who owes whom right now, and any of the month's
-  purchases you usually share that are not on Splits yet. **Open Splits**.
+  are not brought in yet, by name. **Open Imports** takes you there. A
+  statement your bank has not put out yet is named too ("Not out from the
+  bank yet"), with no button: there is nothing to do but wait for it.
+- **Splits to settle**: who owes whom for costs from the month. Any of the
+  month's purchases you usually share that are not on Splits yet are listed
+  under it, as a suggestion. **Open Splits**.
 - **Over plan**: the monthly budgets you went over, and by how much.
   **Open plan**.
 - **Monthly note**: whether the month's note is written. **Write the note**.
 
-A line with nothing to do keeps a quiet tick, so you can see what is done.
-When every line is done, the card shrinks to one line, for example
-"October is wrapped up". Nothing is saved by the card itself, and a month
-with no entries has no Wrap up. With money hidden it shows counts and names
-only. The month reminder in Ask ("September is ready to close") opens Month
-at this card.
+The first four lines are what makes a month done: every statement in,
+nothing left in Other, no foreign currency estimate waiting for the bank, and
+nothing from the month left to settle on Splits. Each shows a tick when it is
+done. Over plan and the monthly note are there for you to read, without a
+tick: going over plan is part of how the month went, and a note is up to
+you, so neither holds a month open.
+
+As soon as those four are done, the card shrinks to one line, for example
+"October is wrapped up", without you having to visit it, and Ask has nothing
+to say about that month. If a budget went over or the note is not written,
+those lines stay under it with their buttons. A month still under way is
+never wrapped up, and nothing is saved by the card itself: if you add an
+entry to a wrapped-up month later and leave it in Other, the month simply
+shows what is left again. A month with no entries has no Wrap up. With
+money hidden it shows counts and names only. The month card in Ask
+("September is nearly done") opens Month at this card.
 
 ![Wrap up for August: what changed, then each check with a tick or one button](/faq/guide/desktop/thumbs/month-wrap-up.webp)
 
@@ -1237,8 +1250,12 @@ that both fit.
   anything that's wrong, then tap the send arrow. Nothing is sent until you
   do. The first time, your phone asks to use the microphone. If the mic
   isn't there, your browser can't take voice input; type instead.
-- **Add entry** and **Add expense**: open a new card (Add expense starts
-  shared on Splits).
+- **Add entry** and **Split a cost**: open a new card. Add entry is
+  your own spending or money in; Split a cost starts shared on Splits.
+- **Questions to try**: when nothing has been asked yet, three example
+  questions sit under the greeting ("Where did my money go this month?",
+  "Am I on track?", "Who owes who?"). Tap one to ask it. They work even when
+  the AI is off.
 - **Transfer** and **Income**: switch the card to a transfer between two of
   your wallets (From and To) or to money coming in.
 - **Share with … on Splits**: the switch on the card shares the expense with
@@ -1502,7 +1519,10 @@ was later, when you sit down.
 where your thumb is:
 
 1. Type what you paid, for example 3, 5, 000 for 35,000 rupiah.
-2. Tap **Save**.
+2. If you like, type the shop in the box under the amount and tap
+   **Category** to pick one. Both are optional, but with a shop the payment
+   is easy to find later in a search.
+3. Tap **Save**.
 
 That is the whole entry. Everything else is already chosen and shown in
 one line at the top, for example "Tim's cash · IDR · Today · Tim": how you
@@ -1848,11 +1868,15 @@ something. Each card is something coming up or waiting for you:
   any category. It stays for 45 days. Spending in another currency is never
   compared, because rates move every month, and a charge taken off the list
   is never compared.
-- **A month ready to close.** Once every statement for the month is in, you get
-  a short checklist: statements imported, nothing left in Other (no category),
-  Splits to settle, and a month note. Each open line opens the page where you
-  finish it. When all four are done, the next time you open Ask you see one
-  line, "September is all in", and then nothing.
+- **What is left of last month.** Once every statement for the month is in,
+  and only if something is left, you get one card, "September is nearly
+  done", listing just what is left: spending in Other (no category),
+  purchases in another currency the bank has not confirmed yet, or costs to
+  settle on Splits (left out when a Splits card already says it). Each line
+  opens the place where you finish it. A month with nothing left gets no
+  card at all; if you saw its card before, the next time you open Ask you see
+  one line, "September is all in", and then nothing. A missing month note is
+  never on it. A statement that is late has its own card instead.
 - **A bank account that may not cover payments due.** The same warning as on
   Summary: going by its latest statement, an account doesn't have enough
   for payments that leave it every month and are due within a month.
@@ -4363,7 +4387,9 @@ Entries from other bank lines, and entries you had before, show no time.
 - **Reconcile**: prove your ledger matches the statement's closing balance.
 - **Manual provisional**: an entry you typed (or Apple Pay created) that no
   bank file has confirmed yet. One that Apple Pay or Ask saved says so:
-  **Apple Pay · provisional** or **Ask · provisional**, with **Added by**
+  **Apple Pay · provisional** or **Ask · provisional** on Entries (in Ask
+  the saved card says **Ask · not checked yet** or **Apple Pay · not
+  checked yet**), with **Added by**
   under **More details**, and a small mark beside its amount in the list.
 - **Import provisional**: an entry from an activity export, not yet confirmed
   by a statement.

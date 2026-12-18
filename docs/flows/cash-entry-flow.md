@@ -127,7 +127,13 @@ entry is three steps: amount, Save, a few words.
 
 ## Words later
 
-- After Save the chips stay (categories, More categories, Shared) and one
+- Before Save (2026-12-18) the pad has an optional shop box and a Category
+  chip (the one category list); they go in the create body as
+  `description` and `categoryName` (over an Again chip's, never with a
+  tap, never Other), so the entry is found by its shop and is not "need a
+  few words". Blank, the pad's own name is saved as before.
+- After Save the chips stay (categories, More categories) with Shared in its
+  own row under them (it is not a category), and one
   words box replaces Add a note: "What was it?", for example "dinner ramen
   split with joyce", typed or said with the keyboard's microphone.
 - Add sends it to `POST /api/ask/turn` with `focus: { kind: "saved_entry",

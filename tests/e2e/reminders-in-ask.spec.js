@@ -30,11 +30,11 @@ const settleUp = { key: "splits:settle_up:cp-1", kind: "splits_waiting", variant
 const price = { key: "price:monthly|SPOTIFY:2026-10-07", kind: "price_change", payeeName: "Spotify", period: "monthly", fromMinor: 1598, toMinor: 1798, firstNewChargeDate: "2026-10-07", priorChargeCount: 11, currency: "SGD" };
 const monthClose = {
   key: "month_close:2026-09", kind: "month_close", month: "2026-09", allDone: false,
+  // Only what is left of September (src/domain/month-done.ts).
   checks: [
-    { id: "statements", done: true, count: 6 },
-    { id: "other", done: true, count: 0 },
-    { id: "splits", done: false, count: 1, amountMinor: 104724, currency: "SGD", withName: "Ethan" },
-    { id: "note", done: true, count: 1 }
+    { id: "other", done: false, count: 2 },
+    { id: "estimates", done: false, count: 1 },
+    { id: "splits", done: false, count: 1, amountMinor: 104724, currency: "SGD", withName: "Ethan" }
   ]
 };
 
@@ -183,18 +183,23 @@ test.describe("To do in Ask on a phone @webkit", () => {
     await expect(page).toHaveURL(/\/entries\?.*entry_wallet=acct-uob/);
   });
 
-  test("a price change has Got it instead of Later, and a month's checklist shows its four checks and opens each page", async ({ page }) => {
+  test("a price change has Got it instead of Later, and a month's card lists only what is left and opens each page", async ({ page }) => {
     await stubReminders(page, [monthClose, price]);
     await openAsk(page);
-    const close = card(page, "September is ready to close");
-    await expect(close).toContainText("Every statement is in. 3 of 4 checks done.");
-    await expect(close.getByRole("img", { name: "3 of 4 checks done" })).toBeVisible();
-    for (const label of ["Statements imported", "Left in Other (no category)", "Splits to settle", "Month note"]) {
+    const close = card(page, "September is nearly done");
+    await expect(close).toContainText("3 things are left. Everything else checks out.");
+    // No progress dots and nothing that passed: only the leftovers, each with its action.
+    await expect(close.locator(".reminder-progress")).toHaveCount(0);
+    for (const label of ["Left in Other (no category)", "Foreign currency estimates", "Splits to settle"]) {
       await expect(close).toContainText(label);
     }
+    for (const passed of ["Statements imported", "Month note"]) {
+      await expect(close).not.toContainText(passed);
+    }
+    await expect(close).toContainText("1 not confirmed by the bank yet");
     await expect(close).toContainText("$1,047.24");
     await expect(close).toContainText("with Ethan");
-    expect(await close.locator("button.reminder-row").count()).toBe(1);
+    expect(await close.locator("button.reminder-row").count()).toBe(3);
 
     const spotify = card(page, "Spotify now costs $17.98 a month");
     await expect(spotify).toContainText("Up from $15.98, its price for the 11 months before. First new charge on 7 Oct.");
@@ -207,16 +212,16 @@ test.describe("To do in Ask on a phone @webkit", () => {
     await close.getByRole("button", { name: /Splits to settle/ }).click();
     await expect(page).toHaveURL(/\/splits/);
     await openAsk(page);
-    await card(page, "September is ready to close").getByRole("button", { name: "Open September" }).click();
+    await card(page, "September is nearly done").getByRole("button", { name: "Open September" }).click();
     // It lands on the Month page's wrap-up card (design.md "Month wrap-up").
     await expect(page).toHaveURL(/\/month\?.*month=2026-09.*#month-wrap-up$/);
   });
 
   test("a finished checklist shows one 'all in' line, once, only after it was shown open", async ({ page }) => {
-    const done = { ...monthClose, allDone: true, checks: monthClose.checks.map((check) => ({ ...check, done: true })) };
+    const done = { ...monthClose, allDone: true, checks: [] };
     const current = await stubReminders(page, [monthClose]);
     await openAsk(page);
-    await expect(card(page, "September is ready to close")).toBeVisible();
+    await expect(card(page, "September is nearly done")).toBeVisible();
     expect((await storedState(page)).items[monthClose.key].open).toBe(true);
 
     current.reminders = [done];

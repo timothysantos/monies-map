@@ -56,7 +56,7 @@ test.describe("the Ask page on a phone", () => {
     const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleString("en-SG", { month: "short", year: "numeric", timeZone: "UTC" }).replace(/\bSept\b/, "Sep");
     await expect(page.locator(".ask-context")).toHaveText(`Tim · Direct + Shared · ${monthLabel}`);
     const chips = page.getByRole("group", { name: "Suggestions" }).getByRole("button");
-    await expect(chips).toHaveText(["Scan receipt", "Add entry", "Add expense"]);
+    await expect(chips).toHaveText(["Scan receipt", "Add entry", "Split a cost"]);
     // The tab bar stays; Ask is a page, not a sheet.
     await expect(page.locator("nav.tab-strip")).toBeVisible();
 
@@ -494,4 +494,31 @@ test.describe("the Ask page on a phone", () => {
     await expect(notes.filter({ hasText: "The receipt couldn't be read." })).toHaveCount(2);
     expect(reads, "the too-big photo was never sent").toBe(1);
   });
+});
+
+// An empty conversation (2026-12-18): three example questions under the
+// greeting, a tap sends one (answered by the rules here, no AI), and the
+// first screen keeps the message box in sight; the phone fit check on the
+// heavy household. Tagged @webkit as the Ask phone specs are.
+test.describe("Ask's empty conversation @webkit", () => {
+  for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+    test(`example questions show, fit and send at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      const { seedStressHousehold } = await import("./fit-stress-fixture.js");
+      const { expectFits } = await import("./fit-check.js");
+      await seedStressHousehold(page);
+      await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
+      // No To do: the empty conversation alone.
+      await page.route("**/api/reminders**", (route) => route.fulfill({ json: { viewId: "person-tim", today: "2026-12-18", reminders: [], waitingOnBankCount: 0 } }));
+      await page.goto(`/ask?view=person-tim&month=${MONTH}`);
+      const examples = page.getByRole("group", { name: "Questions to try" }).getByRole("button");
+      await expect(examples).toHaveText(["Where did my money go this month?", "Am I on track?", "Who owes who?"], { timeout: 30_000 });
+      await expect(page.getByRole("textbox", { name: "Message" })).toBeInViewport();
+      await expectFits(page);
+      await examples.filter({ hasText: "Who owes who?" }).click();
+      // Sent as a message: the examples step aside once the conversation starts.
+      await expect(page.getByRole("group", { name: "Questions to try" })).toHaveCount(0);
+      await expect(page.getByText("Who owes who?", { exact: true }).first()).toBeVisible();
+    });
+  }
 });

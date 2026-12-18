@@ -74,6 +74,13 @@ export const askCopy = {
   newChat: "New chat",
   greeting: "Ask about your money, or add something.",
   greetingHint: "Type below, or tap a button.",
+  // Example questions on an empty conversation (2026-12-18): fixed, and each
+  // one the rule readers answer with AI off too (ask-answer-intent.ts), so
+  // a tap never needs a model just to work. Tapping one sends it.
+  examples: {
+    label: "Questions to try",
+    items: ["Where did my money go this month?", "Am I on track?", "Who owes who?"]
+  },
   sinceLastLooked: "Since you last looked",
   briefHidden: "Reveal money totals to read these insights.",
   // An answer card while money is hidden, and the control beside it (the
@@ -90,7 +97,10 @@ export const askCopy = {
     scanReceipt: "Scan receipt",
     paste: "Paste",
     addEntry: "Add entry",
-    addExpense: "Add expense",
+    // A shared cost on Splits, not an entry of your own (DOMAIN.md "Split
+    // Expense"): named by what it does, so it is not read as Add entry, and
+    // short enough for the phone's chip row (Ask audit A18).
+    addExpense: "Split a cost",
     expense: "Expense",
     income: "Income",
     transfer: "Transfer",
@@ -167,6 +177,11 @@ export const askCopy = {
   },
   card: {
     label: "New entry",
+    // A saved card's bank state chip (ask-entry-card.jsx savedCardState).
+    bankState: {
+      checked: "Statement certified",
+      notChecked: (addedBy) => (addedBy === "ask" ? "Ask · not checked yet" : addedBy === "apple_pay_shortcut" ? "Apple Pay · not checked yet" : "Not checked by the bank yet")
+    },
     whatWasIt: "What was it?",
     descriptionLabel: "What it was",
     amountLabel: "Amount",

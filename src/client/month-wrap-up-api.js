@@ -29,6 +29,19 @@ function readBalance(balance) {
   return { id: balance.id, name: balance.name, currency: typeof balance.currency === "string" ? balance.currency : "SGD", balanceMinor: balance.balanceMinor, owes: balance.owes, direction: balance.direction };
 }
 
+const readNamed = (list) => (Array.isArray(list) ? list : []).filter((item) => item && typeof item.id === "string" && typeof item.name === "string").map((item) => ({ id: item.id, name: item.name }));
+
+const BLOCKERS = ["statements", "other", "estimates", "splits"];
+
+// The done rule's answer (month-done.ts). Anything else is no answer: the
+// card is then never wrapped up.
+function readDone(done) {
+  if (!done || typeof done.ended !== "boolean" || typeof done.done !== "boolean" || !Array.isArray(done.left) || !done.left.every((id) => BLOCKERS.includes(id))) {
+    return undefined;
+  }
+  return { ended: done.ended, left: [...done.left], done: done.done && done.ended && done.left.length === 0 };
+}
+
 const readIdsWithAmount = (value) => (value && isIds(value.ids) && isMinor(value.amountMinor) ? { ids: value.ids, amountMinor: value.amountMinor } : null);
 
 // The answer as the client keeps it: { wrapUp: null } when the month has
@@ -61,9 +74,11 @@ export function readMonthWrapUp(body) {
       estimates,
       statements: {
         accountCount: statements.accountCount,
-        missing: statements.missing.filter((file) => file && typeof file.id === "string" && typeof file.name === "string").map((file) => ({ id: file.id, name: file.name }))
+        missing: readNamed(statements.missing),
+        waiting: readNamed(statements.waiting)
       },
-      splits: { balances: splits.balances.map(readBalance).filter(Boolean), usuallySharedIds: splits.usuallySharedIds }
+      splits: { balances: splits.balances.map(readBalance).filter(Boolean), usuallySharedIds: splits.usuallySharedIds },
+      done: readDone(wrapUp.done)
     }
   };
 }

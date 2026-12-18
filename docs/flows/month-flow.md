@@ -29,6 +29,19 @@ the note opens the month note dialog. "See all" mounts the What changed card
 for that month (`/api/summary-changed?month=`) and scrolls to it. A month
 with no entries or still under way makes no request.
 
+Since 2026-12-18 the answer carries `done` (`src/domain/month-done.ts`, the
+rule To do reads too; DOMAIN.md "Done Month"): once the month has ended and
+its four blockers pass (statements, Other, estimates, Splits from the month)
+the card is the one line "October is wrapped up" with no visit needed, and
+under it only the information still worth saying (Over plan, a note not
+written), each with its action and no mark. Over plan and the note never
+hold a month open and are never counted in the head's "N of 4 checks done".
+A statement account whose statement for an ended month is not out from the
+bank yet is named on the Statements row with no action
+(`statements.waiting`). The Splits blocker reads Splits as To do does
+(`loadSplitRecords`, `openSplitsAsOf` at the month's last day), so the two
+never disagree; "Usually shared" stays a line under the Splits row.
+
 ## Of this repeats on the plan (2026-12-02)
 
 Once the page is usable (`cardsUsable`), `useRepeatingMonth` (`use-repeating-charges.js`) reads

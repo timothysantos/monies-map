@@ -169,9 +169,19 @@
   color: var(--muted);
 }
 
-/* One line: the card is only as tall as the line. */
+/* One line: the card is only as tall as the line (and any information under it). */
 .wrapup-card.is-wrapped {
   padding-block: 12px;
+}
+
+.wrapup-card.is-wrapped .wrapup-list {
+  margin-top: 10px;
+}
+
+/* Information (the plan, the note): plain words, no mark, never a box to tick. */
+.wrapup-row.is-info .wrapup-label {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 @media (max-width: 760px) {

@@ -97,10 +97,11 @@ export interface ReminderInputs {
   cardPayments: CardBillTransactionRow[];
   charges: ReminderChargeRow[];
   splits: ReminderSplitsFacts;
-  // Per month the card can ask about (month-close-reminder.ts): entries of
-  // that month still in Other (no category) for this view, and whether the
-  // view's note for it is written. A month not listed was not read.
-  monthClose: Record<string, { otherEntryCount: number; hasNote: boolean }>;
+  // Per month the card can ask about (month-close-reminder.ts): expenses of
+  // that month still in Other (no category) for this view, and its foreign
+  // currency estimates the bank has not confirmed. A month not listed was
+  // not read.
+  monthClose: Record<string, { otherEntryCount: number; estimateCount: number }>;
   // Payees the household said are "Not a subscription or bill" on
   // Subscriptions and bills (repeating_charge_choices): no price change
   // reminder for them.

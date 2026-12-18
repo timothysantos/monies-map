@@ -175,7 +175,9 @@
 
 .reminder-row {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto 16px;
+  /* The label keeps room for its words; a long value (an estimate count,
+     a long name) wraps under itself instead of squeezing the label. */
+  grid-template-columns: 22px minmax(7.5rem, 1fr) auto 16px;
   align-items: center;
   gap: 10px;
   width: 100%;
