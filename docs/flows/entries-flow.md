@@ -422,3 +422,12 @@ category/account/type opens its existing picker.
 A summary of more than two filters opens the general filter area. The intent
 is fixed until the sheet closes, so typing or clearing inside it never opens
 another picker. The person chip always opens the plain View and scope sheet.
+
+## New look (2026-12-18)
+
+With Settings' "Try the new look" on, the "Spending by category" row and
+its breakdown panel give way to the strip (`NewLookStrip`, lazy from
+`new-look.jsx`). It reads the list's own expense breakdown without its
+category filter, so every category stays in view while one is picked, and
+a tap sets the existing `entry_category` filter (a second tap clears it).
+

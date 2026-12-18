@@ -5385,3 +5385,21 @@ These boundaries are important enough to preserve explicitly:
   only check-in signals (a Worth a look or Bigger question about the plan,
   the same-season Long view, the statement-gap Quick fix). Do not reuse the
   name.
+
+### New Look
+
+- `new look` (owner decision, 2026-12-18): a per-device way of showing the
+  same app, switched on in Settings ("Try the new look", off by default,
+  `monies.newLook.v1` in localStorage). It changes how pages are reached
+  and drawn, never what is recorded: the same routes, URLs, scopes and
+  commands. Code: `src/client/new-look*.js(x)`, loaded only while it is on.
+- `decision card`: one thing the household's own data asks of either
+  person, shown on the new look's Home with a yes that runs an existing
+  command (a clear transfer pair to link, bank files waiting, a usually
+  shared entry to add to Splits, an entry in Other with a best guess to
+  file). Two or more of a kind are one card with one yes and one Undo.
+  Cards are the household's: either person may decide any card. `fold`:
+  the cards put away to one line on this device until the next day or
+  until a decision arrives that was not there when they were folded.
+  Not a Reminder (Ask's To do): the cards answer on Home, through the same
+  commands To do and the pages use.

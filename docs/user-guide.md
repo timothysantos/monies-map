@@ -272,6 +272,39 @@ Home Screen from Safari's Share menu to open it like an app.
 
 ![iPhone: Summary for the Household](/faq/guide/iphone/thumbs/08-household-summary.webp)
 
+## Try the new look
+
+Settings has **Try the new look**. It changes this phone or computer only,
+starts Off, and takes effect at once; turn it Off to go straight back.
+
+- **At the top**: whose money you are looking at, the person in bold
+  ("household tim joyce"). Tap a name to switch. Hold the bold name (or tap
+  it) to choose what to count: everything, own only or shared only. Under
+  it is the month; on Home and Month, tap it to pick another month.
+- **At the bottom**: "ask about this…" opens Ask over the page, with the
+  page you came from as a card at the top. Tap that card, or the round
+  button, to go back. Under the field, the pages are words: the page you
+  are on is first and bold. Tap a word, or swipe sideways on the page (not
+  from the very left edge), to move to the next or previous page. Swiping
+  while Ask is open tucks the conversation into the field as a small
+  "↩" chip; tap the chip to carry on.
+- **Home**: what is left to spend this month, about how much a day for the
+  days left, the month against the money (two thin lines and one sentence),
+  and where it went: a thin coloured bar with the category names under it,
+  bigger for a bigger share. Tap a name to see those entries; "+N more"
+  shows the smaller ones. Hold the bar and slide to read each one.
+- **Things to decide**: when something needs one of you, a card sits at
+  the bottom of Home, above the ask field: entries left in Other with a
+  best guess, transfers to link, entries you usually share, bank files
+  waiting. Like ones come as one card ("3 left in Other"). The wide button
+  says what yes does ("yes, file all 3"); it saves straight away and Undo
+  puts it back. "other" opens them one at a time (or the page to choose
+  yourself), and "later" folds the cards into one line ("2 for you · open")
+  until tomorrow or until something new arrives. Either of you can decide
+  any card.
+- **Entries**: the same bar and names stand in for Spending by category.
+  Tap a name to show only that category; tap it again to show them all.
+
 # The screens
 
 Each screen in the order it appears in the navigation: what you see, what

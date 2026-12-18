@@ -4231,6 +4231,67 @@ the plan-table redesign.
   the scope wrap onto two lines (`context-scroll-shortcuts.spec.js`, 1280,
   1440 and 1920 px).
 
+## New Look
+
+Settings' "Try the new look" (owner decision, 2026-12-18; phase 1). A
+per-device switch (`new-look-switch.js`: `monies.newLook.v1` through
+`deviceStorage()`, `isNewLook()`, `useNewLook()`; default off, changes at
+once, another tab follows) that swaps how the app is reached and drawn,
+never what it records.
+
+- Loading: the switch is the only first-screen part. App, Summary and
+  Entries reach the rest with `import("./new-look.jsx")` only while it is
+  on (`NewLookShell`, `NewLookHome`, `NewLookStrip`, `new-look.css`, the
+  Inter Tight and Open Sans width-axis font links). The new-look modules
+  import no first-screen module (a module shared with this chunk would be
+  split into a first-screen file of its own): money privacy is a prop,
+  colours and money formatting are written locally.
+  `tests/first-screen-structure.test.mjs` and `check:bundle`
+  (`findNewLookInFirstScreen`) fail when any of it loads with the first
+  screen. Off, App renders exactly as before (`main.shell`, no new-look
+  attributes or requests).
+- Shell (`new-look-shell.jsx`, rules in `new-look-model.js`): the people row
+  (current view bold; tap switches view through App's `handleViewChange`;
+  a tap or hold on the bold name opens "everything · own only · shared
+  only", the existing `direct_plus_shared` / `direct` / `shared` scopes
+  through `handleStickyScopeChange`; only a narrower scope shows after the
+  name), the month title (Pick a month on Home and Month, the header's
+  month picker on Entries), the ask field and the word bar ("home entries
+  splits month imports trips settings", current first, wrapping round;
+  "trips" opens the trip on now or the latest). A sideways swipe more than
+  24 px from the left edge moves to the next or previous page
+  (`readSwipe`); parts marked `data-no-page-swipe`, fields, dialogs and
+  sideways scrollers keep their own slides. App hides its own chrome with
+  `main.shell.is-new-look`; routes and URLs are unchanged.
+- Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,
+  popup placement) in a layer over the page, with a "where you were" card
+  and a round button back; a sideways swipe tucks it into the field as a
+  "↩ first words" chip (read from the Ask conversation store's
+  sessionStorage, `readAskThreads`). The page it was opened over (route,
+  month, view) is recorded in `new-look-bridge.js` (`newLookAskOrigin`) for
+  the Ask threads work.
+- Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
+  spend (Summary's lead: plan minus spent), drawn as a number filled with
+  ink up to the share left in one font token (`--nl-number-font`, Open
+  Sans 75% width, 300), "about $X a day for N days" (`new-look-month-model.js`),
+  hairline rails with one day marker and one sentence, and the strip on
+  one line (top four words and "+N more"). Decision cards come last, at
+  the thumb above the ask field, with the only accent on Home: the button
+  that names the yes. The cards' source and actions live apart from their
+  drawing in `new-look-deck.js` (`useHomeDeck`); their rules (sources,
+  grouping, order, the fold, "either of you") in `new-look-deck-model.js`;
+  their reads and existing commands in `new-look-deck-data.js`.
+- The strip (`new-look-strip.jsx`, `new-look-strip-model.js`): a thin bar
+  in category colours (`--cat-*` with the palette fallback, as
+  `paletteColour`) and the names as plain words sized by share (square
+  root, 15–28 px; 300, or 500 over 15%) with a small share number; more
+  than seven shows six and "+N more" (zooms with "all ›"); a hold on the
+  bar magnifies with a readout and picks on release. On Entries it stands
+  for Spending by category and sets `entry_category`.
+- Colours are tokens only (`--text`, `--muted`, `--line`, `--accent`,
+  `--accent-strong`, `--on-strong`, the pastel inks), so every preset and
+  light or dark works.
+
 ## Transfer purpose row ("What is this for?")
 
 A transfer out to someone else in the household (DOMAIN.md "Transfer

@@ -6,6 +6,23 @@ This doc describes the Summary page flow in three parts:
 - state flow
 - data flow
 
+## New look (2026-12-18)
+
+With Settings' "Try the new look" on (`new-look-switch.js`), `/summary`
+renders the new look's Home instead of the usual page
+(`SummaryPanel` returns `NewLookHome` after its hooks, from a dynamic import
+of `new-look.jsx`). It reads the same Summary page DTO: the focus month's
+lead figures (`focusLeadInputs` + `buildSummaryLeadModel`: plan minus
+spent), and the focus month's category share without Savings and
+Investments for the strip. The decision cards are read once the page is
+usable, for the household, from existing endpoints only
+(`new-look-deck-data.js`: the Entries page for Other, the clear pairs
+preview, Usually shared, To do's waiting files, and the Category Guess for
+the newest twelve in Other), through `fetchRequiredQuery` under
+`["new-look-deck", month]`. A yes runs the existing command and refreshes
+through the shell's entry or split mutation broadcast. With the switch off
+none of this loads.
+
 ## Leftovers (2026-11-14)
 
 - The Summary page DTO carries `splitBalances` (one row per used split group,
