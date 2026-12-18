@@ -3486,6 +3486,7 @@ export function App() {
             {showMobileMonthChoice ? (
               <SummaryMonthIslandControl
                 pickedMonth={pickedSummaryMonth}
+                rangeMonths={summaryRangeMonths}
                 previousMonth={previousSummaryMonth}
                 nextMonth={nextSummaryMonth}
                 disabled={!summaryRangeMonths.length}
