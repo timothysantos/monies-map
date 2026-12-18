@@ -163,13 +163,9 @@ test("each view gets the reminders its rules raise, in order, and reading change
   ]);
   assert.equal(household.payload.reminders.find((reminder) => reminder.kind === "splits_waiting").direction, "between");
   // Ethan's own view: his card, but not Serene's account, statement or Spotify. His only
-  // statement account has last month's statement, so the month-close card is up, and its
-  // Splits row replaces the standalone settle-up reminder.
-  assert.deepEqual(ethan.payload.reminders.map(summary), ["card_bill:Ethan Visa", "month_close:undefined"]);
-  const ethanClose = ethan.payload.reminders[1];
-  assert.deepEqual(ethanClose.checks.find((check) => check.id === "splits"), {
-    id: "splits", done: false, count: 1, amountMinor: checkpoint.amount_minor, currency: "SGD", withName: "Serene"
-  });
+  // statement account has last month's statement, but the month's only leftover is the
+  // settle-up, which its own Splits reminder says: one card per subject, no month card.
+  assert.deepEqual(ethan.payload.reminders.map(summary), ["card_bill:Ethan Visa", "splits_waiting:settle_up"]);
 });
 
 test("a payment into the card since the statement clears its bill, and an imported statement clears the missing one", async (t) => {
@@ -479,7 +475,7 @@ async function seedStatements(t, isoDay) {
 // Late in the month: the month before last ended more than 45 days ago, so the
 // last complete month is the only card. Includes a year boundary.
 for (const isoDay of ["2026-10-20", "2027-01-20"]) {
-  test(`last month is ready to close once every statement is in, and counts what is left in Other and the note (on ${isoDay})`, async (t) => {
+  test(`last month's leftovers once every statement is in: expenses in Other and unconfirmed estimates, never the note (on ${isoDay})`, async (t) => {
     const { db, api, fetch, pinnedLast } = await seedStatements(t, isoDay);
     // Two entries left in Other, one categorised.
     for (const [description, categoryName] of [["MYSTERY SHOP", "Other"], ["MYSTERY GIFT", "Other - Income"], ["FAIRPRICE", "Groceries"]]) {
@@ -489,25 +485,34 @@ for (const isoDay of ["2026-10-20", "2027-01-20"]) {
       });
     }
 
+    // A foreign currency estimate the bank has not confirmed, on the categorised entry.
+    await db.prepare("UPDATE transactions SET original_currency = 'IDR', bank_certification_status = 'provisional' WHERE description = 'FAIRPRICE'").run();
+    // Another household's estimate in the same month never counts.
+    await db.prepare("INSERT OR IGNORE INTO households (id, name) VALUES ('hh-other', 'Other household')").run();
+    await db.prepare(`
+      INSERT INTO transactions (id, household_id, account_id, transaction_date, description, amount_minor, entry_type, original_currency, bank_certification_status)
+      SELECT 'other-household-estimate', 'hh-other', account_id, transaction_date, 'ELSEWHERE', amount_minor, 'expense', 'IDR', 'provisional'
+      FROM transactions WHERE description = 'FAIRPRICE'
+    `).run();
+
     const cards = (await getReminders(fetch, JOYCE)).payload.reminders;
     assert.deepEqual(cards.map((card) => [card.kind, card.month]), [["month_close", pinnedLast]]);
     const [card] = cards;
     assert.equal(card.allDone, false);
+    // Only what is left: one expense in Other (money in under Other is not one) and one estimate.
     assert.deepEqual(card.checks.map((check) => [check.id, check.done, check.count]), [
-      ["statements", true, 2], ["other", false, 2], ["splits", true, 0], ["note", false, 0]
+      ["other", false, 1], ["estimates", false, 1]
     ]);
 
     // Ethan's view counts only his own entries and accounts: none of Serene's.
     const ethanCard = (await getReminders(fetch, TIM)).payload.reminders;
     assert.deepEqual(ethanCard, []);
 
-    // Categorise the two entries and write the month's note.
-    await db.prepare("UPDATE transactions SET category_id = (SELECT id FROM categories WHERE name = 'Groceries') WHERE description IN ('MYSTERY SHOP', 'MYSTERY GIFT')").run();
-    const noted = await api("/api/month-note/update", { month: pinnedLast, personScope: JOYCE, note: "Quiet month." });
-    assert.equal(noted.status, 200, JSON.stringify(noted.payload));
+    // Categorise the entry and let the statement confirm the estimate; no note is written.
+    await db.prepare("UPDATE transactions SET category_id = (SELECT id FROM categories WHERE name = 'Groceries') WHERE description = 'MYSTERY SHOP'").run();
+    await db.prepare("UPDATE transactions SET bank_certification_status = 'statement_certified' WHERE description = 'FAIRPRICE'").run();
     const [done] = (await getReminders(fetch, JOYCE)).payload.reminders;
-    assert.equal(done.allDone, true);
-    assert.deepEqual(done.checks.map((check) => check.done), [true, true, true, true]);
+    assert.deepEqual([done.kind, done.allDone, done.checks], ["month_close", true, []]);
   });
 }
 

@@ -10,7 +10,9 @@ import type { RepeatingChargesResult } from "../repeating-charges";
 import { buildReminders } from "../reminders/build-reminders";
 import type { ReminderAccount, ReminderChargeRow, ReminderInputs, ReminderSplitGroup, ReminderSplitsFacts } from "../reminders/facts";
 import { monthsWithAllStatements } from "../reminders/month-close-reminder";
-import { REMINDERS_MAX, UNCATEGORISED_CATEGORY_NAMES } from "../reminders/thresholds";
+import { REMINDERS_MAX } from "../reminders/thresholds";
+import { isLeftInOther, MONTH_ESTIMATES_SQL } from "../month-done";
+import { lastDayOfMonth } from "../month-wrap-up";
 import { readAsRequested, resolvePageViewId } from "../route-context";
 import { buildSplitsPage } from "../splits-projection";
 import { loadTaxReliefsYear } from "./tax-reliefs";
@@ -22,7 +24,7 @@ import { loadTodoFacts } from "./reminders-todo";
 // The read-only reminders projection for one view (GET /api/reminders,
 // DOMAIN.md "Reminder"), shown as To do at the top of Ask. It reads existing
 // tables only (statement checkpoints, card payments, the repeating charges,
-// Splits, the last complete month's entries and note, and the To do reads in
+// Splits, the last complete month's entries and estimates, and the To do reads in
 // reminders-todo.ts) and leaves every decision to the pure rules in
 // src/domain/reminders/. It writes nothing, calls no model and is not part
 // of any page or first-screen payload.
@@ -185,7 +187,7 @@ export function seriesCharges(result: RepeatingChargesResult): ReminderChargeRow
 // archived and nothing already inside a settle-up), reduced to what the
 // rules read. The household view reads the first person's side, so a
 // positive group balance means the second person owes the first.
-async function loadSplitRecords(db: D1Database) {
+export async function loadSplitRecords(db: D1Database) {
   const [groups, expenses, settlements, checkpoints] = await Promise.all([
     loadSplitGroups(db),
     loadSplitExpenses(db),
@@ -195,7 +197,7 @@ async function loadSplitRecords(db: D1Database) {
   return { groups, expenses, settlements, checkpoints };
 }
 
-function buildSplitsFacts(
+export function buildSplitsFacts(
   viewId: string,
   people: Array<{ id: string; name: string }>,
   { groups, expenses, settlements, checkpoints }: Awaited<ReturnType<typeof loadSplitRecords>>
@@ -243,24 +245,22 @@ function buildSplitsFacts(
   };
 }
 
-// Per month: the entries still in Other for this view (counted as the Month
-// page counts them), and whether the view's note for it is written.
+// Per month: the expenses still in Other for this view (counted as the
+// Month page's wrap-up counts them, month-done.ts isLeftInOther), and the
+// month's foreign currency estimates the bank has not confirmed among them
+// (the wrap-up's own read). The months are read together.
 async function loadMonthCloseFacts(db: D1Database, viewId: string, months: string[]): Promise<ReminderInputs["monthClose"]> {
-  const facts: ReminderInputs["monthClose"] = {};
-  for (const month of months) {
-    const [year, monthNumber] = month.split("-").map(Number);
-    const [entries, note] = await Promise.all([
+  const read = await Promise.all(months.map(async (month) => {
+    const [entries, estimates] = await Promise.all([
       loadEntries(db, month),
-      db.prepare(`
-        SELECT note FROM monthly_snapshots
-        WHERE household_id = ? AND year = ? AND month = ? AND person_scope = ?
-      `).bind(DEFAULT_HOUSEHOLD_ID, year, monthNumber, viewId).first<{ note: string | null }>()
+      db.prepare(MONTH_ESTIMATES_SQL).bind(DEFAULT_HOUSEHOLD_ID, `${month}-01`, lastDayOfMonth(month)).all<{ id: string }>()
     ]);
     const visible = filterEntriesForView(adjustEntriesForView(entries, viewId), viewId, "direct_plus_shared");
-    facts[month] = {
-      otherEntryCount: visible.filter((entry) => entry.entryType !== "transfer" && UNCATEGORISED_CATEGORY_NAMES.includes(entry.categoryName)).length,
-      hasNote: Boolean(note?.note?.trim())
-    };
-  }
-  return facts;
+    const estimateIds = new Set(estimates.results.map((row) => row.id));
+    return [month, {
+      otherEntryCount: visible.filter(isLeftInOther).length,
+      estimateCount: visible.filter((entry) => entry.entryType === "expense" && estimateIds.has(entry.id)).length
+    }] as const;
+  }));
+  return Object.fromEntries(read);
 }

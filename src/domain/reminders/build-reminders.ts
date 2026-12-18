@@ -63,7 +63,8 @@ function moneyOf(reminder: ReminderDto) {
 // same facts always give the same list, and nothing here reads a clock, a
 // database or a model.
 export function buildReminders(input: ReminderInputs): ReminderDto[] {
-  const monthClose = monthCloseReminders(input);
+  const splitsWaiting = splitsWaitingReminders(input);
+  const monthClose = monthCloseReminders(input, { splits: splitsWaiting.length > 0 });
   const reminders: ReminderDto[] = [
     ...quickWordsReminders(input),
     ...cardBillReminders(input),
@@ -76,9 +77,9 @@ export function buildReminders(input: ReminderInputs): ReminderDto[] {
     ...statementMissingReminders(input),
     ...taxReliefReminders(input),
     ...priceChangeReminders(input),
-    // While the month-close card still asks about Splits, its Splits row
-    // replaces the standalone reminders.
-    ...(monthClose.some((card) => !card.allDone) ? [] : splitsWaitingReminders(input))
+    // One card per subject: a Splits reminder says what is owed, so a
+    // month's leftovers leave their Splits row out while one shows.
+    ...splitsWaiting
   ];
   return reminders.sort((left, right) => (
     rank(left) - rank(right)

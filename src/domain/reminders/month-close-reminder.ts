@@ -1,13 +1,17 @@
-// Month ready to close: for the last complete month (and the one before it
-// for 45 days after it ended), from the day every active statement account
-// has its statement for it, until all four checks are done. Guidance only:
-// nothing records a month as closed (owner decision D3).
+// A month's leftovers (DOMAIN.md "Done Month"): for the last complete month
+// (and the one before it for 45 days after it ended), from the day every
+// active statement account has its statement for it. The month is done or
+// not by the one rule the Month page's wrap-up reads (month-done.ts); To do
+// shows only the blockers still left, never a checklist of what passed, and
+// nothing once the month is done (bar the one-time "all in" line). Derived,
+// never stored: nothing records a month as closed (owner decision D3).
 import { addDays, addMonths, daysBetween } from "../money-signals/format";
 import type { MonthCloseCheckDto, MonthCloseReminderDto } from "../../types/dto";
 import { accountInView, type ReminderInputs } from "./facts";
 import { hasStatementForMonth } from "./account-reminders";
 import { openSplitsAsOf } from "./splits-reminders";
 import { REMINDER_THRESHOLDS } from "./thresholds";
+import { monthDoneState } from "../month-done";
 
 export function lastCompleteMonth(today: string) {
   return addMonths(today.slice(0, 7), -1);
@@ -40,7 +44,7 @@ export function monthsWithAllStatements(input: Pick<ReminderInputs, "today" | "a
   ));
 }
 
-function monthCloseCard(input: ReminderInputs, month: string): MonthCloseReminderDto | null {
+function monthCloseCard(input: ReminderInputs, month: string, covered: { splits: boolean }): MonthCloseReminderDto | null {
   const facts = input.monthClose[month];
   const statementAccounts = statementAccountsOf(input);
   if (!facts || !statementAccounts.length || !statementAccounts.every((account) => hasStatementForMonth(account, month))) {
@@ -48,27 +52,39 @@ function monthCloseCard(input: ReminderInputs, month: string): MonthCloseReminde
   }
 
   const splits = openSplitsAsOf(input, lastDayOf(month));
-  const checks: MonthCloseCheckDto[] = [
-    { id: "statements", done: true, count: statementAccounts.length },
-    { id: "other", done: facts.otherEntryCount === 0, count: facts.otherEntryCount },
-    { id: "splits", done: splits.count === 0, ...splits },
-    { id: "note", done: facts.hasNote, count: facts.hasNote ? 1 : 0 }
-  ];
+  const state = monthDoneState({
+    month,
+    today: input.today,
+    statementAccountCount: statementAccounts.length,
+    statementsMissingCount: 0,
+    otherCount: facts.otherEntryCount,
+    estimateCount: facts.estimateCount,
+    splitsOpenCount: splits.count
+  });
+  // Only what is left, and never what another card already says: an open
+  // Splits balance that has its own Splits reminder is that card's.
+  const checks: MonthCloseCheckDto[] = [];
+  if (state.left.includes("other")) checks.push({ id: "other", done: false, count: facts.otherEntryCount });
+  if (state.left.includes("estimates")) checks.push({ id: "estimates", done: false, count: facts.estimateCount });
+  if (state.left.includes("splits") && !covered.splits) checks.push({ id: "splits", done: false, ...splits });
+  if (!state.done && !checks.length) {
+    return null;
+  }
   return {
     key: `month_close:${month}`,
     kind: "month_close",
     month,
     checks,
-    allDone: checks.every((check) => check.done)
+    allDone: state.done
   };
 }
 
-// Oldest month first.
-export function monthCloseReminders(input: ReminderInputs): MonthCloseReminderDto[] {
-  return monthCloseCandidateMonths(input.today).flatMap((month) => monthCloseCard(input, month) ?? []);
+// Oldest month first. `covered.splits`: a Splits reminder is in the list.
+export function monthCloseReminders(input: ReminderInputs, covered = { splits: false }): MonthCloseReminderDto[] {
+  return monthCloseCandidateMonths(input.today).flatMap((month) => monthCloseCard(input, month, covered) ?? []);
 }
 
 // The last complete month's card alone.
-export function monthCloseReminder(input: ReminderInputs): MonthCloseReminderDto | null {
-  return monthCloseCard(input, lastCompleteMonth(input.today));
+export function monthCloseReminder(input: ReminderInputs, covered = { splits: false }): MonthCloseReminderDto | null {
+  return monthCloseCard(input, lastCompleteMonth(input.today), covered);
 }
