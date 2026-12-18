@@ -273,6 +273,11 @@ test.describe("Entries on a phone", () => {
     await expect(page.locator(".mobile-context-line")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Clear all filters" })).toHaveCount(0);
     await expect(page.locator(".mobile-context-scope")).toHaveText("Direct + Shared");
+    // The chip carries the row count the line would have, and the status
+    // still announces the filter for a screen reader.
+    const rows = await page.locator(".entry-row").count();
+    await expect(chip).toContainText(rows === 1 ? "1 entry" : `${rows} entries`);
+    await expect(bar(page).getByRole("status")).toContainText("coffee");
     // The chip sits just above the bar and clear of it.
     const chipBox = await chip.boundingBox();
     const barBox = await bar(page).boundingBox();
@@ -284,6 +289,25 @@ test.describe("Entries on a phone", () => {
 
     await openUsable(page, `${ENTRIES}&entry_search=coffee`);
     await expect(page.locator(".mobile-context-line-text")).toContainText("coffee");
+  });
+
+  // The chip does not name a trip, a figure, a period of months or
+  // investment moves, which an Ask answer can also set: then the island keeps
+  // its line, so the list never looks less narrowed than it is.
+  test("a trip or a period of months from Ask keeps the island's line beside the chip", async ({ page }) => {
+    await phone(page);
+    const { tripEvent } = await postJson(page, "/api/trip-events/save", { name: "Bali trip", startDate: `${MONTH}-01`, endDate: `${MONTH}-07`, currency: "IDR" });
+    await openUsable(page, `${ENTRIES}&entry_search=coffee&entry_trip=${tripEvent.id}&from_ask=1`);
+    const chip = page.locator(".entries-ask-chip.is-floating");
+    await expect(chip).toContainText("coffee");
+    await expect(chip).not.toContainText("Bali trip");
+    await expect(page.locator(".mobile-context-line-text")).toContainText("Bali trip");
+    await expect(page.locator(".mobile-context-line-text")).toContainText(/entr(y|ies)/);
+    await expect(bar(page).getByRole("status")).toContainText("Bali trip");
+
+    await openUsable(page, `${ENTRIES}&entry_search=coffee&entry_from=2025-08&entry_to=${MONTH}&from_ask=1`);
+    await expect(chip).toContainText("coffee");
+    await expect(page.locator(".mobile-context-line-text")).toContainText("Several months");
   });
 
   test("with reduced motion the line does not animate", async ({ page }) => {

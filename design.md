@@ -865,9 +865,12 @@ Ask set. On a phone it floats just above the View and scope bar (bottom
 thumb zone and in view while the list scrolls, so the person can always see
 the list is narrowed and undo it with one tap; the list gets 56 px more
 bottom padding, and the chip hides under a sheet or dialog as the bar does.
-While it shows, the bar's island line does not repeat the same filters
-(2026-12-18: one filter showed in the chip, the island and the filter bar
-at once; `island: null` in `entries-panel.jsx` while `showAskChip`); the
+While it shows and names every filter, the bar's island line does not
+repeat them (2026-12-18: one filter showed in the chip, the island and the
+filter bar at once): the island context is marked `covered`, the chip adds
+the row count ("12 entries"), and the bar's polite status still announces
+the filters. The chip does not name a trip, a figure, a period of months or
+investment moves, so with any of those the island keeps its line. The
 page's own search field and Filters tile still show their state. On a wide
 screen it sits at the top of the list, under the page title.
 

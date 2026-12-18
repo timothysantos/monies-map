@@ -15,8 +15,13 @@ import { readAskFilterFromParams } from "./entry-filter-params";
 // button: in the thumb zone, and in view while the list scrolls, so the
 // person can always see the list is narrowed and undo it in one tap. On a
 // wide screen it sits at the top of the list.
-export function EntriesAskChip({ searchParams, accounts, people, floating, onReturn, onClear }) {
-  const parts = describeFilterParts(readAskFilterFromParams(searchParams), { accounts, people });
+// `count` (a phone, when the chip names every filter and so stands in for the
+// island's line): the rows shown, "12 entries", last.
+export function EntriesAskChip({ searchParams, accounts, people, floating, count = null, onReturn, onClear }) {
+  const parts = [
+    ...describeFilterParts(readAskFilterFromParams(searchParams), { accounts, people }),
+    ...(Number.isFinite(count) ? [{ key: "count", label: entryFilterCopy.entries(count) }] : [])
+  ];
   const summary = [entryFilterCopy.fromAsk, ...parts.map((part) => part.label)].join(" · ");
   const chip = (
     <div className={`entries-ask-chip${floating ? " is-floating" : ""}`} role="group" aria-label={entryFilterCopy.fromAsk}>

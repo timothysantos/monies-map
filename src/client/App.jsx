@@ -2808,7 +2808,10 @@ export function App() {
   // household's, which has none), so the island keeps its height; a scope
   // that is not the default stays visible and the line goes on a second row.
   const todayMonthKey = getCurrentMonthKey();
-  const entriesIsland = showMobileContextSticky && renderedTabId === "entries" ? entriesMobileFilterProps?.island ?? null : null;
+  const entriesIslandContext = showMobileContextSticky && renderedTabId === "entries" ? entriesMobileFilterProps?.island ?? null : null;
+  // `covered`: the From Ask chip names every filter and the count, so the
+  // line does not repeat them; the status still announces them.
+  const entriesIsland = entriesIslandContext?.covered ? null : entriesIslandContext;
   const monthIsland = !entriesIsland && showMobileContextSticky && pickedSummaryMonth && pickedSummaryMonth !== todayMonthKey && summaryRangeMonths.includes(todayMonthKey);
   const islandActive = Boolean(entriesIsland || monthIsland);
   const islandStacked = islandActive && Boolean(mobileContextScopeLabel) && stickyScopeConfig?.selectedKey !== "direct_plus_shared";
@@ -2828,7 +2831,7 @@ export function App() {
       islandTriggerRef.current?.focus({ preventScroll: true });
     }
   };
-  const islandStatus = useContextAnnouncement(entriesIsland?.announce ?? "");
+  const islandStatus = useContextAnnouncement(entriesIslandContext?.announce ?? "");
 
   // Wide long-page chrome returns after its header leaves. Splits shares the
   // tab bar even though its second control is the current group chooser. The
@@ -3751,6 +3754,7 @@ function areEntriesMobileFilterPropsEqual(current, next) {
     current.showMobileFilters === next.showMobileFilters
     && current.activeEntryFilterCount === next.activeEntryFilterCount
     && current.island?.text === next.island?.text
+    && current.island?.covered === next.island?.covered
     && current.entryFilters?.search === next.entryFilters?.search
     && current.hideToggle === next.hideToggle
     && current.hideRefresh === next.hideRefresh

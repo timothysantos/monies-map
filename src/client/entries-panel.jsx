@@ -1577,9 +1577,19 @@ export function EntriesPanel({
     [entriesPage.monthPage.rangeStartMonth, entryFilters, filteredEntries.length, tripName, wallets]
   );
   // Arriving from Ask, the From Ask chip names the filters and clears them,
-  // so the island does not say the same again (one place for one filter).
+  // so the island does not say the same again (one place for one filter),
+  // but only when the chip names every filter: it does not name a trip, a
+  // figure, a period of months or investment moves, which an Ask answer can
+  // also set; then the island keeps its line. Covered, the chip carries the
+  // row count and the island still announces it (App.jsx).
+  const askChipNamesAll = showAskChip
+    && !entryFilters.tripEventId
+    && !entryFilters.figure
+    && !entryFilters.investmentMovesIn
+    && (!entriesPage.monthPage.rangeStartMonth || Boolean(entryFilters.dayFrom));
+  const askChipCount = askChipNamesAll && islandContext ? filteredEntries.length : null;
   const filterStackProps = useMemo(() => ({
-    island: showAskChip ? null : islandContext,
+    island: islandContext && askChipNamesAll ? { ...islandContext, covered: true } : islandContext,
     tripName,
     onOpenTrips: openTripsSheet,
     showMobileFilters,
@@ -1605,7 +1615,7 @@ export function EntriesPanel({
     entryCategoryOptions,
     entryFilters,
     islandContext,
-    showAskChip,
+    askChipNamesAll,
     onCloseMobileContext,
     refreshEntriesFilters,
     resetEntryFilters,
@@ -1697,6 +1707,7 @@ export function EntriesPanel({
           accounts={accounts}
           people={people}
           floating={useMobileEntrySheet}
+          count={useMobileEntrySheet ? askChipCount : null}
           onReturn={returnToAsk}
           onClear={clearAskFilters}
         />
