@@ -24,7 +24,7 @@ import {
   reminderDeviceState,
   unseenReminders
 } from "../src/client/reminders-device-state.js";
-import { PHONE_CARD_LIMIT, DOCK_CARD_LIMIT, buildReminderList, cardLimitFor, coveredSignalKeys, laterChoices, nextMondayAfter, reminderTarget } from "../src/client/reminders-model.js";
+import { PHONE_CARD_LIMIT, DOCK_CARD_LIMIT, buildReminderList, cardLimitFor, coveredSignalKeys, laterChoices, monthCardShows, nextMondayAfter, reminderTarget } from "../src/client/reminders-model.js";
 import { composeCheckInHeadline } from "../src/client/check-in-headline.js";
 import { cardBillSignal } from "../src/domain/money-signals/shared-signals.ts";
 
@@ -218,6 +218,34 @@ test("a month's card lists only what is left, each row with its one action, and 
   ]);
   assert.deepEqual(many.rows[0].target.extra, { month: "2026-09", entry_category: "Other" });
   assert.equal(many.sentence, "3 things are left. Everything else checks out.");
+});
+
+test("with a Splits card saying part of what is left, the month's card never claims everything else checks out", () => {
+  const covered = monthClose({ checks: [{ id: "other", done: false, count: 2 }], coveredBy: [settleUp().key], coveredSplitsCount: 1 });
+  const entries = list([covered, settleUp()]).entries;
+  const card = entries.find((entry) => entry.kind === "month_close");
+  assert.equal(card.sentence, "One thing is left here, and Splits has its own card.");
+  assert.deepEqual(card.rows.map((row) => row.id), ["other"]);
+  // Only the covered balance and its card showing: the month's card has nothing of its own.
+  const onlyCovered = monthClose({ checks: [], coveredBy: [settleUp().key], coveredSplitsCount: 1 });
+  assert.deepEqual(list([onlyCovered, settleUp()]).entries.map((entry) => entry.kind), ["splits_waiting"]);
+  assert.equal(monthCardShows(onlyCovered, EMPTY_REMINDER_STATE, TODAY), false, "never remembered as shown open");
+  assert.deepEqual(unseenReminders([onlyCovered], EMPTY_REMINDER_STATE, TODAY), [], "and it never lights the dot");
+});
+
+test("a Splits card put away on this device gives its balance back to the month's card", () => {
+  const hidden = { v: 1, items: { [settleUp().key]: { skip: true, at: TODAY } } };
+  const onlyCovered = monthClose({ checks: [], coveredBy: [settleUp().key], coveredSplitsCount: 1 });
+  const [card] = list([onlyCovered, settleUp()], { state: hidden }).entries;
+  assert.equal(card.kind, "month_close");
+  assert.deepEqual(card.rows.map((row) => [row.id, row.value, row.target?.pathname]), [["splits", "1 to settle", "/splits"]]);
+  assert.equal(card.sentence, "One thing is left. Everything else checks out.");
+  assert.equal(monthCardShows(onlyCovered, hidden, TODAY), true);
+  assert.equal(unseenReminders([onlyCovered], hidden, TODAY).length, 1);
+  // Added to a Splits row of its own: the counts add up.
+  const both = monthClose({ checks: [{ id: "splits", done: false, count: 1, amountMinor: 800, currency: "SGD", withName: "Ethan" }], coveredBy: [settleUp().key], coveredSplitsCount: 1 });
+  const [merged] = list([both, settleUp()], { state: hidden }).entries;
+  assert.deepEqual(merged.rows.map((row) => [row.value, row.amountText]), [["2 to settle", ""]]);
 });
 
 test("a finished checklist shows one 'all in' line, only if this device showed it open, and once", () => {

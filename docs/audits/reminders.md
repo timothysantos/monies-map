@@ -136,8 +136,11 @@ Splits between the two. Order: overdue bills, bills due soonest, month
 checklists (oldest month first), statements (oldest first), Splits (longest
 waiting first), price changes; ties, more money first, then key. One card
 per subject (2026-12-18): a Splits reminder stands, and a month's leftovers
-leave their Splits row out while one is listed (before, the month's Splits
-row hid every Splits reminder). "Since you last looked" leaves out the card bill
+leave out only the balance it says (matched by settle-up or group;
+`coveredBy` names that reminder). Another open balance stays a row, the
+sentence then says "…and Splits has its own card", and a device that put
+the Splits reminder away shows that balance on the month's card again
+(before, the month's Splits row hid every Splits reminder). "Since you last looked" leaves out the card bill
 a visible reminder says (`coveredSignalKeys`; the signal's own key is
 `card-bill:<account>:<month>`).
 

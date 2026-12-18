@@ -48,14 +48,14 @@ export function monthsWithAllStatements(input: Pick<ReminderInputs, "today" | "a
   });
 }
 
-function monthCloseCard(input: ReminderInputs, month: string, covered: { splits: boolean }): MonthCloseReminderDto | null {
+function monthCloseCard(input: ReminderInputs, month: string, covered: Map<string, string>): MonthCloseReminderDto | null {
   const facts = input.monthClose[month];
   const statementAccounts = statementAccountsOf(input, month);
   if (!facts || !statementAccounts.length || !statementAccounts.every((account) => hasStatementForMonth(account, month))) {
     return null;
   }
 
-  const splits = openSplitsAsOf(input, lastDayOf(month));
+  const splits = openSplitsAsOf(input, lastDayOf(month), covered);
   const state = monthDoneState({
     month,
     today: input.today,
@@ -63,15 +63,22 @@ function monthCloseCard(input: ReminderInputs, month: string, covered: { splits:
     statementsMissingCount: 0,
     otherCount: facts.otherEntryCount,
     estimateCount: facts.estimateCount,
-    splitsOpenCount: splits.count
+    splitsOpenCount: splits.total
   });
-  // Only what is left, and never what another card already says: an open
-  // Splits balance that has its own Splits reminder is that card's.
+  // Only what is left, and never what another card already says: a Splits
+  // balance that has its own Splits reminder is that card's (only that
+  // balance; any other open one stays a row here).
   const checks: MonthCloseCheckDto[] = [];
   if (state.left.includes("other")) checks.push({ id: "other", done: false, count: facts.otherEntryCount });
   if (state.left.includes("estimates")) checks.push({ id: "estimates", done: false, count: facts.estimateCount });
-  if (state.left.includes("splits") && !covered.splits) checks.push({ id: "splits", done: false, ...splits });
-  if (!state.done && !checks.length) {
+  if (splits.count > 0) {
+    const { total: _total, coveredKeys: _keys, ...row } = splits;
+    checks.push({ id: "splits", done: false, ...row });
+  }
+  // Nothing of its own left and nothing another card says: no card. (With
+  // only covered balances the card is still sent: a device that put the
+  // Splits reminder away shows Splits here instead.)
+  if (!state.done && !checks.length && !splits.coveredKeys.length) {
     return null;
   }
   return {
@@ -79,16 +86,20 @@ function monthCloseCard(input: ReminderInputs, month: string, covered: { splits:
     kind: "month_close",
     month,
     checks,
-    allDone: state.done
+    allDone: state.done,
+    // The Splits reminders that say the rest: the card does not claim
+    // "everything else checks out", and on a device where one of them is
+    // put away the month's card says Splits itself.
+    ...(splits.coveredKeys.length ? { coveredBy: splits.coveredKeys, coveredSplitsCount: splits.total - splits.count } : {})
   };
 }
 
-// Oldest month first. `covered.splits`: a Splits reminder is in the list.
-export function monthCloseReminders(input: ReminderInputs, covered = { splits: false }): MonthCloseReminderDto[] {
+// Oldest month first. `covered`: the Splits reminders in the list, by subject.
+export function monthCloseReminders(input: ReminderInputs, covered: Map<string, string> = new Map()): MonthCloseReminderDto[] {
   return monthCloseCandidateMonths(input.today).flatMap((month) => monthCloseCard(input, month, covered) ?? []);
 }
 
 // The last complete month's card alone.
-export function monthCloseReminder(input: ReminderInputs, covered = { splits: false }): MonthCloseReminderDto | null {
+export function monthCloseReminder(input: ReminderInputs, covered: Map<string, string> = new Map()): MonthCloseReminderDto | null {
   return monthCloseCard(input, lastCompleteMonth(input.today), covered);
 }

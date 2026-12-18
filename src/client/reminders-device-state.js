@@ -83,7 +83,7 @@ export function isReminderHidden(item, today) {
  * The reminders this device has not shown yet and may show now (the Ask
  * tab's dot). A checklist that is all done counts only when this device
  * showed it open and has not yet shown its one "all in" line.
- * @param {Array<{ key: string, kind: string, allDone?: boolean }>} reminders
+ * @param {Array<{ key: string, kind: string, allDone?: boolean, checks?: any[], coveredBy?: string[] }>} reminders
  * @param {ReminderState} state
  * @param {string} today
  */
@@ -92,6 +92,11 @@ export function unseenReminders(reminders, state, today) {
     const item = state.items[reminder.key];
     if (isReminderHidden(item, today)) return false;
     if (reminder.kind === "month_close" && reminder.allDone) return Boolean(item?.open && !item.doneShown);
+    // A month's card with nothing of its own (a Splits card says the rest)
+    // shows, and counts, only where that Splits card was put away.
+    if (reminder.kind === "month_close" && !reminder.checks?.length) {
+      return !item?.seen && (reminder.coveredBy ?? []).some((key) => isReminderHidden(state.items[key], today));
+    }
     return !item?.seen;
   });
 }

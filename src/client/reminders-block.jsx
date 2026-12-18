@@ -10,7 +10,7 @@ import { moneyToneClass } from "./money-tone-class";
 import { getPersonColourVars } from "./person-colour";
 import { hideReminder, laterUntil, markChecklistDoneShown, markChecklistOpen, markRemindersSeen, showReminderAgain } from "./reminders-actions";
 import { reminderDeviceState, unseenReminders } from "./reminders-device-state";
-import { allInKeysToShow, buildReminderList, cardLimitFor } from "./reminders-model";
+import { allInKeysToShow, buildReminderList, cardLimitFor, monthCardShows } from "./reminders-model";
 import { SheetDialog } from "./sheet-dialog";
 import { useReminders } from "./use-reminders";
 import { useIsMobileLayout } from "./use-viewport";
@@ -79,7 +79,7 @@ export function RemindersBlock({ queryClient, view, enabled, placement, fetchReq
     markRemindersSeen(unseenReminders(reminders, state, today).map((reminder) => reminder.key), today);
     for (const reminder of reminders) {
       if (reminder.kind !== "month_close") continue;
-      if (!reminder.allDone) markChecklistOpen(reminder.key, today);
+      if (monthCardShows(reminder, state, today)) markChecklistOpen(reminder.key, today);
       else if (allInRef.current.has(reminder.key)) markChecklistDoneShown(reminder.key, today);
     }
   }, [list, reminders, state, today]);

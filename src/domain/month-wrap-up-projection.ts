@@ -167,7 +167,7 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
   const missingNames = new Set(missing.map((file) => file.name));
   const waiting = ended ? withoutMonth.filter((account) => !missingNames.has(account.name)).map((account) => ({ id: account.id, name: account.name })) : [];
   const splitsOpenCount = facts.splitsFacts && facts.people
-    ? openSplitsAsOf({ today, viewId, people: facts.people, splits: facts.splitsFacts }, lastDayOfMonth(month)).count
+    ? openSplitsAsOf({ today, viewId, people: facts.people, splits: facts.splitsFacts }, lastDayOfMonth(month)).total
     : balances.length;
   const done = monthDoneState({
     month,

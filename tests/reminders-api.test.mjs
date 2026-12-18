@@ -164,8 +164,11 @@ test("each view gets the reminders its rules raise, in order, and reading change
   assert.equal(household.payload.reminders.find((reminder) => reminder.kind === "splits_waiting").direction, "between");
   // Ethan's own view: his card, but not Serene's account, statement or Spotify. His only
   // statement account has last month's statement, but the month's only leftover is the
-  // settle-up, which its own Splits reminder says: one card per subject, no month card.
-  assert.deepEqual(ethan.payload.reminders.map(summary), ["card_bill:Ethan Visa", "splits_waiting:settle_up"]);
+  // settle-up, which its own Splits reminder says: one card per subject, so the month's
+  // card has no rows of its own and names that reminder (shown only where it was put away).
+  assert.deepEqual(ethan.payload.reminders.map(summary), ["card_bill:Ethan Visa", "month_close:undefined", "splits_waiting:settle_up"]);
+  const ethanClose = ethan.payload.reminders[1];
+  assert.deepEqual([ethanClose.checks, ethanClose.coveredBy, ethanClose.coveredSplitsCount], [[], [ethan.payload.reminders[2].key], 1]);
 });
 
 test("a payment into the card since the statement clears its bill, and an imported statement clears the missing one", async (t) => {

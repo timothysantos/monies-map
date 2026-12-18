@@ -2473,8 +2473,12 @@ Every check reads an existing projection and adds no money rule of its own:
 - Left in Other (blocker): the month's expenses in Other (no category).
 - Foreign currency estimates (blocker): the month's estimates no statement
   has confirmed (`original_currency` set, still provisional).
-- Statements imported (blocker): every statement account in the view that
-  has statements has the month's (left out with no statement accounts). The
+- Statements imported (blocker): every active statement account in the view
+  whose first statement is for this month or before has the month's (an
+  account whose statements start later says nothing about the month; left
+  out when no account counts, never "All N" for accounts never imported). A
+  gap, where a later statement is in but this month's never was, is named
+  as not brought in yet with Open Imports. The
   Import Inbox's expected statements are named with Open Imports; for a month
   that has ended, a statement the bank has not put out yet is named as "Not
   out from the bank yet" with no action (nothing to do but wait).
@@ -2503,6 +2507,10 @@ page's wrap-up and To do both read, so they can never disagree. A month is
 done once it has ended and every blocker passes: statements imported, nothing
 left in Other, no unconfirmed foreign currency estimate, nothing on Splits to
 settle from the month. The month in progress is never done.
+
+Other and estimates always count Direct + Shared, whatever scope the Month
+page shows (To do has no scope), so a shared expense in Other keeps a
+person's month open on both surfaces.
 
 Why these are blockers and the rest are not: a blocker is something that
 leaves the month's records unfinished (the bank's word is not in, an expense
@@ -5131,12 +5139,16 @@ Important distinctions:
   is paid. A payment from a bank not imported yet is not seen; "Paid from
   another account" hides that bill on this device.
 - While a `card bill due` or `scheduled check` card is shown, "Since you
-  last looked" leaves out the same headline. One card per subject: while a
-  `Splits balance waiting` reminder is in the list, a month's leftovers
-  leave their Splits row out (and show no card when Splits was all that was
-  left); a late statement is always its own `statement not imported yet`
-  card, never a leftover row (the month's card waits until every statement
-  is in).
+  last looked" leaves out the same headline. One card per subject: a
+  month's leftovers leave out only the Splits balance (the settle-up or the
+  group) a `Splits balance waiting` reminder in the list says, and then do
+  not say "Everything else checks out" ("…and Splits has its own card");
+  any other open balance stays a row. On a device that put that Splits
+  reminder away, the month's card shows the balance again ("1 to settle").
+  A month whose only leftover is a balance its reminder says shows no card
+  of its own. A late statement is always its own `statement not imported
+  yet` card, never a leftover row (the month's card waits until every
+  statement is in).
 - With money hidden the cards show `••••`, no tone and no words that say
   who owes whom.
 
