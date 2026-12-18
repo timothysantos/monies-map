@@ -1467,11 +1467,13 @@ body[data-entry-inline-editor] > .entries-ask-chip {
 
 /* The category label opens the category list (entry-category-quick-pick.jsx).
    It looks like the quiet label it was; the hover underline and the focus ring
-   say it can be pressed, and its hit area reaches above the text (the row's own
-   padding) so a thumb finds it, while the description under it keeps its own
-   line (design.md "Category list"). */
+   say it can be pressed, and its hit area reaches 44px for a thumb: up into
+   the row's own padding and down over the top edge of the shop name (owner
+   call 2026-12-18: a few px of a row that is itself one big target, so the
+   rows keep their height; design.md "Category list"). */
 .entry-row-category-button {
   position: relative;
+  z-index: 2;
   display: inline-block;
   max-width: 100%;
   margin: 0;
@@ -1488,7 +1490,7 @@ body[data-entry-inline-editor] > .entries-ask-chip {
 .entry-row-category-button::after {
   content: "";
   position: absolute;
-  inset: -16px -10px -2px;
+  inset: -16px -12px -16px;
 }
 
 .entry-row-category-button:hover strong,
@@ -1580,10 +1582,12 @@ body[data-entry-inline-editor] > .entries-ask-chip {
   overflow: visible;
 }
 
+/* The wallet line above it paints over its top 2px, so it reaches a little
+   further down (into the row's bottom padding) to make 44px. */
 .entry-chip.entry-chip-trip::before {
   content: "";
   position: absolute;
-  inset: -12px -2px;
+  inset: -12px -2px -14px;
 }
 
 .entry-chip.entry-chip-trip.is-suggestion {

@@ -53,7 +53,9 @@ const SCREENS = [
   {
     name: "Entries",
     path: "/entries?view=person-tim&month=2026-05",
-    required: [".entries-date-refresh-button", ".entries-totals-rows .lsd-row", ".entries-mix-panel .summary-mix-main", ".entries-mix-panel .summary-mix-eye"],
+    // A row's category label (it opens the category list) reaches 44 px
+    // too (2026-12-18; it reached 30).
+    required: [".entries-date-refresh-button", ".entries-totals-rows .lsd-row", ".entries-mix-panel .summary-mix-main", ".entries-mix-panel .summary-mix-eye", ".entry-row-category-button"],
     optional: [".period-range-segment", ".financial-insight-toggle", ".entries-mix-panel .summary-mix-more"],
     // Spending by category is folded by default: open it so its rows (the
     // filter tap and the eye) are measured too.
@@ -216,10 +218,18 @@ test.describe("phone tap targets", () => {
   test("the measure reports a small control as short", async ({ page }) => {
     await page.goto("/summary?view=person-tim&month=2026-05&summary_start=2025-06&summary_end=2026-05");
     await page.locator(".period-range-segment").first().waitFor({ state: "visible", timeout: 60_000 });
-    // It shows before the range has loaded, disabled; measure it once usable.
-    await expect(page.locator(".period-range-segment").first()).toBeEnabled({ timeout: 30_000 });
+    // It shows before the range has loaded, disabled, and is disabled again
+    // for a moment while the Summary range reloads after the page is usable
+    // (measureAll skips a disabled control, so a single read could find
+    // nothing: the "Cannot read properties of undefined" failure when the
+    // whole file ran). Measure once a read finds it enabled.
+    await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 60_000 }).toBe(true);
     await page.addStyleTag({ content: ".period-range-segment::before { display: none !important; }" });
-    const [result] = await measureAll(page, ".period-range-segment");
+    let result;
+    await expect.poll(async () => {
+      [result] = await measureAll(page, ".period-range-segment");
+      return Boolean(result);
+    }, { timeout: 30_000 }).toBe(true);
     expect(result.height).toBeLessThan(MIN);
   });
 });

@@ -38,11 +38,11 @@ const SMALL_PHONES = [
 const { defaultBrowserType: _browser, viewport: _viewport, ...iPhone13 } = devices["iPhone 13"];
 
 // The sheet close X, the money eye in forms and a row's trip chip reach
-// 44 px (fit audit F10). One older target is still skipped: the Entries
-// row's category label sits on a row that is itself the target, between the
-// row's clipped top edge and the shop name; a taller reach would take taps
-// from the shop name, which opens the entry (left for the owner).
-const OLDER_SMALL_TARGETS = [".entry-row-category-button"];
+// 44 px (fit audit F10). The Entries row's category label reaches 44 px too
+// since 2026-12-18 (owner call: its hit area takes the top few px of the
+// shop name, which is part of the row's own big target), so no older target
+// is skipped.
+const OLDER_SMALL_TARGETS = [];
 
 const message = (page) => page.getByRole("textbox", { name: "Message" });
 
