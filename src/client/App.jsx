@@ -275,11 +275,21 @@ export function App() {
   const shellOverlays = useShellOverlays(mobileContextOpen);
   const mobileContextFallbackProps = useOverlayTriggerFallback({ open: mobileContextOpen, onOpen: openMobileContext, loaded: Boolean(shellOverlays), buttonRef: islandTriggerRef });
   const openMobileFilters = useCallback(() => {
+    // "Searching “coffee”" (the search alone): the search is at the top of
+    // Entries, not in the sheet, so the tap focuses it there, in the tap
+    // itself so a phone keyboard opens (2026-12-18).
+    const island = entriesMobileFilterProps?.island;
+    const search = document.querySelector(".entries-search-row .search-filter-input");
+    if (island?.filterCount === 1 && entriesMobileFilterProps?.entryFilters?.search && search instanceof HTMLInputElement) {
+      search.focus({ preventScroll: true });
+      search.scrollIntoView({ block: "nearest" });
+      return;
+    }
     flushSync(() => {
       setMobileContextToFilters(true);
       setMobileContextOpen(true);
     });
-  }, []);
+  }, [entriesMobileFilterProps]);
   const handleEntriesMobileFilterStateChange = useCallback((nextProps) => {
     setEntriesMobileFilterProps((current) => areEntriesMobileFilterPropsEqual(current, nextProps) ? current : nextProps);
   }, []);
