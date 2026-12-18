@@ -2510,7 +2510,12 @@ settle from the month. The month in progress is never done.
 
 Other and estimates always count Direct + Shared, whatever scope the Month
 page shows (To do has no scope), so a shared expense in Other keeps a
-person's month open on both surfaces.
+person's month open on both surfaces. The wrap-up's Other and estimates
+rows keep the page's scope for their figure and Open in Entries (an
+openable figure equals what View entries lists there, to the cent); when
+the rule's Direct + Shared count differs, the row adds one line, "1 entry
+with Direct + Shared" (estimates: "2 with Direct + Shared"), with no figure
+or action of its own.
 
 Why these are blockers and the rest are not: a blocker is something that
 leaves the month's records unfinished (the bank's word is not in, an expense

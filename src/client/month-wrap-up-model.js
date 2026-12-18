@@ -36,6 +36,10 @@ function changedBlock(changed, hidden) {
   };
 }
 
+function allScopesLine(part, words) {
+  return typeof part.allScopesCount === "number" ? [{ key: "all-scopes", text: words(part.allScopesCount), figure: null }] : [];
+}
+
 function spentFigure(part, name, hidden) {
   return hidden || !part.ids.length ? null : { fig: "spent", amountMinor: part.amountMinor, ids: part.ids, name };
 }
@@ -59,14 +63,31 @@ export function buildMonthWrapUpView({ answer, planSections, monthNote, hidden }
   const rows = checks.checks.map((check) => {
     const base = { id: check.id, done: check.done, info: Boolean(check.optional), value: "", figure: null, lines: [], action: null };
     switch (check.id) {
+      // The figure and its action are the page's scope (View entries lists
+      // exactly them); a line under says what the done rule counts with
+      // Direct + Shared when that differs.
       case "other":
         return check.done
           ? { ...base, label: copy.other.label, value: copy.other.none }
-          : { ...base, label: copy.other.label, value: copy.other.value(wrapUp.other.ids.length), figure: spentFigure(wrapUp.other, copy.other.label, hidden), action: { kind: "other", label: copy.other.open } };
+          : {
+            ...base,
+            label: copy.other.label,
+            value: wrapUp.other.ids.length ? copy.other.value(wrapUp.other.ids.length) : "",
+            figure: spentFigure(wrapUp.other, copy.other.label, hidden),
+            lines: allScopesLine(wrapUp.other, copy.other.allScopes),
+            action: wrapUp.other.ids.length ? { kind: "other", label: copy.other.open } : null
+          };
       case "estimates":
         return check.done
           ? { ...base, label: copy.estimates.label, value: copy.estimates.none }
-          : { ...base, label: copy.estimates.label, value: copy.estimates.value(wrapUp.estimates.ids.length), figure: spentFigure(wrapUp.estimates, copy.estimates.label, hidden), action: { kind: "estimates", label: copy.estimates.open, ids: wrapUp.estimates.ids } };
+          : {
+            ...base,
+            label: copy.estimates.label,
+            value: wrapUp.estimates.ids.length ? copy.estimates.value(wrapUp.estimates.ids.length) : "",
+            figure: spentFigure(wrapUp.estimates, copy.estimates.label, hidden),
+            lines: allScopesLine(wrapUp.estimates, copy.estimates.allScopes),
+            action: wrapUp.estimates.ids.length ? { kind: "estimates", label: copy.estimates.open, ids: wrapUp.estimates.ids } : null
+          };
       case "statements": {
         if (check.done) {
           return { ...base, label: copy.statements.label, value: copy.statements.all(wrapUp.statements.accountCount) };

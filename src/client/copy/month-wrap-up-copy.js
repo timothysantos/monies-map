@@ -29,13 +29,17 @@ export const monthWrapUpCopy = {
     label: "Left in Other (no category)",
     value: (count) => plural(count, "entry", "entries"),
     none: "None",
-    open: "Open in Entries"
+    open: "Open in Entries",
+    // The month is done only when Direct + Shared has none: said when that
+    // differs from the scope on screen.
+    allScopes: (count) => `${plural(count, "entry", "entries")} with Direct + Shared`
   },
   estimates: {
     label: "Foreign currency estimates",
     value: (count) => `${count} not confirmed by the bank yet`,
     none: "None",
-    open: "Open in Entries"
+    open: "Open in Entries",
+    allScopes: (count) => `${count} with Direct + Shared`
   },
   statements: {
     label: "Statements imported",

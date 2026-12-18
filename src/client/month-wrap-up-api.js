@@ -42,7 +42,9 @@ function readDone(done) {
   return { ended: done.ended, left: [...done.left], done: done.done && done.ended && done.left.length === 0 };
 }
 
-const readIdsWithAmount = (value) => (value && isIds(value.ids) && isMinor(value.amountMinor) ? { ids: value.ids, amountMinor: value.amountMinor } : null);
+const readIdsWithAmount = (value) => (value && isIds(value.ids) && isMinor(value.amountMinor)
+  ? { ids: value.ids, amountMinor: value.amountMinor, ...(Number.isInteger(value.allScopesCount) && value.allScopesCount >= 0 ? { allScopesCount: value.allScopesCount } : {}) }
+  : null);
 
 // The answer as the client keeps it: { wrapUp: null } when the month has
 // nothing to wrap up, or null for a body that is not an answer (a failed read).

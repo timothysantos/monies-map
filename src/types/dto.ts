@@ -1484,8 +1484,10 @@ export interface MonthWrapUpDto {
   changed: { baseMonth: string; rowCount: number; rows: MonthWrapUpChangedRowDto[] } | null;
   // Expenses still in Other (no category), and foreign currency estimates no
   // statement has confirmed yet, at the view's amounts.
-  other: { ids: string[]; amountMinor: number };
-  estimates: { ids: string[]; amountMinor: number };
+  // In the page's scope (the openable figures); `allScopesCount`, only when
+  // it differs, is how many the done rule counts as Direct + Shared.
+  other: { ids: string[]; amountMinor: number; allScopesCount?: number };
+  estimates: { ids: string[]; amountMinor: number; allScopesCount?: number };
   // The Import inbox's expected statements for the month, among the view's
   // active bank and card accounts; for a month that has ended, `waiting`
   // names the accounts whose statement for it is not out from the bank yet
