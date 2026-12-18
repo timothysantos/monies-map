@@ -4253,7 +4253,15 @@ never what it records.
   `tests/first-screen-structure.test.mjs` and `check:bundle`
   (`findNewLookInFirstScreen`) fail when any of it loads with the first
   screen. Off, App renders exactly as before (`main.shell`, no new-look
-  attributes or requests).
+  attributes or requests). On, nothing draws in the old look first: the
+  switch sets `html[data-new-look]` (which every new-look stylesheet is
+  scoped under) as it loads, before the first render, and follows every
+  change; App starts `new-look.jsx` at boot beside the first reads, and
+  the switch starts the two page-group stylesheets pages ask for
+  themselves (`loadNewLookImportsStyles`, `loadNewLookSettingsStyles`, at
+  boot and when it is turned on). Those loaders live in the switch, so a
+  page that asks for them with the switch off downloads no new-look file
+  (`tests/e2e/new-look.spec.js` checks each page's first frame).
 - Shell (`new-look-shell.jsx`, rules in `new-look-model.js`): the people row
   (current view bold; tap switches view through App's `handleViewChange`;
   a tap or hold on the bold name opens "everything · own only · shared
@@ -4275,7 +4283,14 @@ never what it records.
   24 px from the left edge moves to the next or previous page in the same
   order (`readSwipe`, `stepPage`), stopping at home and settings (no wrap); parts marked `data-no-page-swipe`, fields, dialogs and
   sideways scrollers keep their own slides. App hides its own chrome with
-  `main.shell.is-new-look`; routes and URLs are unchanged.
+  `main.shell.is-new-look`; routes and URLs are unchanged. The up and down
+  shortcut (`scroll-direction-fab.js`) sits at the left just above the
+  foot, clear of the + and Add expense; on a page with an action bar over
+  the foot (Imports' commit bar, Home's cards, a Splits group bar) it sits
+  at the top right; and it steps aside while it would cover a part marked
+  `data-keep-clear` (the strip). On the Ask page the foot is the word bar
+  only (the page's message box is the ask field) and the box sits above
+  it; with the keyboard up the bar steps aside.
 - Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,
   popup placement) in a layer over the page, with a "where you were" card
   and a round button back. The layer is a modal dialog ("Ask"): focus moves
@@ -4319,7 +4334,9 @@ never what it records.
   turn and becomes a thread of the page. Home publishes Summary's check-in
   (Summary renders `FinancialInsight` beside `NewLookHome`), and the new
   look's Month publishes Month's (`NewLookMonthInsights` in
-  `month-panel.jsx`), built by the same pure `buildMonthCheckIn`
+  `month-panel.jsx`; the new look's Month reports itself ready with
+  `useRouteWorkReport` as the classic panel does, so the pace read runs
+  and its "If this keeps up" lines are there), built by the same pure `buildMonthCheckIn`
   (`month-check-in.js`) the classic panel uses, from the Month page DTO,
   the Summary page's month row, the pace read and the lead view; the
   classic panel's check-in and its action links
@@ -4455,7 +4472,7 @@ never what it records.
   category label's reach 40 px, the person's colour edge kept. The + is
   the accent, over the foot at the right; the list ends with room for it,
   so the last row scrolls clear, and the up/down shortcut is a plain mark
-  at the left. Pick several marks a row by a heavy name and the tick, its
+  (where it sits: the shell above). Pick several marks a row by a heavy name and the tick, its
   bar sits on the ask field. The entry sheet (and the desktop editor in
   place), the delete question, View and scope, the cash pad and the one
   category list (everywhere it opens in the new look) share the sheet
@@ -4501,8 +4518,8 @@ never what it records.
   row, rollback): the pages keep their own markup, controls, states, test
   ids and words; only the look changes, in `new-look-imports.css`, every
   rule under `html[data-new-look]` and in tokens only
-  (`tests/new-look-imports-styles.test.mjs`). It loads through
-  `new-look-imports-styles.js`, never with the first screen: a page or card
+  (`tests/new-look-imports-styles.test.mjs`). It loads through the
+  switch's `loadNewLookImportsStyles`, never with the first screen: a page or card
   calls `useNewLookImportsStyles()`, which with the switch on waits (React
   `use`, the nearest Suspense) until the stylesheet is in, so no frame draws
   in the old look; the statement check, which Settings mounts, loads it in
@@ -4518,15 +4535,20 @@ never what it records.
   above the shell's ask field and words (`--nl-foot-h`). The wrap-up's
   actions are words, so the classic Month it sits in keeps one accent. From
   761 px these sheets open as the right-hand column (the mocks' desk
-  panel). Subscriptions and bills has its rules, but the new look reaches it
-  from nowhere yet (Home replaces Summary); a repeating charge's sheet is
-  reached from Entries. Proved by `tests/e2e/new-look-imports.spec.js`.
-- Settings, Help and Ask (phase 4, `new-look-settings.css`, loaded by
-  `new-look-settings-styles.js` from Settings, Help, Ask, the thread lists,
+  panel). Subscriptions and bills is reached from Settings' row (its card
+  sheet over Home); a repeating charge's sheet is also reached from
+  Entries. Proved by `tests/e2e/new-look-imports.spec.js`.
+- Settings, Help and Ask (phase 4, `new-look-settings.css`, loaded by the
+  switch's `useNewLookSettingsStyles` from Settings, Help, Ask, the thread lists,
   Pick a month and the login sheet only while the switch is on; every rule
   is under `html[data-new-look]`, checked by
   `tests/new-look-settings.test.mjs`): the same pages, controls, routes and
-  saves restyled, nothing added. Settings' groups are soft lowercase labels
+  saves restyled. One addition (owner decision, 2026-12-18): at the top of
+  Settings, before its groups, three rows drawn as its rows
+  (`settings-places.jsx`) open the pages the word bar does not name:
+  subscriptions and bills (Summary's card sheet, `/summary#summary-subs`,
+  which Home opens too; closing goes back), check my books and help.
+  Settings' groups are soft lowercase labels
   over hairline rows (name light, status soft, a status that needs a look a
   word in its tone, never a pill); an open section's body sits on the page
   with no box, and its cards, panels and boxed rows become hairline blocks;
@@ -4550,7 +4572,7 @@ never what it records.
   and its other actions (Undo, Discard, Later) as words, the question and
   quick chips as teal words, the message box a line with Send as the
   accent; on a phone it keeps its own lowercase title (it covers the
-  shell's top) and reaches the foot of the screen. To do's reminders,
+  shell's top) and its message box sits above the word bar. To do's reminders,
   Done for you and the thread lists are hairline rows. Pick a month lists
   the months as rows (name light, amount heavy in its tone, the chosen one
   marked with an accent edge; the spend bars and legend are not drawn).

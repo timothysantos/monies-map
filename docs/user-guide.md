@@ -342,7 +342,10 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   and each category under or over its plan.
 - **Settings, Help and Ask**: the same pages and buttons in the new
   look's plainer style. On a computer, Settings opens a section in the
-  column beside the list, one section at a time.
+  column beside the list, one section at a time. At the top of Settings,
+  **subscriptions and bills**, **check my books** and **help** open those
+  pages. On a phone, Ask keeps the words at the bottom, with "ask" after
+  settings, so any page is one tap away.
 
 # The screens
 
