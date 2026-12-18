@@ -342,3 +342,21 @@ export function buildPersonDialog(person) {
     name: person.name
   };
 }
+
+/**
+ * The open sections after one is opened or closed. With `single` (the new
+ * look on a wide screen, where an open section shows in the one column
+ * beside the rows: design.md "New look", "Settings, Help and Ask") opening
+ * one closes the others; otherwise each opens and closes on its own.
+ * @template {Record<string, boolean>} T
+ * @param {T} current
+ * @param {string} sectionKey
+ * @param {{ open?: boolean, single?: boolean }} [options]
+ * @returns {T}
+ */
+export function nextSettingsSectionsOpen(current, sectionKey, { open = !current[sectionKey], single = false } = {}) {
+  if (!single || !open) {
+    return /** @type {T} */ ({ ...current, [sectionKey]: open });
+  }
+  return /** @type {T} */ (Object.fromEntries(Object.keys({ ...current, [sectionKey]: true }).map((key) => [key, key === sectionKey])));
+}

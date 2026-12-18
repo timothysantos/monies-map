@@ -9,6 +9,7 @@ import { buildMonthSheetModel, PLAN_TONE_CLASS } from "./summary-month-sheet-mod
 import "./mobile-sheet-head.css";
 import "./summary-month-sheet.css";
 import { shortMonthText } from "../lib/short-month";
+import { useNewLookSettingsStyles } from "./new-look-settings-styles";
 
 const copy = messages.summary.monthChoice;
 // Tiles show whole dollars so three fit across a phone; the All months card
@@ -68,6 +69,7 @@ export default function SummaryMonthSheet({
   onChangeRange
 }) {
   const { areTotalsVisible } = useMoneyPrivacy();
+  useNewLookSettingsStyles();
   const model = useMemo(() => buildMonthSheetModel(summaryPage), [summaryPage]);
   const { total } = model;
 

@@ -4,6 +4,7 @@ import { getAskThreads } from "./ask-thread-recorder";
 import { askThreadMessageCount, askThreadTitle } from "./ask-threads";
 import { askThreadsCopy } from "./copy/ask-threads-copy";
 import { useMoneyPrivacy } from "./money-privacy";
+import { useNewLookSettingsStyles } from "./new-look-settings-styles";
 
 const copy = askThreadsCopy;
 
@@ -35,6 +36,7 @@ function ThreadRow({ thread, moneyHidden, onOpen, action }) {
  */
 export function AskThreadsList({ onOpen, threads = getAskThreads() }) {
   useThreadsVersion(threads);
+  useNewLookSettingsStyles();
   const { areTotalsVisible } = useMoneyPrivacy();
   const groups = threads.listThreads();
   if (!groups.length) {
@@ -67,6 +69,7 @@ export function AskThreadsList({ onOpen, threads = getAskThreads() }) {
  */
 export function AskArchivedThreads({ onOpen, threads = getAskThreads() }) {
   useThreadsVersion(threads);
+  useNewLookSettingsStyles();
   const { areTotalsVisible } = useMoneyPrivacy();
   const archived = threads.listArchived();
   if (!archived.length) {

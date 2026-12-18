@@ -132,6 +132,7 @@ import { savedWhat } from "./cash-pad-model";
 import { cashPadCopy } from "./copy/cash-pad-copy";
 import { canCardWait, waitingItemForCard } from "./ask-waiting";
 import { AskWaitingList } from "./ask-waiting-list";
+import { useNewLookSettingsStyles } from "./new-look-settings-styles";
 
 // Waiting cash payments are sent from App.jsx through this chunk.
 export { flushCashQueue } from "./cash-queue";
@@ -159,6 +160,7 @@ export { askThreadPageFrom, getAskThreads, resumeAskThread, startAskFromInsights
 // (`intent`) held by the dock instead of the URL, so a chip that would open
 // /ask changes the dock's conversation and the page beside it stays.
 export function AskPanel(props) {
+  useNewLookSettingsStyles();
   const [searchParams] = useSearchParams();
   const intent = props.intent ?? readAskIntent(searchParams);
   const conversationKey = askConversationKey(intent);

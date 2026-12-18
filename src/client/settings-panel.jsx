@@ -91,13 +91,16 @@ import {
   getVisibleSettingsAccounts,
   getVisibleSettingsCategories,
   groupSettingsAuditEventsByDate,
+  nextSettingsSectionsOpen,
   reorderShortcutAccountPriorityIds
 } from "./settings-workflow";
+import { useIsMobileLayout } from "./use-viewport";
 import { inspectCsv } from "../lib/csv";
 import { getCurrentMonthKey } from "../lib/month";
 import { parseStatementText } from "../lib/statement-import";
 import { useRouteWorkReport } from "./use-route-work-status";
 import { isRetiredSubscriptionCategory } from "../domain/retired-subscription-categories";
+import { useNewLookSettingsStyles } from "./new-look-settings-styles";
 
 // Moving the two old subscription categories: its own chunk, loaded only for
 // a household that still has either (retired-categories-panel.jsx).
@@ -154,6 +157,12 @@ export function SettingsPanel({
   routeUsable = false
 }) {
   const queryClient = useQueryClient();
+  const newLook = useNewLookSettingsStyles();
+  // The new look on a wide screen shows an open section in the column
+  // beside the rows, so one is open at a time there.
+  const isMobileLayout = useIsMobileLayout();
+  const singleSectionRef = useRef(false);
+  singleSectionRef.current = newLook && !isMobileLayout;
   // The Claude credit status for the Ask and AI section: read once Settings
   // is first usable (claude-credit-status.js), never while it loads.
   const [creditStatusEnabled, setCreditStatusEnabled] = useState(routeUsable);
@@ -297,7 +306,7 @@ export function SettingsPanel({
 
     const sectionKey = targetSection === "errorDiagnostics" ? "errorDiagnostics" : targetSection === "paymentWays" ? "paymentWays" : "categoryRules";
     const elementId = targetSection === "errorDiagnostics" ? "settings-error-diagnostics" : targetSection === "paymentWays" ? "settings-payment-ways" : "settings-category-rules";
-    setSettingsSectionsOpen((current) => ({ ...current, [sectionKey]: true }));
+    setSettingsSectionsOpen((current) => nextSettingsSectionsOpen(current, sectionKey, { open: true, single: singleSectionRef.current }));
     window.requestAnimationFrame(() => {
       document.getElementById(elementId)?.scrollIntoView({ block: "start", behavior: "smooth" });
     });
@@ -409,7 +418,7 @@ export function SettingsPanel({
       return;
     }
 
-    setSettingsSectionsOpen((current) => ({ ...current, accounts: true }));
+    setSettingsSectionsOpen((current) => nextSettingsSectionsOpen(current, "accounts", { open: true, single: singleSectionRef.current }));
     setStatementComparePanel(nextPanel);
     setStatementCompareResult(null);
     setStatementCompareStatus(null);
@@ -1371,10 +1380,7 @@ export function SettingsPanel({
   });
 
   function toggleSettingsSection(sectionKey) {
-    setSettingsSectionsOpen((current) => ({
-      ...current,
-      [sectionKey]: !current[sectionKey]
-    }));
+    setSettingsSectionsOpen((current) => nextSettingsSectionsOpen(current, sectionKey, { single: singleSectionRef.current }));
   }
 
   return (

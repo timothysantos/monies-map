@@ -5,6 +5,7 @@ import { PickerRow } from "./detail-field-rows";
 import { SheetDialog } from "./sheet-dialog";
 import { DetailRow, DetailRows, LeadCard, MetaChip } from "./ui-components";
 import { useIsMobileLayout } from "./use-viewport";
+import { useNewLookSettingsStyles } from "./new-look-settings-styles";
 
 // Asks an unlinked login which household profile it belongs to. Modal
 // because it interrupts only when the shell has no identity mapping, so it
@@ -15,6 +16,7 @@ import { useIsMobileLayout } from "./use-viewport";
 // and Save login is the one action.
 export function LoginRegistrationDialog({ draft, people, error, isSubmitting, onSubmit, onPersonChange, onNameChange }) {
   const isSheet = useIsMobileLayout();
+  useNewLookSettingsStyles();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const person = people.find((item) => item.id === draft.personId);
   const description = `Link ${draft.email} to one household profile. This lets Splits open on your view next time.`;
