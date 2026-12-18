@@ -473,3 +473,56 @@ test.describe("phone fit", () => {
     await expectFitsOnPhones(page);
   });
 });
+
+// The bottom dock (design.md "Phone Chrome", 2026-12-18) and the surfaces the
+// same sweep changed, with the heavy household at every phone size: the
+// person's long name gives way with an ellipsis while the scope words and the
+// month chip stay whole and never overlap (they did at 320 to 390 px); the
+// lead card, Spending mix and the Splits lead with its trip chip fit.
+test.describe("phone fit: the bottom dock and the sweep's surfaces", () => {
+  test.use({ ...iPhone13, viewport: { width: 375, height: 557 } });
+
+  test.beforeEach(async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
+    await seedStressHousehold(page);
+  });
+
+  test("Summary, Month, Entries and Splits: the dock's words stay whole and apart, and the changed cards fit", async ({ page }) => {
+    const splits = await (await page.request.get(`/api/splits-page?view=person-tim&month=${STRESS.month}`)).json();
+    const group = (splits.splitsPage?.groups ?? []).find((item) => item.name === STRESS.group);
+    expect(group, "the heavy household's long-named group").toBeTruthy();
+    await postJson(page, "/api/trip-events/save", { name: "Bali and Lombok, the grandparents and the cousins too",  startDate: `${STRESS.month}-01`, endDate: STRESS.today, currency: "IDR", splitGroupId: group.id });
+    const pages = [
+      [`/summary?view=person-tim`, [".summary-lead-group", ".spending-mix-bubbles"]],
+      [`/month?view=person-tim&month=${STRESS.month}`, [".summary-lead-group"]],
+      [`/entries?view=person-tim&month=${STRESS.month}`, []],
+      [`/splits?view=person-tim&month=${STRESS.month}&split_group=${group.id}`, [".splits-lead"]]
+    ];
+    for (const [url, roots] of pages) {
+      await page.goto(url);
+      await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 60_000 }).toBe(true);
+      for (const phone of PHONES) {
+        await page.setViewportSize({ width: phone.width, height: phone.height });
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const label = `${url} at ${phone.width}x${phone.height}`;
+        const fit = await page.locator(".mobile-context-sticky-bar").evaluate((bar) => {
+          const box = (selector) => bar.querySelector(selector)?.getBoundingClientRect() ?? null;
+          const whole = (selector) => { const node = bar.querySelector(selector); return !node || node.scrollWidth <= node.clientWidth + 1; };
+          return { chip: box(".mobile-context-person-chip"), scope: box(".mobile-context-scope"), month: box(".mobile-month-chip"), bar: bar.getBoundingClientRect(), scopeWhole: whole(".mobile-context-scope"), monthWhole: whole(".mobile-month-chip") };
+        });
+        expect(fit.scopeWhole, `${label}: scope whole`).toBe(true);
+        expect(fit.monthWhole, `${label}: month whole`).toBe(true);
+        if (fit.scope) expect(fit.chip.right, `${label}: name clear of the scope`).toBeLessThanOrEqual(fit.scope.left + 0.5);
+        if (fit.month) expect((fit.scope ?? fit.chip).right, `${label}: scope clear of the month`).toBeLessThanOrEqual(fit.month.left + 0.5);
+        expect(fit.bar.right, `${label}: bar inside the screen`).toBeLessThanOrEqual(phone.width);
+        await expectFits(page, { root: ".mobile-context-sticky-wrap" });
+        for (const root of roots) {
+          await page.locator(root).first().evaluate((element) => element.scrollIntoView({ block: "start" }));
+          await expectFits(page, { root });
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+    }
+  });
+});
