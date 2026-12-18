@@ -222,3 +222,15 @@ Design calls:
    The last saved file's Done card (or the visit card) follows, as after a
    commit; habit fill-ins run per file and show in Ask's Done for you (the
    per-file fill-in line under Recent imports is not shown for Save all).
+
+Independent review fixes (2026-12-18): a Save all run's files are locked
+from the review and from "open next"; any investment value stops a file; the
+answers are checked again after every commit and account change; a stuck
+check times out after 45 seconds; Remove stays on ready files; Clear on the
+other files keeps the file in review; a save with no answer says it may or
+may not have happened, with the same diagnostics as a failed commit; Save
+all runs the commit's follow-up steps (the fill-in line shows when one file
+was saved, otherwise in Ask's Done for you); a double tap starts one run;
+the ready line now reads "Each file names its account or goes where that
+kind of file went before, ...".
+
