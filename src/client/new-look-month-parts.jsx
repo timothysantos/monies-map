@@ -121,7 +121,7 @@ export function WordSplit({ top, bigText, state, items, totalMinor }) {
       <span className="nlm-wordsplit-big" data-word-free="">{bigText}</span>
       <p className="nlm-words">
         {items.map((item) => (
-          <span key={item.key} className="nlm-word" data-word={item.name} style={{ fontSize: `${wordSize(item.amountMinor, totalMinor, { name: item.name })}px` }}>
+          <span key={item.key} className="nlm-word" data-word={item.name} style={{ fontSize: `${wordSize(item.amountMinor, totalMinor, { name: item.name, hidden: state === "hidden" })}px` }}>
             {item.name}<span className="nlm-word-amount">{item.amountText}</span>
           </span>
         ))}

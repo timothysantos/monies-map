@@ -197,6 +197,15 @@ export function buildMonthEnd(plan, { moneyShown }) {
   const planMinor = num(plan.leftToSpendMinor) + num(plan.setAside?.billsMinor);
   const over = end.overMinor > 0;
   const plannedByName = new Map(plan.categories.map((line) => [String(line.name), line]));
+  const categories = (Array.isArray(end.categories) ? end.categories : []).map((line) => {
+    const source = plannedByName.get(String(line.name));
+    return hiddenBar({
+      ...categoryBar(source ?? { name: line.name, plannedMinor: 0, spentMinor: 0, overMinor: line.overMinor }),
+      underMinor: num(line.underMinor),
+      overMinor: num(line.overMinor),
+      over: num(line.overMinor) > 0
+    }, moneyShown);
+  });
   return {
     over,
     bigMinor: over ? ceilDollars(end.overMinor) : floorDollars(end.keptMinor),
@@ -206,15 +215,12 @@ export function buildMonthEnd(plan, { moneyShown }) {
     planMinor,
     tone: !moneyShown ? "hidden" : over ? "over" : "kept",
     level: moneyShown ? 1 : 0,
-    categories: (Array.isArray(end.categories) ? end.categories : []).map((line) => {
-      const source = plannedByName.get(String(line.name));
-      return hiddenBar({
-        ...categoryBar(source ?? { name: line.name, plannedMinor: 0, spentMinor: 0, overMinor: line.overMinor }),
-        underMinor: num(line.underMinor),
-        overMinor: num(line.overMinor),
-        over: num(line.overMinor) > 0
-      }, moneyShown);
-    })
+    categories,
+    // "Where the month went": the most spent first, or A to Z with money
+    // hidden, so the order gives no amount away.
+    spent: categories
+      .filter((line) => line.spentMinor > 0)
+      .sort(moneyShown ? (left, right) => right.spentMinor - left.spentMinor : (left, right) => left.name.localeCompare(right.name))
   };
 }
 
@@ -450,13 +456,18 @@ export function buildPlanChanges(lines, held, { newRowId = () => `month-plan-${c
 // A name longer than this many letters is held to a smaller size.
 const LONG_WORD = 14;
 
+// With money hidden every word is this size, so no size gives an amount away.
+const HIDDEN_WORD_SIZE = 24;
+
 /**
  * Words sized by money (the mocks' wordsplit): a word's size grows with the
  * square root of its share, so a line twice the money is not twice as tall.
+ * With money hidden (`hidden`) every word is one size.
  */
-export function wordSize(amountMinor, totalMinor, { name = "", min = 16, max = 44 } = {}) {
-  const share = totalMinor > 0 ? Math.max(0, Math.min(1, amountMinor / totalMinor)) : 0;
+export function wordSize(amountMinor, totalMinor, { name = "", min = 16, max = 44, hidden = false } = {}) {
   // A long name grows less, so it stays a word, not a paragraph.
   const top = String(name).length > LONG_WORD ? Math.min(max, 26) : max;
+  if (hidden) return Math.min(top, HIDDEN_WORD_SIZE);
+  const share = totalMinor > 0 ? Math.max(0, Math.min(1, amountMinor / totalMinor)) : 0;
   return Math.round(min + (top - min) * Math.sqrt(share));
 }

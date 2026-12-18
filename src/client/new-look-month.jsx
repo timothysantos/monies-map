@@ -209,7 +209,6 @@ function MonthEndScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
     rightSub: !moneyShown ? "" : line.over ? words.overOf(exact(line.plannedMinor)) : words.underOf(exact(line.plannedMinor)),
     figure: planFigure(line.name)
   }));
-  const spent = [...end.categories].filter((line) => line.spentMinor > 0).sort((left, right) => right.spentMinor - left.spentMinor);
   const bigWord = end.bigWord === "over" ? words.over : words.kept;
   return (
     <div className="nlm-grid is-end">
@@ -229,7 +228,7 @@ function MonthEndScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
       <aside className="nlm-area-side" aria-label={words.sideTitle(plan.month)}>
         <h2 className="nlm-side-title">{words.sideTitle(plan.month)}</h2>
         <ul className="nlm-side-rows">
-          {spent.map((line) => (
+          {end.spent.map((line) => (
             <li key={line.name}><span>{line.name}</span><b>{exact(line.spentMinor)}</b></li>
           ))}
         </ul>

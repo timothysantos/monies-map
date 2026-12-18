@@ -223,6 +223,18 @@ test("a month that ended opens on what was kept, each category under or over its
   assert.equal(buildMonthEnd(december(), { moneyShown: true }), null);
 });
 
+test("with money hidden the month end's list of where it went is A to Z, not by amount", () => {
+  const ended = december({
+    clock: { month: "2026-11", stage: "past", daysInMonth: 30, daysGone: 30, daysLeft: 0, daysGoneShare: 1 },
+    monthEnd: {
+      keptMinor: 62_050, overMinor: 0,
+      categories: [{ name: "Transport", underMinor: 8_200, overMinor: 0 }, { name: "Groceries", underMinor: 0, overMinor: 10_200 }, { name: "Food & Drinks", underMinor: 10_000, overMinor: 0 }]
+    }
+  });
+  assert.deepEqual(buildMonthEnd(ended, { moneyShown: true }).spent.map((line) => line.name), ["Groceries", "Food & Drinks", "Transport"]);
+  assert.deepEqual(buildMonthEnd(ended, { moneyShown: false }).spent.map((line) => line.name), ["Food & Drinks", "Groceries", "Transport"]);
+});
+
 test("a typed amount reads dollars with commas and cents; anything else is refused", () => {
   assert.equal(parseTypedAmount("4,400"), 440_000);
   assert.equal(parseTypedAmount("1,234,567.89"), 123_456_789);
@@ -350,6 +362,8 @@ test("words grow with their share of the money, never past the cap", () => {
   // A long name grows less.
   assert.equal(wordSize(100, 100, { name: "Kids' enrichment classes and weekend tuition" }), 26);
   assert.equal(wordSize(100, 100, { name: "Groceries" }), 44);
+  // Negative: with money hidden every word is one size, whatever it holds.
+  assert.equal(wordSize(100, 100, { name: "Groceries", hidden: true }), wordSize(1, 100, { name: "Bills", hidden: true }));
 });
 
 test("with money hidden the name bars are not filled, so nothing shows at or over a plan", () => {
