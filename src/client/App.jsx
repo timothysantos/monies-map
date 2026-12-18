@@ -2,7 +2,7 @@
 // share it; as its own chunk it stops the bundler merging React and the copy
 // into the entry, which adds two first-screen files (check:bundle fails).
 import "./account-display";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import { createPortal, flushSync } from "react-dom";
 import {
@@ -141,6 +141,21 @@ const SummaryPanel = lazy(() => loadRouteModule("summary").then((module) => ({ d
 // while the switch is on, so with it off the first screen is unchanged.
 const loadNewLook = () => import("./new-look.jsx");
 const NewLookShell = lazy(() => loadNewLook().then((module) => ({ default: module.NewLookShell })));
+// The new look's one notice line (undo-bar.jsx): the refresh notice and
+// every undo go there instead of a banner.
+const NewLookUndoBar = lazy(() => loadNewLook().then((module) => ({ default: module.UndoBarHost })));
+// Just paid on its own (design.md "Cash pad"): the new look's + on a phone
+// opens the pad over Entries, loading only the pad's chunk, not Ask's. It
+// opens once the chunk is here, not through Suspense, whose reveal React
+// holds back for up to 300 ms.
+let LoadedCashPad = null;
+const loadCashPad = () => import("./cash-pad-sheet").then((module) => {
+  LoadedCashPad = module.default;
+  return LoadedCashPad;
+});
+// Ask's mark that the + already showed the pad (new-entry-pad.js
+// PAD_SHOWN_STATE), so Type it instead lands on the new entry, not the pad.
+const PAD_SHOWN_STATE = "newEntryPadShown";
 // With the switch on, the shell and every page group's styles (new-look.jsx
 // starts them all) load at boot, beside the app's first reads, so no page
 // draws in the old look while they arrive. A failed load is left to the
@@ -3152,11 +3167,11 @@ export function App() {
   // The page's place (URL and scroll; the page adds an open sheet through
   // the event) is kept first on its own entry and handed to Ask, so Ask's
   // back link and the back gesture both return to it (ask-origin.js).
-  function openAskFromPage(target, from) {
+  function openAskFromPage(target, from, extraState = undefined) {
     const origin = { id: `${Date.now()}`, from, path: location.pathname + location.search, scrollY: window.scrollY, sheet: null };
     window.dispatchEvent(new CustomEvent("monies:ask-origin", { detail: origin }));
     navigate(origin.path, { replace: true, state: { askReturn: origin } });
-    navigate(target, { state: { askOrigin: origin } });
+    navigate(target, { state: { ...extraState, askOrigin: origin } });
   }
 
   // Opening the month sheet re-reads the range's Summary page when a save
@@ -3609,7 +3624,11 @@ export function App() {
             }))}
           />
         ) : null}
-        {refreshNotice ? (
+        {newLook ? (
+          <Suspense fallback={null}>
+            <NewLookUndoBar refreshNotice={refreshNotice} refreshNoticeOwner={refreshNoticeOwner} />
+          </Suspense>
+        ) : refreshNotice ? (
           <RefreshFailureNotice
             onRetry={refreshNoticeOwner.retry}
             onDismiss={refreshNoticeOwner.dismiss}
@@ -3645,12 +3664,15 @@ export function App() {
 
       {renderedTabId === "entries" && typeof document !== "undefined"
         ? createPortal(
-            <button type="button" className="entries-fab" onClick={() => {
+            <button type="button" className="entries-fab" onPointerDown={newLook ? () => void loadCashPad().catch(() => undefined) : undefined} onClick={() => {
               // The + button opens Ask's new entry card: on a phone the Ask
               // page, on a wide screen in the Ask panel beside Entries,
               // which stays. The Entries composer stays on "+ Add entry"
               // and the card's "Edit in form".
-              if (isMobileLayout()) {
+              // The new look on a phone opens Just paid right here.
+              if (newLook && isMobileLayout()) {
+                openNewLookPad();
+              } else if (isMobileLayout()) {
                 openAskFromPage(buildAskLocation(searchParams, { mode: "add", from: "entries" }), "entries");
               } else {
                 openAskDock({ intent: { mode: "add", from: "entries" } });
@@ -3661,6 +3683,18 @@ export function App() {
             document.body
           )
         : null}
+
+      {newLook && appShell ? (
+        <NewLookPadHost
+          people={appShell.household.people}
+          accounts={accounts}
+          categories={categories}
+          viewId={pageView?.id ?? "household"}
+          onTypeInstead={() => openAskFromPage(buildAskLocation(searchParams, { mode: "add", from: "entries" }), "entries", { [PAD_SHOWN_STATE]: true })}
+          onEntryMutation={broadcastEntryMutation}
+          onSplitMutation={broadcastSplitMutation}
+        />
+      ) : null}
 
       {/* A phone shows and hides money from the ••• menu (ShellRouteTabs),
           not a floating button; a wide screen keeps the header's eye. */}
@@ -3706,6 +3740,51 @@ export function App() {
     </main>
   );
 }
+
+// The new look's Just paid host. The + opens it through this small store,
+// so opening the pad re-renders only the host, never the whole shell.
+let newLookPadOpenNow = false;
+const newLookPadListeners = new Set();
+function setNewLookPadOpen(open) {
+  newLookPadOpenNow = open;
+  for (const listener of [...newLookPadListeners]) listener();
+}
+function openNewLookPad() {
+  if (LoadedCashPad) {
+    setNewLookPadOpen(true);
+    return;
+  }
+  loadCashPad().then(() => setNewLookPadOpen(true), () => undefined);
+}
+function subscribeNewLookPad(listener) {
+  newLookPadListeners.add(listener);
+  return () => newLookPadListeners.delete(listener);
+}
+const readNewLookPad = () => newLookPadOpenNow;
+
+const NewLookPadHost = memo(function NewLookPadHost({ people, accounts, categories, viewId, onTypeInstead, onEntryMutation, onSplitMutation }) {
+  const open = useSyncExternalStore(subscribeNewLookPad, readNewLookPad, readNewLookPad);
+  const CashPadSheet = LoadedCashPad;
+  if (!open || !CashPadSheet) return null;
+  return (
+    <CashPadSheet
+      open
+      onOpenChange={setNewLookPadOpen}
+      people={people}
+      accounts={accounts}
+      categories={categories}
+      viewId={viewId}
+      onTypeInstead={() => {
+        setNewLookPadOpen(false);
+        onTypeInstead();
+      }}
+      onChanged={(month) => {
+        onEntryMutation({ month, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
+        onSplitMutation({ month, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
+      }}
+    />
+  );
+});
 
 // A background refresh after a save failed: the saved result stays on
 // screen, and the person can refresh again without losing their place.
