@@ -803,6 +803,36 @@ person left still lands in it.
   the card comes back with Discard as its first chip and Send (not Save)
   until something on it changes (A11).
 
+### Threads
+
+Behind the new look (owner decision, 2026-12-18; DOMAIN.md "Ask Thread";
+`isNewLook()` in `src/client/new-look-switch.js`, a stub until the shell
+branch lands). With it off nothing here happens and nothing is kept beyond
+the tab.
+
+- A chat becomes a thread on its first message from the person
+  (`useAskThreadRecorder`), tied to the page it started on: route, month,
+  person view and its path. Its id rides on the conversation (`threadId`),
+  so a reload keeps adding to the same thread and `New chat` starts a new
+  one. Add-mode cards and the Shortcut's card are not threads.
+- Each change to the conversation rewrites the thread's items with the
+  conversation store's own rules (`storableThreadItems`): no photo, audio,
+  blob: or data: value, status line, card or typed words; at most 60 items.
+- "Your conversations" (`AskThreadsList`) groups threads Today / This week /
+  Earlier by their last message, newest first: title (first question),
+  "On <page> · N messages", and Archive. "Archived" (`AskArchivedThreads`)
+  lists archived threads, most recently archived first, with Unarchive.
+- Opening a thread (`resumeAskThread`) marks it opened (an archived one comes
+  back), makes it the chat conversation and returns its page's path; the
+  shell goes there with the thread open.
+- A thread not opened for 7 days is archived on the next read (exactly 7
+  days archives; a moment less does not). Shown again, written to or opened,
+  it counts as opened. Archiving never deletes.
+- `parkThread(pageKey)` puts the page's current thread away when the person
+  moves on; `askThreadChipLabel` gives the chip "↩ <first words>".
+- With money hidden titles and chips cover every number.
+- Storage blocked or full: threads live in memory for the page's life.
+
 ### No connection
 
 A message that cannot reach the server (`requestAskTurn` answers

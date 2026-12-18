@@ -709,7 +709,11 @@ when the tab reloaded (it comes back as a draft) sends the same
 made (`createEntryRecord` returns it, `created: false`, with its linked
 split). New chat keeps an unsaved card as the new conversation's
 `asideCard` (stored too), offered back by the filled "Bring it back" chip
-while no other card is on screen (Ask audit A10).
+while no other card is on screen (Ask audit A10). With the new look a chat
+also carries its `threadId`: the Ask thread (`ask-threads.js`, kept on the
+device in localStorage, DOMAIN.md "Ask Thread") that
+`useAskThreadRecorder` writes it to; the conversation itself stays in
+sessionStorage.
 
 ### Ask conversation scroll
 

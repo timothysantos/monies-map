@@ -4295,6 +4295,44 @@ Code and storage:
 - `sourceLink` on `EntryDto`, the Splits activity row, `TripEventDto` and the
   trip page's `tripEvent` and its `receipt_unsure` Needs a look lines
 
+### Ask Thread
+
+One Ask conversation kept as a thread, tied to the page it started on
+(route, month and person view), like a list of past chats (owner decision,
+2026-12-18; `docs/flows/ask-flow.md` "Threads"). Behind the new look only:
+with it off Ask keeps its one conversation per way in for the tab, as before.
+
+Canonical terms:
+- `Ask thread` (user-facing: a conversation in "Your conversations"): its
+  title is the first question; it shows the page it started on and its
+  message count, and sits under Today, This week or Earlier by its last
+  message (Singapore's calendar day), newest first
+- `archived thread` (user-facing: "Archived"): a thread not opened for 7
+  days, archived by itself, or one archived by hand. Archiving never deletes;
+  Unarchive, or opening it, brings it back
+- `put away` thread: the person moved to another page; the thread waits as
+  a chip on that page's ask field, "↩ <first words>"
+
+Code and storage:
+- `src/client/ask-threads.js` (`listThreads`, `listArchived`, `openThread`,
+  `currentThreadFor`, `parkThread`, `archive`, `unarchive`, `record`),
+  `src/client/ask-thread-recorder.js` (records the chat, `resumeAskThread`),
+  `src/client/ask-threads-list.jsx` (the two lists, Ask chunk only)
+- this device only: localStorage `monies.askThreads.v1`, never the server
+  and never sent anywhere (`docs/audits/ask-threads.md`)
+
+Important distinctions:
+- Not a `conversation` store: the tab's Ask conversation store still holds
+  what is on screen; a thread is its kept copy, with the same item rules
+  (no photo, audio, blob: or data: value, status line, card or typed words).
+- Being opened (shown, written to, or opened from the list) is what keeps a
+  thread out of the archive, not its last message.
+- With money hidden a title covers every number, or uses the words the page
+  showed in its place.
+- Size cap: at most 40 threads and 200,000 characters; over it the oldest
+  archived thread goes first, then the oldest by last message. This is the
+  one way a thread is ever removed.
+
 ### Ask Habit
 
 A small structured fact about what the household actually does and confirms,

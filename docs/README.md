@@ -114,6 +114,8 @@ a doc here in the same change.
 - [`audits/receipt-batch.md`](audits/receipt-batch.md): many receipts at
   once in Ask, and matching a receipt to the entry already there: privacy,
   cost per receipt, write boundary, what is unverified.
+- [`audits/ask-threads.md`](audits/ask-threads.md): Ask threads kept on
+  the device (storage, privacy, caps, what is unverified).
 - [`audits/assistant-intake.md`](audits/assistant-intake.md): receipts
   sent by an outside assistant (keys, replay, privacy, cost, writes,
   resends, source links, undo); the pack it reads is `assistant-intake/`.
