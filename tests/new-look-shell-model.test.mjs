@@ -6,6 +6,7 @@ import {
   SCOPE_CHOICES,
   pageOfTab,
   peopleRow,
+  monthTitleWords,
   readAskThreads,
   readSwipe,
   scopeSuffix,
@@ -28,11 +29,14 @@ function memoryStorage(initial = {}) {
 test("the new look is off unless this device turned it on", () => {
   assert.equal(readNewLook(memoryStorage()), false);
   assert.equal(readNewLook(null), false, "no storage reads as off");
-  assert.equal(readNewLook(memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "true" })), false, "only the stored word 'on' turns it on");
+  assert.equal(readNewLook(memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "true" })), true, "the Ask threads branch's words count too");
+  assert.equal(readNewLook(memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "1" })), true);
+  assert.equal(readNewLook(memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "off" })), false, "any other word is off");
+  assert.equal(readNewLook(memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "yes" })), false);
   assert.equal(readNewLook(memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "on" })), true);
   const blocked = { getItem() { throw new Error("SecurityError"); } };
   assert.equal(readNewLook(blocked), false, "a blocked store reads as off, never throws");
-  assert.match(NEW_LOOK_STORAGE_KEY, /\.v1$/, "the key is versioned");
+  assert.equal(NEW_LOOK_STORAGE_KEY, "monies.newLook.v1", "the key is versioned and shared with the Ask threads branch");
 });
 
 test("the switch store changes at once and tells its listeners", () => {
@@ -139,4 +143,11 @@ test("the ask field counts threads with something said and names the chat's firs
   assert.deepEqual(readAskThreads(JSON.stringify({ v: 2, slots: [] })), { count: 0, chatFirstWords: "" }, "another version is not read");
   assert.equal(shortenWords("groceries so high?"), "groceries so high?");
   assert.equal(shortenWords("supercalifragilisticexpialidocious"), "supercalifragilisticexp…");
+});
+
+test("the page title is the month's name, with its year outside this year", () => {
+  assert.equal(monthTitleWords("2026-12", "2026-12-18"), "December");
+  assert.equal(monthTitleWords("2025-12", "2026-12-18"), "December 2025");
+  assert.equal(monthTitleWords("2026-13", "2026-12-18"), "", "not a month");
+  assert.equal(monthTitleWords(null, "2026-12-18"), "");
 });

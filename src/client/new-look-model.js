@@ -147,3 +147,13 @@ export function shortenWords(text, max = CHIP_MAX_CHARS) {
   }
   return out;
 }
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The page title for a month: "December", or "December 2025" outside this year. */
+export function monthTitleWords(month, today) {
+  const [year, number] = String(month ?? "").split("-").map(Number);
+  const name = MONTH_NAMES[number - 1];
+  if (!year || !name) return "";
+  return String(today ?? "").slice(0, 4) === String(year) ? name : `${name} ${year}`;
+}

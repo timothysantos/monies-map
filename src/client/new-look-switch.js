@@ -9,16 +9,23 @@ import { deviceStorage } from "./device-storage";
 // and only while the switch is on (tests/first-screen-structure.test.mjs).
 // Storage is read through deviceStorage(), so a blocked or full store means
 // "off", never an app that does not draw.
-export const NEW_LOOK_STORAGE_KEY = "monies-map:new-look.v1";
+// The same key and words as the Ask threads branch reads (isNewLook).
+export const NEW_LOOK_STORAGE_KEY = "monies.newLook.v1";
 const ON = "on";
+const ON_WORDS = new Set(["on", "1", "true"]);
 
 /** @param {Storage | null} [storage] */
 export function readNewLook(storage = deviceStorage()) {
   try {
-    return storage?.getItem(NEW_LOOK_STORAGE_KEY) === ON;
+    return ON_WORDS.has(String(storage?.getItem(NEW_LOOK_STORAGE_KEY) ?? ""));
   } catch {
     return false;
   }
+}
+
+/** Whether this device shows the new look, read now (outside React). */
+export function isNewLook() {
+  return newLookStore.getSnapshot();
 }
 
 /** @param {boolean} on @param {Storage | null} [storage] */
