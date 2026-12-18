@@ -251,6 +251,27 @@ test.describe("Entries on a phone", () => {
   });
 
 
+  // With the line on its own row the bar is 45 px taller, and the page's
+  // bottom padding grows with it: at the very end the last row clears it.
+  test("with the line on its own row, the last row still clears the bar at the end", async ({ page }) => {
+    await phone(page);
+    const scrollMonth = "2027-01";
+    await addEntries(page, 14, scrollMonth);
+    await openUsable(page, `/entries?view=person-tim&month=${scrollMonth}&entries_scope=direct&entry_category=Groceries`);
+    await expect(page.locator(".mobile-context-line.is-stacked")).toBeVisible();
+    const rows = page.locator(".entry-row");
+    const total = await rows.count();
+    for (let index = 0; index < total; index += 1) {
+      await rows.nth(index).scrollIntoViewIfNeeded();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    }
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(150);
+    const last = await rows.last().boundingBox();
+    const island = await barBox(page);
+    expect(last.y + last.height).toBeLessThanOrEqual(island.y + 1);
+  });
+
   test("Clear removes every narrowing together and keeps the person, month and non-default scope", async ({ page }) => {
     await phone(page);
     await openUsable(page, `${ENTRIES.replace("direct_plus_shared", "shared")}&entry_category=Groceries&entry_wallet=UOB+One&entry_type=expense&entry_search=coffee&entry_min=1&entry_max=9000&entry_id=missing&entry_invest_moves=1&entry_figure=spent&entry_from=2025-09&entry_to=2025-10`);
@@ -362,6 +383,14 @@ test.describe("Summary tab on a phone", () => {
     await expect(line).toBeVisible();
     await expect(line.locator(".mobile-context-line-text")).toHaveText("Viewing Aug 2025");
     await expect(page.locator(".mobile-context-scope")).toHaveText("Shared");
+    // At the end of the page the last card clears the taller bar.
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(150);
+    const content = await page.locator(".app-route-grid").evaluate((grid) => Math.max(...[...grid.children].filter((node) => node.getClientRects().length).map((node) => node.getBoundingClientRect().bottom)));
+    expect(content).toBeLessThanOrEqual((await barBox(page)).y + 1);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await line.getByRole("button", { name: "Back to this month" }).click();
     await expect.poll(() => params(page).month).toBe("2025-10");
   });

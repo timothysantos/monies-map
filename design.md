@@ -4164,7 +4164,9 @@ the plan-table redesign.
   the person bar. The bar repeats no month arrows (the header has them). The
   dock covers 124 px of a 844 px phone on Summary and Month (was 180) and
   about 130 px on Entries (was 262); the page's bottom padding follows
-  (152 px). Proof: `tests/e2e/mobile-chrome.spec.js`,
+  (152 px, 197 px while the context line takes its own row,
+  `body[data-island-stacked]`). While picking entries the tab bar steps
+  aside, so the pick bar carries the money eye on a phone. Proof: `tests/e2e/mobile-chrome.spec.js`,
   `tests/e2e/money-insights-phone.spec.js`.
 - Support bar (`.mobile-context-sticky-bar` in `App.jsx`): one white surface
   (chrome radius and shadow, no border-radius or shadow on anything inside it),

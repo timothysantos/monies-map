@@ -6811,6 +6811,11 @@ th {
     overflow-x: clip;
   }
 
+  /* The context line on its own row makes the bar 45px taller. */
+  body[data-island-stacked] .shell {
+    padding-bottom: calc(197px + env(safe-area-inset-bottom, 0px));
+  }
+
   .totals-visibility-toggle--header {
     display: none;
   }
