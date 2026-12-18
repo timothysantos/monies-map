@@ -758,6 +758,23 @@ CREATE TABLE IF NOT EXISTS monthly_plan_match_hints (
   UNIQUE (household_id, person_id, category_id, account_id, label_normalized, description_pattern)
 );
 
+-- What a month can spend (DOMAIN.md "Month Spend Plan", owner decision
+-- 2026-12-18): the funding basis a person chose for a calendar month and its
+-- amount, per view ('household' or a person id). Migration (additive, safe to
+-- run again); every reader takes a missing table as "no funding chosen" and
+-- falls back to the month's planned income rows.
+CREATE TABLE IF NOT EXISTS month_plan_funding (
+  household_id TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  view_id TEXT NOT NULL,
+  basis TEXT NOT NULL CHECK (basis IN ('salaries', 'usual', 'last_month', 'typed')),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (household_id, year, month, view_id),
+  FOREIGN KEY (household_id) REFERENCES households(id)
+);
+
 CREATE TABLE IF NOT EXISTS monthly_snapshots (
   id TEXT PRIMARY KEY,
   household_id TEXT NOT NULL,
