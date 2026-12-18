@@ -207,6 +207,7 @@ export function ImportProgressSheet({
 }) {
   return (
     <EntryMobileSheet
+      className="nl-imports-sheet"
       title={importMessages.batchBarLabel}
       description={importMessages.blockerThingsLeft(blockers.remainingCount)}
       descriptionClassName="lsd-sr-only"

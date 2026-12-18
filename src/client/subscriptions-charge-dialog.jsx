@@ -9,6 +9,7 @@ import { SheetDialog } from "./sheet-dialog";
 import { useIsMobileLayout } from "./use-viewport";
 import { DetailRow, DetailRows } from "./ui/lead-support-detail";
 import { endsMonthOptions } from "./subscriptions-model";
+import { useNewLookImportsStyles } from "./new-look-imports-styles";
 
 // One charge of Subscriptions and bills, opened from its row (design.md
 // "Subscriptions and bills"): what it usually costs, a price rise, the last
@@ -74,6 +75,7 @@ function EntryRepeatsDialog({ series, entry, today, saving, errorMessage, onMark
   const title = series ? nameOf(series, (minor) => (areTotalsVisible ? money(minor) : "")).trim() : entry.description;
   return (
     <SheetDialog
+      className="subs-charge-dialog nl-imports-sheet"
       title={title}
       primaryLabel={copy.saveRepeats}
       primaryDisabled={saving || unchanged}
@@ -121,6 +123,8 @@ function EntryRepeatsDialog({ series, entry, today, saving, errorMessage, onMark
  * @param {{ series: any, entry?: any, today?: string, saving: boolean, errorMessage: string, onChoose?: (action: string, displayName?: string) => void, onMark?: (action: string, mark?: { period: string, endsMonth: string | null }) => void, onClose: () => void }} props
  */
 export function SubscriptionsChargeDialog({ series, entry = null, today = "", saving, errorMessage, onChoose = () => {}, onMark = () => {}, onClose }) {
+  // The new look's styles for this dialog, in before its first frame.
+  useNewLookImportsStyles();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState(series?.name ?? "");
   if (entry) {
@@ -131,6 +135,7 @@ export function SubscriptionsChargeDialog({ series, entry = null, today = "", sa
   if (naming) {
     return (
       <SheetDialog
+        className="subs-charge-dialog nl-imports-sheet"
         title={copy.rename}
         primaryLabel={copy.saveName}
         primaryDisabled={saving || name.trim().length > copy.nameMax}
@@ -152,6 +157,7 @@ export function SubscriptionsChargeDialog({ series, entry = null, today = "", sa
 
   return (
     <SheetDialog
+      className="subs-charge-dialog nl-imports-sheet"
       title={series.name}
       primaryLabel={isTakenOff ? copy.showAgain : series.kept ? null : copy.keep}
       hideSubmit={!isTakenOff && Boolean(series.kept)}

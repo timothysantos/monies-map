@@ -19,6 +19,7 @@ import { useCompactSummaryCard } from "./use-viewport";
 import { useRepeatingCharges } from "./use-repeating-charges";
 import { saveRepeatingChoice, saveRepeatingMark } from "./repeating-charges-api";
 import { CardHead, cardTitle } from "./summary-card-head";
+import { useNewLookImportsStyles } from "./new-look-imports-styles";
 
 // A rounded total reads "$540", never "$540.00".
 const wholeMoney = (minor) => money(minor).replace(/\.00(?=\D*$)/, "");
@@ -254,6 +255,8 @@ function SubsGlance({ glance, hiddenMoney }) {
  * @param {{ view: any, categories: any[], enabled: boolean, fetchRequiredQuery: (options: any) => Promise<any>, runBackgroundRefresh?: (task: () => Promise<any>) => any, reserveHeight?: number, initialTab?: "all" | "coming" }} props
  */
 export function SubscriptionsSection({ view, categories, enabled, fetchRequiredQuery, runBackgroundRefresh = undefined, reserveHeight = 0, initialTab = "all" }) {
+  // The new look's styles for this card, in before its first frame.
+  useNewLookImportsStyles();
   const queryClient = useQueryClient();
   // Summary's cards sit a third of a wide page across, so they use the short form everywhere.
   const phone = useCompactSummaryCard();

@@ -44,7 +44,7 @@ export function LockedStatementDialog({ request, isChecking = false, onAnswer })
 
   return (
     <SheetDialog
-      className="locked-statement-dialog"
+      className="locked-statement-dialog nl-imports-sheet"
       title={importMessages.lockedTitle}
       description={importMessages.lockedHint}
       descriptionHidden

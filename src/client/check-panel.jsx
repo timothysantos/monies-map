@@ -18,6 +18,7 @@ import { useMoneyPrivacy } from "./money-privacy";
 import { forgetReturnToCheck, readReturnToCheck, rememberReturnToCheck } from "./return-to-check";
 import { EmptyState, ErrorPanel, InlineError, StateBanner } from "./ui-states";
 import { useRouteWorkReport } from "./use-route-work-status";
+import { useNewLookImportsStyles } from "./new-look-imports-styles";
 
 // The "Check my books" page (docs/flows/check-flow.md). It opens, runs the
 // check once and shows what it found in plain words, grouped by what went
@@ -76,6 +77,8 @@ function readStorage() {
 }
 
 export function CheckPanel({ view, runBackgroundRefresh, fetchRequiredQuery, categories = [], onEntryMutation = undefined, onSplitMutation = undefined }) {
+  // The new look's styles for this page, in before its first frame.
+  useNewLookImportsStyles();
   const navigate = useNavigate();
   const location = useLocation();
   const { areTotalsVisible } = useMoneyPrivacy();

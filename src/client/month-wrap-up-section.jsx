@@ -13,6 +13,7 @@ import { requestMonthWrapUp } from "./month-wrap-up-api";
 import { buildMonthWrapUpView, longMonthName } from "./month-wrap-up-model";
 import { useSummaryCardQuery } from "./use-summary-card-query";
 import { CardHead } from "./summary-card-head";
+import { useNewLookImportsStyles } from "./new-look-imports-styles";
 
 // The month wrap-up (design.md "Month wrap-up"; DOMAIN.md "Month Wrap-up"):
 // one calm checklist on the Month page for a month that has ended (or the
@@ -104,6 +105,8 @@ function Row({ row, onAction }) {
  * @param {{ view: { id: string, selectedScope: string }, month: string, planSections: any[], monthNote: string, enabled: boolean, fetchRequiredQuery: (options: any) => Promise<any>, onAction: (action: { kind: string, ids?: string[] }) => void, onSeeAllChanged: () => void }} props
  */
 export function MonthWrapUpSection({ view, month, planSections, monthNote, enabled, fetchRequiredQuery, onAction, onSeeAllChanged }) {
+  // The new look's styles for this card, in before its first frame.
+  useNewLookImportsStyles();
   const queryClient = useQueryClient();
   const { areTotalsVisible } = useMoneyPrivacy();
   const viewId = view?.id ?? "household";

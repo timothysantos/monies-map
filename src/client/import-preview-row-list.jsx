@@ -195,7 +195,7 @@ function PreviewRowSheet({
 
   return (
     <EntryMobileSheet
-      className="import-row-sheet"
+      className="import-row-sheet nl-imports-sheet"
       title={importMessages.editRowTitle}
       description={row.description || messages.common.emptyValue}
       saveLabel={importMessages.editRowDone}

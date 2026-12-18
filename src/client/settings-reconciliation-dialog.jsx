@@ -1,4 +1,5 @@
 import { Landmark, SquarePen } from "lucide-react";
+import { useEffect } from "react";
 
 import { messages } from "./copy/en-SG";
 import { settingsMessages } from "./copy/en-SG-settings";
@@ -10,6 +11,8 @@ import { SheetDialog } from "./sheet-dialog";
 import { DetailRow, DetailRows, LeadCard, MetaChip } from "./ui/lead-support-detail";
 import { useDraftChanged } from "./use-draft-changed";
 import { useIsMobileLayout } from "./use-viewport";
+import { loadNewLookImportsStyles } from "./new-look-imports-styles";
+import { useNewLook } from "./new-look-switch";
 import { describeStatementDifference } from "./statement-difference-model";
 import { describeCheckpointTermsHints, showsCheckpointTerms } from "./checkpoint-terms-model";
 import { money } from "./formatters";
@@ -37,6 +40,12 @@ export function SettingsReconciliationDialog({
 }) {
   const isSheet = useIsMobileLayout();
   const isDirty = useDraftChanged(dialog, pickCheckpointFields);
+  // With the new look on, its styles for this dialog load while Settings
+  // shows, before the dialog opens; Settings itself never waits for them.
+  const newLook = useNewLook();
+  useEffect(() => {
+    if (newLook) void loadNewLookImportsStyles();
+  }, [newLook]);
   if (!dialog) {
     return null;
   }
@@ -53,7 +62,7 @@ export function SettingsReconciliationDialog({
   return (
     <SheetDialog
       wide
-      className="settings-account-dialog statement-checkpoint-dialog"
+      className="settings-account-dialog statement-checkpoint-dialog nl-imports-sheet"
       title={settingsMessages.reconcileAccountTitle}
       description={settingsMessages.reconcileAccountDetail}
       descriptionHidden
