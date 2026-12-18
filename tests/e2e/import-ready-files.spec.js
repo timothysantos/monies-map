@@ -110,7 +110,7 @@ test("files that look right wait under one Save all, the rest stay for review, a
   // The two exports look right; the statement, whose card is off until two
   // entries move, waits for its review below.
   await expect(ready(page).locator("h3")).toHaveText("These 2 files look right", { timeout: 90_000 });
-  await expect(ready(page).locator(".section-head .panel-context")).toHaveText("The accounts are ones you've used before, statement balances add up, and nothing in them needs your choice.");
+  await expect(ready(page).locator(".section-head .panel-context")).toHaveText("Each file names its account or goes where that kind of file went before, statement balances add up, and nothing in them needs your choice.");
   await expect(readyRows(page).locator("strong")).toHaveText(OCBC_FILES.map(([fileName]) => fileName));
   // Each still says where it goes, as the queue row does, with Change.
   await expect(readyRows(page).locator(".import-intake-accounts-text")).toHaveText([
@@ -127,7 +127,33 @@ test("files that look right wait under one Save all, the rest stay for review, a
   expect(commits).toHaveLength(0);
   await shot(page.locator(".import-panel"), "after-ready-desktop");
 
-  await saveAll(page).click();
+  // The first save is held a moment: while Save all runs, its files can be
+  // neither opened nor removed, and the import bar offers none of them.
+  let releaseFirst;
+  const firstHeld = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  let held = false;
+  await page.route("**/api/imports/commit", async (route) => {
+    if (!held) {
+      held = true;
+      await firstHeld;
+    }
+    await route.continue();
+  });
+  // A double tap starts one run (each file is committed once, below).
+  await saveAll(page).dblclick();
+  await expect(saveAll(page)).toHaveText("Saving 1 of 2…");
+  await expect(saveAll(page)).toBeDisabled();
+  await expect(readyRows(page).getByRole("button", { name: "Review" })).toHaveCount(2);
+  for (const button of await readyRows(page).getByRole("button", { name: "Review" }).all()) {
+    await expect(button).toBeDisabled();
+  }
+  for (const button of await readyRows(page).getByRole("button", { name: "Remove" }).all()) {
+    await expect(button).toBeDisabled();
+  }
+  await expect(page.getByRole("navigation", { name: "Import progress" }).locator(".import-file-chip.is-waiting")).toHaveText(["UOB cards May · waiting"]);
+  releaseFirst();
   await expect(ready(page)).toHaveCount(0, { timeout: 90_000 });
   // Each file went through the review's own commit, with its waiting
   // account remembered, then its own fill-in request.
@@ -183,6 +209,66 @@ test("negative: a commit that fails mid-batch keeps the earlier file saved, says
   await shot(page.locator(".import-panel"), "after-stopped-desktop");
 });
 
+test("negative: a save with no answer says it may or may not have been saved, never that it was not", async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setUpWrongCardLedger(page);
+  await rememberOcbcAccount(page, { name: "Joyce OCBC 360", ownerName: "Joyce" });
+  let commitCount = 0;
+  await page.route("**/api/imports/commit", async (route) => {
+    commitCount += 1;
+    if (commitCount === 1) {
+      await route.abort("failed");
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/imports");
+  await chooseFiles(page, testInfo, { withStatement: false });
+  await expect(saveAll(page)).toHaveText("Save all 2", { timeout: 90_000 });
+  await saveAll(page).click();
+  await expect(ready(page).locator(".import-ready-stopped")).toHaveText(
+    "Saved 0 of 2. No answer came back for TransactionHistory_20260628140517-ocbc-360-sanitized.csv, so it may or may not have been saved. Check Recent imports before you save it again. 1 other file still waiting.",
+    { timeout: 90_000 }
+  );
+  expect(commitCount).toBe(1);
+});
+
+test("Save all sends exactly the commit the Commit button sends for the same file", async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setUpWrongCardLedger(page);
+  await rememberOcbcAccount(page, { name: "Joyce OCBC 360", ownerName: "Joyce" });
+  const bodies = [];
+  await page.route("**/api/imports/commit", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    // The Commit button's request is held back, so nothing is saved by it.
+    if (bodies.length === 1) {
+      await route.fulfill({ status: 500, json: { error: "Held back in this test." } });
+      return;
+    }
+    await route.continue();
+  });
+  await page.goto("/imports");
+  await chooseFiles(page, testInfo, { withStatement: false });
+  await expect(saveAll(page)).toHaveText("Save all 2", { timeout: 90_000 });
+
+  // The first file through its review and the Commit button.
+  await readyRows(page).first().getByRole("button", { name: "Review" }).click();
+  const commitButton = page.locator(".import-commit-bar .import-commit-button");
+  await expect(commitButton).toBeEnabled({ timeout: 60_000 });
+  await commitButton.click();
+  await expect(page.getByText("Held back in this test.").first()).toBeVisible({ timeout: 30_000 });
+  await page.locator(".import-commit-bar").getByRole("button", { name: "Start over" }).click();
+
+  // The same file through Save all.
+  await expect(saveAll(page)).toHaveText("Save all 2", { timeout: 90_000 });
+  await saveAll(page).click();
+  await expect(ready(page)).toHaveCount(0, { timeout: 90_000 });
+  expect(bodies).toHaveLength(3);
+  expect(bodies[1]).toEqual(bodies[0]);
+});
+
 test("on a phone the files that look right fit the screen with the heavy household", async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   await page.setViewportSize(PHONES[0]);
@@ -198,4 +284,9 @@ test("on a phone the files that look right fit the screen with the heavy househo
   }
   await page.setViewportSize(PHONES[1]);
   await shot(ready(page), "after-ready-phone");
+
+  // Remove works on a file that looks right, as on any queued file.
+  await readyRows(page).first().getByRole("button", { name: "Remove" }).click();
+  await expect(readyRows(page)).toHaveCount(1);
+  await expect(ready(page).locator("h3")).toHaveText("This file looks right");
 });

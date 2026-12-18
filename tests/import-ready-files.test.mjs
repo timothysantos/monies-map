@@ -11,10 +11,12 @@ import {
   assessReadyFile,
   buildReadyFileCommit,
   findReasonsBeforePreview,
+  isCommitOutcomeUnknown,
   prepareReadyFile,
   splitReadyFiles
 } from "../src/client/import-ready-files-model.js";
-import { checkReadyFile, saveReadyFiles } from "../src/client/import-ready-files.js";
+import { checkReadyFile, saveReadyFiles, withTimeout } from "../src/client/import-ready-files.js";
+import { findNextIntakeItem } from "../src/client/import-batch-model.js";
 import { buildImportBlockers } from "../src/client/import-blockers-model.js";
 import { buildImportPreviewModel } from "../src/client/import-preview-model.js";
 
@@ -279,12 +281,15 @@ test("negative: an account guessed from the file's name, matched only by card nu
 
 test("whatever the review would block or ask about, the file is not ready", () => {
   const variants = [
-    cleanStatementPreview(),
-    cleanStatementPreview({ unknownCategories: ["Pets"] }),
+    cleanStatementPreview({
+      previewRows: [previewRow({ rowId: "p", commitStatus: "skipped", isStatementMatchResolved: true })],
+      statementReconciliations: [{ accountName: ONE.name, accountId: ONE.id, checkpointMonth: "2026-05", statementBalanceMinor: -6040, deltaMinor: 0, status: "matched", previousStatementImport: { importId: "imp-1", sourceLabel: "UOB", importedAt: "2026-06-01T00:00:00Z" } }]
+    }),
+    cleanStatementPreview({ statementReconciliations: [{ accountName: ONE.name, accountId: ONE.id, checkpointMonth: "2026-05", statementBalanceMinor: -6040, deltaMinor: 900, status: "missing_prior_statement" }] }),
     cleanStatementPreview({ previewRows: [previewRow({ rowId: "p", accountId: undefined, accountName: "Mystery" })] }),
     cleanStatementPreview({ previewRows: [previewRow({ rowId: "p", commitStatus: "needs_review" })] }),
     cleanStatementPreview({ statementReconciliations: [{ accountName: ONE.name, accountId: ONE.id, checkpointMonth: "2026-05", statementBalanceMinor: 0, status: "mismatch", deltaMinor: 5 }] }),
-    cleanStatementPreview({ previewRows: [] })
+    cleanStatementPreview({ previewRows: [], statementReconciliations: [{ accountName: ONE.name, accountId: ONE.id, checkpointMonth: "2026-05", statementBalanceMinor: 0, status: "mismatch", deltaMinor: 5 }] })
   ];
   const item = statementItem();
   const prepared = prepareReadyFile({ item, accounts: ACCOUNTS, memory: null });
@@ -310,11 +315,12 @@ test("whatever the review would block or ask about, the file is not ready", () =
       areTotalsVisible: false,
       formatMoney: String
     });
-    const reviewHasSomething = review.blockers.length > 0 || Boolean(review.commitQuestion);
-    const { isReady } = assessReadyFile({ item, prepared, preview, accounts: ACCOUNTS });
-    if (reviewHasSomething) {
-      assert.equal(isReady, false, JSON.stringify(review.blockers.map((blocker) => blocker.kind)));
-    }
+    // Each variant is one the review itself stops or asks about...
+    assert.ok(review.blockers.length > 0 || Boolean(review.commitQuestion), `no blocker for ${JSON.stringify(preview.previewRows.map((row) => row.rowId))}`);
+    // ...and the file is never ready.
+    const { isReady, reasons } = assessReadyFile({ item, prepared, preview, accounts: ACCOUNTS });
+    assert.equal(isReady, false);
+    assert.ok(reasons.some((reason) => reason.startsWith("blocker:") || reason.startsWith("asks:")), reasons.join(","));
   }
 });
 
@@ -410,7 +416,10 @@ test("negative: one failing commit mid-batch keeps the earlier ones saved and re
   assert.deepEqual(committed, ["a"]);
   assert.deepEqual(checked, ["a", "b"]);
   assert.deepEqual(outcome.saved.map((entry) => entry.item.id), ["a"]);
-  assert.deepEqual(outcome.stopped, { item: items[1], reason: "failed", message: "The commit broke in this test." });
+  assert.equal(outcome.stopped.item, items[1]);
+  assert.equal(outcome.stopped.reason, "failed");
+  assert.equal(outcome.stopped.message, "The commit broke in this test.");
+  assert.ok(outcome.stopped.error instanceof Error);
   assert.deepEqual(outcome.untouched.map((item) => item.id), ["b", "c"]);
 });
 
@@ -441,4 +450,42 @@ test("a failed fill-in after a save does not stop Save all", async () => {
   });
   assert.deepEqual(outcome.saved.map((entry) => entry.item.id), ["a", "b"]);
   assert.equal(outcome.stopped, null);
+});
+
+test("negative: a statement with an investment section beside a matching bank section is not ready", () => {
+  const result = assess(statementItem(), cleanStatementPreview({
+    investmentValues: [{ accountId: "acct-ifast", accountName: "iFAST", checkpointMonth: "2026-05", valueMinor: 1_000_000 }]
+  }));
+  assert.equal(result.isReady, false);
+  assert.ok(result.reasons.includes("investment_value"), result.reasons.join(","));
+  const withSection = statementItem();
+  withSection.parsed = { ...withSection.parsed, checkpoints: [...withSection.parsed.checkpoints, { accountName: "iFAST", checkpointMonth: "2026-05", investmentValue: { valueMinor: 100 } }] };
+  assert.ok(assess(withSection, cleanStatementPreview()).reasons.includes("investment_value"));
+});
+
+test("a failed commit says it was not saved only when the app itself refused it", () => {
+  // The server's own words: its all-or-nothing batch failed.
+  assert.equal(isCommitOutcomeUnknown(new Error("That account is archived.")), false);
+  // No answer, or a platform page instead of the app's answer: unknown.
+  assert.equal(isCommitOutcomeUnknown(new TypeError("Failed to fetch")), true);
+  assert.equal(isCommitOutcomeUnknown(Object.assign(new Error("Timed out"), { name: "TimeoutError" })), true);
+  assert.equal(isCommitOutcomeUnknown(Object.assign(new Error("HTTP 503"), { name: "ImportRequestError" })), true);
+  assert.equal(isCommitOutcomeUnknown("boom"), true);
+});
+
+test("a check that never answers gives way to its fallback, so one stuck file cannot hold up the rest", async () => {
+  const stuck = new Promise(() => {});
+  assert.deepEqual(await withTimeout(stuck, 20, { assessment: { isReady: false, reasons: ["no_answer"] } }), { assessment: { isReady: false, reasons: ["no_answer"] } });
+  assert.equal(await withTimeout(Promise.resolve("answer"), 1000, "late"), "answer");
+});
+
+test("negative: a file Save all is saving is never the next file to open", () => {
+  const queue = [
+    { id: "statement", sourceType: "pdf", fileName: "a.pdf", parsed: { checkpoints: [{ checkpointMonth: "2026-04" }], rows: [] } },
+    { id: "ready-1", sourceType: "pdf", fileName: "b.pdf", parsed: { checkpoints: [{ checkpointMonth: "2026-05" }], rows: [] } },
+    { id: "ready-2", sourceType: "csv", fileName: "c.csv", parsed: { rows: [] } }
+  ];
+  assert.equal(findNextIntakeItem(queue, "statement")?.id, "ready-1");
+  assert.equal(findNextIntakeItem(queue, "statement", new Set(["ready-1", "ready-2"])), undefined);
+  assert.equal(findNextIntakeItem(queue, null, new Set(["ready-1"]))?.id, "statement");
 });

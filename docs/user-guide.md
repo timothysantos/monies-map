@@ -3094,8 +3094,9 @@ transactions at all.
 When you bring several files at once, or files you sent from your phone are
 waiting, Monies Map checks each one in the background, the same way its
 review would. Files with nothing for you to look at are listed together
-under **These 3 files look right**: their accounts are ones you have used
-before, every statement balance adds up, and no row needs your choice.
+under **These 3 files look right**: each one names its account or goes where
+that kind of file went before, every statement balance adds up, and no row
+needs your choice.
 
 - Select **Save all 3** to save them. Each is saved one after the other,
   just as if you had opened it and selected **Commit**, and each can be
