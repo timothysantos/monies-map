@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { collectFitProblems, expectFits, fakeKeyboard, setKeyboard } from "./fit-check";
 import { STRESS, seedStressHousehold } from "./fit-stress-fixture";
-import { loadEntriesPage, reseedDemo } from "./helpers";
+import { loadEntriesPage, postJson, reseedDemo } from "./helpers";
 
 // Settings, Help, Ask and Pick a month in the new look (design.md "New
 // look", "Settings, Help and Ask"), with Settings' "Try the new look" on:
@@ -84,6 +84,8 @@ test("with the switch off Settings, Help and Ask look as they did and none of th
   await start(page, { newLook: false });
   await openSettings(page, "household", { styled: false });
   await expect(page.locator(".settings-page > .panel-head h2")).toBeVisible();
+  // The new look's rows to other pages are not there.
+  await expect(page.locator("[data-settings-place]")).toHaveCount(0);
   const row = await look(toggle(page, "People"));
   expect(row.radius).not.toBe("0px");
   await page.goto("/faq?view=household", { waitUntil: "domcontentloaded" });
@@ -144,6 +146,64 @@ test("Settings in the new look: hairline rows in light type, the shell's title i
   expect(cardLook.radius).toBe("0px");
   expect(cardLook.shadow).toBe("none");
   expect((await look(card.getByRole("button", { name: "Reconcile" }))).background).toBe(TRANSPARENT);
+});
+
+// The new look's rows at the top of Settings (owner decision, 2026-12-18):
+// the pages the word bar does not name, each opening the existing page.
+test("the rows at the top of Settings open Subscriptions and bills, Check my books and Help", async ({ page }) => {
+  // A charge that repeated in each of the last 4 months, so Subscriptions
+  // and bills has something to show.
+  await start(page, {
+    seed: async (current) => {
+      await reseedDemo(current);
+      const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Singapore" }));
+      for (let back = 4; back >= 1; back -= 1) {
+        const at = new Date(now.getFullYear(), now.getMonth() - back, 1);
+        await postJson(current, "/api/entries/create", {
+          date: `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-14`, description: "NETFLIX.COM 866-579-7172", accountName: "Citi Rewards",
+          categoryName: "Entertainment", entryType: "expense", ownershipType: "direct", ownerName: "Joyce", amountMinor: 1998
+        });
+      }
+    }
+  });
+  await openSettings(page);
+  const places = page.locator(".settings-places [data-settings-place]");
+  await expect(places).toHaveText([/^subscriptions and bills$/i, /^check my books$/i, /^help$/i]);
+  // Before the page's own groups, drawn as its rows, with room for a thumb.
+  const first = await places.first().boundingBox();
+  const group = await page.locator(".settings-group").first().boundingBox();
+  expect(first.y).toBeLessThan(group.y);
+  for (const box of await places.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))) {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await places.first().locator(".settings-section-title").evaluate((node) => getComputedStyle(node).textTransform)).toBe("lowercase");
+  await expect(places.first().locator("svg")).toHaveCount(1);
+
+  await page.locator("[data-settings-place='subscriptions']").click();
+  await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/summary#summary-subs");
+  const sheet = page.locator(".summary-tile-sheet");
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+  await expect(sheet.locator(".subs-card")).toBeVisible({ timeout: 30_000 });
+  // Its new-look styles are in (new-look-imports.css).
+  expect(await page.evaluate(() => [...document.styleSheets].some((sheet) => {
+    try {
+      return [...sheet.cssRules].some((rule) => rule.cssText.includes("data-new-look") && rule.cssText.includes("subs-"));
+    } catch {
+      return false;
+    }
+  }))).toBe(true);
+  // Closing goes back to Settings.
+  await sheet.getByRole("button", { name: "Close" }).first().click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/settings");
+
+  await page.locator("[data-settings-place='check']").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/check");
+  await expect(page.locator(".nl-words [data-word='check']")).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page.locator("[data-settings-place='help']")).toBeVisible({ timeout: 30_000 });
+  await page.locator("[data-settings-place='help']").click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/faq");
+  await expect(page.locator(".faq-panel")).toBeVisible({ timeout: 30_000 });
 });
 
 test("editing a person still saves, in a sheet whose one filled button names the save", async ({ page }) => {

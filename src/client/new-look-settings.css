@@ -77,6 +77,19 @@ html[data-new-look] .settings-list > .settings-section.is-open > .settings-secti
   color: var(--nl-ink);
 }
 
+/* The rows to the pages the word bar does not name (settings-places.jsx):
+   links drawn as the rows, before the groups. */
+html[data-new-look] .settings-places + .settings-group > .settings-group-title {
+  margin-top: 26px;
+}
+
+html[data-new-look] .settings-places > .settings-section > .settings-section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-decoration: none;
+}
+
 html[data-new-look] .settings-section-title {
   font-size: 18px;
   font-weight: 300;

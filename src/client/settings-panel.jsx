@@ -68,6 +68,7 @@ import {
   SettingsTrustSection
 } from "./settings-sections";
 import { GuardedSettingsSection, SettingsGroup } from "./settings-section";
+import { SettingsPlaces } from "./settings-places";
 import { DeleteRowButton } from "./delete-row-button";
 import { FALLBACK_THEME } from "./ui-options";
 import { buildSettingsRefreshPlan } from "./settings-refresh-plan";
@@ -1415,6 +1416,8 @@ export function SettingsPanel({
           </div>
         </section>
       ) : null}
+
+      {newLook ? <SettingsPlaces viewId={searchParams.get("view")} /> : null}
 
       <SettingsGroup id="household">
         <GuardedSettingsSection>

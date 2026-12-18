@@ -414,6 +414,25 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
           onCheckInAction={handleCheckInAction}
           className="financial-insight-summary"
         />
+        {/* Subscriptions and bills, reached from Settings' rows in the new
+            look (settings-places.jsx), opens as the card's sheet, as from
+            its tile; its new-look styles come with it. */}
+        {sheetId === "subs" ? (
+          <Suspense fallback={null}>
+            <SummaryTileSheet
+              id="subs"
+              view={view}
+              categories={categories}
+              enabled={cardsUsable}
+              fetchRequiredQuery={fetchRequiredQuery}
+              runBackgroundRefresh={runBackgroundRefresh}
+              rangeEndMonth={safeSummaryPage.rangeEndMonth}
+              // Back to the page it was opened from (Settings), when this
+              // visit has one; opened from a link, Home stays.
+              onClose={() => (location.key !== "default" ? navigate(-1) : navigate({ pathname: location.pathname, search: location.search }, { replace: true }))}
+            />
+          </Suspense>
+        ) : null}
       </Suspense>
     );
   }

@@ -12,6 +12,13 @@ export const settingsMessages = {
     sorting: "Sorting entries",
     app: "Ask and the app"
   },
+  // The new look's rows at the top of Settings (settings-places.jsx).
+  places: {
+    label: "More pages",
+    subscriptions: "Subscriptions and bills",
+    check: "Check my books",
+    help: "Help"
+  },
   // The status word on a closed row of the Settings list.
   statusNotSetUp: "Not set up",
   statusSetUp: "Set up",
