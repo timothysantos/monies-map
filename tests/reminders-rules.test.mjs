@@ -371,6 +371,14 @@ test("the month in progress is never done, whatever its facts", () => {
   assert.deepEqual(monthCloseReminders(inputs({ accounts: septemberAccounts.map((item) => ({ ...item, checkpoints: [...item.checkpoints, statement("2026-10", "2026-10-30")] })), today: "2026-10-31" })).map((card) => card.month), ["2026-09"]);
 });
 
+test("an account whose statements start after the month neither holds it open nor counts for it", () => {
+  // A card first imported in October says nothing about September.
+  const later = [...septemberAccounts, account("new", "New Card", "credit_card", [statement("2026-10", "2026-10-05")])];
+  const card = monthCloseReminder(inputs({ accounts: later }));
+  assert.deepEqual([card.month, card.allDone], ["2026-09", true]);
+  assert.deepEqual(monthsWithAllStatements({ today: TODAY, accounts: later, viewId: SERENE.id }), ["2026-08", "2026-09"]);
+});
+
 test("no month-close card while a statement is missing or for no statement accounts, and the month follows the calendar", () => {
   const missing = [...septemberAccounts, account("dbs", "DBS Account", "bank", [statement("2026-07", "2026-07-31"), statement("2026-08", "2026-08-31")])];
   assert.equal(monthCloseReminder(inputs({ accounts: missing })), null);
@@ -419,6 +427,9 @@ test("reminders come in order: overdue bills, bills due soonest, month close, st
     "card_bill:citi:2026-09",
     "card_bill:hsbc:2026-09",
     "card_bill:uob-prvi:2026-09",
+    // August is done: the three cards' statements start in September, so
+    // they say nothing about August; OCBC and DBS have August's.
+    "month_close:2026-08",
     // The OCBC 365 statement is 12 days late, DBS's closed on the 15th and is 27 days late.
     "statement:dbs:2026-09",
     "statement:ocbc-365:2026-09",
@@ -718,6 +729,8 @@ test("To do order: overdue bill, bill due, scheduled check, Needs fixing, waitin
     "waiting_files",
     "split_links",
     "category_suggestions",
+    // August, done (the cards' statements start in September).
+    "month_close",
     "statement_missing",
     "splits_waiting"
   ]);

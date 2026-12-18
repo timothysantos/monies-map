@@ -11,7 +11,7 @@ import { accountInView, type ReminderInputs } from "./facts";
 import { hasStatementForMonth } from "./account-reminders";
 import { openSplitsAsOf } from "./splits-reminders";
 import { REMINDER_THRESHOLDS } from "./thresholds";
-import { monthDoneState } from "../month-done";
+import { monthDoneState, statementAccountCountsFor } from "../month-done";
 
 export function lastCompleteMonth(today: string) {
   return addMonths(today.slice(0, 7), -1);
@@ -27,26 +27,30 @@ export function monthCloseCandidateMonths(today: string) {
   return daysBetween(lastDayOf(before), today) <= REMINDER_THRESHOLDS.monthClose.showDaysAfterMonthEnd ? [before, last] : [last];
 }
 
-// Accounts with no statement at all stay quiet, as for the missing-statement
-// reminder: they are Import inbox setup, not something to wait for.
-function statementAccountsOf(input: Pick<ReminderInputs, "accounts" | "viewId">) {
+// The accounts the done rule counts for a month (month-done.ts): accounts
+// with no statement at all stay quiet, as for the missing-statement
+// reminder (they are Import inbox setup), and so does one whose statements
+// start after the month.
+function statementAccountsOf(input: Pick<ReminderInputs, "accounts" | "viewId">, month: string) {
   return input.accounts.filter((account) => (
-    ["bank", "credit_card"].includes(account.kind) && accountInView(account, input.viewId) && account.checkpoints.length > 0
+    ["bank", "credit_card"].includes(account.kind)
+    && accountInView(account, input.viewId)
+    && statementAccountCountsFor(account.checkpoints.map((checkpoint) => checkpoint.month).sort()[0], month)
   ));
 }
 
 // The candidate months whose statements are all in: the only months the
 // loader needs to read entries and a note for.
 export function monthsWithAllStatements(input: Pick<ReminderInputs, "today" | "accounts" | "viewId">) {
-  const statementAccounts = statementAccountsOf(input);
-  return monthCloseCandidateMonths(input.today).filter((month) => (
-    statementAccounts.length > 0 && statementAccounts.every((account) => hasStatementForMonth(account, month))
-  ));
+  return monthCloseCandidateMonths(input.today).filter((month) => {
+    const statementAccounts = statementAccountsOf(input, month);
+    return statementAccounts.length > 0 && statementAccounts.every((account) => hasStatementForMonth(account, month));
+  });
 }
 
 function monthCloseCard(input: ReminderInputs, month: string, covered: { splits: boolean }): MonthCloseReminderDto | null {
   const facts = input.monthClose[month];
-  const statementAccounts = statementAccountsOf(input);
+  const statementAccounts = statementAccountsOf(input, month);
   if (!facts || !statementAccounts.length || !statementAccounts.every((account) => hasStatementForMonth(account, month))) {
     return null;
   }

@@ -48,6 +48,16 @@ export function monthHasEnded(month: string, today: string) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month < today.slice(0, 7);
 }
 
+/**
+ * Whether a statement account counts for a month's "statements" blocker: it
+ * has statements, and its first statement is for this month or before (an
+ * account whose statements start later has nothing to say about the month).
+ * The caller passes only active accounts in the view.
+ */
+export function statementAccountCountsFor(firstStatementMonth: string | null | undefined, month: string) {
+  return Boolean(firstStatementMonth) && String(firstStatementMonth) <= month;
+}
+
 /** An entry the "other" blocker counts: an expense still in Other. */
 export function isLeftInOther(entry: { entryType: string; categoryName: string }) {
   return entry.entryType === "expense" && UNCATEGORISED_CATEGORY_NAMES.includes(entry.categoryName);

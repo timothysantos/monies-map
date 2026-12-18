@@ -273,3 +273,38 @@ test("the month in progress is never done, even with every blocker passing", () 
   assert.deepEqual(wrapUp.done, { ended: false, left: [], done: false });
   assert.equal(buildMonthWrapUpChecks({ wrapUp, planSections: [], monthNote: "x" }).wrappedUp, false);
 });
+
+test("an account whose statements start after the month says nothing about it: not counted, not waiting", () => {
+  // March 2025, read in December 2026; the OCBC card's first statement is November 2026.
+  const facts = doneOctoberFacts({
+    today: "2026-12-18",
+    statementAccounts: [
+      account("acct-ocbc", "OCBC 365", "OCBC", "2026-11", { firstCheckpointMonth: "2026-11", hasMonthStatement: false }),
+      account("acct-uob", "UOB One Card", "UOB", "2026-11", { firstCheckpointMonth: "2025-01", hasMonthStatement: true })
+    ]
+  });
+  const wrapUp = buildMonthWrapUp(facts);
+  assert.equal(wrapUp.statements.accountCount, 1, "OCBC starts in November: only UOB counts for October");
+  assert.deepEqual([wrapUp.statements.missing, wrapUp.statements.waiting], [[], undefined]);
+  assert.equal(wrapUp.done.done, true);
+});
+
+test("a real gap (a later statement is in, this one never was) is missing with Open Imports, never 'not out yet'", () => {
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts({
+    today: "2026-12-18",
+    statementAccounts: [account("acct-uob", "UOB One Card", "UOB", "2026-11", { firstCheckpointMonth: "2026-01", hasMonthStatement: false })]
+  }));
+  assert.deepEqual(wrapUp.statements.missing, [{ id: "acct-uob:2026-10:statement", name: "UOB One Card" }]);
+  assert.equal(wrapUp.statements.waiting, undefined);
+  assert.deepEqual(wrapUp.done.left, ["statements"]);
+});
+
+test("no statement ever imported: the statements check is left out, never 'All 2'", () => {
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts({
+    statementAccounts: [account("acct-a", "Card A", "UOB", undefined), account("acct-b", "Card B", "DBS", undefined)]
+  }));
+  assert.equal(wrapUp.statements.accountCount, 0);
+  const checks = buildMonthWrapUpChecks({ wrapUp, planSections: [], monthNote: "x" });
+  assert.equal(checks.checks.some((check) => check.id === "statements"), false);
+  assert.equal(checks.wrappedUp, true);
+});

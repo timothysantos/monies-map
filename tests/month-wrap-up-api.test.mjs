@@ -85,15 +85,22 @@ test("each row agrees with the page it opens, in the household and a person's vi
   assert.deepEqual(household.estimates, { ids: [ids.estimate], amountMinor: 3_210 });
   assert.deepEqual(tim.estimates, { ids: [ids.estimate], amountMinor: 3_210 });
 
-  // Statements: the Import inbox's expected statements for the month.
+  // Statements: the Import inbox's expected statements for the month, among
+  // the accounts the done rule counts for it (statements, the first of them
+  // for this month or before); an account with none is setup, never a row.
+  const counted = await rows(db, `
+    SELECT accounts.account_name AS name FROM accounts
+    WHERE household_id = 'household-1' AND is_active = 1 AND account_kind IN ('bank', 'credit_card')
+      AND (SELECT MIN(checkpoint_month) FROM account_balance_checkpoints WHERE account_id = accounts.id) <= ?
+  `, lastMonth);
+  const countedNames = new Set(counted.map((row) => row.name));
   const inbox = (await api("/api/imports-page")).payload.importsPage.importInbox;
   const expected = inbox.reviewQueue
-    .filter((file) => file.sourceType === "pdf_statement" && file.periodMonth === lastMonth)
+    .filter((file) => file.sourceType === "pdf_statement" && file.periodMonth === lastMonth && countedNames.has(file.accountName))
     .map((file) => ({ id: file.id, name: file.accountName }));
   assert.deepEqual(household.statements.missing, expected);
-  const activeStatementAccounts = await rows(db, "SELECT COUNT(*) AS n FROM accounts WHERE household_id = 'household-1' AND is_active = 1 AND account_kind IN ('bank', 'credit_card')");
-  assert.equal(household.statements.accountCount, activeStatementAccounts[0].n);
-  assert.ok(tim.statements.accountCount < household.statements.accountCount, "Tim's view has his and joint accounts only");
+  assert.equal(household.statements.accountCount, counted.length);
+  assert.ok(tim.statements.accountCount <= household.statements.accountCount, "Tim's view has his and joint accounts only");
 
   // Splits: the Splits tile's balances, without the settled ones.
   const summary = (await api(`/api/summary-page?view=${TIM}&month=${lastMonth}&scope=direct_plus_shared`)).payload.summaryPage;
@@ -170,4 +177,31 @@ test("the wrap-up and To do agree on whether last month is done and what is left
     const after = await agree(view, `${view}, sorted`);
     assert.ok(!after.left.includes("other") && !after.left.includes("estimates"), view);
   }
+});
+
+// The blocker counts read Direct + Shared whatever the Month page's scope:
+// a shared expense in Other holds the month open in a person's Direct view
+// on both surfaces.
+test("a shared expense left in Other keeps the month open in a Direct-scope person view, on the Month page and in To do", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await seedLastMonth({ api, db });
+  const accounts = await rows(db, "SELECT id FROM accounts WHERE household_id = 'household-1' AND is_active = 1 AND account_kind IN ('bank', 'credit_card')");
+  for (const account of accounts) {
+    await db.prepare(`
+      INSERT OR REPLACE INTO account_balance_checkpoints (id, household_id, account_id, checkpoint_month, statement_end_date, statement_balance_minor)
+      VALUES (?, 'household-1', ?, ?, ?, 0)
+    `).bind(`scope-${account.id}`, account.id, lastMonth, `${lastMonth}-28`).run();
+  }
+  // Every Other expense of the month sorted, the estimate confirmed ...
+  await db.prepare("UPDATE transactions SET category_id = (SELECT id FROM categories WHERE name = 'Groceries') WHERE household_id = 'household-1' AND transaction_date LIKE ? AND category_id IN (SELECT id FROM categories WHERE name IN ('Other', 'Other - Income'))").bind(`${lastMonth}%`).run();
+  await db.prepare("UPDATE transactions SET bank_certification_status = 'statement_certified' WHERE household_id = 'household-1' AND original_currency IS NOT NULL").run();
+  // ... then one shared expense in Other.
+  const shared = await createEntry(api, { date: on(9), description: "Wrap shared mystery", categoryName: "Other", amountMinor: 8_000, ownershipType: "shared", ownerName: undefined });
+  const direct = await wrapUp(api, TIM, lastMonth, "direct");
+  assert.ok(direct.done.left.includes("other"), "the Month page in Direct scope: not done");
+  assert.equal(direct.done.done, false);
+  assert.ok(direct.other.ids.includes(shared), "the row names the shared entry");
+  const { reminders } = (await api(`/api/reminders?view=${TIM}`)).payload;
+  const card = reminders.find((reminder) => reminder.kind === "month_close" && reminder.month === lastMonth);
+  assert.ok(card && !card.allDone && card.checks.some((check) => check.id === "other"), "To do: not done, Other left");
 });
