@@ -122,10 +122,11 @@ test("with money hidden the figures and rows show no tone", async ({ page }) => 
 });
 
 test("the + sits over the foot: clear of the strip at rest and of the last row at the end", async ({ page }) => {
-  // Money hidden: the page as it is once Money insights leave it (another
-  // change), so the strip is where it will be.
-  await start(page, { moneyShown: false });
+  // Money shown: Money insights have left the page (they are behind the ask
+  // field's icon), so nothing pushes the strip down under the +.
+  await start(page);
   await openNewLookEntries(page);
+  await expect(page.locator(".financial-insight")).toHaveCount(0);
   const fab = page.locator(".entries-fab:not(.splits-fab)");
   await expect(fab).toBeVisible();
   const plus = await fab.boundingBox();
@@ -133,6 +134,7 @@ test("the + sits over the foot: clear of the strip at rest and of the last row a
   expect(plus.y + plus.height).toBeLessThanOrEqual(foot.y);
   const strip = await page.locator(".entries-panel-new-look-strip").boundingBox();
   expect(strip.y + strip.height, "the strip ends above the +").toBeLessThanOrEqual(plus.y);
+  expect(strip.y, "the strip is in sight at rest").toBeGreaterThanOrEqual(0);
   // At the end of the list the last row scrolls clear of the +.
   // Rows drawn as they scroll in (content-visibility) change the height, so
   // scroll to the end until it holds still.
