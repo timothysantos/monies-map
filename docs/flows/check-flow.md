@@ -187,7 +187,7 @@ Every string the page shows (all in `check-copy.js`):
   need a look one at a time." ("1 more needs a look on its own."), "Link these N clear pairs" ("Link this
   clear pair" for one), the dialog's title, summary, rows, "and N more", the
   sentence, "If a pair is wrong, open it in Entries and choose Break connection.
-  Pairs are undone one at a time.", the cap note, "Link N
+  Both sides then become ordinary entries, one pair at a time.", the cap note, "Link N
   pairs", "Linking…", "Cancel", "Close", the result line, and the two failure
   lines. Listed in full under "Link clear pairs".
 - Screen readers: a polite status line says "Checking your books." then "Check
@@ -226,7 +226,8 @@ transfer and link them".
    first ten pairs (date, amount, from account to account; no amount while
    money is hidden), "and N more", "Each pair will become one move between your
    accounts. Nothing is deleted.", "If a pair is wrong, open it in Entries
-   and choose Break connection. Pairs are undone one at a time." (the real limit,
+   and choose Break connection. Both sides then become ordinary entries, one pair
+   at a time." (what Break connection really does, said plainly,
    said plainly, in place of "There is no undo for all of them at once"), and, when more than 100 are
    clear, "This links the first 100. N more pairs are still waiting
    afterwards."

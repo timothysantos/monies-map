@@ -2532,8 +2532,8 @@ side, the pair is left in the list for you to look at yourself.
    which account to which). With money totals hidden, the amounts do not show.
 2. Read the line under the list: each pair becomes one move between your
    accounts and nothing is deleted. If a pair turns out to be wrong, open it
-   in Entries and choose **Break connection** in its transfer details; pairs
-   are undone one at a time.
+   in Entries and choose **Break connection** in its transfer details. Both sides then become
+   ordinary entries with a category, one pair at a time.
 3. Select **Link N pairs** to go ahead, or **Cancel** to leave everything as it
    was. If more than 100 pairs are clear, this links the first 100 and says how
    many are left; do it again for the rest.

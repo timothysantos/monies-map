@@ -19,7 +19,7 @@ if (meetsMinimum) {
 
 console.error(
   [
-    `Monie's Map requires Node ${requiredVersion} or newer for local scripts.`,
+    `Monies Map requires Node ${requiredVersion} or newer for local scripts.`,
     `Current runtime: v${currentVersion}.`,
     "Run `nvm use` from the repo root, then rerun the command."
   ].join("\n")

@@ -96,7 +96,7 @@ export const checkCopy = {
     more: (count) => `and ${count} more`,
     effect: "Each pair will become one move between your accounts. Nothing is deleted.",
     // The real limit, said plainly: pairs come apart one at a time.
-    noUndoAll: "If a pair is wrong, open it in Entries and choose Break connection. Pairs are undone one at a time.",
+    noUndoAll: "If a pair is wrong, open it in Entries and choose Break connection. Both sides then become ordinary entries, one pair at a time.",
     capNote: (shown, remaining) => `This links the first ${shown}. ${remaining} more ${plural(remaining, "pair is", "pairs are")} still waiting afterwards.`,
     confirm: (count) => `Link ${count} ${plural(count, "pair", "pairs")}`,
     working: "Linking…",
