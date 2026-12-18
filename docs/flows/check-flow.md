@@ -136,9 +136,12 @@ text is `--accent`, not `--accent-strong`.
 Every string the page shows (all in `check-copy.js`):
 
 - Title and context: "Check my books", "Checking the whole household" /
-  "Checking Tim and anything shared"; intro "Looks over your entries,
-  statements, shared expenses and plans for things that seem wrong. It only looks:
-  nothing changes unless you choose to fix it."
+  "Checking Tim and anything shared"; intro "Finds things that look wrong.
+  Nothing changes unless you fix it." (shortened in the owner sweep,
+  2026-12-18, so the first button is closer to the top). Each problem's own
+  fix (the page or in-place button) is the filled primary button
+  (`.check-fix.is-primary`), as is "Link these N clear pairs"; "Open in
+  Entries" and "This is fine" stay quiet links.
 - Buttons: "Check again", "Checking…" (disabled, with a skeleton on the first
   run), "Try again".
 - Summary: "N thing needs / things need fixing", "N worth checking", "N good to
@@ -183,7 +186,8 @@ Every string the page shows (all in `check-copy.js`):
   more, Dec 2024 to Nov 2026", the note under the other cards "N more each
   need a look one at a time." ("1 more needs a look on its own."), "Link these N clear pairs" ("Link this
   clear pair" for one), the dialog's title, summary, rows, "and N more", the
-  sentence, "There is no undo for all of them at once.", the cap note, "Link N
+  sentence, "If a pair is wrong, open it in Entries and choose Break connection.
+  Pairs are undone one at a time.", the cap note, "Link N
   pairs", "Linking…", "Cancel", "Close", the result line, and the two failure
   lines. Listed in full under "Link clear pairs".
 - Screen readers: a polite status line says "Checking your books." then "Check
@@ -221,8 +225,9 @@ transfer and link them".
    fresh and shows: "Link N clear pairs", "N pairs, Jul 2025 to Aug 2026", the
    first ten pairs (date, amount, from account to account; no amount while
    money is hidden), "and N more", "Each pair will become one move between your
-   accounts. Nothing is deleted. You can unlink a pair from its details.",
-   "There is no undo for all of them at once.", and, when more than 100 are
+   accounts. Nothing is deleted.", "If a pair is wrong, open it in Entries
+   and choose Break connection. Pairs are undone one at a time." (the real limit,
+   said plainly, in place of "There is no undo for all of them at once"), and, when more than 100 are
    clear, "This links the first 100. N more pairs are still waiting
    afterwards."
 2. Cancel (or Escape, or the close button) does nothing. "Link N pairs" is the

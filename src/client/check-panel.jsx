@@ -706,7 +706,7 @@ function ClearPairsItem({ line, onLinkPairs }) {
         {line.more ? <li><span className="check-evidence-label">{line.more}</span></li> : null}
       </ul>
       <div className="check-item-actions">
-        <button type="button" className="check-fix check-link-pairs-button" aria-label={line.ariaLabel} onClick={() => onLinkPairs(line.count)}>{line.label}</button>
+        <button type="button" className="check-fix is-primary check-link-pairs-button" aria-label={line.ariaLabel} onClick={() => onLinkPairs(line.count)}>{line.label}</button>
       </div>
     </li>
   );
@@ -744,11 +744,11 @@ function CheckRow({ row, onOpenFix = undefined, onFixHere = undefined, onHide = 
           <>
             {row.inPlace ? (
               <>
-                <button type="button" className="check-fix" aria-label={checkCopy.item.fixFor(row.inPlace.label, row.title)} onClick={() => onFixHere?.(row)}>{row.inPlace.label}</button>
+                <button type="button" className="check-fix is-primary" aria-label={checkCopy.item.fixFor(row.inPlace.label, row.title)} onClick={() => onFixHere?.(row)}>{row.inPlace.label}</button>
                 <button type="button" className="lsd-quiet check-open" aria-label={checkCopy.item.fixFor(row.openLabel, row.title)} onClick={() => onOpenFix?.(row)}>{row.openLabel}</button>
               </>
             ) : row.fix ? (
-              <button type="button" className="check-fix" aria-label={checkCopy.item.fixFor(row.fix.label, row.title)} onClick={() => onOpenFix?.(row)}>{row.fix.label}</button>
+              <button type="button" className="check-fix is-primary" aria-label={checkCopy.item.fixFor(row.fix.label, row.title)} onClick={() => onOpenFix?.(row)}>{row.fix.label}</button>
             ) : row.fixNote ? (
               <p className="check-item-note">{row.fixNote}</p>
             ) : null}

@@ -107,8 +107,9 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["390 px phone", PHONE]])
       const first = dialog(page).locator(".check-pairs-list li").first();
       await expect(first).toContainText("UOB Savings → Joyce Bank");
       await expect(first.locator(".check-pairs-amount")).toHaveText(/^\$\d+/);
-      await expect(dialog(page)).toContainText("Each pair will become one move between your accounts. Nothing is deleted. You can unlink a pair from its details.");
-      await expect(dialog(page)).toContainText("There is no undo for all of them at once.");
+      await expect(dialog(page)).toContainText("Each pair will become one move between your accounts. Nothing is deleted.");
+      await expect(dialog(page)).toContainText("If a pair is wrong, open it in Entries and choose Break connection. Pairs are undone one at a time.");
+      await expect(dialog(page)).not.toContainText("There is no undo");
       await expect(dialog(page).getByRole("button", { name: `Link ${PAIRS} pairs` })).toBeEnabled();
 
       await dialog(page).getByRole("button", { name: "Cancel" }).click();
