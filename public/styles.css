@@ -7978,7 +7978,7 @@ th {
 
   /* A phone picks the month from the chip's sheet; the steps stay on the
      desktop floating bar. */
-  .mobile-month-choice-step {
+  .mobile-context-sticky-wrap .mobile-month-choice-step {
     display: none;
   }
 
