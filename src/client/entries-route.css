@@ -600,7 +600,9 @@
   .entries-filter-bar {
     grid-template-columns: auto repeat(4, minmax(0, 1fr)) auto;
   }
+}
 
+@media (min-width: 761px) {
   .entries-filter-bar .entries-filter-reset .subtle-action {
     white-space: nowrap;
   }
