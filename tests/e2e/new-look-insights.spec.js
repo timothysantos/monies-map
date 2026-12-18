@@ -133,6 +133,36 @@ test("Splits: no insights block; the icon opens the group's insights", async ({ 
   expect(await storedThreads(page)).toEqual([]);
 });
 
+const seenPages = (page) => page.evaluate(() => Object.keys(JSON.parse(window.localStorage.getItem("monies.pageInsightsSeen.v1") ?? "null")?.seen ?? {}));
+
+test("Home and Month: the new look's pages have Summary's and Month's insights behind the icon", async ({ page }) => {
+  await start(page);
+  await open(page, "/summary");
+  await expect(page.locator(".nl-home")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".financial-insight")).toHaveCount(0);
+  await expect(insightsButton(page)).toBeVisible({ timeout: 30_000 });
+  await insightsButton(page).click();
+  await expect(layer(page).locator(".nl-insights-messages .nl-insight-msg").first()).toBeVisible();
+  await expect(layer(page).locator(".nl-insights-messages")).not.toContainText("Reveal money totals");
+  await layer(page).locator(".nl-flip").click();
+  // The insights opened were Summary's (its page key), and nothing was kept.
+  await expect.poll(() => seenPages(page)).toEqual([expect.stringMatching(/^summary:household\|/)]);
+
+  // The new look's Month reports no route work (it is not the Month panel),
+  // so it is opened without waiting for "usable".
+  await page.goto(`/month?view=household&month=${MONTH}&scope=direct_plus_shared`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".nlm-page[data-month-screen]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".financial-insight")).toHaveCount(0);
+  await expect(insightsButton(page)).toBeVisible({ timeout: 30_000 });
+  await insightsButton(page).click();
+  const messages = layer(page).locator(".nl-insights-messages");
+  await expect(messages.locator(".checkin-fact, .financial-insight-narrative").first()).toBeVisible();
+  await messages.getByRole("button", { name: "See all insights" }).click();
+  await layer(page).locator(".nl-flip").click();
+  await expect.poll(async () => (await seenPages(page)).some((key) => key === `month:household|${MONTH}|direct_plus_shared`)).toBe(true);
+  expect(await storedThreads(page)).toEqual([]);
+});
+
 test("with money hidden the insights say only to reveal the totals, and show no dot", async ({ page }) => {
   await start(page, { moneyShown: false });
   await open(page, "/splits?view=person-tim&month=2026-06&split_group=split-group-none");

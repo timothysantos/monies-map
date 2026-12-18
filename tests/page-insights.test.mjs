@@ -24,6 +24,7 @@ import { createAskThreads } from "../src/client/ask-threads.js";
 import { startAskFromInsights } from "../src/client/ask-thread-recorder.js";
 import { askConversationKey, createAskConversationStore } from "../src/client/ask-conversation-store.js";
 import { CHAT_INTENT, createAskDockStore } from "../src/client/ask-dock-state.js";
+import { buildMonthCheckIn, monthCheckInActionTarget, monthEntriesLocation } from "../src/client/month-check-in.js";
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -204,4 +205,66 @@ test("typed, it becomes a normal Ask thread of the page, opened by the one opene
   assert.equal(thread.title, "why are groceries up?");
   assert.equal(thread.pageKey, "entries|2026-05|household");
   assert.deepEqual(thread.items.map((item) => item.text), [OPENER, "why are groceries up?", "Here it is."]);
+});
+
+// Month's check-in is built in one place for the classic panel and the new
+// look's Month page (src/client/month-check-in.js), so the page registry
+// gets the same insights the classic panel shows.
+const MONTH_VIEW = {
+  id: "person-tim",
+  label: "Tim",
+  accountPills: [],
+  monthPage: { month: "2026-05", selectedScope: "direct_plus_shared", entries: [], planSections: [], incomeRows: [] }
+};
+const MONTH_CLOCK = { today: "2026-05-20", nowMs: Date.parse("2026-05-20T02:00:00Z") };
+const monthInput = (overrides = {}) => ({
+  view: MONTH_VIEW,
+  isSimple: false,
+  clock: MONTH_CLOCK,
+  entries: [],
+  planSections: [],
+  incomeRows: [],
+  summary: null,
+  pace: null,
+  formatMoney: (minor) => `$${(minor / 100).toFixed(2)}`,
+  ...overrides
+});
+
+test("Month's check-in carries its page, view, month and scope, and becomes the Month page's insights", () => {
+  const checkIn = buildMonthCheckIn(monthInput());
+  assert.equal(checkIn.memoryKey, "month:person-tim");
+  assert.equal(checkIn.contextKey, "2026-05|direct_plus_shared");
+  assert.equal(checkIn.page, "month");
+  assert.equal(checkIn.period, "2026-05");
+  assert.equal(checkIn.alsoLabel, "Also this month");
+  assert.equal(checkIn.ready, true);
+  assert.equal(checkIn.clock, MONTH_CLOCK);
+  assert.ok(Array.isArray(checkIn.signals));
+  // Simple leaves the plan out and is its own context.
+  assert.equal(buildMonthCheckIn(monthInput({ isSimple: true })).contextKey, "2026-05|direct_plus_shared|simple");
+  // Wallet health not here yet: nothing may be called sorted.
+  assert.equal(buildMonthCheckIn(monthInput({ view: { ...MONTH_VIEW, accountPills: undefined } })).ready, false);
+  const registry = createPageInsights();
+  registry.publish("month", pageInsightsEntry({ checkIn, view: { headline: { fact: "x" }, also: [] }, moneyHidden: false }));
+  assert.equal(registry.getSnapshot()?.pageKey, "month:person-tim|2026-05|direct_plus_shared");
+  assert.equal(registry.getSnapshot()?.page, "month");
+  // Another month replaces it; money hidden sends no lines.
+  const june = buildMonthCheckIn(monthInput({ view: { ...MONTH_VIEW, monthPage: { ...MONTH_VIEW.monthPage, month: "2026-06" } } }));
+  registry.publish("month", pageInsightsEntry({ checkIn: june, view: null, moneyHidden: true, insights: { checkIn: june } }));
+  assert.deepEqual(registry.getSnapshot(), { sourceId: "month", pageKey: "month:person-tim|2026-06|direct_plus_shared", page: "month", count: 0, hidden: true, fingerprint: "" });
+});
+
+test("Month's actions open the same places from the classic panel and the new look", () => {
+  assert.equal(monthCheckInActionTarget(MONTH_VIEW, { id: "review-statement" }), "/imports");
+  assert.deepEqual(monthCheckInActionTarget(MONTH_VIEW, { id: "show-entries", entryIds: ["e1", "e2"], month: "2026-04" }), {
+    pathname: "/entries",
+    search: "?view=person-tim&month=2026-04&scope=direct_plus_shared&entries_scope=direct_plus_shared&entry_person=Tim&entry_id=e1&entry_id=e2"
+  });
+  assert.deepEqual(monthCheckInActionTarget({ ...MONTH_VIEW, id: "household", label: "Household" }, { id: "open-category", categoryName: "Groceries" }), {
+    pathname: "/entries",
+    search: "?view=household&month=2026-05&scope=direct_plus_shared&entries_scope=direct_plus_shared&entry_category=Groceries"
+  });
+  assert.equal(monthCheckInActionTarget(MONTH_VIEW, { id: "ask-question", askText: "why?" }), null, "an action Month does not take");
+  assert.equal(monthEntriesLocation(MONTH_VIEW, { categoryName: "Other", entryType: "expense" }).search,
+    "?view=person-tim&month=2026-05&scope=direct_plus_shared&entries_scope=direct_plus_shared&entry_person=Tim&entry_type=expense&entry_category=Other");
 });
