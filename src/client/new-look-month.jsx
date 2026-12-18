@@ -60,6 +60,8 @@ export function NewLookMonth({ view, people, moneyShown, fetchRequiredQuery, onP
     <section className="nlm-page" aria-label={copy.label(month)} data-month-screen={screen} data-fig-period={period}>
       {screen === "setup" ? (
         <PlanSetup
+          // A new view, month or scope starts the steps afresh.
+          key={pageKey}
           plan={plan}
           planSections={view.monthPage.planSections}
           viewId={view.id}
@@ -174,6 +176,10 @@ function MonthScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
 function MonthEndScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
   const words = copy.end;
   const end = buildMonthEnd(plan, { moneyShown });
+  if (!end) {
+    // Just set up, before the plan is read again.
+    return <div className="nlm-main"><p className="nlm-note">{copy.loading}</p></div>;
+  }
   const money = (minor) => moneyText(minor, moneyShown);
   const rows = end.categories.map((line) => ({
     name: line.name,
