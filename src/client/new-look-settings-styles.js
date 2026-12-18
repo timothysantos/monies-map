@@ -1,4 +1,4 @@
-import { useNewLook } from "./new-look-switch";
+import { isNewLook, useNewLook } from "./new-look-switch";
 
 // The new look's styles for Settings, Help, Ask and Pick a month
 // (new-look-settings.css; design.md "New look", "Settings, Help and Ask").
@@ -23,3 +23,7 @@ export function useNewLookSettingsStyles() {
   if (on) void loadNewLookSettingsStyles();
   return on;
 }
+
+// Asked for as soon as a page that uses them is downloaded, so they are
+// usually in before it draws.
+if (typeof window !== "undefined" && isNewLook()) void loadNewLookSettingsStyles();

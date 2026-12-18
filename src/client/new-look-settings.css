@@ -31,6 +31,12 @@ html[data-new-look] :is(.settings-page, .faq-panel).panel {
 /* The page's own heading repeats the shell's title and people row: kept
    for screen readers, not drawn. */
 html[data-new-look] :is(.settings-page, .faq-panel) > .panel-head {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+html[data-new-look] :is(.settings-page, .faq-panel) > .panel-head :is(h2, .panel-context) {
   position: absolute;
   width: 1px;
   height: 1px;
