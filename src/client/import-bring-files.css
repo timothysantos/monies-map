@@ -808,27 +808,6 @@ button.import-upload-status.is-waiting {
   background: rgb(var(--paper-rgb) / 0.8);
 }
 
-.import-ready-main {
-  min-width: 0;
-}
-
-.import-ready-main strong,
-.import-ready-main span {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.import-ready-main strong {
-  color: var(--ink);
-}
-
-.import-ready-main span {
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 0.88rem;
-  line-height: 1.35;
-}
-
 .import-ready-actions .subtle-action {
   min-height: 44px;
   padding: 0 10px;

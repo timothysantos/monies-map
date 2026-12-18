@@ -1794,6 +1794,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         status: "stopped",
         savedCount: outcome.saved.length,
         total: items.length,
+        itemId: outcome.stopped.item.id,
         fileName: outcome.stopped.item.fileName,
         reason: outcome.stopped.reason,
         message: outcome.stopped.message,
@@ -3072,10 +3073,17 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
           <ImportReadyFilesSection
             items={readySplit.ready}
             checkingCount={readySplit.checkingCount}
-            saveState={readySaveState}
+            saveState={readySaveState?.status === "stopped" && !intakeQueue.some((item) => item.id === readySaveState.itemId) ? null : readySaveState}
             hasUnsavedReviewWork={hasUnsavedReviewWork}
             onSaveAll={() => void handleSaveReadyFiles()}
             onOpen={(item) => void handleLoadIntakeItem(item)}
+            accountResolutions={accountMemory ? queueAccountResolutions : undefined}
+            accounts={accounts}
+            onChangeAccount={(item) => void handleChangeIntakeAccount(item)}
+            notes={readyIds.size && !queueOthers.length ? [
+              ...(intakeLeftOut.length ? [importMessages.queueLeftOut(intakeLeftOut)] : []),
+              ...(isIntakeFolderCut ? [importMessages.queueFolderCut(FOLDER_FILE_LIMIT)] : [])
+            ] : []}
           />
           {readyIds.size && !queueOthers.length ? null : (
           <ImportIntakeQueueSection

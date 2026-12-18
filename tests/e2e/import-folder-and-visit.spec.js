@@ -149,12 +149,15 @@ test("a folder's bank files queue under its name, a new kind asks once, the visi
     ["TransactionHistory_20261015085450-ocbc-360-partner-sanitized.csv", OCBC_360_PARTNER]
   ]);
   await chooseFolder(page, nextFolder);
-  const remembered = queueRow(page, "TransactionHistory_20261015085450");
+  // With nothing else to look at it waits under Save all (lever 3), still
+  // saying where it goes, with Change; the queue has nothing left to list.
+  const readyCard = page.locator(".import-ready-section");
+  await expect(readyCard.locator("h3")).toHaveText("This file looks right", { timeout: 60_000 });
+  const remembered = readyCard.locator(".import-ready-row").filter({ hasText: "TransactionHistory_20261015085450" });
   await expect(remembered.locator(".import-intake-accounts-text")).toHaveText(`OCBC account activity export → ${JOYCE_OCBC} - Joyce`, { timeout: 60_000 });
   await expect(remembered.locator(".import-intake-remembered")).toHaveText("✓ remembered");
-  await expect(queue(page).locator(".section-head h3")).toHaveText("1 file from “January statements”");
-  await expect(queue(page).locator(".section-head .panel-context")).toHaveText("1 goes to the account it went to last time.");
-  await queue(page).screenshot({ path: testInfo.outputPath("queue-remembered.png") });
+  await expect(queue(page)).toHaveCount(0);
+  await readyCard.screenshot({ path: testInfo.outputPath("ready-remembered.png") });
   await remembered.getByRole("button", { name: "Change" }).click();
   await expect(mapping).toBeVisible({ timeout: 60_000 });
   await expect(mapping).toHaveValue(joyceOcbcId);
@@ -205,20 +208,19 @@ test("on a phone the queue rows and the visit card fit the screen with the heavy
 
   await page.goto("/imports");
   await chooseFolder(page, folder);
-  await expect(page.locator(".import-intake-remembered")).toHaveCount(2, { timeout: 60_000 });
+  // Both exports look right (lever 3): they wait under Save all, with the
+  // file left out of the folder named there.
+  const readyCard = page.locator(".import-ready-section");
+  await expect(readyCard.locator(".import-ready-row")).toHaveCount(2, { timeout: 60_000 });
+  await expect(readyCard.locator(".import-intake-remembered")).toHaveCount(2);
+  await expect(readyCard.locator(".import-intake-left-out")).toHaveText("Left out, not bank files: a-very-long-note-file-name-that-is-not-a-bank-file.txt");
   for (const size of PHONES) {
     await page.setViewportSize(size);
-    await expectFits(page, { root: ".import-intake-section" });
+    await expectFits(page, { root: ".import-ready-section" });
   }
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  for (let index = 0; index < 2; index += 1) {
-    if (index === 0) {
-      await queue(page).getByRole("button", { name: "Review the first file" }).click();
-    }
-    await expect(commitButton(page)).toBeEnabled({ timeout: 60_000 });
-    await commitButton(page).click();
-  }
+  await readyCard.getByRole("button", { name: "Save all 2" }).click();
   await expect(visitCard(page).locator("h3")).toHaveText("This visit: 2 files saved", { timeout: 60_000 });
   for (const size of PHONES) {
     await page.setViewportSize(size);

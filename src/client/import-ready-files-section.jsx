@@ -3,6 +3,8 @@ import { CheckCircle2 } from "lucide-react";
 import { importMessages } from "./copy/en-SG-imports";
 import { describeIntakeItemLabel } from "./import-batch-model";
 import { ImportAskFirst } from "./import-batch-bar";
+import { describeIntakeSource } from "./import-intake-model";
+import { ImportQueueAccountLine } from "./import-queue-accounts";
 import { describeWaitingFileArrival } from "./waiting-files-model";
 
 // The files that look right (DOMAIN.md "Ready File"), above the files to
@@ -10,7 +12,20 @@ import { describeWaitingFileArrival } from "./waiting-files-model";
 // Each file can still be opened for its review. While Save all runs the
 // button says how far it is; if it stops, the card says what was saved and
 // what was not.
-export function ImportReadyFilesSection({ items, checkingCount, saveState, hasUnsavedReviewWork = false, onSaveAll, onOpen }) {
+export function ImportReadyFilesSection({
+  items,
+  checkingCount,
+  saveState,
+  hasUnsavedReviewWork = false,
+  accountResolutions = undefined,
+  accounts = [],
+  // With no file left to look at, the queue is not shown: its notes (files
+  // left out of a folder) show here instead.
+  notes = [],
+  onSaveAll,
+  onOpen,
+  onChangeAccount
+}) {
   const isSaving = saveState?.status === "saving";
   const stopped = saveState?.status === "stopped" ? saveState : null;
   if (!items.length && !stopped && !isSaving) {
@@ -32,10 +47,19 @@ export function ImportReadyFilesSection({ items, checkingCount, saveState, hasUn
           <ul className="import-ready-list">
             {items.map((item) => (
               <li key={item.id} className="import-ready-row">
-                <div className="import-ready-main">
+                {/* The queue row's own lines: what the file is, when it
+                    came, and where it goes (with Change when remembered). */}
+                <div className="import-intake-main">
                   <strong>{item.fileName}</strong>
                   <span>{describeIntakeItemLabel(item)}</span>
-                  {item.waitingFile ? <span className="import-ready-arrival">{describeWaitingFileArrival(item.waitingFile)}</span> : null}
+                  {item.waitingFile ? <span className="import-intake-arrival">{describeWaitingFileArrival(item.waitingFile)}</span> : null}
+                  <ImportQueueAccountLine
+                    item={item}
+                    kindLabel={describeKind(item)}
+                    resolutions={accountResolutions?.get(item.id) ?? []}
+                    accounts={accounts}
+                    onChangeAccount={onChangeAccount}
+                  />
                 </div>
                 <div className="import-ready-actions">
                   <ImportAskFirst
@@ -59,6 +83,7 @@ export function ImportReadyFilesSection({ items, checkingCount, saveState, hasUn
             </button>
           </div>
           {checkingCount ? <p className="import-ready-checking" aria-live="polite">{importMessages.readyChecking(checkingCount)}</p> : null}
+          {notes.map((note) => <p key={note} className="import-intake-left-out">{note}</p>)}
         </>
       ) : null}
       {stopped ? (
@@ -66,4 +91,10 @@ export function ImportReadyFilesSection({ items, checkingCount, saveState, hasUn
       ) : null}
     </section>
   );
+}
+
+// "OCBC account activity export", as the queue row words it.
+function describeKind(item) {
+  const source = describeIntakeSource(item);
+  return importMessages.intakeSourceKind[source.kind](source.bank);
 }

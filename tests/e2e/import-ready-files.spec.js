@@ -112,6 +112,12 @@ test("files that look right wait under one Save all, the rest stay for review, a
   await expect(ready(page).locator("h3")).toHaveText("These 2 files look right", { timeout: 90_000 });
   await expect(ready(page).locator(".section-head .panel-context")).toHaveText("The accounts are ones you've used before, statement balances add up, and nothing in them needs your choice.");
   await expect(readyRows(page).locator("strong")).toHaveText(OCBC_FILES.map(([fileName]) => fileName));
+  // Each still says where it goes, as the queue row does, with Change.
+  await expect(readyRows(page).locator(".import-intake-accounts-text")).toHaveText([
+    "OCBC account activity export → Joyce OCBC 360 - Joyce",
+    "OCBC account activity export → Joyce OCBC 360 - Joyce"
+  ]);
+  await expect(readyRows(page).locator(".import-intake-remembered")).toHaveCount(2);
   await expect(ready(page).locator(".import-ready-how")).toHaveText("Each is saved just as if you'd opened it and tapped Commit. You can undo any of them in Recent imports.");
   await expect(saveAll(page)).toHaveText("Save all 2");
   await expect(queue(page).locator(".section-head h3")).toHaveText("1 file to look at one by one");
