@@ -12,6 +12,7 @@ import {
   readSwipe,
   scopeSuffix,
   stepPage,
+  wordBarScrollLeft,
   wordBarWords
 } from "../src/client/new-look-model.js";
 import { NEW_LOOK_STORAGE_KEY, createNewLookStore, readNewLook, writeNewLook } from "../src/client/new-look-switch.js";
@@ -65,27 +66,43 @@ test("a full store keeps the choice for the visit without throwing", () => {
   assert.equal(store.getSnapshot(), true);
 });
 
-test("the word bar starts with the current page and wraps round", () => {
-  assert.deepEqual(NEW_LOOK_PAGES, ["home", "entries", "splits", "month", "imports", "trips", "settings"]);
-  assert.deepEqual(wordBarWords("summary").map((item) => item.word), ["home", "entries", "splits", "month", "imports", "trips", "settings"]);
-  const month = wordBarWords("month");
-  assert.deepEqual(month.map((item) => item.word), ["month", "imports", "trips", "settings", "home", "entries", "splits"]);
-  assert.deepEqual(month.map((item) => item.current), [true, false, false, false, false, false, false]);
-  assert.equal(wordBarWords("trip")[0].word, "trips", "a trip page is the trips word");
-  // A page outside the bar leads under its own word, the seven following.
+test("the word bar keeps one fixed order on every page and marks only the current one", () => {
+  const order = ["home", "entries", "splits", "month", "imports", "trips", "settings"];
+  assert.deepEqual(NEW_LOOK_PAGES, order);
+  const tabs = { summary: "home", entries: "entries", splits: "splits", month: "month", imports: "imports", trip: "trips", settings: "settings" };
+  for (const [tab, page] of Object.entries(tabs)) {
+    const words = wordBarWords(tab);
+    assert.deepEqual(words.map((item) => item.word), order, `${tab}: the same order`);
+    assert.deepEqual(words.filter((item) => item.current).map((item) => item.page), [page], `${tab}: only its own word is current`);
+  }
+  // A page outside the bar adds its word after the seven, which stay put.
   const check = wordBarWords("check");
-  assert.equal(check[0].word, "check my books");
-  assert.equal(check[0].current, true);
-  assert.equal(check.length, 8);
+  assert.deepEqual(check.slice(0, 7).map((item) => item.word), order);
+  assert.equal(check.slice(0, 7).some((item) => item.current), false);
+  assert.deepEqual(check[7], { page: "check", word: "check my books", current: true });
+  assert.equal(wordBarWords("nowhere").length, 7, "an unknown page adds nothing");
   assert.equal(pageOfTab("ask"), null);
 });
 
-test("a sideways swipe moves to the next or previous page, wrapping round", () => {
+test("a sideways swipe follows the fixed order and stops at both ends", () => {
   assert.equal(stepPage("summary", "next"), "entries");
-  assert.equal(stepPage("summary", "previous"), "settings");
-  assert.equal(stepPage("settings", "next"), "home");
+  assert.equal(stepPage("entries", "previous"), "home");
   assert.equal(stepPage("trip", "previous"), "imports");
+  assert.equal(stepPage("trip", "next"), "settings");
+  assert.equal(stepPage("summary", "previous"), null, "no wrap from home back to settings");
+  assert.equal(stepPage("settings", "next"), null, "no wrap from settings on to home");
   assert.equal(stepPage("faq", "next"), "home");
+  assert.equal(stepPage("faq", "previous"), "settings");
+});
+
+test("the word bar scrolls only as far as it must to show the current word", () => {
+  const box = { scrollLeft: 0, viewWidth: 300, itemWidth: 60 };
+  assert.equal(wordBarScrollLeft({ ...box, itemLeft: 100 }), 0, "already whole on screen: no move");
+  assert.equal(wordBarScrollLeft({ ...box, scrollLeft: 40, itemLeft: 40 }), 40, "exactly at the left edge: no move");
+  assert.equal(wordBarScrollLeft({ ...box, itemLeft: 280 }), 48, "off the right: just far enough, with 8 to spare");
+  assert.equal(wordBarScrollLeft({ ...box, scrollLeft: 200, itemLeft: 150 }), 142, "off the left: just far enough back");
+  assert.equal(wordBarScrollLeft({ ...box, scrollLeft: 10, itemLeft: 2 }), 0, "never before the start");
+  assert.equal(wordBarScrollLeft({ ...box, itemLeft: 250, pad: 0 }), 10, "half hidden on the right: the hidden part only");
 });
 
 test("only a quick, clearly sideways swipe away from the left edge counts", () => {

@@ -4261,14 +4261,19 @@ never what it records.
   through `handleStickyScopeChange`; only a narrower scope shows after the
   name), the month title (Pick a month on Home and Month, the header's
   month picker on Entries), the ask field and the word bar ("home entries
-  splits month imports trips settings", current first, wrapping round;
+  splits month imports trips settings", always in that order, owner
+  decision 2026-12-18: every word 20 px, the current one 800 in the accent
+  with a short thick underline, the rest 300 in the soft ink, each tap
+  target 44 px or more; a page outside the bar adds its own word after
+  the seven; the bar scrolls sideways only to keep the current word in
+  view, as little as it can (`wordBarScrollLeft`);
   "trips" opens the trip on now or the latest, reading the trips list
   through its owner `loadTripEvents`, so a tap while it loads adds no
   request; the word is `aria-busy` meanwhile). The shell's today turns over
   at Singapore's midnight and is read again when the app comes back to the
   front (`msUntilNextAppDay`). A sideways swipe more than
-  24 px from the left edge moves to the next or previous page
-  (`readSwipe`); parts marked `data-no-page-swipe`, fields, dialogs and
+  24 px from the left edge moves to the next or previous page in the same
+  order (`readSwipe`, `stepPage`), stopping at home and settings (no wrap); parts marked `data-no-page-swipe`, fields, dialogs and
   sideways scrollers keep their own slides. App hides its own chrome with
   `main.shell.is-new-look`; routes and URLs are unchanged.
 - Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,

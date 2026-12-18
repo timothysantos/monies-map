@@ -17,6 +17,7 @@ import {
   readSwipe,
   scopeSuffix,
   stepPage,
+  wordBarScrollLeft,
   wordBarWords
 } from "./new-look-model";
 import { loadTripEvents } from "./trip-events-api";
@@ -315,13 +316,15 @@ export function NewLookShell({
       if (!start || !touch) return;
       const direction = readSwipe({ startX: start.x, startY: start.y, endX: touch.clientX, endY: touch.clientY, elapsedMs: event.timeStamp - start.at });
       start = null;
-      if (!direction) return;
+      // At either end of the bar there is no page further on: nothing moves.
+      const next = direction ? stepPage(tabRef.current, direction) : null;
+      if (!next) return;
       if (askOpenRef.current) {
         // The thread is put away on the page it was on and waits there as a chip.
         setAskOpen(false);
         askThreadsOnDevice(threadStorage()).parkThread(pageKeyRef.current);
       }
-      goToPage(stepPage(tabRef.current, direction));
+      goToPage(next);
     };
     document.addEventListener("touchstart", onStart, { passive: true });
     document.addEventListener("touchend", onEnd, { passive: true });
@@ -338,6 +341,21 @@ export function NewLookShell({
   const suffix = canScope ? scopeSuffix(scope.selectedKey) : "";
   const nameHold = useHold({ onHold: () => setScopeOpen(true), disabled: !canScope });
   const words = wordBarWords(tabId);
+  // The bar keeps its order; it scrolls only to keep the current word in
+  // view, as little as it can (wordBarScrollLeft).
+  const wordsRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    const bar = wordsRef.current;
+    const currentWord = /** @type {HTMLElement | null} */ (bar?.querySelector(".nl-word.is-current") ?? null);
+    if (!bar || !currentWord) return;
+    const left = wordBarScrollLeft({
+      scrollLeft: bar.scrollLeft,
+      viewWidth: bar.clientWidth,
+      itemLeft: currentWord.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft,
+      itemWidth: currentWord.getBoundingClientRect().width
+    });
+    if (left !== bar.scrollLeft) bar.scrollLeft = left;
+  }, [tabId, askOpen]);
   const monthPicker = !onOpenMonth && renderMonthPicker ? renderMonthPicker(title) : null;
   const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden }) : "";
 
@@ -450,7 +468,7 @@ export function NewLookShell({
               </button>
             </div>
           )}
-          <nav className="nl-words" aria-label={copy.pagesLabel} data-no-page-swipe="">
+          <nav ref={wordsRef} className="nl-words" aria-label={copy.pagesLabel} data-no-page-swipe="">
             {words.map((item) => (item.page === "trips" ? (
               <button key={item.page} type="button" className={`nl-word${item.current ? " is-current" : ""}`} aria-current={item.current ? "page" : undefined} aria-busy={tripsLoading || undefined} data-word={item.page} onClick={() => goToPage("trips")}>{item.word}</button>
             ) : (

@@ -113,14 +113,34 @@ test("Settings turns the new look on and off at once, on this device", async ({ 
 test("the word bar moves between pages by tap and by sideways swipe, not from the edge", async ({ page }) => {
   await start(page);
   await openHome(page);
-  await expect(page.locator(".nl-words .nl-word").first()).toHaveText("home");
+  const ORDER = ["home", "entries", "splits", "month", "imports", "trips", "settings"];
+  await expect(page.locator(".nl-words .nl-word")).toHaveText(ORDER);
+  await expect(word(page, "home")).toHaveAttribute("aria-current", "page");
   await word(page, "entries").click();
   await expect.poll(() => path(page)).toBe("/entries");
-  await expect(page.locator(".nl-words .nl-word").first()).toHaveText("entries");
+  // The bar never rearranges: the same order, only the current word changes.
+  await expect(page.locator(".nl-words .nl-word")).toHaveText(ORDER);
+  await expect(word(page, "entries")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".nl-words [aria-current='page']")).toHaveCount(1);
+  const looks = await page.locator(".nl-words .nl-word").evaluateAll((nodes) => nodes.map((node) => {
+    const style = getComputedStyle(node);
+    return { size: style.fontSize, weight: style.fontWeight, height: node.getBoundingClientRect().height, current: node.getAttribute("aria-current") === "page" };
+  }));
+  expect(new Set(looks.map((look) => look.size)), "every word the same size").toEqual(new Set(["20px"]));
+  expect(looks.filter((look) => look.current).map((look) => look.weight)).toEqual(["800"]);
+  expect(looks.filter((look) => !look.current).every((look) => look.weight === "300")).toBe(true);
+  expect(looks.every((look) => look.height >= 44), "tap targets at least 44px tall").toBe(true);
+  // Entries is already in view at the start, so the bar did not move.
+  expect(await page.locator(".nl-words").evaluate((bar) => bar.scrollLeft)).toBe(0);
   await expect(page.locator(".control-bar")).toBeHidden();
   // Moved right: the previous page, Home.
   await swipe(page, { x: 100, y: 420, dx: 180, dy: 6 });
   await expect.poll(() => path(page)).toBe("/summary");
+  // Home is the first page: moving right again goes nowhere (no wrap to settings).
+  await expect(page.locator(".nl-fillnum")).toBeVisible();
+  await swipe(page, { x: 100, y: 420, dx: 180, dy: 6 });
+  await page.waitForTimeout(400);
+  expect(path(page), "no wrap from home").toBe("/summary");
   // Moved left on Home's month: the next page again.
   await expect(page.locator(".nl-fillnum")).toBeVisible();
   const month = await page.locator(".nl-fillnum").boundingBox();
@@ -141,6 +161,23 @@ test("the word bar moves between pages by tap and by sideways swipe, not from th
   await swipe(page, { x: 300, y: leadY, dx: -80, dy: 260 });
   await page.waitForTimeout(400);
   expect(path(page), "a steep scroll").toBe("/entries");
+});
+
+test("settings is the last page: the bar scrolls just enough to show it and a swipe on stops there", async ({ page }) => {
+  await start(page);
+  await open(page, "/settings");
+  await expect(word(page, "settings")).toHaveAttribute("aria-current", "page");
+  const fits = await page.locator(".nl-words").evaluate((bar) => {
+    const current = bar.querySelector(".nl-word.is-current").getBoundingClientRect();
+    const view = bar.getBoundingClientRect();
+    return { inView: current.left >= view.left - 1 && current.right <= view.right + 1, first: bar.querySelector(".nl-word").textContent };
+  });
+  expect(fits).toEqual({ inView: true, first: "home" });
+  await swipe(page, { x: 300, y: 300, dx: -180, dy: 6 });
+  await page.waitForTimeout(400);
+  expect(path(page), "no wrap from settings to home").toBe("/settings");
+  await swipe(page, { x: 100, y: 300, dx: 180, dy: 6 });
+  await expect.poll(() => path(page)).toMatch(/^\/trips\/|^\/entries$/);
 });
 
 test("the people row switches the view; holding the bold name picks what to count", async ({ page }) => {

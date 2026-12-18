@@ -283,9 +283,11 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   it is the month; on Home and Month, tap it to pick another month.
 - **At the bottom**: "ask about this…" opens Ask over the page, with the
   page you came from as a card at the top. Tap that card, or the round
-  button, to go back. Under the field, the pages are words: the page you
-  are on is first and bold. Tap a word, or swipe sideways on the page (not
-  from the very left edge), to move to the next or previous page. Swiping
+  button, to go back. Under the field, the pages are words, always in the
+  same order: home, entries, splits, month, imports, trips, settings. The
+  page you are on is bold and underlined. Tap a word, or swipe sideways on
+  the page (not from the very left edge), to move to the next or previous
+  page; a swipe stops at home and at settings. Swiping
   while Ask is open puts the conversation away: when you come back to that
   page, it waits in the field as a small "↩" chip with its first words;
   tap the chip to carry on.

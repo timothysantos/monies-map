@@ -303,18 +303,31 @@ html[data-new-look-ask] body {
   padding: 0 3px;
   border: 0;
   background: none;
+  position: relative;
   color: var(--nl-soft);
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 300;
   letter-spacing: -0.8px;
   text-decoration: none;
   cursor: pointer;
 }
 
+/* The bar never rearranges (owner decision, 2026-12-18): every word the same
+   size, the current one bold in the accent with a short thick underline. */
 .nl-word.is-current {
   color: var(--nl-gold);
-  font-size: 24px;
   font-weight: 800;
+}
+
+.nl-word.is-current::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: 8px;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
 /* ---- Ask: the thread rises over the page -------------------------------- */
