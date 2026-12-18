@@ -24,6 +24,16 @@ export function isSavingsCategoryName(name?: string | null) {
   return normalizedName(name) === "savings";
 }
 
+// The spending among a category share: money moved to Savings or
+// Investments was moved, not spent. The new look's strip on Home and on
+// Entries reads the same set through this (design.md "New look").
+export function spendingCategoryShare<T extends { label?: string | null; categoryName?: string | null }>(share: readonly T[] | null | undefined): T[] {
+  return (share ?? []).filter((slice) => {
+    const name = slice.categoryName ?? slice.label;
+    return !isInvestmentsCategoryName(name) && !isSavingsCategoryName(name);
+  });
+}
+
 // What a period's income went to: one calculation for the Month and Summary
 // lead, the savings bar, the money jobs (src/client/money-jobs-model.js
 // re-exports it) and Ask's plan answer (ask-answer-facts.ts), so every

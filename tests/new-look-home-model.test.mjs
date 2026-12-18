@@ -146,3 +146,10 @@ test("with money hidden the month's words are the same over or under the plan", 
   assert.deepEqual(monthGaugeWords(over, { moneyShown: true }), { label: "over", sub: "daysLeft" });
   assert.deepEqual(monthGaugeWords(noPlan, { moneyShown: true }), { label: "spent", sub: "daysLeft" });
 });
+
+test("both strips read the same set: spending, without money moved to Savings or Investments", async () => {
+  const { spendingCategoryShare } = await import("../src/domain/money-jobs.ts");
+  const share = [{ label: "Savings", valueMinor: 500 }, { label: "Food", valueMinor: 100 }, { label: "investments", valueMinor: 300 }, { categoryName: "Bills", label: "Bills", valueMinor: 50 }];
+  assert.deepEqual(spendingCategoryShare(share).map((item) => item.label), ["Food", "Bills"]);
+  assert.deepEqual(spendingCategoryShare(null), []);
+});

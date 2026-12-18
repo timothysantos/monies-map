@@ -26,7 +26,7 @@ import { DetailRow, DetailRows } from "./ui/lead-support-detail";
 import { SimpleDetail } from "./ui/spend-lead-group";
 import { CardHead, cardSubtitle, cardTitle, monthsContext } from "./summary-card-head";
 import { useNewLook } from "./new-look-switch";
-import { isInvestmentsCategoryName, isSavingsCategoryName } from "../domain/money-jobs";
+import { spendingCategoryShare } from "../domain/money-jobs";
 // The new look's Home (Settings' "Try the new look"): loads only while it is on.
 const NewLookHome = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookHome })));
 // Arrange cards loads only when it is opened.
@@ -400,8 +400,7 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
           spentMinor={homeLead?.spent.amountMinor ?? 0}
           // Spending only, as the lead counts it: money moved to savings or
           // investments is not spent (DOMAIN.md "Money job").
-          categoryShare={(home?.categoryShare ?? [])
-            .filter((slice) => !isInvestmentsCategoryName(slice.label) && !isSavingsCategoryName(slice.label))}
+          categoryShare={spendingCategoryShare(home?.categoryShare)}
           categories={categories}
           enabled={cardsUsable}
           fetchRequiredQuery={fetchRequiredQuery}
