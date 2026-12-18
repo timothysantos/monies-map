@@ -849,7 +849,9 @@ Thread"; design.md "New look", "Page insights").
 - A page's Money insights are not drawn in the page: `FinancialInsight`
   publishes the same check-in (its composed lines, signals, actions and the
   page's handlers) to `page-insights-registry.js`, replaced on a view,
-  month or scope change and cleared when the page goes.
+  month or scope change and cleared when the page goes. Home carries
+  Summary's insights and the new look's Month carries Month's
+  (`buildMonthCheckIn`, the classic panel's own builder).
 - The ask field's ✦ becomes "Money insights for this page" while the page
   underneath has some, with a dot until this device opens them
   (`hasNewInsights`). Tapping it opens the Ask layer on the temporary

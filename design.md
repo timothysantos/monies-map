@@ -4316,9 +4316,14 @@ never what it records.
   thread: the page's messages in its order and words, scrolling, with a
   message box under them. Closing saves nothing and a swipe parks nothing;
   a sent message goes through `startAskFromInsights` to the normal Ask
-  turn and becomes a thread of the page. Summary and Month show the new
-  look's Home and Month, which have no insights of their own yet, so the
-  icon shows on Entries and Splits.
+  turn and becomes a thread of the page. Home publishes Summary's check-in
+  (Summary renders `FinancialInsight` beside `NewLookHome`), and the new
+  look's Month publishes Month's (`NewLookMonthInsights` in
+  `month-panel.jsx`), built by the same pure `buildMonthCheckIn`
+  (`month-check-in.js`) the classic panel uses, from the Month page DTO,
+  the Summary page's month row, the pace read and the lead view; the
+  classic panel's check-in and its action links
+  (`monthCheckInActionTarget`, `monthEntriesLocation`) are unchanged.
 - Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
   spend (Summary's lead: plan minus spent), drawn as a number filled with
   ink up to the share left with a 1 px outline above, in one font token

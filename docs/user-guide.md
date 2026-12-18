@@ -291,8 +291,8 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   while Ask is open puts the conversation away: when you come back to that
   page, it waits in the field as a small "↩" chip with its first words;
   tap the chip to carry on.
-- **Money insights**: on Entries and Splits the insights are no longer on
-  the page. When the page has some, the ✦ at the start of the ask field
+- **Money insights**: on Home, Entries, Splits and Month the insights are
+  no longer on the page. When the page has some, the ✦ at the start of the ask field
   opens them over the page, in the same words; a small dot on it means
   they changed since you last looked. Nothing is kept when you close
   them. If you type a question there, it becomes a normal conversation
