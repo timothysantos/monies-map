@@ -95,6 +95,45 @@ test("with the switch off nothing changes and no new-look code loads", async ({ 
   expect(await page.evaluate(() => document.documentElement.hasAttribute("data-new-look"))).toBe(false);
 });
 
+// The moment each page's panel is first put in the page (before it is
+// drawn), whether html[data-new-look] is set and every page group's
+// new-look stylesheet is in: no page may draw a frame in the old look.
+async function recordFirstFrames(page) {
+  await page.addInitScript(() => {
+    const PAGES = { entries: ".entries-panel-root", splits: ".panel-splits", imports: ".import-panel", settings: ".settings-page" };
+    const SHEETS = { entries: "entries-panel-root", splits: "data-splits-panel", imports: "import-panel", settings: "settings-page" };
+    const rules = () => [...document.styleSheets].flatMap((sheet) => {
+      try {
+        return [...sheet.cssRules].map((rule) => rule.cssText);
+      } catch {
+        return [];
+      }
+    }).filter((text) => text.includes("data-new-look"));
+    const seen = {};
+    window.__NL_FIRST_FRAMES__ = seen;
+    new MutationObserver(() => {
+      for (const [name, selector] of Object.entries(PAGES)) {
+        if (seen[name] || !document.querySelector(selector)) continue;
+        const loaded = rules();
+        seen[name] = {
+          marked: document.documentElement.hasAttribute("data-new-look"),
+          missing: Object.entries(SHEETS).filter(([, needle]) => !loaded.some((text) => text.includes(needle))).map(([sheet]) => sheet)
+        };
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+
+test("with the switch on every page draws its first frame in the new look", async ({ page }) => {
+  await start(page);
+  await recordFirstFrames(page);
+  for (const [name, url] of [["entries", `/entries?month=${MONTH}`], ["splits", "/splits"], ["imports", "/imports"], ["settings", "/settings"]]) {
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await expect.poll(() => page.evaluate((key) => window.__NL_FIRST_FRAMES__?.[key] ?? null, name), { timeout: 60_000 }).not.toBeNull();
+    expect(await page.evaluate((key) => window.__NL_FIRST_FRAMES__[key], name), name).toEqual({ marked: true, missing: [] });
+  }
+});
+
 test("Settings turns the new look on and off at once, on this device", async ({ page }) => {
   await start(page, { on: false });
   await open(page, "/settings");

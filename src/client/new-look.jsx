@@ -2,12 +2,16 @@
 // from here with a dynamic import, and only while Settings' "Try the new
 // look" is on for this device (new-look-switch.js). With the switch off
 // nothing here is downloaded (tests/first-screen-structure.test.mjs).
+//
+// Each page group's look is CSS only, scoped under html[data-new-look] (set
+// by the switch at boot), so it changes nothing while the switch is off. All
+// four land with the shell, so no page draws a frame in the old look first:
+// Entries' and Splits' come in this chunk; Imports' and Settings' the switch
+// starts beside it (new-look-switch.js).
+import "./new-look.css";
+import "./new-look-entries.css";
+import "./new-look-splits.css";
+
 export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";
 export { NewLookStrip } from "./new-look-strip";
-import "./new-look.css";
-import "./new-look-entries.css";
-// Each page group's look (design.md "New look"): CSS only, scoped under
-// html[data-new-look], so it lands with the shell and changes nothing while
-// the switch is off.
-import "./new-look-splits.css";

@@ -58,6 +58,41 @@ test("the switch store changes at once and tells its listeners", () => {
   assert.equal(calls, 2, "an unsubscribed listener hears nothing");
 });
 
+// html[data-new-look] is what every new-look stylesheet is scoped under: set
+// it when the switch module loads, before the first render, so no page draws
+// a frame in the old look while the shell loads.
+function fakeRoot() {
+  const attributes = new Set();
+  return {
+    setAttribute: (name) => attributes.add(name),
+    removeAttribute: (name) => attributes.delete(name),
+    marked: () => attributes.has("data-new-look")
+  };
+}
+
+test("the switch marks the page for the new look at boot and as it changes, here or in another tab", () => {
+  const storage = memoryStorage({ [NEW_LOOK_STORAGE_KEY]: "on" });
+  const root = fakeRoot();
+  /** @type {((event: { key: string | null }) => void) | null} */
+  let storageEvent = null;
+  const target = { addEventListener: (_type, listener) => { storageEvent = listener; }, removeEventListener() {} };
+  const store = createNewLookStore({ storage: () => storage, target, root });
+  assert.equal(root.marked(), true, "marked as the module loads, before anything renders");
+  store.set(false);
+  assert.equal(root.marked(), false, "off clears it at once");
+  store.set(true);
+  assert.equal(root.marked(), true);
+  const stop = store.subscribe(() => {});
+  storage.removeItem(NEW_LOOK_STORAGE_KEY);
+  storageEvent?.({ key: NEW_LOOK_STORAGE_KEY });
+  assert.equal(root.marked(), false, "another tab turning it off clears it here too");
+  stop();
+
+  const offRoot = fakeRoot();
+  createNewLookStore({ storage: () => memoryStorage(), target: null, root: offRoot });
+  assert.equal(offRoot.marked(), false, "off at boot leaves the page as it was");
+});
+
 test("a full store keeps the choice for the visit without throwing", () => {
   const full = { getItem: () => null, setItem() { throw new Error("QuotaExceededError"); }, removeItem() {} };
   assert.doesNotThrow(() => writeNewLook(true, full));

@@ -214,11 +214,11 @@ export function NewLookShell({
   const pageKeyRef = useRef(pageKey);
   pageKeyRef.current = pageKey;
 
+  // html[data-new-look] itself is the switch's (new-look-switch.js): set at
+  // boot, before this shell or any page draws.
   useEffect(() => {
     ensureFont();
-    document.documentElement.dataset.newLook = "";
     return () => {
-      delete document.documentElement.dataset.newLook;
       delete document.documentElement.dataset.newLookAsk;
     };
   }, []);

@@ -124,7 +124,7 @@ import { useLiveSearchParams } from "./use-live-search-params";
 import { leadViewStore, useLeadView } from "./lead-view";
 import { LeadViewSwitch } from "./lead-view-switch";
 import { publishAppShell } from "./app-shell-watch";
-import { useNewLook } from "./new-look-switch";
+import { isNewLook, useNewLook } from "./new-look-switch";
 
 const AskPanel = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskPanel })));
 const EntriesPanel = lazy(() => loadRouteModule("entries").then((module) => ({ default: module.EntriesPanel })));
@@ -139,7 +139,13 @@ const SplitsPanel = lazy(() => loadRouteModule("splits").then((module) => ({ def
 const SummaryPanel = lazy(() => loadRouteModule("summary").then((module) => ({ default: module.SummaryPanel })));
 // Settings' "Try the new look" (new-look-switch.js): its shell loads only
 // while the switch is on, so with it off the first screen is unchanged.
-const NewLookShell = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookShell })));
+const loadNewLook = () => import("./new-look.jsx");
+const NewLookShell = lazy(() => loadNewLook().then((module) => ({ default: module.NewLookShell })));
+// With the switch on, the shell and every page group's styles (new-look.jsx
+// starts them all) load at boot, beside the app's first reads, so no page
+// draws in the old look while they arrive. A failed load is left to the
+// shell's own lazy load to try again.
+if (typeof window !== "undefined" && isNewLook()) void loadNewLook().catch(() => null);
 // The phone's "Pick a month" sheet loads when it is first opened.
 const SummaryMonthSheet = lazy(() => import("./summary-month-sheet.jsx"));
 // Only an unlinked login ever sees this dialog, and it uses the shared sheet frame.
