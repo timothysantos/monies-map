@@ -12,6 +12,7 @@ import { useIsMobileLayout } from "./use-viewport";
 import { ErrorPanel } from "./ui-states";
 import "./faq-panel.css";
 import { paletteColour } from "./palette-colour";
+import { useNewLookSettingsStyles } from "./new-look-settings-styles";
 
 // Each guide is its own lazy chunk: the user guide loads with this page, the
 // developer guide only when its tab opens, so readers never download it.
@@ -44,6 +45,7 @@ function readGuideTab(searchParams) {
 export function FaqPanel({ viewLabel }) {
   // Static content: ready as soon as it renders, never busy.
   useRouteWorkReport();
+  useNewLookSettingsStyles();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
