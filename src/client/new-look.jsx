@@ -6,3 +6,7 @@ export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";
 export { NewLookStrip } from "./new-look-strip";
 import "./new-look.css";
+// Each page group's look (design.md "New look"): CSS only, scoped under
+// html[data-new-look], so it lands with the shell and changes nothing while
+// the switch is off.
+import "./new-look-splits.css";
