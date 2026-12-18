@@ -401,9 +401,10 @@ test.describe("The wrap-up and a repeating charge in the new look", () => {
     await page.goto(`/entries?view=household&month=${monthsAgo(1)}`);
     const row = page.locator(".entry-row").filter({ hasText: "NETFLIX.COM" }).first();
     const mark = row.locator(".entry-chip-repeat");
-    await expect(mark).toHaveAttribute("aria-label", "Netflix repeats: details", { timeout: 30_000 });
+    // Named "Netflix" unless an earlier visit renamed it on this database.
+    await expect(mark).toHaveAttribute("aria-label", /^Netflix.* repeats: details$/, { timeout: 30_000 });
     await mark.click();
-    const sheet = page.getByRole("dialog", { name: "Netflix" });
+    const sheet = page.getByRole("dialog", { name: /^Netflix/ });
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveClass(/nl-imports-sheet/);
     expect(await sheet.evaluate((element) => getComputedStyle(element).fontFamily)).toContain("Inter Tight");
