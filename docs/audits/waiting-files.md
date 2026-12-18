@@ -97,3 +97,15 @@ Residual risks, accepted:
   renders it.
 - D1 holds encrypted statements for up to 30 days; anyone with D1 access
   (the Cloudflare account) could read the bytes, as they can read the ledger.
+
+## Files that look right (lever 3, December 2026)
+
+Waiting files can now be saved several at a time ("These N files look
+right", "Save all N"; DOMAIN.md "Ready File"). The write boundary is
+unchanged: the server still never parses, renders, logs or sends a waiting
+file to AI; the browser reads each one as before; each file is still saved
+only through the existing commit command (which deletes it in the same
+batch), and only after the person's Save all tap. The background check sends
+the same preview request as a review, one file at a time; a locked file is
+never ready.
+

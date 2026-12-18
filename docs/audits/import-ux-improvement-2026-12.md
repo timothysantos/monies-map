@@ -181,3 +181,44 @@ before the fix; commands run and results; anything not in the mockup
 - New tables that the app does not create at start-up need
   `db:migrate:remote` and `db:migrate:demo` before the deploy, or the feature
   stays quietly off.
+
+## Lever 3: files that look right, saved with one tap (2026-12-18)
+
+Built on the owner's standing go-ahead ("build on my recommendations,
+record each design call, ship"); every call below is for later review.
+Rule: DOMAIN.md "Ready File"; flow: `docs/flows/imports-flow.md`, "Files
+that look right".
+
+Design calls:
+
+1. **One rule, built on the review's.** `assessReadyFile` runs the review's
+   own `buildImportPreviewModel` and `buildImportBlockers` on a background
+   preview made with the review's own request, so a file the review would
+   stop or ask about can never be ready. Extra refusals cover what the
+   review shows but does not block (possible duplicates, overlaps, wrong
+   card, charged again, entries no longer listed, statement suggestions).
+2. **Accounts that count as certain:** an exact name the file itself gives,
+   or the account the person chose for that kind of file last time
+   (remembered). A card-number match the person never confirmed, a guess
+   from the file's name or the upload's account, and joint accounts (whose
+   owner would be the page's default) are not.
+3. **Clear card-payment pairs do not stop a file.** They are the deterministic
+   Check my books rule, ticked by default in the review and linked by a
+   plain Commit; any other transfer match does stop it.
+4. **An earlier import over the same days** stops an activity export, but
+   not a statement whose every card matches its printed balance (the
+   balance proves the rows).
+5. **Not ready, always:** locked PDFs, files put off with Skip for now,
+   files read by AI or from an image, a reader warning, plain CSVs,
+   investment statements, a statement saved before.
+6. **Save all checks each file again** right before saving it and stops at
+   the first file no longer ready or whose commit fails; it never skips
+   ahead (a later month can depend on the one that stopped).
+7. **One file at a time** for the background check (a phone with 30 files
+   sends one preview at once), and only each file's answer is kept, never
+   its preview. Every file left is checked again after Save all, so a
+   statement that needed last month's saved now shows as ready.
+8. **The ready card shows only in Bring files**, not over a file in review.
+   The last saved file's Done card (or the visit card) follows, as after a
+   commit; habit fill-ins run per file and show in Ask's Done for you (the
+   per-file fill-in line under Recent imports is not shown for Save all).

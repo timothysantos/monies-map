@@ -3882,6 +3882,16 @@ month chart's CSS keys on `data-chart-motion` of any ancestor.
   "Check my books" report read after the save. To list another check's
   findings, add its kind to `AFTER_IMPORT_ITEM_KINDS`
   (`import-after-check-model.js`).
+- **Files that look right** (lever 3; `import-ready-files-model.js`,
+  `import-ready-files.js`, `import-ready-files-section.jsx`): each queued
+  file is previewed in the background with the review's own request and
+  judged by `assessReadyFile`, which reads `buildImportPreviewModel` and
+  `buildImportBlockers` first, so a new blocker or commit question stops a
+  file from being ready by itself. A new review warning that is not a
+  blocker needs its own line there and a negative in
+  `tests/import-ready-files.test.mjs`. Save all commits through
+  `buildImportCommitRequest` (`import-commit-request.js`), the same builder
+  as the commit button.
 - **A statement that does not add up** throws `StatementDoesNotAddUpError`
   (`statementTotalsError`, `statementRowError` in
   `src/lib/statement-import/shared.ts`). Its message is what the person

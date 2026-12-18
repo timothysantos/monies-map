@@ -390,6 +390,38 @@ The server checks each file by its first bytes, hashes it, and keeps it in D1
   `waitingFiles` is `[]` and the send path answers a plain refusal.
 - driven in `tests/e2e/send-files-to-monies-map.spec.js`.
 
+## Files that look right
+
+Lever 3 (DOMAIN.md "Ready File"), so a burst of statements needs one tap.
+
+- state: whenever files wait in the queue, `useReadyFileChecks`
+  (`src/client/import-ready-files.js`) checks each one not yet checked, one
+  at a time in review order: `checkReadyFile` resolves its accounts as the
+  review does (`resolveImportAccounts`, `applyRememberedAccounts`), sends the
+  review's preview request (`previewImportBatch`, no statement fixes) and
+  keeps only the answer (`{ isReady, reasons }`), never the preview. A file
+  that cannot be ready on its own facts (locked, a plain CSV, an uncertain
+  account) is never sent. The browser already read every file at intake, one
+  at a time; nothing new is read.
+- view: `ImportReadyFilesSection` lists the ready files above the queue,
+  which then lists only the rest under "N files to look at one by one"
+  ("Clear" there clears only those). Each ready file keeps Review, which
+  opens it like any queued file. Shown in Bring files only.
+- Save all (`handleSaveReadyFiles`, `saveReadyFiles`): for each ready file in
+  review order, check it again (an earlier save can change what a later
+  file matches), commit it with `buildImportCommitRequest` (the same request
+  the commit button builds, so the same audit event, waiting-file delete
+  and account memory, all in one batch per file), then
+  `POST /api/ask/done/fill-import`. It stops at the first file no longer
+  ready or whose commit fails: the card says "Saved 2 of 5. {file} was not
+  saved: {why}. It and 2 other files are still waiting." Saved files become
+  done chips and visit records; the last one's Done card (with its
+  rollback) shows; one refresh and one "Check my books" read follow, as
+  after a commit. Every file left is checked again.
+- driven in `tests/e2e/import-ready-files.spec.js` (Save all, a failure
+  mid-batch, the phone fit check) and `tests/import-ready-files.test.mjs`
+  (the rule and its negatives, Save all's stop).
+
 ## Locked Statements
 
 A PDF that needs a password is detected in its first read (`openPdfDocument`

@@ -3089,6 +3089,27 @@ balance matches":
 **Save empty statement checkpoint** only appears for a statement with no
 transactions at all.
 
+## Save several files that look right in one go
+
+When you bring several files at once, or files you sent from your phone are
+waiting, Monies Map checks each one in the background, the same way its
+review would. Files with nothing for you to look at are listed together
+under **These 3 files look right**: their accounts are ones you have used
+before, every statement balance adds up, and no row needs your choice.
+
+- Select **Save all 3** to save them. Each is saved one after the other,
+  just as if you had opened it and selected **Commit**, and each can be
+  undone on its own in **Recent imports**.
+- Select **Review** on one of them to look at it first.
+- Files that need you (a balance that is off, a possible duplicate, a new
+  account, a locked PDF) are listed below, under **2 files to look at one by
+  one**, and go through the review as usual.
+- If one file cannot be saved, the others before it stay saved and the card
+  says which one stopped, for example **Saved 2 of 3. … was not saved**. It
+  and the files after it are still waiting.
+
+Nothing is saved until you select **Save all**.
+
 ## Check which account a file is going to
 
 Some bank files do not say which account they are from (Citibank, OCBC and

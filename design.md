@@ -3092,6 +3092,13 @@ Rules:
   the row's "Sent from your phone, 12 Nov"; `waiting-files-api.js` fetches
   each file's bytes and removes one. The queue row is the existing row with
   one more line; no new banner or control beyond its Remove
+- files that look right (DOMAIN.md "Ready File") sit above the queue in
+  `import-ready-files-section.jsx`, the queue's own row shape with an
+  avocado edge and heading, and one primary "Save all N"; the queue below
+  is headed "N files to look at one by one". The rule is the pure
+  `import-ready-files-model.js`; the background check and Save all are
+  `import-ready-files.js`; both commit paths build their request in
+  `import-commit-request.js`
 - moving through a batch lives in `import-batch-model.js`:
   `findNextIntakeItem` (the next file waiting, never the one in review or a
   copy), `skipIntakeItem` (gives the item a `skipOrder`, which

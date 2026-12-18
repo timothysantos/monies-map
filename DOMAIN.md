@@ -1111,6 +1111,44 @@ visit's commits returned and the "Check my books" report already read after
 a save (`import-visit-model.js`, `listAfterImportItems`); nothing is stored.
 One file in the visit keeps the per-file Done card.
 
+### Ready File
+
+A queued bank file whose review would have nothing for the person to look
+at, so it can be saved with the other ready files under one tap (lever 3,
+built 2026-12-18 on the owner's standing go-ahead; flow:
+`docs/flows/imports-flow.md`, "Files that look right"). On screen: "These
+N files look right" with "Save all N" above the files to look at one by
+one. Not stored: decided in the browser each visit.
+
+Rules (`assessReadyFile`, `src/client/import-ready-files-model.js`):
+- the file is previewed in the background with the exact preview request its
+  review sends, one file at a time, and the answer is read through the
+  review's own rules (`buildImportPreviewModel`, `buildImportBlockers`): any
+  blocker, any commit question (a statement that does not match or was
+  saved before) means not ready
+- on top of them, not ready when any of these hold: the file is locked,
+  unreadable, a copy in the queue, put off with Skip for now, a plain CSV,
+  read by AI or from an image, the reader warned or its rows did not add up;
+  an account is not certain (only an exact name the file itself gives, or
+  the account the person chose for that kind of file last time, count; a
+  guess, a card-number match or an account still to choose do not); a row
+  needs a choice or looks like a possible duplicate; a statement card is not
+  "matched" (balance and chain) or the check suggests a fix; unknown
+  categories or accounts; Apple Pay entries on the wrong card, a charge made
+  again, entries no longer listed or estimates to reopen; a row inside an
+  already confirmed statement, a row left out by hand, a transfer other than
+  a clear card-payment pair; an earlier import over the same days (on an
+  activity export); look-alike rows; a row on a joint account or with no
+  owner; a statement saved before or an investment statement's value
+- when unsure, not ready: a failed preview is not ready
+- Save all saves each ready file in review order through the review's own
+  commit request (`buildImportCommitRequest`) and then its fill-in request,
+  checking it again first; the first file not ready any more, or whose save
+  fails, stops the run. Files saved before it stay saved, it and the rest
+  stay in the queue, and the card says which. Each file is its own import,
+  undone on its own in Recent imports
+- nothing is saved without the person's tap
+
 ### Statement Schedule
 
 Which of an account's statements are missing and when the next is expected,
