@@ -310,6 +310,26 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   any card.
 - **Entries**: the same bar and names stand in for Spending by category.
   Tap a name to show only that category; tap it again to show them all.
+- **Month**: what is left to spend this month, about how much a day for
+  the days left, the month against the money, and each category as a big
+  name with a thin line under it: how much is left of its plan, or how far
+  over (in red). If an account may run short this month, one line says
+  which account, by how much and when. Tap **change the plan** to set the
+  month up again, or **the full plan** for the plan tables as they were.
+- **Setting up a month**: when a month has no plan yet, Month asks three
+  things, one at a time. First, what the month can spend: your salaries
+  from last month (each person's, the day it came in and whether it was
+  the same as the 3 months before; a bonus is shown but not counted), what
+  usually comes in, last month's income, or an amount you type. December
+  spends what came in during November, so nothing waits on payday. Second,
+  what comes out first: bills, saving and investing. Third, how the rest
+  is split between your categories, each with what it usually takes;
+  **fill with usual** fills them in for you to check. **back** goes to the
+  step before; nothing is saved until you tap **next** or **done**. If the
+  salaries changed while you were looking, Month shows the new amount and
+  asks you to check it.
+- **A month that has ended**: what you kept (or how far over you went),
+  and each category under or over its plan.
 
 # The screens
 

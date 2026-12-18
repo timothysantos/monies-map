@@ -54,6 +54,35 @@ entry ids (`planRepeatsFigureMinor`); it never changes a planned amount.
 `repeatsWords` words it "All of this repeats" when it equals the row's
 planned amount (as shown) to the cent, else "$48 of this repeats".
 
+## New look Month (2026-12-18)
+
+With Settings' "Try the new look" on, `MonthPanel` (`month-panel.jsx`)
+renders `NewLookMonth` (`new-look-month.jsx`, a lazy chunk) instead of the
+panel; off, the panel is unchanged (`ClassicMonthPanel`). design.md "New
+Look", "Month" has the screens.
+
+- Route flow: the URL is the Month page's (`/month?view=&month=&scope=`).
+  The screen (month, setup, month end) is chosen once the plan is first
+  read for that view, month and scope and then follows the person's taps
+  (component state, not the URL). "the full plan" shows the panel as it
+  was for the rest of the visit to that view and month.
+- State flow: the plan read lives in the query cache under
+  `["new-look-month-plan", view, month, scope]` (`useSpendPlan`,
+  `new-look-plan-data.js`), read through `fetchRequiredQuery` (the
+  required-read lease), never copied into App. The setup holds its own
+  draft: the chosen basis, the typed text and each line's typed amount;
+  nothing is saved until Next or Done.
+- Data flow: step 1 posts `POST /api/month-plan/funding` (`{ month,
+  viewId, basis, amountMinor, scope }`); steps 2 and 3 post only the
+  changed lines to `POST /api/month-plan/apply-changes` (`update` with the
+  line's stored amount as `expectedMinor`, or `create` for a new budget
+  line in a person's own view). After a save the plan read runs again
+  through `runBackgroundRefresh`, and after a line save the Month page
+  read too (`buildMonthMutationRefreshPlan({ kind: "plan-row-edit" })`).
+  A 409 (the salaries or a line changed since) reads the plan again and
+  says so; a 503 (the funding table is missing) shows the server's plain
+  message; nothing moves on.
+
 ## Month spend plan (2026-12-18, data layer only)
 
 The calendar month plan (DOMAIN.md "Month Spend Plan") has its own
@@ -62,8 +91,8 @@ read-only route, `GET /api/month-plan/spend?view=&month=&scope=`
 `src/domain/pages/month-spend-plan.ts`, rules in
 `src/domain/month-spend-plan.ts`); the Month page response is unchanged.
 The month defaults to this one in the household's day, and can be at most
-next month (400 otherwise). The UI that reads it is being built separately;
-nothing on the client reads it yet.
+next month (400 otherwise). With the new look off nothing on the client reads
+it; with it on, the new look's Month page does (below).
 
 What it answers:
 

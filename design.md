@@ -4314,6 +4314,72 @@ never what it records.
 - Colours are tokens only (`--text`, `--muted`, `--line`, `--accent`,
   `--accent-strong`, `--on-strong`, the pastel inks), so every preset and
   light or dark works.
+- Month (phase 2b, `new-look-month.jsx`, its own lazy chunk with
+  `new-look-month.css`; `MonthPanel` in `month-panel.jsx` mounts it only
+  while the switch is on, and passes money privacy as a prop). It reads one
+  thing, `GET /api/month-plan/spend` for the page's view, month and scope
+  (DOMAIN.md "Month Spend Plan"; `useSpendPlan` in `new-look-plan-data.js`,
+  a required read through `fetchRequiredQuery`), and maps it in pure
+  view-models (`new-look-plan-model.js`, `tests/new-look-plan-model.test.mjs`).
+  The screen is chosen once per view, month and scope
+  (`openingScreen`) and then follows the person's taps:
+  - the month (`MonthScreen`; in progress or still to come, funding
+    chosen): the big number is left to spend (rounded down; over the plan
+    rounded up, full and rose), filled to `shareLeft`, with "of $plan ·
+    about $X a day for N days" (both kept, owner decision; nothing a day
+    when over); the hairline rails ("the month", "the money") and one
+    sentence from `moneyVsMonth.differencePoints` (in step within 4 points,
+    as Home); the cash line only when `cashTiming` is set (account, its
+    balance, the payments due and the day, "$N short"); the everyday
+    categories as name bars (`TypeBars`: the name set large on a 4 px
+    spent-against-plan line, "left of $plan" or "+$N / over $plan" in rose);
+    the categories spent with no line ("not in the plan"); "bills came to
+    $N more than planned" when `billsOverMinor` > 0; the existing
+    `PaceLine` ("If this keeps up", plan = left to spend plus the bills,
+    nothing when quiet); and two quiet links, "change the plan" (the
+    setup) and "the full plan" (the Month panel as it was, for the rest of
+    the visit to that month: notes, links, dated payments, deleting
+    lines).
+  - the setup (`new-look-plan-setup.jsx`), when no funding was chosen for a
+    month in progress or to come, or from "change the plan". 1 of 3, what
+    the month can spend: the options from `fundingOptions` as chips
+    (salaries with each person's amount, day and "same as last 3 months",
+    a bonus shown apart and not counted; what usually comes in; last
+    month, or "after your first month"; type an amount), the amount large
+    in the number font, Next saves `POST /api/month-plan/funding` (nothing
+    when the same basis and amount are saved; 409 reads again so the new
+    amount shows, with the server's words; 503 and other refusals show the
+    server's plain message; nothing moves on). 2 of 3, set aside first:
+    `WordSplit` (the hollow number is left to spend, each word grows with
+    the square root of its share, a long name held smaller) and the
+    bills, saving and investing lines. 3 of 3, split the rest: left to
+    split and each everyday category with its usual, "fill with usual"
+    (held, not saved). Next and Done save only changed lines in one
+    `POST /api/month-plan/apply-changes` (`buildPlanChanges`: an update
+    with what the line held, so a line changed since refuses with 409 and
+    the page reads again). A line saves through its one stored row, as
+    Plan Studio does; a combined household line, or one shown at a share
+    of a shared row, is read only with a pointer to the full plan. A
+    category with a usual and no line becomes a new budget line only in a
+    person's own view (direct to that person). Every step has Back (step
+    1's goes back to the month when there is one). Amount fields are
+    16 px or more and centre themselves on focus, clear of the foot.
+  - the month end (`MonthEndScreen`, an ended month with `monthEnd`):
+    "you kept" (mint) or "you went over" (rose) against left to spend
+    plus the bills, each category under or over its line.
+  From 761 px it is two columns (the mocks' desk panel): the month puts
+  "how it's going" (rails and pace) on the right; the setup's steps show
+  what happens next, the salaries for comparison, what the categories
+  will get, or each category's usual against what it is given; the month
+  end lists where the month went. On a phone those side panels stay out.
+  Openable figures: the big number's block and each category's figure are
+  `plan` figures (Open plan and Ask; `money-figures.ts` has no rule for a
+  figure against a plan). The rails' "$N spent" (everyday spent: spending
+  less what paid the bills set aside) is left plain: no money-figures rule
+  gives it yet, so View entries could not total it to the cent. Money
+  hidden: dots for every amount, no fill, no tone, no sign, no sentence,
+  no money rail, the bars kept but neutral; the setup's amount fields are
+  shown as dots and cannot be typed in.
 
 ## Transfer purpose row ("What is this for?")
 
