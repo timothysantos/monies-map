@@ -358,6 +358,22 @@ export async function recordHabitOverride(db: D1Database, kind: AskHabitKind, ke
   }
 }
 
+// The person undid a category they had just chosen (the new look's card
+// Undo): the shop's category habit counts it as an override, so choosing
+// and undoing never builds a habit. Best effort like learning.
+export async function overrideCategoryHabitForEntry(db: D1Database, entryId: string) {
+  try {
+    const entry = await db
+      .prepare("SELECT description FROM transactions WHERE household_id = ? AND id = ?")
+      .bind(DEFAULT_HOUSEHOLD_ID, entryId)
+      .first<{ description: string }>();
+    const key = entry ? habitMerchantKey(entry.description) : "";
+    if (key) await recordHabitOverride(db, "category", key);
+  } catch {
+    // Best effort.
+  }
+}
+
 // ---- Commands the person runs on habits (all-or-nothing, audited) ---------
 
 async function assertHabitExists(db: D1Database, id: string) {

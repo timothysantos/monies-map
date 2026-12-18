@@ -1,17 +1,3 @@
-/* Home's big number (owner decision, 2026-12-18): Barlow Condensed Light,
-   SIL Open Font License, self-hosted (latin, weight 300) and fetched only
-   while the new look is on, as this stylesheet is. The face is installed
-   one, then the file; until the file is in public/fonts/ the number falls
-   back to the next family in --nl-number-font. */
-@font-face {
-  font-family: "Barlow Condensed";
-  font-style: normal;
-  font-weight: 300;
-  font-display: swap;
-  src: local("Barlow Condensed Light"), local("BarlowCondensed-Light"), url("/fonts/barlow-condensed-300-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
-}
-
 /* The new look (design.md "New look"): loaded with new-look.jsx only while
    Settings' "Try the new look" is on. Every colour is a palette token, so
    each colour preset and light or dark keeps working: the mocks' gold is
@@ -30,12 +16,13 @@ html[data-new-look] {
   --nl-green: var(--pastel-mint-ink);
   --nl-panel: var(--card);
   --nl-font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Home's big number: one token to swap the face (owner decision,
-     2026-12-18: Barlow Condensed Light; Open Sans condensed is the
-     fallback). */
-  --nl-number-font: "Barlow Condensed", "Open Sans", "Helvetica Neue", Arial, sans-serif;
-  --nl-number-stretch: 75%;
-  --nl-number-weight: 300;
+  /* Home's big number: one token to swap the face. The owner chose Barlow
+     Condensed Light (2026-12-18); until its self-hosted file is approved and
+     added (public/fonts/, with an @font-face here) it is Inter Tight 200,
+     already loaded with the new look. */
+  --nl-number-font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --nl-number-stretch: normal;
+  --nl-number-weight: 200;
   /* The ask field and the word bar together. */
   --nl-foot-h: 122px;
   --nl-words-h: 58px;
@@ -598,6 +585,24 @@ html[data-new-look-ask] body {
   border-top: 1px solid var(--nl-line2);
 }
 
+/* The handle: a short line at the card's top, a finger-high strip to pull
+   down. */
+.nl-card-handle {
+  display: flex;
+  justify-content: center;
+  height: 20px;
+  margin-top: -10px;
+  touch-action: none;
+}
+
+.nl-card-handle span {
+  width: 36px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--nl-line2);
+}
+
 .nl-card p,
 .nl-card h2 {
   margin: 0;
@@ -701,6 +706,13 @@ html[data-new-look-ask] body {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+}
+
+/* A save that did not go through: plain ink, said in words, never a
+   money colour. */
+.nl-done.is-error {
+  color: var(--nl-ink);
+  font-weight: 800;
 }
 
 .nl-link {

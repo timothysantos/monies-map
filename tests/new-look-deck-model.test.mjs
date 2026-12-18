@@ -5,7 +5,6 @@ import {
   DECK_MAX,
   buildDeck,
   buildDeckItems,
-  canActOnCard,
   cardWhoseLine,
   dayAfter,
   deckDecisionCount,
@@ -13,6 +12,7 @@ import {
   foldDeck,
   groupDeck,
   isDeckFolded,
+  isFoldSwipe,
   readFold
 } from "../src/client/new-look-deck-model.js";
 
@@ -48,7 +48,7 @@ const sharedGroup = {
 const pair = { fromEntryId: "t-out", toEntryId: "t-in", date: "2026-12-01", amountMinor: 150_000, currency: "SGD", fromAccountName: "DBS", toAccountName: "UOB One" };
 const others = (count, guess = "Groceries") => Array.from({ length: count }, (_, index) => ({ entry: entry({ id: `o${index}`, date: `2026-12-${String(10 + index).padStart(2, "0")}`, amountMinor: 1_000 + index }), guess }));
 
-test("only spending left in Other is a source, newest first, at most twelve", () => {
+test("only spending left in Other is a source, newest first, at most eight", () => {
   const entries = [
     entry({ id: "old", date: "2026-12-01" }),
     entry({ id: "new", date: "2026-12-17" }),
@@ -58,7 +58,7 @@ test("only spending left in Other is a source, newest first, at most twelve", ()
     ...Array.from({ length: 14 }, (_, index) => entry({ id: `x${index}`, date: "2026-12-10" }))
   ];
   const picked = entriesLeftInOther(entries);
-  assert.equal(picked.length, 12);
+  assert.equal(picked.length, 8);
   assert.equal(picked[0].id, "new");
   assert.ok(!picked.some((item) => ["income", "food", "refund"].includes(item.id)));
   assert.deepEqual(entriesLeftInOther(null), []);
@@ -103,6 +103,7 @@ test("like decisions become one card with one yes; the biggest group comes first
   assert.deepEqual(category.other, { kind: "open-group", groupKind: "category" });
   assert.equal(transfer.title, "2 transfers to link");
   assert.equal(transfer.yesButton, "yes, link all 2");
+  assert.equal(transfer.note, "you can unlink them later from either entry's details", "said before the tap");
   assert.deepEqual(transfer.yes, { kind: "link", pairs: [{ fromEntryId: "t-out", toEntryId: "t-in" }, { fromEntryId: "t2-out", toEntryId: "t2-in" }] });
   assert.equal(transfer.amountMinor, 200_000);
   assert.equal(shared.title, "2 usually shared");
@@ -138,15 +139,13 @@ test("an uneven usual split names both shares", () => {
 
 test("cards are the household's: either person may decide any card", () => {
   const deck = buildDeck({ otherEntries: [{ entry: entry({ ownerName: "Serene" }), guess: "Groceries" }], sharedGroups: [sharedGroup] });
+  // The deck is built from the household's data only: nothing about who
+  // is looking goes in, so the same cards show for either person.
+  assert.equal(buildDeck.length, 1, "one argument: the sources, no viewer");
   for (const card of deck) {
-    assert.equal(canActOnCard(card, "person-ethan"), true, "Ethan may decide Serene's card");
-    assert.equal(canActOnCard(card, "person-serene"), true);
-    assert.equal(canActOnCard(card, "household"), true);
     assert.match(cardWhoseLine(card), /· either of you$/);
   }
   assert.equal(cardWhoseLine(deck.find((card) => card.kind === "category")), "Serene's UOB One · either of you");
-  assert.equal(canActOnCard(null, "person-ethan"), false, "no card, nothing to act on");
-  assert.equal(canActOnCard(deck[0], ""), false, "nobody signed in acts on nothing");
 });
 
 test("a shared entry names no owner on its Other card", () => {
@@ -181,4 +180,14 @@ test("the deck holds at most thirty decisions and no decision twice", () => {
   assert.equal(items[0].date >= items.at(-1).date, true, "newest first");
   const [group] = groupDeck(items);
   assert.equal(group.count, DECK_MAX);
+});
+
+test("only a pull down on the card's handle, with the page at its top, folds the deck", () => {
+  const pull = (overrides) => isFoldSwipe({ onHandle: true, scrollY: 0, startX: 200, startY: 500, endX: 210, endY: 600, ...overrides });
+  assert.equal(pull({}), true);
+  assert.equal(pull({ onHandle: false }), false, "a drag on the card's words is a scroll");
+  assert.equal(pull({ scrollY: 240 }), false, "the page was scrolled: an ordinary scroll back up");
+  assert.equal(pull({ endY: 560 }), false, "60px or less is a tap or a wobble");
+  assert.equal(pull({ endX: 330 }), false, "mostly sideways");
+  assert.equal(pull({ endY: 400 }), false, "up is not a fold");
 });

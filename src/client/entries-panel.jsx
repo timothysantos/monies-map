@@ -35,6 +35,7 @@ import { splitShareCopy } from "./copy/split-share-copy";
 import { EntriesDateGroups } from "./entries-list";
 import { describeTopShares, EntriesBreakdownPanel, EntriesTotals, useEntriesBreakdownShown } from "./entries-overview";
 import { useNewLook } from "./new-look-switch";
+import { spendingCategoryShare } from "../domain/money-jobs";
 import { buildEntriesIslandContext } from "./entries-island-context";
 import { buildEntriesTotalsModel, describeEntryFilters } from "./entries-totals-model";
 import { EntriesFilterStack, SearchFilterInput } from "./entries-filter-stack";
@@ -630,8 +631,9 @@ export function EntriesPanel({
   const breakdownSummary = useMemo(() => describeTopShares(expenseBreakdown), [expenseBreakdown]);
   // The new look's strip keeps every category in view while one is picked
   // (the rest fade), so it reads the list without its category filter.
+  // Spending only, the same set Home's strip shows (spendingCategoryShare).
   const stripBreakdown = useMemo(
-    () => (newLook && entryFilters.categories.length
+    () => spendingCategoryShare(newLook && entryFilters.categories.length
       ? getEntryDerivedData({
         entries,
         entryFilters: { ...entryFilters, categories: [] },

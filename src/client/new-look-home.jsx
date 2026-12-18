@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { useHomeDeck } from "./new-look-deck";
 import { cardWhoseLine } from "./new-look-deck-model";
-import { buildMonthGauge } from "./new-look-month-model";
+import { buildMonthGauge, monthGaugeWords, msUntilNextAppDay } from "./new-look-month-model";
 import { NewLookStrip } from "./new-look-strip";
 
 const copy = newLookCopy;
@@ -16,6 +16,38 @@ const toneClass = (tone) => `money-${tone}`;
 
 const wholeDollars = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
 const withCents = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" });
+
+// Today in the app's time zone, kept current: it turns over at midnight and
+// is read again when the app comes back to the front (a phone left on Home
+// overnight shows the new day's figures, days left and fold).
+function useAppToday() {
+  const [today, setToday] = useState(todayInAppTimeZone);
+  useEffect(() => {
+    let timer = 0;
+    const refresh = () => setToday(todayInAppTimeZone());
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        refresh();
+        schedule();
+      }, msUntilNextAppDay(Date.now()));
+    };
+    const onShow = () => {
+      if (document.visibilityState !== "visible") return;
+      refresh();
+      schedule();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+    };
+  }, []);
+  return today;
+}
 
 /**
  * The new look's Home, the calm home (owner decision, 2026-12-18; design.md
@@ -30,7 +62,7 @@ const withCents = new Intl.NumberFormat("en-SG", { style: "currency", currency: 
 export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, categories, enabled, fetchRequiredQuery, areTotalsVisible }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [today] = useState(todayInAppTimeZone);
+  const today = useAppToday();
   const gauge = useMemo(() => buildMonthGauge({ plannedMinor, spentMinor, month, today }), [month, plannedMinor, spentMinor, today]);
   const deck = useHomeDeck({ month, today, enabled, fetchRequiredQuery });
   const { card, state, remaining, done } = deck;
@@ -59,19 +91,22 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
       {state === "idle" && !done ? null : (
         <div className="nl-thumb" data-no-page-swipe="">
           {done ? (
-            <p className={`nl-done${done.tone ? ` ${toneClass(done.tone)}` : ""}`} role="status">
+            <p className={`nl-done${done.error ? " is-error" : ""}`} role="status" data-done-error={done.error ? "" : undefined}>
               <span>{done.text}</span>
               {done.undo ? <button type="button" className="nl-link" onClick={deck.undo}>{copy.done.undo}</button> : null}
             </p>
           ) : null}
           {state === "cards" ? (
-            <article className="nl-card" aria-label={copy.card.label} data-card-kind={card.kind} data-card-group={card.group ? card.count : undefined} {...deck.cardTouch}>
+            <article className="nl-card" aria-label={copy.card.label} data-card-kind={card.kind} data-card-group={card.group ? card.count : undefined}>
+              {/* Pull the handle down to fold the cards ("later" does the same). */}
+              <div className="nl-card-handle" aria-hidden="true" {...deck.handleTouch}><span /></div>
               <p className="nl-card-tag">
                 {copy.card.position(deck.position.index, deck.position.total)} · {cardWhoseLine(card)}
               </p>
               <h2 className="nl-card-title">{card.title}</h2>
               <p className="nl-card-line">{cardLine}</p>
               {card.detail ? <p className="nl-card-sub">{card.detail}</p> : null}
+              {card.note ? <p className="nl-card-sub" data-card-note="">{card.note}</p> : null}
               <div className="nl-card-actions">
                 <button type="button" className="nl-card-yes-button" disabled={deck.busy} onClick={() => void deck.yes()}>{card.yesButton}</button>
                 <button type="button" className="nl-card-word" data-card-action="other" onClick={deck.other}>{copy.card.other}</button>
@@ -100,9 +135,11 @@ function MonthBlock({ gauge, amount, moneyShown }) {
   const big = gauge.hasPlan
     ? amount(Math.abs(over ? Math.ceil(-gauge.leftMinor / 100) * 100 : Math.floor(gauge.leftMinor / 100) * 100))
     : amount(gauge.spentMinor);
-  const sub = gauge.hasPlan && gauge.perDayMinor !== null
+  const words = monthGaugeWords(gauge, { moneyShown });
+  const sub = words.sub === "perDay"
     ? homeCopy.perDay(amount(gauge.perDayMinor), gauge.daysLeft)
-    : gauge.daysLeft > 0 ? homeCopy.daysLeft(gauge.daysLeft) : "";
+    : words.sub === "daysLeft" ? homeCopy.daysLeft(gauge.daysLeft) : "";
+  const label = { left: homeCopy.leftToSpend, over: homeCopy.overPlan, spent: homeCopy.spentNoPlan, hidden: homeCopy.hiddenMoney }[words.label];
   const tone = !moneyShown ? "hidden" : over ? "over" : gauge.hasPlan ? "left" : "plain";
   const sentence = gauge.pace?.verdict === "ahead"
     ? homeCopy.ahead(gauge.pace.points)
@@ -113,7 +150,7 @@ function MonthBlock({ gauge, amount, moneyShown }) {
   const moneyPercent = gauge.spentShare === null ? null : Math.round(gauge.spentShare * 100);
   return (
     <div className="nl-month">
-      <span className="nl-fill-top">{gauge.hasPlan ? (over ? homeCopy.overPlan : homeCopy.leftToSpend) : homeCopy.spentNoPlan}</span>
+      <span className="nl-fill-top">{label}</span>
       <span
         className="nl-fillnum"
         data-tone={tone}

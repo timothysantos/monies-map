@@ -11,7 +11,7 @@ import { formatMonthLabel, money, unmaskedMoney } from "./formatters";
 import "./summary-body.css";
 import { buildSummaryEntriesForIdsLocation, buildSummaryEntriesLocation } from "./summary-workflow";
 import { SummaryLead } from "./summary-lead";
-import { buildSummaryLeadModel, focusLeadInputs } from "./summary-lead-model";
+import { buildSummaryLeadModel, focusLeadInputs, monthLeadInputs, newLookHomeMonth } from "./summary-lead-model";
 import { useLeadView } from "./lead-view";
 import { packSummarySpans, showsAsTile, SUMMARY_CARD_LAYOUT, SUMMARY_LEAD_SPAN, summaryTileFromHash, summaryTileHash, useSummaryCards } from "./summary-card-order";
 import { FinancialInsight } from "./financial-insight";
@@ -26,7 +26,7 @@ import { DetailRow, DetailRows } from "./ui/lead-support-detail";
 import { SimpleDetail } from "./ui/spend-lead-group";
 import { CardHead, cardSubtitle, cardTitle, monthsContext } from "./summary-card-head";
 import { useNewLook } from "./new-look-switch";
-import { isInvestmentsCategoryName, isSavingsCategoryName } from "../domain/money-jobs";
+import { spendingCategoryShare } from "../domain/money-jobs";
 // The new look's Home (Settings' "Try the new look"): loads only while it is on.
 const NewLookHome = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookHome })));
 // Arrange cards loads only when it is opened.
@@ -386,18 +386,21 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
   const sheetId = summaryTileFromHash(location.hash);
   const sheetOpen = Boolean(sheetId) && summaryCards.some((card) => card.id === sheetId && !card.hidden);
 
-  // The new look's Home reads the same lead figures and category share.
+  // The new look's Home is always one calendar month (newLookHomeMonth),
+  // even on a named range: that month's own lead figures and category share.
   if (newLook) {
+    const homeMonth = newLookHomeMonth(safeSummaryPage, thisMonth);
+    const home = monthLeadInputs(safeSummaryPage, homeMonth);
+    const homeLead = home ? buildSummaryLeadModel(home.metricCards, { categoryShare: home.categoryShare, investmentMoves: home.investmentMoves }) : null;
     return (
       <Suspense fallback={null}>
         <NewLookHome
-          month={focus?.month ?? safeSummaryPage.rangeEndMonth ?? selectedMonth}
-          plannedMinor={leadModel?.plannedSpendMinor ?? 0}
-          spentMinor={leadModel?.spent.amountMinor ?? 0}
+          month={homeMonth}
+          plannedMinor={homeLead?.plannedSpendMinor ?? 0}
+          spentMinor={homeLead?.spent.amountMinor ?? 0}
           // Spending only, as the lead counts it: money moved to savings or
           // investments is not spent (DOMAIN.md "Money job").
-          categoryShare={(focus?.categoryShare ?? safeSummaryPage.categoryShareChart)
-            .filter((slice) => !isInvestmentsCategoryName(slice.label) && !isSavingsCategoryName(slice.label))}
+          categoryShare={spendingCategoryShare(home?.categoryShare)}
           categories={categories}
           enabled={cardsUsable}
           fetchRequiredQuery={fetchRequiredQuery}

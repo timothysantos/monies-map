@@ -254,6 +254,27 @@ test("other opens a group one at a time; a single card files one entry", async (
   await expect.poll(async () => (await otherEntries(page)).map((entry) => entry.categoryName).sort()).toEqual(["Groceries", "Other"]);
 });
 
+test("a card decided elsewhere leaves after its refused yes, and Home reads the cards again when shown again", async ({ page }) => {
+  await start(page);
+  await addLeftInOther(page, 1);
+  await openHome(page);
+  const card = page.locator(".nl-card");
+  await expect(card).toBeVisible();
+  // The other person files it while the card is on screen.
+  const [entry] = await otherEntries(page);
+  await postJson(page, "/api/entries/update-category", { entryId: entry.id, categoryName: "Food & Drinks" });
+  await card.locator(".nl-card-yes-button").click();
+  await expect(page.locator(".nl-done[data-done-error]")).toHaveText("That could not be saved. Nothing changed.");
+  await expect(card).toHaveCount(0);
+  expect((await otherEntries(page))[0].categoryName, "never overwritten").toBe("Food & Drinks");
+  // A new decision arrives while away; back on Home it shows.
+  await word(page, "entries").click();
+  await expect.poll(() => path(page)).toBe("/entries");
+  await addLeftInOther(page, 1, { description: "October groceries" });
+  await word(page, "home").click();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+});
+
 test("later folds the deck to one line until a new decision arrives; a swipe down folds it too", async ({ page }) => {
   await start(page);
   await addLeftInOther(page, 2);
@@ -268,9 +289,14 @@ test("later folds the deck to one line until a new decision arrives; a swipe dow
   await expect(folded).toBeVisible({ timeout: 30_000 });
   await folded.click();
   await expect(page.locator(".nl-card")).toBeVisible();
-  // The card swiped down folds the deck.
-  const box = await page.locator(".nl-card").boundingBox();
-  await swipe(page, { x: box.x + box.width / 2, y: box.y + 20, dy: 120 });
+  // A pull down on the card's words is a scroll, not a fold.
+  const title = await page.locator(".nl-card-title").boundingBox();
+  await swipe(page, { x: title.x + 20, y: title.y + title.height / 2, dy: 120 });
+  await page.waitForTimeout(300);
+  await expect(page.locator(".nl-card")).toBeVisible();
+  // The handle pulled down folds the deck.
+  const handle = await page.locator(".nl-card-handle").boundingBox();
+  await swipe(page, { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2, dy: 120 });
   await expect(folded).toBeVisible();
   // A new decision opens it again.
   await addLeftInOther(page, 1, { description: "October food spend" });

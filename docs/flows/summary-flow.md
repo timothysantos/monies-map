@@ -16,10 +16,14 @@ lead figures (`focusLeadInputs` + `buildSummaryLeadModel`: plan minus
 spent), and the focus month's category share without Savings and
 Investments for the strip. The decision cards are read once the page is
 usable, for the household, from existing endpoints only
-(`new-look-deck-data.js`: the Entries page for Other, the clear pairs
-preview, Usually shared, To do's waiting files, and the Category Guess for
-the newest twelve in Other), through `fetchRequiredQuery` under
-`["new-look-deck", month]`. A yes runs the existing command and refreshes
+(`new-look-deck-data.js`: the household's Entries page for Other, read
+under Entries' own cache key so a later Entries visit shares the copy; the
+clear pairs preview; Usually shared; To do's waiting files; and the Category
+Guess once per distinct shop among the newest eight in Other), through
+`fetchRequiredQuery` under `["new-look-deck", month]`. They are read again
+after a refused yes, when Home is shown again (a navigation back, the app
+brought to the front, at most every 30 s) and after a failed read (every
+10 s, three times). A yes runs the existing command and refreshes
 through the shell's entry or split mutation broadcast. With the switch off
 none of this loads.
 

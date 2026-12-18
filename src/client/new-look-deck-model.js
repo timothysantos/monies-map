@@ -24,8 +24,9 @@
 const KIND_ORDER = { transfer: 0, files: 1, shared: 2, category: 3 };
 // A deck is a short run, not a backlog: the rest wait for another visit.
 export const DECK_MAX = 30;
-// The newest entries in Other asked for a best guess (one read each).
-export const DECK_GUESS_MAX = 12;
+// The newest entries in Other offered a best guess; one read per distinct
+// shop among them, so at most this many reads.
+export const DECK_GUESS_MAX = 8;
 export const OTHER_CATEGORY = "Other";
 
 /** An entry that sits in Other and is spending (the Other cards' source). */
@@ -76,6 +77,7 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
       owner: "",
       accountName: "",
       yesWords: "link them as one transfer",
+      note: TRANSFER_NOTE,
       yesButton: "yes, link them",
       yes: { kind: "link", fromEntryId: pair.fromEntryId, toEntryId: pair.toEntryId },
       other: { kind: "open", pathname: "/check" }
@@ -162,6 +164,9 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
 
 
 // How a group of like decisions reads, and its one yes.
+// Said before the tap: a link is not for ever (Check my books says the same).
+export const TRANSFER_NOTE = "you can unlink them later from either entry's details";
+
 const GROUP_WORDS = {
   transfer: (count) => ({ title: `${count} transfers to link`, yesWords: `link all ${count} pairs`, yesButton: `yes, link all ${count}` }),
   shared: (count) => ({ title: `${count} usually shared`, yesWords: `add all ${count} to Splits as usual`, yesButton: `yes, add all ${count}` }),
@@ -209,6 +214,7 @@ export function groupDeck(items, { openKind = "" } = {}) {
       group: true,
       count: list.length,
       ...GROUP_WORDS[kind](list.length),
+      ...(kind === "transfer" ? { note: TRANSFER_NOTE } : {}),
       amountMinor: total,
       currency: list[0].currency ?? "SGD",
       date: list[0].date,
@@ -247,16 +253,23 @@ export function cardWhoseLine(card) {
   return `${whose} · either of you`;
 }
 
-/**
- * Whether a person (or the household view) may act on a card: always, for
- * anyone in the household (owner instruction, 2026-12-18). The viewer is
- * deliberately not compared with the card's owner.
- */
-export function canActOnCard(card, viewerId) {
-  return Boolean(card) && typeof viewerId === "string" && viewerId.length > 0;
-}
 
 // ---- The fold: the deck as one line, on this device ----------------------
+
+// A finger moved down this far on the card's handle folds the deck.
+export const FOLD_SWIPE_PX = 60;
+
+/**
+ * Whether a finger's move folds the deck: it started on the card's handle,
+ * the page was already at its top (so it is not a scroll), and it went down
+ * more than 60px, mostly down. Anything else is a scroll or a tap.
+ * @param {{ onHandle: boolean, scrollY: number, startX: number, startY: number, endX: number, endY: number }} move
+ */
+export function isFoldSwipe({ onHandle, scrollY, startX, startY, endX, endY }) {
+  if (!onHandle || !(scrollY <= 1)) return false;
+  const dy = endY - startY;
+  return dy > FOLD_SWIPE_PX && dy > 1.5 * Math.abs(endX - startX);
+}
 
 export const DECK_FOLD_STORAGE_KEY = "monies-map:new-look-fold.v1";
 

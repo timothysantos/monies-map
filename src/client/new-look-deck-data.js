@@ -85,18 +85,38 @@ async function optional(read) {
 }
 
 /**
- * The deck's sources for a month, as buildDeck reads them.
- * @param {{ month: string, signal?: AbortSignal, fetchImpl?: typeof fetch, guess?: typeof requestCategoryGuess }} options
+ * The Entries page's own cache key for the household's month (query-keys.js
+ * queryKeys.entriesPage, its params sorted), written out so this lazy chunk
+ * imports no first-screen module; tests/new-look-deck-data.test.mjs holds
+ * the two equal. Reading through it joins Entries: one copy, not two.
  */
-export async function loadDeckSources({ month, signal = undefined, fetchImpl = fetch, guess = requestCategoryGuess }) {
+export function householdEntriesPageKey(month) {
+  return ["entries-page", { month, view: "household" }];
+}
+
+export function entriesPagePath(month) {
+  return `/api/entries-page?${new URLSearchParams({ view: "household", month })}`;
+}
+
+/**
+ * The deck's sources for a month, as buildDeck reads them. `readEntriesPage`
+ * reads the household's Entries page (through the Entries cache in the app);
+ * the best guess is asked once per distinct shop, for at most
+ * DECK_GUESS_MAX entries.
+ * @param {{ month: string, signal?: AbortSignal, fetchImpl?: typeof fetch, guess?: typeof requestCategoryGuess, readEntriesPage?: (input: { month: string, signal?: AbortSignal }) => Promise<any> }} options
+ */
+export async function loadDeckSources({ month, signal = undefined, fetchImpl = fetch, guess = requestCategoryGuess, readEntriesPage = undefined }) {
   const [entriesPage, pairs, shared, reminders] = await Promise.all([
-    optional(() => readJson(fetchImpl, `/api/entries-page?${new URLSearchParams({ view: "household", month })}`, signal)),
+    optional(() => (readEntriesPage ? readEntriesPage({ month, signal }) : readJson(fetchImpl, entriesPagePath(month), signal))),
     optional(async () => readClearPairRows(await readJson(fetchImpl, "/api/ledger-checkup/clear-pairs", signal))),
     optional(() => readJson(fetchImpl, "/api/splits/usually-shared", signal)),
     optional(async () => readWaitingFiles(await readJson(fetchImpl, "/api/reminders?view=household", signal)))
   ]);
   const others = entriesLeftInOther(entriesPage?.monthPage?.entries, DECK_GUESS_MAX);
-  const guesses = await Promise.all(others.map((entry) => guess(entry.description, { signal, fetchImpl })));
+  const shops = [...new Set(others.map((entry) => String(entry.description ?? "").trim()))];
+  const answers = await Promise.all(shops.map((shop) => guess(shop, { signal, fetchImpl })));
+  const byShop = new Map(shops.map((shop, index) => [shop, answers[index]]));
+  const guesses = others.map((entry) => byShop.get(String(entry.description ?? "").trim()) ?? null);
   return {
     otherEntries: others.map((entry, index) => ({ entry, guess: guesses[index] })),
     clearPairs: pairs ?? [],
@@ -118,30 +138,33 @@ async function postJson(fetchImpl, path, body) {
  * Runs a card's yes through its existing command: one decision, or a group
  * of like ones in the same one all-or-nothing request. Resolves with the
  * Undo to offer (null when the command has none) and how many were done.
- * @returns {Promise<{ undo: null | { run: () => Promise<void> }, done: number }>}
+ * @returns {Promise<{ undo: null | { run: () => Promise<void> }, done: number, skipped: number }>}
  */
 export async function runCardYes(yes, { fetchImpl = fetch } = {}) {
   if (yes.kind === "category") {
     const changes = yes.changes ?? [{ entryId: yes.entryId, categoryName: yes.categoryName }];
-    if (!yes.changes) {
-      // One entry: the Entries command, which learns the choice as a habit.
-      await postJson(fetchImpl, "/api/entries/update-category", { entryId: yes.entryId, categoryName: yes.categoryName });
-    } else {
-      // Many: Ask's bulk change, refused for an entry that is no longer in
-      // Other; the count is the one the card showed.
-      await postJson(fetchImpl, "/api/entries/update-category", {
-        changes: changes.map((change) => ({ entryId: change.entryId, fromCategoryName: OTHER_CATEGORY, categoryName: change.categoryName })),
-        confirmedCount: changes.length
-      });
-    }
+    const single = !yes.changes;
+    // Always Ask's change form with "from Other": an entry that someone
+    // filed since (the other person, or "other" here) is refused, never
+    // overwritten. One entry is the person's own choice, so it is learned
+    // as a habit, as Ask's change card does; a group is not.
+    await postJson(fetchImpl, "/api/entries/update-category", {
+      changes: changes.map((change) => ({ entryId: change.entryId, fromCategoryName: OTHER_CATEGORY, categoryName: change.categoryName })),
+      confirmedCount: changes.length,
+      ...(single ? { learn: true } : {})
+    });
     return {
       done: changes.length,
+      skipped: 0,
       undo: {
         run: async () => {
-          // Ask's undo form: it refuses if an entry changed since.
+          // Back to Other, which is what the yes replaced; refused for an
+          // entry changed since. Undoing a learned choice counts against
+          // the habit (`undo`), so yes-then-Undo never builds one.
           await postJson(fetchImpl, "/api/entries/update-category", {
             changes: changes.map((change) => ({ entryId: change.entryId, fromCategoryName: change.categoryName, categoryName: OTHER_CATEGORY })),
-            confirmedCount: changes.length
+            confirmedCount: changes.length,
+            ...(single ? { undo: true } : {})
           });
         }
       }
@@ -156,6 +179,7 @@ export async function runCardYes(yes, { fetchImpl = fetch } = {}) {
     const ids = Array.isArray(result.undoSplitExpenseIds) ? result.undoSplitExpenseIds : [];
     return {
       done: ids.length || items.length,
+      skipped: 0,
       undo: ids.length ? { run: async () => { await postJson(fetchImpl, "/api/splits/expenses/remove-added", { splitExpenseIds: ids }); } } : null
     };
   }
@@ -165,7 +189,8 @@ export async function runCardYes(yes, { fetchImpl = fetch } = {}) {
     if (!Array.isArray(result.linked) || !result.linked.length) {
       throw new Error("Those changed since, so they were left as they were.");
     }
-    return { done: result.linked.length, undo: null };
+    // Pairs that changed since are left as they were and counted.
+    return { done: result.linked.length, skipped: Array.isArray(result.skipped) ? result.skipped.length : 0, undo: null };
   }
   throw new Error(`Unknown card action ${yes.kind}.`);
 }

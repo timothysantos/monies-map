@@ -24,6 +24,8 @@ export const newLookCopy = {
     leftToSpend: "left to spend",
     overPlan: "over the plan",
     spentNoPlan: "spent this month",
+    // With money hidden: the same words over or under the plan.
+    hiddenMoney: "this month",
     perDay: (amount, days) => `about ${amount} a day for ${days === 1 ? "1 day" : `${days} days`}`,
     daysLeft: (days) => (days === 1 ? "1 day left" : `${days} days left`),
     monthRail: "the month",
@@ -51,7 +53,7 @@ export const newLookCopy = {
   done: {
     category: (count, yes) => (yes.changes ? `filed ${count} by their best guess` : `filed under ${yes.categoryName}`),
     split: (count) => (count === 1 ? "added to Splits" : `${count} added to Splits`),
-    link: (count) => (count === 1 ? "linked as one transfer" : `${count} pairs linked`),
+    link: (count, _yes, skipped = 0) => `${count === 1 ? "linked as one transfer" : `${count} pairs linked`}${skipped ? ` · ${skipped === 1 ? "1 pair was" : `${skipped} pairs were`} not linked: they changed since` : ""}`,
     undo: "Undo",
     undone: "put back as it was",
     failed: "That could not be saved. Nothing changed.",

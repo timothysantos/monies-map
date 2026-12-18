@@ -4246,8 +4246,7 @@ never what it records.
 - Loading: the switch is the only first-screen part. App, Summary and
   Entries reach the rest with `import("./new-look.jsx")` only while it is
   on (`NewLookShell`, `NewLookHome`, `NewLookStrip`, `new-look.css`, the
-  Inter Tight font link and the self-hosted Barlow Condensed Light face,
-  `public/fonts/barlow-condensed-300-latin.woff2`, SIL OFL). The new-look modules
+  Inter Tight font link). The new-look modules
   import no first-screen module (a module shared with this chunk would be
   split into a first-screen file of its own): money privacy is a prop,
   colours and money formatting are written locally.
@@ -4295,9 +4294,9 @@ never what it records.
 - Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
   spend (Summary's lead: plan minus spent), drawn as a number filled with
   ink up to the share left with a 1 px outline above, in one font token
-  (`--nl-number-font`: Barlow Condensed 300, about 118 px on a 390 phone,
-  stepping down for a long amount; Open Sans condensed until the font file
-  is in place), "about $X a day for N days" (`new-look-month-model.js`),
+  (`--nl-number-font`: Inter Tight 200 for now, about 118 px on a 390 phone,
+  stepping down for a long amount; the owner's Barlow Condensed Light
+  waits for its self-hosted file to be approved), "about $X a day for N days" (`new-look-month-model.js`),
   hairline rails with one day marker and one sentence, and the strip on
   one line (top four words and "+N more"). Decision cards come last, at
   the thumb above the ask field, with the only accent on Home: the button

@@ -4,8 +4,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { newLookCopy } from "./copy/new-look-copy";
 import { newLookActions } from "./new-look-bridge";
-import { DECK_FOLD_STORAGE_KEY, buildDeck, deckDecisionCount, foldDeck, isDeckFolded, readFold } from "./new-look-deck-model";
-import { deckQueryKey, loadDeckSources, runCardYes } from "./new-look-deck-data";
+import { DECK_FOLD_STORAGE_KEY, buildDeck, deckDecisionCount, foldDeck, isDeckFolded, isFoldSwipe, readFold } from "./new-look-deck-model";
+import { deckQueryKey, entriesPagePath, householdEntriesPageKey, loadDeckSources, runCardYes } from "./new-look-deck-data";
 
 // Home's decisions, apart from how they are drawn (design.md "New look",
 // "Cards waiting"): the card source (the household's deck, grouped, with
@@ -38,12 +38,19 @@ function writeStoredFold(fold) {
   }
 }
 
-// A finger moved down this far, and clearly down, folds the deck.
-const FOLD_SWIPE_PX = 60;
+
+// A read that failed is tried again after this long, a few times.
+const RETRY_MS = 10_000;
+const RETRY_MAX = 3;
+// Coming back to the page (focus, the tab shown again) reads the cards
+// again, at most this often: the other person may have decided some.
+const REVISIT_MS = 30_000;
 
 /**
  * The deck's sources for the month, through the required-read lease
- * (query-leases.js), read for the household once the page is usable.
+ * (query-leases.js), read for the household once the page is usable,
+ * again whenever Home is shown again (a navigation back, the app brought
+ * back to the front), and again after a failed read.
  */
 function useDeckSources({ month, enabled, fetchRequiredQuery }) {
   const queryClient = useQueryClient();
@@ -54,33 +61,70 @@ function useDeckSources({ month, enabled, fetchRequiredQuery }) {
   }), [hash, queryClient]);
   const read = useCallback(() => queryClient.getQueryData(queryKey) ?? null, [queryClient, queryKey]);
   const sources = useSyncExternalStore(subscribe, read, read);
-  const [failed, setFailed] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const lastRead = useRef(0);
 
   const load = useCallback((bypassCache = false) => {
     if (!fetchRequiredQuery || !month) return Promise.resolve();
+    lastRead.current = Date.now();
     const controller = new AbortController();
     return fetchRequiredQuery({
       queryKey,
       bypassCache,
       signal: controller.signal,
       abortMessage: "Cards request aborted.",
-      fetcher: ({ signal }) => loadDeckSources({ month, signal })
-    }).then(() => setFailed(false)).catch((error) => {
-      if (error?.name !== "AbortError") setFailed(true);
+      fetcher: ({ signal }) => loadDeckSources({
+        month,
+        signal,
+        // The household's Entries page through Entries' own cache key, so
+        // Home and a later visit to Entries share one copy.
+        readEntriesPage: ({ month: pageMonth, signal: pageSignal }) => fetchRequiredQuery({
+          queryKey: householdEntriesPageKey(pageMonth),
+          // A fresh read of the cards is a fresh read of the page too.
+          bypassCache,
+          signal: pageSignal,
+          abortMessage: "Cards request aborted.",
+          fetcher: async ({ signal: requestSignal }) => {
+            const response = await fetch(entriesPagePath(pageMonth), { cache: "no-store", signal: requestSignal });
+            if (!response.ok) throw new Error(`Entries page failed (${response.status}).`);
+            return response.json();
+          }
+        })
+      })
+    }).then(() => setFailures(0)).catch((error) => {
+      if (error?.name !== "AbortError") setFailures((count) => count + 1);
     });
   }, [fetchRequiredQuery, month, queryKey]);
 
+  // The first read, or a fresh one each time Home is shown again (the
+  // cards kept from before show meanwhile).
   useEffect(() => {
-    if (enabled && !sources && !failed) void load(false);
-  }, [enabled, failed, load, sources]);
+    if (!enabled) return;
+    void load(Boolean(queryClient.getQueryData(queryKey)));
+  }, [enabled, load, queryClient, queryKey]);
+
+  // A failed read is tried again, a few times.
+  useEffect(() => {
+    if (!enabled || failures === 0 || failures > RETRY_MAX) return undefined;
+    const timer = window.setTimeout(() => void load(true), RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [enabled, failures, load]);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const revisit = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastRead.current >= REVISIT_MS) void load(true);
+    };
+    window.addEventListener("focus", revisit);
+    document.addEventListener("visibilitychange", revisit);
+    return () => {
+      window.removeEventListener("focus", revisit);
+      document.removeEventListener("visibilitychange", revisit);
+    };
+  }, [enabled, load]);
 
   return { sources, refresh: () => load(true) };
 }
-
-/**
- * The new look's Home (design.md "New look", "Home"; owner changes
- * 2026-12-18): the month block on top (the filling number, the amount a day
- * and the days left, the money against the month, and the strip, always),
 
 /**
  * @param {{ month: string, today: string, enabled: boolean, fetchRequiredQuery: any }} input
@@ -95,7 +139,7 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
   // Cards decided on this screen leave at once; the next read agrees.
   const [settled, setSettled] = useState(() => new Set());
   const [decided, setDecided] = useState(0);
-  const [done, setDone] = useState(/** @type {null | { text: string, tone?: string, undo?: () => Promise<void> }} */ (null));
+  const [done, setDone] = useState(/** @type {null | { text: string, error?: boolean, undo?: () => Promise<void> }} */ (null));
   const [clearing, setClearing] = useState(false);
   const [busy, setBusy] = useState(false);
   const cards = useMemo(() => {
@@ -147,7 +191,7 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
       const result = await runCardYes(yes);
       setDecided((count) => count + target.count);
       setDone({
-        text: copy.done[yes.kind](result.done, yes),
+        text: copy.done[yes.kind](result.done, yes, result.skipped),
         undo: result.undo ? async () => {
           try {
             await result.undo.run();
@@ -156,14 +200,17 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
             setDone({ text: copy.done.undone });
             afterSave(yes);
           } catch {
-            setDone({ text: copy.done.undoFailed, tone: "short" });
+            setDone({ text: copy.done.undoFailed, error: true });
           }
         } : undefined
       });
       afterSave(yes);
     } catch {
       markSettled(target, false);
-      setDone({ text: copy.done.failed, tone: "short" });
+      setDone({ text: copy.done.failed, error: true });
+      // Refused, most often because someone decided it since: read the
+      // cards again so a stale one leaves.
+      void refresh();
     } finally {
       setBusy(false);
     }
@@ -196,20 +243,20 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
     setFold(null);
   }
 
-  // The card swiped down folds the deck.
-  const swipe = useRef(/** @type {null | { x: number, y: number }} */ (null));
-  const cardTouch = {
+  // The card's handle pulled down folds the deck (isFoldSwipe): only from
+  // the handle and only with the page at its top, so a scroll never does.
+  const swipe = useRef(/** @type {null | { x: number, y: number, scrollY: number }} */ (null));
+  const handleTouch = {
     onTouchStart: (event) => {
       const touch = event.touches[0];
-      swipe.current = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null;
+      swipe.current = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY, scrollY: window.scrollY } : null;
     },
     onTouchEnd: (event) => {
       const touch = event.changedTouches[0];
       const start = swipe.current;
       swipe.current = null;
       if (!start || !touch) return;
-      const dy = touch.clientY - start.y;
-      if (dy >= FOLD_SWIPE_PX && dy > 1.5 * Math.abs(touch.clientX - start.x)) foldNow();
+      if (isFoldSwipe({ onHandle: true, scrollY: Math.max(start.scrollY, window.scrollY), startX: start.x, startY: start.y, endX: touch.clientX, endY: touch.clientY })) foldNow();
     }
   };
 
@@ -231,6 +278,6 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
       setDone(null);
       if (undo) void undo();
     },
-    cardTouch
+    handleTouch
   };
 }
