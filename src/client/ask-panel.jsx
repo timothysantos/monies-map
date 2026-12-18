@@ -141,7 +141,7 @@ export { default as AskDockPanel } from "./ask-dock-panel";
 // Ask threads for the new-look shell (ask-threads.js), in the Ask chunk only.
 export { AskArchivedThreads, AskThreadsList } from "./ask-threads-list";
 export { askThreadChipLabel, askThreadPageKey } from "./ask-threads";
-export { askThreadPageFrom, getAskThreads, resumeAskThread } from "./ask-thread-recorder";
+export { askThreadPageFrom, getAskThreads, resumeAskThread, startAskFromInsights } from "./ask-thread-recorder";
 
 // The Ask page (design.md "Ask page"; docs/flows/ask-flow.md). One page,
 // three ways in:
