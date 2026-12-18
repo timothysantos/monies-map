@@ -25,6 +25,11 @@ Route entry:
 
 - `/summary`
 
+On desktop and tablet the month row is left out while the range is one
+month and no month is picked (`SummaryMonthSelector`; 2026-12-18): All
+months and that month are the same page, and the header's Range and ‹ ›
+are the one way to change the period. A longer range brings it back.
+
 Summary is the "All months" choice of the one `Summary` tab, which also
 covers the Month page (`/month`, one month of the range picked; see
 `month-flow.md`). The tab's month control picks between them: on a phone

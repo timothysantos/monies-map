@@ -403,7 +403,12 @@ page, above the totals, on a phone and a desktop (owner decision,
 2026-12-18, "every screen opens on its answer"; `.entries-search-row`,
 `SearchFilterInput`); the filter bar and the phone's View and scope sheet
 leave it out (`hideSearch`), so there is never a second search
-(`tests/e2e/open-on-answer.spec.js`).
+(`tests/e2e/open-on-answer.spec.js`). On a wide screen it sits in the title
+row between the title and the scope switch; a phone puts it under the
+title. While money is hidden Entries leaves out its Money insights block
+(it could only say "Reveal money totals"), and the wide filter bar's
+switch that starts picking rows reads "Pick several". A new entry typed by
+hand leaves out Posted date (the statement's) unless the draft carries one.
 
 A filter-summary tap opens its relevant control: a summary of the search
 alone opens the sheet's filters with no keyboard (the search is on the

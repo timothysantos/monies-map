@@ -399,8 +399,8 @@ opens on that range.
   Esc, swipe down or use the close button to go back. With money hidden a
   tile shows only its names.
 - **Splits tile**: who owes whom right now, in the same words as the Splits
-  page ("Joyce owes you", "You owe Joyce", or "Net balance" for the
-  household). It shows the biggest balance, then each group you have used, each
+  page ("Joyce owes you", "You owe Joyce", or both names, such as "Tim owes
+  Joyce", for the household). It shows the biggest balance, then each group you have used, each
   in its own currency; a group that is paid up reads "Settled up". It is
   hidden until you have used a group. Tap it to open the list, and tap an
   amount to open Splits at that group. It can be moved or hidden in **Arrange
@@ -631,7 +631,8 @@ months you can pick are the months in the range at the top; change the range
 there to reach other months.
 
 - On a computer, select a month in the row under the top bar, or **All
-  months** to come back.
+  months** to come back. When the range is one month (as Summary opens),
+  there is no row: use **‹** and **›** or the range to change the month.
 - On a phone, tap **All months** (or the month's name) beside the View and
   scope bar. **Pick a month** opens: **All months** with what was spent
   against the plan for the whole range, then each month with what was spent
@@ -806,10 +807,11 @@ and the month's name opens **Pick a month**.
 
 ### What you see
 
-- **Search** at the very top, on a phone and a computer: type a shop, a
-  note, a wallet or an amount to show only the entries that match. It is
-  always there when the page opens, so you never scroll or open anything
-  to search. The **✕** in it clears the words.
+- **Search** at the very top (in the title row on a computer, under the
+  title on a phone): type a shop, a note, a wallet or an amount to show
+  only the entries that match. It is always there when the page opens, so
+  you never scroll or open anything to search. The **✕** in it clears the
+  words.
 - **Spent this month** under it, in a large card: what you spent. Beside
   it (under it on a phone) are four small boxes: **Income**, **Difference**,
   **Transfers** and **Outflow** (Spent plus Transfers). Income and a surplus
@@ -823,12 +825,13 @@ and the month's name opens **Pick a month**.
   donut. The page remembers whether you left it open. On a phone,
   **Filters** (it says **All entries**, or how many filters are on) opens
   **View and scope**, where the filters are.
-- **Money insights**.
+- **Money insights** (left out while money totals are hidden, so the
+  entries come first).
 - **Filters** (on a wide screen): refresh, By wallet, By category, By
   type, **From** and **To**, and **Reset filters**. Whose entries you see
   follows the view at the top left.
-- **Days**: entries grouped by date, newest first, with each day's net at
-  the right of a thin line.
+- **Days**: entries grouped by date, newest first, with each day's net
+  (money in less money out that day) at the right of a thin line.
 
 Each row shows the category (small, above), the description, the note, the
 wallet, the amount at the right, and small labels such as **On splits** or
@@ -894,7 +897,9 @@ person's view.
 ### On a phone
 
 The round **+** button opens a new entry card on [Ask](#ask); its **Edit in
-form** button opens the usual entry form in a sheet instead. A row opens in
+form** button opens the usual entry form in a sheet instead. A new entry
+typed by hand has no **Posted date** to fill in: the bank's statement adds
+it, and you can still set it on the entry's card once it is saved. A row opens in
 a sheet with the same card: tap a row such as **Category** or **Owner** to
 pick a new value, and **More details** for the date, wallet, posted date and
 type. The small labels on the card under what it was do the same: tap the
@@ -933,7 +938,7 @@ so nothing is counted twice.
 **Many entries at once.** Pick the entries, then choose once for all of
 them:
 
-- **On a computer:** click **Pick** next to **Reset filters**, or hold Shift
+- **On a computer:** click **Pick several** next to **Reset filters**, or hold Shift
   or Ctrl (Cmd on a Mac) and click an entry. Each entry's round icon turns
   into a tick box. Click entries to pick them or take them off again.
   Shift-click picks every entry between the last one you picked and this
@@ -1120,7 +1125,7 @@ always know you are working on shared money rather than your bank ledger.
   device. The
   insights follow the same rule: what they say about "now" counts only what has
   not been settled up, and a fun fact about the whole group says "(settled or
-  not, since 2 Apr)". **History** is quiet and **Settle group** is
+  not, since 2 Apr)". **History** is quiet and **Settle up** is
   the one main button; on a computer **+ Add expense** sits between them. When
   money is hidden the figure is dots and the words say "Balance with Serene",
   so nothing shows who owes whom.
@@ -1147,7 +1152,7 @@ always know you are working on shared money rather than your bank ledger.
 - **Review matches**: compare imported bank rows with your manual splits.
   It is at the top right of the page on a computer, and the **Review
   matches** button in the reminder on a phone.
-- **Settle group**: record a payment that clears the selected group.
+- **Settle up**: record a payment that clears the selected group.
 - **Simplify settlement**: combine all open groups in the same currency into
   one amount to pay. It is at the top right of the page on a computer, and a
   row on the group card on a phone.
@@ -3462,15 +3467,15 @@ the linked card row counts in dollars, split the same way.
 ## Settle up a group
 
 1. Open **Splits** in your person view and select the group.
-2. Select **Settle group** on the group card.
+2. Select **Settle up** on the group card.
 3. The card at the top reads who paid whom ("Serene paid Ethan") and holds
    the **Amount**, filled in with the balance: type over it to pay a different
    amount. Below it, check **Paid by**, **Received by** and the **Date**, add
    a **Note**, and choose how it was paid under **Paid using**.
    **Currency** and **Evidence** are in the same list.
-4. Select **Save settlement**.
+4. Select **Settle up**.
 
-![Record settlement for one group](/faq/guide/desktop/thumbs/splits-settle-group.webp)
+![Settle up for one group](/faq/guide/desktop/thumbs/splits-settle-group.webp)
 
 The group's current batch closes and moves to **Archived batches**. New
 expenses start a fresh batch. Other groups are not touched.
@@ -3489,7 +3494,7 @@ settlement** works out one amount to pay for all of them.
    …", then "Settled up on …" once paid); **View included activity** opens it.
 3. When the bank transfer appears, choose it in **Match a transfer…** and
    select **Match transfer**.
-4. Already paid, but the transfer is not in the app yet? Select **Mark paid**.
+4. Already paid, but the transfer is not in the app yet? Select **Settle up**.
    It moves to **Settled, awaiting bank match**; open that later and select
    **Match bank transfer**.
 
@@ -4332,7 +4337,9 @@ Entries from other bank lines, and entries you had before, show no time.
   move to Archived batches.
 - **Simplification** or **simplified settlement**: one combined amount for
   several open groups in the same currency.
-- **Mark paid**: say a settlement was paid before its bank transfer appears.
+- **Settle up**: pay back what a group owes, or (on a simplified settlement)
+  say it was paid before its bank transfer appears. A group that is paid up
+  reads **Settled up**.
 - **Import**: bringing in a bank file. Each import is kept as a batch you can
   roll back.
 - **Statement**: the bank's official monthly PDF.
