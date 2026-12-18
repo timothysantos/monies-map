@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -399,6 +399,29 @@ export function NewLookShell({
     });
     if (left !== bar.scrollLeft) bar.scrollLeft = left;
   }, [tabId, askOpen]);
+  // The foot's height (the ask field and the word bar, without the home
+  // bar's safe area) for every rule that keeps something clear of it
+  // (--nl-foot-h, new-look.css "Foot and edges"): measured, so a larger
+  // text size, the Ask page's foot without the field or a wrapped chip
+  // never leave a page's last row under it.
+  const footRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useLayoutEffect(() => {
+    const foot = footRef.current;
+    if (!foot) return undefined;
+    const root = document.documentElement;
+    const publish = () => {
+      const height = foot.getBoundingClientRect().height - (parseFloat(getComputedStyle(foot).paddingBottom) || 0);
+      // Hidden (the Ask page's keyboard): the rules keep the last height.
+      if (height > 0) root.style.setProperty("--nl-foot-h", `${Math.ceil(height)}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
+    observer?.observe(foot);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--nl-foot-h");
+    };
+  }, []);
   const monthPicker = !onOpenMonth && renderMonthPicker ? renderMonthPicker(title) : null;
   const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden }) : "";
 
@@ -505,7 +528,7 @@ export function NewLookShell({
       {/* The Ask page is Ask: its own message box stands in for the ask
           field, above the word bar, which stays the way to every page. */}
       {createPortal(
-        <div className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined}>
+        <div ref={footRef} className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined}>
           {askOpen || tabId === "ask" ? null : (
             <div className="nl-ask-field">
               {insights.entry ? (
@@ -553,6 +576,11 @@ export function NewLookShell({
         </div>,
         document.body
       )}
+      {/* Opaque bands, no controls (new-look.css "Foot and edges"): the page
+          scrolls under the status bar's band, and under the shelf a page's
+          own floating actions sit on above the foot. */}
+      {createPortal(<div className="nl-band nl-status-band" aria-hidden="true" />, document.body)}
+      {createPortal(<div className="nl-band nl-shelf" aria-hidden="true" />, document.body)}
     </>
   );
 }

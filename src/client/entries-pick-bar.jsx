@@ -14,7 +14,7 @@
 // Splits yet) through the bulk add command with one group and share; over 10
 // it asks "Yes, add all N" here too, and the panel's note offers Undo.
 import "./entries-pick.css";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { CategoryPickerHost } from "./category-picker-host";
 import { tripEventsCopy as copy } from "./copy/trip-events-copy";
@@ -200,8 +200,23 @@ export function EntriesPickBar({ rows, summary, categories, splitGroups = [], pe
     return () => window.removeEventListener("keydown", handleKey);
   }, []);
 
+  // The bar's height for the new look, whose page ends above it
+  // (new-look.css "Foot and edges"): on a narrow phone its words wrap.
+  const barRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver !== "function") return undefined;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--nl-pick-bar-h", `${Math.ceil(bar.getBoundingClientRect().height)}px`));
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--nl-pick-bar-h");
+    };
+  }, []);
+
   return (
-    <section className="entries-pick-bar" aria-label={copy.pickBarLabel} data-pick-bar="">
+    <section ref={barRef} className="entries-pick-bar" aria-label={copy.pickBarLabel} data-pick-bar="">
       <div className="entries-pick-bar-head">
         <p className="entries-pick-bar-count" role="status">
           <strong>{copy.picked(count)}</strong>

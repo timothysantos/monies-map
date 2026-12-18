@@ -31,9 +31,19 @@ html[data-new-look] {
   --nl-number-font: "Barlow Condensed", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   --nl-number-stretch: normal;
   --nl-number-weight: 300;
-  /* The ask field and the word bar together. */
+  /* The ask field and the word bar together, without the home bar's safe
+     area: the shell measures it and sets it on <html> (this is the first
+     frame's value). */
   --nl-foot-h: 122px;
   --nl-words-h: 58px;
+  /* The shelf above the foot that a page's floating actions sit on. */
+  --nl-shelf-h: 72px;
+  /* A stuck day header's height (entries-route.css, splits-activity-list.css). */
+  --nl-stuck-head-h: 52px;
+  /* Add expense's widest (its receipt and its word), so the group bar
+     beside it on the shelf never runs under it. */
+  --nl-add-expense-w: 136px;
+  --nl-shelf-bottom: calc(var(--nl-foot-h) + env(safe-area-inset-bottom, 0px));
 }
 
 html[data-new-look] body {
@@ -48,14 +58,95 @@ html[data-new-look] .shell.is-new-look .summary-month-selector {
   display: none;
 }
 
+/* ---- Foot and edges (design.md "New look", "Foot and edges") -----------
+   One mechanism for every page: the page starts below the status bar and
+   scrolls under an opaque band there; its end clears the foot (and the
+   shelf, when it shows); a page's own floating actions (Entries' +,
+   Splits' add expense and group bar) sit on the shelf, an opaque band just
+   above the foot, so no row is ever drawn under them and none is left
+   under them at the end. Floats are children of <body>, so the shelf
+   reads them with a child :has(), not a search of the page. */
 html[data-new-look] .shell.is-new-look {
   max-width: 760px;
-  padding-top: 0;
+  padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: calc(var(--nl-foot-h) + 28px + env(safe-area-inset-bottom, 0px));
 }
 
+html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .shell.is-new-look {
+  padding-bottom: calc(var(--nl-foot-h) + var(--nl-shelf-h) + 16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Picking rows on Entries: the page ends above the picked rows' bar,
+   whose height it publishes (entries-pick-bar.jsx; it wraps on a narrow
+   phone). */
+html[data-new-look] body:has(> .entries-pick-bar) .shell.is-new-look {
+  padding-bottom: calc(var(--nl-foot-h) + var(--nl-pick-bar-h, var(--nl-shelf-h)) + 16px + env(safe-area-inset-bottom, 0px));
+}
+
+.nl-status-band {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 80;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--page);
+}
+
+.nl-shelf {
+  position: fixed;
+  right: 0;
+  bottom: var(--nl-shelf-bottom);
+  left: 0;
+  z-index: 69;
+  display: none;
+  height: var(--nl-shelf-h);
+  background: var(--page);
+}
+
+html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .nl-shelf {
+  display: block;
+}
+
+/* Ask's layer covers the page: its floats, the scroll shortcut and the
+   shelf step aside, and with the keyboard up the word bar does too (it is
+   under the keyboard; the layer rests on the keyboard). */
+html[data-new-look-ask] :is(.nl-shelf, .entries-fab, .splits-group-bar, .scroll-direction-fab),
+html[data-new-look-ask] body[data-ask-keyboard] .nl-foot {
+  display: none;
+}
+
+/* On the shelf, centred in it, over it and clear of the screen's sides. */
 html[data-new-look] .entries-fab {
-  bottom: calc(var(--nl-foot-h) + 16px + env(safe-area-inset-bottom, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 52px) / 2);
+  z-index: 71;
+}
+
+html[data-new-look] .entries-fab.splits-fab {
+  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 58px) / 2);
+}
+
+@media (max-width: 760px) {
+  html[data-new-look] .entries-fab.splits-fab {
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 44px) / 2);
+    width: auto;
+    max-width: var(--nl-add-expense-w);
+    height: 44px;
+  }
+}
+
+html[data-new-look] .splits-group-bar {
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 56px) / 2);
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 71;
+}
+
+/* Beside add expense, which keeps its whole word. */
+html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
+  right: calc(var(--nl-add-expense-w) + 20px + env(safe-area-inset-right, 0px));
 }
 
 /* The up and down shortcut (scroll-direction-fab.js, public/styles.css):
@@ -76,7 +167,8 @@ html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
 
 /* Page flags (page-flags.js), not a :has() that searches the whole page. */
 html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar)) :is(.scroll-direction-fab, #nl-outrank) {
-  top: calc(12px + env(safe-area-inset-top, 0px));
+  /* Below a stuck day header (Splits, Entries), never on it. */
+  top: calc(var(--nl-stuck-head-h) + 8px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
   bottom: auto;
   left: auto;
