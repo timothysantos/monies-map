@@ -44,7 +44,9 @@ async function addMonths(page, { tim = "Tim", joyce = "Joyce" } = {}) {
 // What changed shows only then).
 async function openSummary(page, start = null) {
   await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
-  await page.goto(start ? `/summary?view=household&summary_start=${start}&summary_end=${monthsAgo(0)}` : "/summary?view=household");
+  // Without `start`, the 12 months ending this month, named: a fresh Summary
+  // is one month since 2026-12-18.
+  await page.goto(`/summary?view=household&summary_start=${start ?? monthsAgo(11)}&summary_end=${monthsAgo(0)}`);
   await expect(page.locator(".chg-card .chg-row").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("[data-earned-spent] .earned-spent-row").first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));

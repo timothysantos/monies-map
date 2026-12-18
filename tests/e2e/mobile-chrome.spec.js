@@ -208,14 +208,17 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
 
     // Detail: the filters as quiet rows, one group of 44 px rows.
     const rows = sheet.locator(".mobile-context-filters .entries-filter");
-    await expect(rows).toHaveCount(7);
-    await expect(rows.nth(1)).toContainText("All wallets");
-    await expect(rows.nth(2)).toContainText("All categories");
-    await expect(rows.nth(3)).toContainText("All types");
+    // The search is on the page above the totals since 2026-12-18, so the
+    // sheet's rows start at the wallets.
+    await expect(rows).toHaveCount(6);
+    await expect(sheet.locator(".search-filter")).toHaveCount(0);
+    await expect(rows.nth(0)).toContainText("All wallets");
+    await expect(rows.nth(1)).toContainText("All categories");
+    await expect(rows.nth(2)).toContainText("All types");
     // From and To: a run of days in place of the month.
-    await expect(rows.nth(4)).toContainText("From");
-    await expect(rows.nth(5)).toContainText("To");
-    await expect(rows.nth(6)).toContainText("All trips & events");
+    await expect(rows.nth(3)).toContainText("From");
+    await expect(rows.nth(4)).toContainText("To");
+    await expect(rows.nth(5)).toContainText("All trips & events");
     for (const row of await rows.all()) {
       expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
     }
@@ -282,16 +285,15 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     await page.getByRole("dialog", { name: "By type" }).locator(".mobile-select-option").filter({ hasText: /^expense$/ }).click();
     await expect(page.getByRole("dialog", { name: "By type" })).toHaveCount(0);
 
-    await sheet.locator(".search-filter input").fill("fairprice");
+    // The search is on the page, not in the sheet (2026-12-18).
     await expect.poll(() => params(page)).toEqual({
-      ...base, entry_wallet: walletId, entry_category: "Groceries", entry_type: "expense", entry_search: "fairprice"
+      ...base, entry_wallet: walletId, entry_category: "Groceries", entry_type: "expense"
     });
 
     // Reset clears every filter and keeps the sheet open.
     await sheet.getByRole("button", { name: "Reset filters" }).click();
     await expect.poll(() => params(page)).toEqual(base);
     await expect(sheet).toBeVisible();
-    await expect(sheet.locator(".search-filter input")).toHaveValue("");
     await expect(filter("By wallet")).not.toContainText(walletName);
 
     // A scope applies and closes the sheet.
@@ -331,7 +333,7 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     await openUsable(page, `/entries?${new URLSearchParams(filtered).toString()}`);
     const sheet = page.locator(".mobile-context-dialog");
     await page.locator(".mobile-context-trigger").click();
-    await expect(sheet.locator(".search-filter input")).toHaveValue("fairprice");
+    await expect(page.locator(".entries-search-row .search-filter input")).toHaveValue("fairprice");
 
     // Both taps in the same moment, with no render in between: the slowest
     // phone's worst case, every time. The Reset tap writes the URL at once;
@@ -352,7 +354,7 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     await expect.poll(() => params(page)).toEqual({ ...base, entries_scope: "shared" });
     // And the page draws them cleared once it catches up.
     await page.locator(".mobile-context-trigger").click();
-    await expect(sheet.locator(".search-filter input")).toHaveValue("");
+    await expect(page.locator(".entries-search-row .search-filter input")).toHaveValue("");
     await expect(sheet.locator(".entries-filter").filter({ hasText: "By category" })).not.toContainText("Groceries");
     expect(params(page)).toEqual({ ...base, entries_scope: "shared" });
   });

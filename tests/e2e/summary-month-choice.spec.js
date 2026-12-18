@@ -10,6 +10,7 @@ import { isInvestmentsCategoryName, isSavingsCategoryName, splitMoneyUse } from 
 // truth, and picking a month pins the range so it never moves.
 
 const RANGE = { summaryStart: "2025-06", summaryEnd: "2025-10" };
+const PICK_URL = "/summary?view=person-tim&month=2026-04&summary_start=2025-06&summary_end=2026-04";
 const SUMMARY_URL = `/summary?view=person-tim&month=2025-10&summary_start=${RANGE.summaryStart}&summary_end=${RANGE.summaryEnd}`;
 const iPhone = devices["iPhone 13"];
 const moneyFormatter = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" });
@@ -65,7 +66,8 @@ test.describe("Summary tab month choice on a phone", () => {
     const summary = await rangeSummary(page);
     const rangeMonths = summary.rangeMonths;
     expect(rangeMonths.length).toBeGreaterThan(2);
-    await page.goto("/summary?view=person-tim&month=2026-04");
+    // A named range: a fresh Summary is one month since 2026-12-18.
+    await page.goto(PICK_URL);
     await waitUsable(page);
 
     const island = page.locator(".mobile-context-sticky-wrap");
@@ -74,7 +76,7 @@ test.describe("Summary tab month choice on a phone", () => {
     // The bar is one row: the "Month" label is heard, not shown.
     await expect(allMonths.locator(".sr-only")).toHaveText("Month");
     await expect(island.locator(".mobile-context-trigger")).toHaveAccessibleName("Tim · Direct + Shared View and scope");
-    await page.goto("/summary?view=person-tim&month=2026-04");
+    await page.goto(PICK_URL);
     await waitUsable(page);
     const islandHeight = await island.locator(".mobile-context-sticky-bar").evaluate((element) => element.getBoundingClientRect().height);
     expect(islandHeight).toBeLessThanOrEqual(48);
@@ -83,7 +85,7 @@ test.describe("Summary tab month choice on a phone", () => {
     await allMonths.click();
     const sheet = page.getByRole("dialog", { name: "Pick a month" });
     await expect(sheet).toBeVisible();
-    const implicit = await (await page.request.get("/api/summary-page?view=person-tim&month=2026-04&scope=direct_plus_shared")).json();
+    const implicit = await (await page.request.get("/api/summary-page?view=person-tim&month=2026-04&scope=direct_plus_shared&summary_start=2025-06&summary_end=2026-04")).json();
     const shownMonths = implicit.summaryPage.rangeMonths;
     await expect(sheet.locator(".summary-month-tile")).toHaveCount(shownMonths.length);
     // Newest month first, years as headings.
