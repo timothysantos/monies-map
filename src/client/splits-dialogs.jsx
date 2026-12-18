@@ -228,7 +228,9 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
                 <Dialog.Title>{readOnly ? "View split" : (dialog?.id ? splitsMessages.editSplit : splitsMessages.createSettlement)}</Dialog.Title>
                 <Dialog.Description>{readOnly
                   ? "Review the split and its linked ledger evidence."
-                  : splitsMessages.groupSettlementDetail(groupOptions.find((group) => group.value === dialog?.groupId)?.label)}</Dialog.Description>
+                  : dialog?.id
+                    ? splitsMessages.editSettlementDetail
+                    : splitsMessages.groupSettlementDetail(groupOptions.find((group) => group.value === dialog?.groupId)?.label)}</Dialog.Description>
               </div>
             </div>
             <div className="split-dialog-scroll" data-sheet-body>
@@ -262,7 +264,7 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
                 )}
                 primary={readOnly ? null : (
                   <button type="submit" className="lsd-primary" disabled={isSubmitting || isSaveDisabled}>
-                    {isSubmitting ? messages.common.saving : splitsMessages.saveSettlement}
+                    {isSubmitting ? messages.common.saving : dialog?.id ? splitsMessages.saveSettlementEdit : splitsMessages.saveSettlement}
                   </button>
                 )}
               />

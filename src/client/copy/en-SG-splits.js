@@ -94,6 +94,9 @@ export const splitsMessages = {
   settlementAmount: "Amount",
   settlementDate: "Date",
   saveSettlement: "Settle up",
+  // Editing a settle-up already recorded: a change to it, not a new payment.
+  saveSettlementEdit: "Save",
+  editSettlementDetail: "Change who paid, how much or when for this settle-up.",
   groupSettlementDetail: (groupName) => `Settle up ${groupName || "this group"} only. This closes its current batch; Simplify settlement remains optional for combining open groups in the same currency.`,
   includedSplitRecords: (count) => countOf(count, "included split record"),
   keepSeparate: "Keep separate",
