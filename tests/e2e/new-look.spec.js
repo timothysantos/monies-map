@@ -318,30 +318,141 @@ test("the strip: a word filters Entries, +N more zooms, a hold magnifies and pic
   await expect(entriesStrip.locator(".nl-strip-word.is-faded")).toHaveCount(0);
 });
 
-test("Ask rises over the page and goes back; a sideways swipe tucks the thread into a chip", async ({ page }) => {
+async function askInLayer(page, text) {
+  const box = page.locator(".nl-ask-layer .ask-input");
+  await box.fill(text);
+  await box.press("Enter");
+  await expect(page.locator(".nl-ask-layer .ask-thread")).toContainText(text, { timeout: 30_000 });
+}
+
+const storedThreads = (page) => page.evaluate(() => JSON.parse(window.localStorage.getItem("monies.askThreads.v1") ?? "null")?.threads ?? []);
+
+test("Ask rises over the page as a dialog and goes back; a sideways swipe puts the thread away as a chip on its page", async ({ page }) => {
   await start(page);
   await open(page, `/entries?month=${MONTH}`);
   await page.locator(".nl-ask-open").click();
-  const layer = page.locator(".nl-ask-layer");
+  const layer = page.getByRole("dialog", { name: "Ask" });
   await expect(layer).toBeVisible();
+  await expect(layer).toHaveAttribute("aria-modal", "true");
   await expect(layer.locator(".nl-where")).toContainText("entries · May");
   await expect(page.locator(".nl-ask-field")).toHaveCount(0);
+  // Focus is in the layer and the page behind is inert.
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest(".nl-ask-layer")))).toBe(true);
+  expect(await page.evaluate(() => document.querySelector("main.shell")?.hasAttribute("inert"))).toBe(true);
   await layer.locator(".nl-flip").click();
   await expect(layer).toHaveCount(0);
+  await expect(page.locator(".nl-ask-open")).toBeFocused();
+  expect(await page.evaluate(() => document.querySelector("main.shell")?.hasAttribute("inert"))).toBe(false);
+
   await page.locator(".nl-ask-open").click();
-  const box = layer.locator(".ask-input");
-  await box.fill("how much on groceries in May");
-  await box.press("Enter");
-  await expect(layer.locator(".ask-thread")).toContainText("how much on groceries in May", { timeout: 30_000 });
-  await swipe(page, { x: 320, y: 300, dx: -200, dy: 4 });
+  await askInLayer(page, "how much on groceries in May");
+  // The thread belongs to the page underneath, not to Ask.
+  await expect.poll(async () => (await storedThreads(page)).length).toBe(1);
+  expect((await storedThreads(page))[0].page).toMatchObject({ route: "entries", month: MONTH });
+
+  // Moved right: the previous page, Home (the same household view as Entries).
+  await swipe(page, { x: 60, y: 300, dx: 200, dy: 4 });
   await expect(layer).toHaveCount(0);
-  await expect.poll(() => path(page)).toBe("/splits");
+  await expect.poll(() => path(page)).toBe("/summary");
+  // Home has no thread of its own: no chip here, and the count is the one active thread.
+  await expect(page.locator(".nl-ask-chip")).toHaveCount(0);
+  await expect(page.locator(".nl-ask-threads")).toHaveAttribute("aria-label", "1 thread");
+  // Back on Entries the put-away thread waits as a chip.
+  await word(page, "entries").click();
+  await expect.poll(() => path(page)).toBe("/entries");
   const chip = page.locator(".nl-ask-chip");
-  await expect(chip).toHaveText("↩ how much on groceries in…");
-  await expect(page.locator(".nl-ask-threads")).toHaveAttribute("aria-label", /1 thread/);
+  await expect(chip).toHaveText("↩ how much on groceries…");
   await chip.click();
   await expect(layer).toBeVisible();
   await expect(layer.locator(".ask-thread")).toContainText("how much on groceries in May");
+  await expect.poll(async () => (await storedThreads(page))[0].parked).toBe(false);
+});
+
+test("the clock opens the thread lists in the layer; a thread opened goes back to its page with the layer open", async ({ page }) => {
+  await start(page);
+  await open(page, `/entries?month=${MONTH}`);
+  await page.locator(".nl-ask-open").click();
+  await askInLayer(page, "how much on groceries in May");
+  await page.locator(".nl-ask-layer .nl-flip").click();
+  await word(page, "splits").click();
+  await expect.poll(() => path(page)).toBe("/splits");
+  await expect(page.locator(".nl-ask-threads")).toHaveAttribute("aria-label", "1 thread");
+
+  await page.locator(".nl-ask-threads").click();
+  const layer = page.getByRole("dialog", { name: "Ask" });
+  const list = layer.getByRole("navigation", { name: "Your conversations" });
+  await expect(list).toBeVisible({ timeout: 30_000 });
+  const row = list.locator("[data-ask-thread]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("how much on groceries in May");
+  await expect(row).toContainText("On Entries");
+
+  // Archived, and back.
+  await layer.getByRole("button", { name: "Archived" }).click();
+  await expect(layer.locator(".ask-threads-empty")).toBeVisible();
+  await layer.getByRole("button", { name: /Your conversations/ }).click();
+  await expect(row).toHaveCount(1);
+
+  // Opening it goes to Entries, the page it started on, with the thread in the layer.
+  await row.locator(".ask-thread-open").click();
+  await expect.poll(() => path(page)).toBe("/entries");
+  await expect(layer).toBeVisible();
+  await expect(layer.locator(".nl-where")).toContainText("entries");
+  await expect(layer.locator(".ask-thread")).toContainText("how much on groceries in May");
+
+  // Archived by hand, it leaves the count and waits under Archived.
+  await layer.locator(".nl-flip").click();
+  await page.locator(".nl-ask-threads").click();
+  await list.locator(".ask-thread-action").click();
+  await expect(layer.locator(".ask-threads-empty")).toBeVisible();
+  await layer.getByRole("button", { name: "Archived" }).click();
+  await expect(layer.locator("[data-ask-thread]")).toHaveCount(1);
+  await layer.locator(".nl-flip").click();
+  await expect(page.locator(".nl-ask-threads")).toHaveAttribute("aria-label", "0 threads");
+});
+
+test("Escape closes what is open over Ask first, then the layer", async ({ page }) => {
+  await start(page);
+  await open(page, `/entries?month=${MONTH}`);
+  await page.locator(".nl-ask-open").click();
+  const layer = page.getByRole("dialog", { name: "Ask" });
+  await expect(layer).toBeVisible();
+  // A sheet opened from Ask (stood in for here by a plain dialog that closes on Escape).
+  await page.evaluate(() => {
+    const sheet = document.createElement("div");
+    sheet.setAttribute("role", "dialog");
+    sheet.id = "stand-in-sheet";
+    document.body.appendChild(sheet);
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") sheet.remove(); }, { once: true });
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#stand-in-sheet")).toHaveCount(0);
+  await expect(layer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(layer).toHaveCount(0);
+  await expect(page.locator(".nl-ask-open")).toBeFocused();
+});
+
+test("the trips word asks for the trips list once, however often it is tapped while it loads", async ({ page }) => {
+  await start(page);
+  await open(page, `/entries?month=${MONTH}`);
+  let requests = 0;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route(/\/api\/trip-events(\?|$)/, async (route) => {
+    requests += 1;
+    await held;
+    await route.continue();
+  });
+  const trips = word(page, "trips");
+  await trips.click();
+  await expect(trips).toHaveAttribute("aria-busy", "true");
+  await trips.click();
+  await trips.click();
+  release();
+  await expect(trips).not.toHaveAttribute("aria-busy", "true");
+  await expect.poll(() => path(page)).toMatch(/^\/(trips\/|entries)/);
+  expect(requests).toBe(1);
 });
 
 for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
