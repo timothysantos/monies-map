@@ -1837,7 +1837,9 @@ Where it is used:
   editor keep the in-place refusal.
 - Settings (`settings-panel.jsx`, `settings-section.jsx`,
   `settings-sections.jsx`, `settings-accounts-section.jsx`). The closed page
-  is one list: each section is a 52 px row (`SettingsSection`) with its title
+  is five titled groups of rows (`SettingsGroup`: Household, Things to check,
+  Adding entries, Sorting entries, Ask and the app; an eyebrow-ink heading
+  over each group's own list): each section is a 52 px row (`SettingsSection`) with its title
   (an `h3` inside the toggle, so specs and assistive tech name the section by
   it) and a status word from `buildSettingsSummaries`
   (`settings-summary-model.js`: people's names, counts, "Not set up" or "1 to
