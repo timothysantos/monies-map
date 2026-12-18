@@ -38,7 +38,7 @@ test("a wrong-card purchase is found, moved on approval, committed and undone by
   await expect(oneCard.getByText("2 rows here are already in your ledger on UOB Lady's Card.", { exact: false })).toBeVisible();
   // Sabai Sabai is after the statement: shown as staying provisional, not
   // offered as a fix.
-  await expect(ladysCard.getByText("1 entry after this statement stays provisional for the next one:")).toBeVisible();
+  await expect(ladysCard.getByText("1 entry after this statement waits for the next one to check it:")).toBeVisible();
   await expect(ladysCard.locator(".statement-fix-later")).toContainText("Sabai Sabai - Valley P");
   await expect(ladysCard.locator(".pill").first()).toHaveText("Fix ready");
 

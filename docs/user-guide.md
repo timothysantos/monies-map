@@ -2610,7 +2610,7 @@ Step-by-step recipes. Each assumes you start from the screen named in step 1.
 
 ![On a phone, Type it instead shows the new entry card on Ask](/faq/guide/phone/thumbs/phone-entries-add.webp)
 
-Manual entries are marked **Manual provisional** until a bank file confirms
+Manual entries are marked **Not checked by the bank yet** until a bank file confirms
 them ([Record entries before the bank file arrives](#record-entries-before-the-bank-file-arrives)).
 
 ## Edit or delete an entry
@@ -4412,14 +4412,13 @@ Entries from other bank lines, and entries you had before, show no time.
 - **Statement checkpoint**: the bank's closing balance for one account and
   one statement period.
 - **Reconcile**: prove your ledger matches the statement's closing balance.
-- **Manual provisional**: an entry you typed (or Apple Pay created) that no
-  bank file has confirmed yet. One that Apple Pay or Ask saved says so:
-  **Apple Pay · provisional** or **Ask · provisional** on Entries (in Ask
-  the saved card says **Ask · not checked yet** or **Apple Pay · not
-  checked yet**), with **Added by**
-  under **More details**, and a small mark beside its amount in the list.
-- **Import provisional**: an entry from an activity export, not yet confirmed
-  by a statement.
+- **Not checked by the bank yet**: an entry you typed (or Apple Pay created)
+  that no bank file has confirmed yet. One that Apple Pay or Ask saved says
+  so: **Apple Pay · not checked yet** or **Ask · not checked yet**, on
+  Entries and in Ask alike, with **Added by** under **More details**, and a
+  small mark beside its amount in the list.
+- **Imported · not checked yet**: an entry from an activity export, not yet
+  confirmed by a statement.
 - **Statement certified**: an entry a bank statement has confirmed. Its bank
   details are locked.
 - **Transaction date**: the day the purchase happened (shown as Date).

@@ -22,8 +22,9 @@ const GLYPHS = {
 
 /**
  * The bank state chip's words: a provisional entry a tool saved names the
- * tool ("Apple Pay · provisional"); a certified one and any other entry keep
- * their bank state label ("Statement certified", "Manual provisional").
+ * tool ("Apple Pay · not checked yet"); a certified one and any other entry
+ * keep their bank state label ("Statement certified", "Not checked by the
+ * bank yet").
  * @param {{ addedBy?: string, bankCertificationStatus?: string, sourceLink?: { label: string } }} entry
  * @param {string} bankStateLabel
  */

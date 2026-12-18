@@ -5,6 +5,7 @@ import { Check, Nfc, RefreshCw, Repeat, Sparkles, X } from "lucide-react";
 import { CategoryAppearancePopover } from "./category-visuals";
 import { messages } from "./copy/en-SG";
 import { entriesMessages } from "./copy/en-SG-entries";
+import { bankStateCopy } from "./copy/bank-state-copy";
 import { EntryTransferTools } from "./entry-editor";
 import { EntryEditCard, EntrySplitsRow, EntryTransferMatchRow } from "./entry-edit-card";
 import { EntryCategoryQuickPick } from "./entry-category-quick-pick";
@@ -1002,8 +1003,10 @@ function shouldIgnoreRowEditClick(target, currentTarget) {
 
 // Bank state tells the user how "final" the row is:
 // - statement certified: locked to a confirmed bank statement
-// - import provisional: imported but not yet certified by a statement
-// - manual provisional: typed by hand and still waiting for bank confirmation
+// - import provisional ("Imported · not checked yet"): imported but not yet
+//   certified by a statement
+// - manual provisional ("Not checked by the bank yet"): typed by hand and
+//   still waiting for bank confirmation
 function getEntryBankState(entry) {
   if (entry.bankCertificationStatus === "statement_certified") {
     return {
@@ -1017,7 +1020,8 @@ function getEntryBankState(entry) {
 
   if (entry.bankCertificationStatus === "import_provisional") {
     return {
-      label: entry.bankCertificationLabel ?? "Import provisional",
+      // Plain words, whatever older label the server sends (bank-state-copy.js).
+      label: bankStateCopy.imported,
       title: entry.importedSourceLabel
         ? `Imported from ${entry.importedSourceLabel}; final statement can still certify it.`
         : "Imported working row; final statement can still certify it.",
@@ -1026,7 +1030,7 @@ function getEntryBankState(entry) {
   }
 
   return {
-    label: entry.bankCertificationLabel ?? "Manual provisional",
+    label: bankStateCopy.manual,
     title: "Manual row; a later bank import or statement should match or certify it.",
     className: "is-manual-provisional"
   };

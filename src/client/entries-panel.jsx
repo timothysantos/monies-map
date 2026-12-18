@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 
 import { messages } from "./copy/en-SG";
 import { entriesMessages } from "./copy/en-SG-entries";
+import { bankStateCopy } from "./copy/bank-state-copy";
 import { AppLoadingOverlay } from "./app-shell-status";
 import { EmptyState, ErrorPanel } from "./ui-states";
 import { SettlementLockNotice } from "./settlement-lock-notice";
@@ -2518,7 +2519,8 @@ function getEntryBankState(entry) {
 
   if (entry.bankCertificationStatus === "import_provisional") {
     return {
-      label: entry.bankCertificationLabel ?? "Import provisional",
+      // Plain words, whatever older label the server sends (bank-state-copy.js).
+      label: bankStateCopy.imported,
       title: entry.importedSourceLabel
         ? `Imported from ${entry.importedSourceLabel}; final statement can still certify it.`
         : "Imported working row; final statement can still certify it.",
@@ -2527,7 +2529,7 @@ function getEntryBankState(entry) {
   }
 
   return {
-    label: entry.bankCertificationLabel ?? "Manual provisional",
+    label: bankStateCopy.manual,
     title: "Manual row; a later bank import or statement should match or certify it.",
     className: "is-manual-provisional"
   };

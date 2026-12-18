@@ -429,7 +429,7 @@ test.describe("Entries inline editor: the lead chips edit date, wallet and owner
       await expect(card.locator(`[data-row='${key}']`), key).toHaveCount(0);
     }
     await expect(card.locator(".lsd-rows .lsd-row-label")).toHaveText(["Category", "Trip or event", "Repeats", "Splits", "Note", "Time", "Posted date", "Type"]);
-    await expect(card.locator(".lsd-card .lsd-chip")).toHaveText(["Sun 24 May", "UOB One", "Tim", "Manual provisional"]);
+    await expect(card.locator(".lsd-card .lsd-chip")).toHaveText(["Sun 24 May", "UOB One", "Tim", "Not checked by the bank yet"]);
   });
 
   test("the chips change the date, wallet and owner and save the request the old rows sent", async ({ page }) => {
@@ -454,7 +454,7 @@ test.describe("Entries inline editor: the lead chips edit date, wallet and owner
     // The owner list is the household's people, as the Owner row's was.
     expect((await ownerField.locator("option").allTextContents()).sort()).toEqual(["Joyce", "Tim"]);
     await ownerField.selectOption("Joyce");
-    await expect(lead.locator(".lsd-chip")).toHaveText(["Wed 20 May", "Citi Rewards", "Joyce", "Manual provisional"]);
+    await expect(lead.locator(".lsd-chip")).toHaveText(["Wed 20 May", "Citi Rewards", "Joyce", "Not checked by the bank yet"]);
 
     // The 44 px tap targets stay (each chip's field covers its pill).
     for (const chip of ["date", "wallet", "owner"]) {

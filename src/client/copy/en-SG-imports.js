@@ -238,7 +238,7 @@ export const importMessages = {
   largeImportNotice: (count) => `Large import: ${count} rows. The commit saves every row or none of them. If Cloudflare rejects it, nothing is saved; split the file into smaller batches and try again.`,
   reconciliationCandidates: (count) => `${countOf(count, "entry reconciliation match", "entry reconciliation matches")} ${count === 1 ? "needs" : "need"} a decision`,
   reconciledExistingRows: (count, sourceType) => sourceType === "pdf"
-    ? `${count} provisional row${count === 1 ? "" : "s"} will be certified by the statement`
+    ? `${countOf(count, "entry", "entries")} not checked yet will be certified by the statement`
     : `${countOf(count, "existing entry", "existing entries")} will be updated by this import`,
   overlappingImports: (count) => `${count} prior import${count === 1 ? "" : "s"} in this account period`,
   exceptionRegisterTitle: "Exceptions to resolve",
@@ -539,7 +539,7 @@ export const importMessages = {
     next_statement: (description, amount) => `${description} (${amount}) may belong to the next statement.`
   },
   statementFixUnexplained: (amount) => `${amount} is still unexplained after these fixes.`,
-  statementFixLaterEntries: (count) => `${countOf(count, "entry", "entries")} after this statement ${count === 1 ? "stays" : "stay"} provisional for the next one:`,
+  statementFixLaterEntries: (count) => `${countOf(count, "entry", "entries")} after this statement ${count === 1 ? "waits" : "wait"} for the next one to check ${count === 1 ? "it" : "them"}:`,
   // Wrong-card Apple Pay duplicates: an Apple Pay entry this card's file does
   // not list, whose purchase is a bank row on another card. The user decides;
   // nothing is removed until they confirm and commit.

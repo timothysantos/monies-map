@@ -1918,8 +1918,11 @@ bank statement, corrected import, or manual adjustment explains the gap.
 ## How do date lanes work on certified rows?
 
 A provisional row is useful working data that has not yet been proven by a final
-statement. Manual quick-entry rows show as `Manual provisional`; mid-cycle CSV
-and XLS exports show as `Import provisional`. They help with planning during the
+statement. Manual quick-entry rows show as `Not checked by the bank yet`
+(`manual_provisional`); mid-cycle CSV and XLS exports show as `Imported · not
+checked yet` (`import_provisional`), the same words as Ask's saved card
+(`copy/bank-state-copy.js`; the server's older `bankCertificationLabel` is not
+shown for these). They help with planning during the
 month, but the final PDF statement gets the last word on bank-facing facts.
 When a later non-statement bank source promotes a manual provisional row,
 Entries keeps the row's main date on the original event date when the bank

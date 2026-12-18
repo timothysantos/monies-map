@@ -41,7 +41,7 @@ const BANK_STATE_TONES = {
 //   date field over the date chip, a native list over the wallet and owner
 //   chips. A field the statement certified shows a lock instead, and the
 //   bank state chip is never an editor (it names the tool that saved a
-//   provisional entry: "Apple Pay · provisional").
+//   provisional entry: "Apple Pay · not checked yet").
 // - Detail: Category, Owner, Splits (or the transfer match), Note, then
 //   Date, Wallet, Posted date and Type. On a phone those last ones fold into
 //   More details and each row opens the app's own picker. On a wide screen

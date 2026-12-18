@@ -4,6 +4,7 @@ import { Fragment } from "react";
 
 import { messages } from "./copy/en-SG";
 import { importMessages } from "./copy/en-SG-imports";
+import { bankStateCopy } from "./copy/bank-state-copy";
 import { moniesClient } from "./monies-client-service";
 
 const { format: formatService } = moniesClient;
@@ -170,10 +171,10 @@ function getIncomingBankCertificationLabel(sourceType) {
   }
 
   if (sourceType === "manual") {
-    return "Manual provisional";
+    return bankStateCopy.manual;
   }
 
-  return "Import provisional";
+  return bankStateCopy.imported;
 }
 
 function getExistingBankCertificationLabel(match) {
@@ -181,7 +182,7 @@ function getExistingBankCertificationLabel(match) {
     return "Statement certified";
   }
 
-  return match.existingSourceType === "manual" ? "Manual provisional" : "Import provisional";
+  return match.existingSourceType === "manual" ? bankStateCopy.manual : bankStateCopy.imported;
 }
 
 function buildDuplicateLedgerEntryHref(match) {

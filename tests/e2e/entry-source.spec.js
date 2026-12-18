@@ -6,7 +6,7 @@ import { loadEntriesPage, postJson, reseedDemo, tapAddEntry } from "./helpers";
 // - The Entries page DTO carries `addedBy` ("apple_pay_shortcut" | "ask")
 //   derived on the server, never the Shortcut request id or Ask card id.
 // - The Edit entry and Ask saved cards name the tool in the bank state chip
-//   while provisional ("Apple Pay · provisional", "Ask · provisional"), and
+//   while provisional ("Apple Pay · not checked yet", "Ask · not checked yet"), and
 //   "Statement certified" once a statement certifies it.
 // - More details adds a read-only "Added by" row, only when known.
 // - An Entries row shows a small muted glyph beside its amount ("Added with
@@ -91,9 +91,9 @@ test.describe("entry source", { tag: "@webkit" }, () => {
   test("the edit sheet names the tool in the state chip and in an Added by row", async ({ page }) => {
     const { shortcutId, askId, manualId } = await seedSources(page);
     const cases = [
-      { id: shortcutId, chip: "Apple Pay · provisional", addedBy: "Apple Pay shortcut", hint: "Date, wallet, time, posted date, type, added by" },
-      { id: askId, chip: "Ask · provisional", addedBy: "Ask", hint: "Date, wallet, time, posted date, type, added by" },
-      { id: manualId, chip: "Manual provisional", addedBy: null, hint: "Date, wallet, time, posted date, type" }
+      { id: shortcutId, chip: "Apple Pay · not checked yet", addedBy: "Apple Pay shortcut", hint: "Date, wallet, time, posted date, type, added by" },
+      { id: askId, chip: "Ask · not checked yet", addedBy: "Ask", hint: "Date, wallet, time, posted date, type, added by" },
+      { id: manualId, chip: "Not checked by the bank yet", addedBy: null, hint: "Date, wallet, time, posted date, type" }
     ];
     for (const { id, chip, addedBy, hint } of cases) {
       const sheet = await openEditSheet(page, id);

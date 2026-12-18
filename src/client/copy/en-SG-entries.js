@@ -83,8 +83,9 @@ export const entriesMessages = {
   // provisional entry, More details says who added it, and a list row
   // carries a small glyph beside its amount.
   source: {
-    applePayProvisional: "Apple Pay · provisional",
-    askProvisional: "Ask · provisional",
+    // The same words as Ask's saved card (copy/ask-copy.js card.bankState).
+    applePayProvisional: "Apple Pay · not checked yet",
+    askProvisional: "Ask · not checked yet",
     // An entry an assistant saved from a receipt (DOMAIN.md "Assistant
     // Intake"), until the person saves it or its statement confirms it.
     // The sender's own name for itself when its link was kept ("From Receipt

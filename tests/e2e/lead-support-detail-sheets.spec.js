@@ -190,7 +190,7 @@ test.describe("Lead · Support · Detail sheets on a phone", { tag: "@webkit" },
     // A manual entry saved as "32.1" reads as money until it is typed in.
     await expect(lead.getByRole("textbox", { name: "Amount" })).toHaveValue("32.10");
     await expect(lead.locator(".lsd-subtitle")).toHaveText("Groceries");
-    await expect(lead.locator(".lsd-chip")).toHaveText(["Sun 24 May", "UOB One", "Tim", "Manual provisional"]);
+    await expect(lead.locator(".lsd-chip")).toHaveText(["Sun 24 May", "UOB One", "Tim", "Not checked by the bank yet"]);
     // Detail rows in the agreed order, the bank facts folded with a hint.
     // The Splits row and its quick add share one wrapper (the quick add
     // sits on its own line under the row on a phone).

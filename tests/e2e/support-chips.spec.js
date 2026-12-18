@@ -131,7 +131,7 @@ test.describe("tappable Support chips on a phone", { tag: "@webkit" }, () => {
     // The bank state chip is a plain pill: no button, no field, and a tap
     // opens nothing.
     const state = lead.locator('[data-chip="state"]');
-    await expect(state).toHaveText("Manual provisional");
+    await expect(state).toHaveText("Not checked by the bank yet");
     expect(await state.evaluate((element) => element.tagName)).toBe("SPAN");
     await expect(state.locator("button, input")).toHaveCount(0);
     await state.tap();
