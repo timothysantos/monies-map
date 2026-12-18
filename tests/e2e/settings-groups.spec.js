@@ -11,7 +11,7 @@ const GROUPS = [
   ["Things to check", ["Balance trust rules", "Unresolved transfers", "Recent balance activity", "Error diagnostics"]],
   ["Adding entries", ["Apple Pay shortcut", "Send files to Monies Map", "Purchases from another app"]],
   ["Sorting entries", ["Categories", "Category matching", "What Ask remembers"]],
-  ["Ask and the app", ["Ask and AI", "Colours", "Summary view"]]
+  ["Ask and the app", ["Ask and AI", "Colours", "Summary view", "Try the new look"]]
 ];
 
 test.beforeEach(async ({ page }) => {
