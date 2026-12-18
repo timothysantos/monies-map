@@ -3,6 +3,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { EntryMobileSheet } from "./entry-mobile-sheet";
+import { useNewLook } from "./new-look-switch";
+import { SheetCloseWord } from "./sheet-frame";
 import { InlineError } from "./ui-states";
 import { BottomActions, LeadCard } from "./ui-components";
 import { useIsMobileLayout } from "./use-viewport";
@@ -16,6 +18,8 @@ import { useIsMobileLayout } from "./use-viewport";
 //   the sheet's own bottom bar, under the thumb;
 // - wide screen: a centred Radix dialog with the same head, lead, rows and
 //   actions bar.
+// In the new look both take its one frame (sheet-frame.jsx,
+// new-look-sheet.css): a "close" word at the top left, no ×.
 // The dialog is mounted while it is open; callers render it conditionally.
 // `onSubmit` is what the primary button and Enter do. A destructive
 // confirmation passes `tone="danger"`: the primary button is rose, and the
@@ -114,6 +118,7 @@ export function SheetDialog({
   // The phone layout by default; Month also opens its sheets on a portrait
   // tablet, which passes `asSheet`.
   const isPhoneLayout = useIsMobileLayout();
+  const newLook = useNewLook();
   const isMobile = asSheet ?? isPhoneLayout;
   const isDanger = tone === "danger";
   // A dialog that must be answered (Set up this login) has no close button,
@@ -198,11 +203,14 @@ export function SheetDialog({
             }}
           >
             <div className="note-dialog-head sheet-dialog-head">
+              {newLook && dismissible ? (
+                <SheetCloseWord label={closeLabel} disabled={isSubmitting} onClose={close} />
+              ) : null}
               <div className="sheet-dialog-copy">
                 <Dialog.Title>{title}</Dialog.Title>
                 <Dialog.Description className={descriptionHidden ? "lsd-sr-only" : undefined}>{description}</Dialog.Description>
               </div>
-              {dismissible ? (
+              {dismissible && !newLook ? (
                 <button
                   type="button"
                   className="icon-action subtle-cancel"

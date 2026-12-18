@@ -6,7 +6,9 @@ import { X } from "lucide-react";
 import { RemoveScroll } from "react-remove-scroll";
 import { ResponsiveSelect } from "./responsive-select";
 import { SplitShareChoices } from "./split-share-choices";
+import { useNewLook } from "./new-look-switch";
 import { findSheetOpener, returnFocusFromSheet } from "./sheet-focus-return";
+import { focusFirstField, SheetCloseWord } from "./sheet-frame";
 import { SheetDiscardConfirm, SheetDragHandle, useSheetSwipeDismiss } from "./sheet-swipe";
 import { InlineError } from "./ui-states";
 import { useKeyboardInset } from "./use-keyboard-inset";
@@ -40,6 +42,8 @@ import { lockPageKeyboardScroll } from "./page-scroll-lock";
 //   unchanged, the swipe closes it; changed, it springs back and asks
 //   "Discard changes?". The body is `data-sheet-body`: a drag starts there
 //   only while it is scrolled to its top.
+// In the new look (sheet-frame.jsx) the way out is a word at the top left
+// and the first field takes focus on open, so typing starts at once.
 export function EntryMobileSheet({
   title,
   description,
@@ -85,6 +89,7 @@ export function EntryMobileSheet({
   useKeyboardInset(sheet);
   const swipe = useSheetSwipeDismiss({ sheet, isDirty, isSubmitting, onClose });
   const isTopSheet = useSheetStack();
+  const newLook = useNewLook();
   const eventGuards = isolateEvents ? {
     onSubmit: (event) => event.stopPropagation(),
     onClick: (event) => event.stopPropagation(),
@@ -112,10 +117,16 @@ export function EntryMobileSheet({
           onMountAutoFocus={(event) => {
             // Focus the sheet itself, not its first field, so opening a sheet
             // does not pop the phone keyboard. Editors that focus a field on
-            // purpose still do so (then this does not run).
+            // purpose still do so (then this does not run). The new look
+            // focuses the first field instead (owner decision, 2026-12-19).
             event.preventDefault();
             const container = event.currentTarget;
-            if (container instanceof HTMLElement) {
+            if (!(container instanceof HTMLElement)) {
+              return;
+            }
+            if (newLook) {
+              focusFirstField(container, container.querySelector("[data-sheet-body]"));
+            } else {
               container.focus({ preventScroll: true });
             }
           }}
@@ -158,13 +169,16 @@ export function EntryMobileSheet({
             >
             <div className="entry-mobile-sheet-scroll" data-sheet-body>
               <div className="note-dialog-head split-dialog-head entry-composer-head">
+                {newLook && !hideClose ? (
+                  <SheetCloseWord className="entry-composer-close" label={closeLabel ?? `Close ${title.toLowerCase()}`} onClose={onClose} />
+                ) : null}
                 <div className="entry-composer-copy">
                   <Dialog.Title asChild><strong>{title}</strong></Dialog.Title>
                   <Dialog.Description asChild><p className={descriptionClassName || undefined}>{description}</p></Dialog.Description>
                 </div>
                 <div className="entry-composer-head-actions">
                   {headerAction}
-                  {hideClose ? null : (
+                  {hideClose || newLook ? null : (
                     <button
                       type="button"
                       className="icon-action subtle-cancel entry-composer-close"
