@@ -39,9 +39,9 @@ const { defaultBrowserType: _browser, viewport: _viewport, ...iPhone13 } = devic
 
 // The sheet close X, the money eye in forms and a row's trip chip reach
 // 44 px (fit audit F10). The Entries row's category label reaches 44 px too
-// since 2026-12-18 (owner call: its hit area takes the top few px of the
-// shop name, which is part of the row's own big target), so no older target
-// is skipped.
+// since 2026-12-18: the phone row has 7 px more padding above the label and
+// 4 px under it, and the reach stops 1 px short of the shop name (which keeps
+// every tap; phone-tap-targets.spec.js checks), so no older target is skipped.
 const OLDER_SMALL_TARGETS = [];
 
 const message = (page) => page.getByRole("textbox", { name: "Message" });

@@ -4306,9 +4306,11 @@ searched.
   editor with the new category instead, so the connected split is asked about.
 - The Entries row's label is a button that looks like the quiet label it was
   (underline on hover, focus ring, a hit area that reaches above the text).
-  The hit area reaches 44 x 44 px (2026-12-18): up into the row's padding
-  and down over the top few px of the shop name, which is part of the row's
-  own large target, so rows keep their height
+  The hit area reaches 44 x 44 px on a phone (2026-12-18): up to the row's
+  top edge and 12 px each side, and down to 1 px short of the shop name,
+  which keeps every tap (it opens the entry). For that the phone row has
+  7 px more padding above the label and 4 px under it (rows are 11 px
+  taller)
   (`tests/e2e/phone-tap-targets.spec.js` measures it; `phone-fit.spec.js`
   no longer skips it). A row's trip chip reaches 44 px too.
 - It lives in lazy chunks (list, popover, styles, copy, guess request); the

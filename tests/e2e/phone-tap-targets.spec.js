@@ -213,6 +213,31 @@ test.describe("phone tap targets", () => {
     });
   }
 
+  // The category label's reach stops short of the shop name under it: a
+  // tap on the shop name's first word, just under its top edge, opens the
+  // entry, never the category list (2026-12-18 review).
+  test("Entries: a tap on the shop name opens the entry, not the category list", async ({ page }) => {
+    await page.goto("/entries?view=person-tim&month=2026-05");
+    const row = page.locator(".entry-row").filter({ has: page.locator(".entry-row-category-button") }).first();
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 60_000 }).toBe(true);
+    await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const shop = row.locator(".entry-row-description > strong");
+    // Every point of the shop name's top line, under the label, is the row's
+    // (read live, after any scroll).
+    const onLabel = await row.evaluate((element) => {
+      const label = element.querySelector(".entry-row-category-button").getBoundingClientRect();
+      const shopBox = element.querySelector(".entry-row-description > strong").getBoundingClientRect();
+      return [1, 3, 6].map((dy) => Boolean(document.elementFromPoint(label.left + label.width / 2, shopBox.top + dy)?.closest(".entry-row-category-button")));
+    });
+    expect(onLabel).toEqual([false, false, false]);
+    // Playwright refuses the click if anything else (the label's reach)
+    // would take it at that point.
+    await shop.click({ position: { x: 6, y: 2 } });
+    await expect(page.locator('.entry-mobile-sheet[aria-label="Edit entry"]')).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Categories" })).toHaveCount(0);
+  });
+
   // The measure itself must be able to fail: a control with no hit area is
   // reported short, so the checks above are not vacuous.
   test("the measure reports a small control as short", async ({ page }) => {

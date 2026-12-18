@@ -1101,9 +1101,21 @@
     gap: 3px 12px;
     align-items: center;
     min-height: 68px;
-    padding: 12px 14px 12px 11px;
+    /* 19px above: room for the category label's 44px reach (it stops
+       short of the shop name; see .entry-row-category-button). */
+    padding: 19px 14px 12px 11px;
     max-width: 100%;
     overflow: hidden;
+  }
+
+  /* The label's reach: up to the row's top edge (the row clips it), 12px
+     each side, and down to 1px short of the shop name, 4px further below. */
+  .entry-row-category-label {
+    margin-bottom: 4px;
+  }
+
+  .entry-row-category-label .entry-row-category-button::after {
+    inset: -24px -12px -10px;
   }
 
   .entry-row-category {
@@ -1188,7 +1200,7 @@
   }
 
   .entry-row:not(.is-editing) {
-    contain-intrinsic-size: auto 102px;
+    contain-intrinsic-size: auto 113px;
   }
 }
 
@@ -1467,13 +1479,13 @@ body[data-entry-inline-editor] > .entries-ask-chip {
 
 /* The category label opens the category list (entry-category-quick-pick.jsx).
    It looks like the quiet label it was; the hover underline and the focus ring
-   say it can be pressed, and its hit area reaches 44px for a thumb: up into
-   the row's own padding and down over the top edge of the shop name (owner
-   call 2026-12-18: a few px of a row that is itself one big target, so the
-   rows keep their height; design.md "Category list"). */
+   say it can be pressed, and its hit area reaches above the text (the row's
+   own padding) and sideways, never onto the shop name, which opens the
+   entry. On a phone it reaches 44px: the row has 7px more padding above
+   the label and 4px more under it for that (below; design.md "Category
+   list", 2026-12-18). */
 .entry-row-category-button {
   position: relative;
-  z-index: 2;
   display: inline-block;
   max-width: 100%;
   margin: 0;
@@ -1490,7 +1502,7 @@ body[data-entry-inline-editor] > .entries-ask-chip {
 .entry-row-category-button::after {
   content: "";
   position: absolute;
-  inset: -16px -12px -16px;
+  inset: -16px -10px -2px;
 }
 
 .entry-row-category-button:hover strong,
