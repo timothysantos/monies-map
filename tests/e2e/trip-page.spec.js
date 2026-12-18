@@ -184,3 +184,28 @@ test.describe("phone", () => {
     await expect(lead(page).locator("[data-trip-spent]")).toHaveText("$2,539.20");
   });
 });
+
+// The way back (2026-12-18): the trip's Open Splits opens its group, and
+// the group's lead on Splits names the trip in a chip that opens its page.
+// A group no trip names has no chip.
+test.describe("Splits links back to its trip", () => {
+  test.use({ ...iPhone13, viewport: { width: 390, height: 844 } });
+
+  test("a trip's Splits group names the trip and opens its page; another group does not", async ({ page }) => {
+    await reseedDemo(page);
+    const { tripEvent } = await postJson(page, "/api/trip-events/save", { name: "Seoul trip", startDate: `${MONTH}-13`, endDate: `${MONTH}-19`, currency: "KRW", splitGroupId: "split-group-baby-river" });
+    await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-baby-river");
+    const chip = page.locator('.splits-lead [data-chip="trip"]');
+    await expect(chip).toHaveText("Seoul trip", { timeout: 30_000 });
+    await expect(chip).toHaveAccessibleName("Open Seoul trip");
+    await expectFits(page);
+    await chip.click();
+    await expect(page).toHaveURL(new RegExp(`/trips/${tripEvent.id}`));
+    await expect(tripPage(page).getByRole("heading", { level: 2, name: "Seoul trip" })).toBeVisible();
+
+    await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
+    await expect(page.locator(".splits-lead")).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.locator('.splits-lead [data-chip="trip"]')).toHaveCount(0);
+  });
+});

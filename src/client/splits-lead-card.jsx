@@ -1,11 +1,15 @@
 import "./splits-lead.css";
-import { History, Receipt } from "lucide-react";
+import { ChevronRight, History, Receipt } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 
 import { splitsMessages } from "./copy/en-SG-splits";
 import { splitsLeadCopy as copy } from "./copy/splits-lead-copy";
 import { moniesClient } from "./monies-client-service";
 import { PrivateMoney } from "./money-privacy";
 import { getIconComponent } from "./ui-components";
+import { tripEventsCopy } from "./copy/trip-events-copy";
+import { TripEventGlyph } from "./trip-event-glyph";
+import { tripPageLocation } from "./trip-figure-search";
 import { DetailRow, DetailRows, LeadCard, MetaChip } from "./ui/lead-support-detail";
 
 const { format: formatService } = moniesClient;
@@ -23,7 +27,9 @@ const GROUP_BUBBLE_COLOUR = "#BF7D51";
 // `lead` comes from buildSplitsLead; every handler stays in SplitsPanel.
 // The balance is an openable figure (design.md "Openable figures",
 // figure-menu.js): Open Splits (this group, at the list that made the
-// balance) and Ask about this ("Who owes whom?").
+// balance) and Ask about this ("Who owes whom?"). A group that belongs to a
+// trip or event (`trip`, use-split-group-trip.js) adds a chip with the
+// trip's name that opens its page, the way back from the trip's Open Splits.
 export function SplitsLeadCard({
   lead,
   groupId = "",
@@ -35,6 +41,7 @@ export function SplitsLeadCard({
   canSettle = false,
   showBreakdown = false,
   showAddExpense = false,
+  trip = null,
   onToggleBreakdown,
   onOpenHistory,
   onAddExpense,
@@ -42,6 +49,7 @@ export function SplitsLeadCard({
   onSimplify
 }) {
   const Icon = getIconComponent(iconKey);
+  const location = useLocation();
   const isHousehold = lead.amountMinor === null;
   // The household has no balance: the spend is the figure.
   const amount = formatService.moneyWithCurrency(isHousehold ? lead.spendMinor : lead.amountMinor, currency);
@@ -77,7 +85,20 @@ export function SplitsLeadCard({
           >
             {lead.spendLabel} <span className="splits-lead-spend">{spend}</span>
           </MetaChip>
-        )
+        ),
+        trip ? (
+          <Link
+            key="trip"
+            className="lsd-chip is-tappable splits-lead-trip"
+            data-chip="trip"
+            to={tripPageLocation(location.search, trip.id)}
+            aria-label={tripEventsCopy.openTrip(trip.name)}
+          >
+            <TripEventGlyph iconKey={trip.iconKey} size={14} />
+            <span className="splits-lead-trip-name">{trip.name}</span>
+            <ChevronRight size={13} aria-hidden="true" className="lsd-chip-chevron" />
+          </Link>
+        ) : null
       ]}
     >
       {!readOnly && showSimplify ? (

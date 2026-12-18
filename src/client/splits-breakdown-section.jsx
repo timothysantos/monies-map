@@ -15,6 +15,7 @@ import { moniesClient } from "./monies-client-service";
 import { CategoryGlyph } from "./ui-components";
 import { PrivateMoney } from "./money-privacy";
 import { SplitsLeadCard } from "./splits-lead-card";
+import { useSplitGroupTrip } from "./use-split-group-trip";
 import { SplitsDonutModeSwitch } from "./splits-donut-mode-switch";
 import { createDonutModeStore, resolveDonutMode } from "./splits-donut-mode";
 import { paletteColour } from "./palette-colour";
@@ -44,6 +45,8 @@ export function SplitsBreakdownSection({
   readOnly = false
 }) {
   const [hiddenCategoryIds, setHiddenCategoryIds] = useState(() => new Set());
+  // The trip this group belongs to, for the lead's link back (existing data).
+  const trip = useSplitGroupTrip(isHousehold ? "" : activeGroup?.id ?? "");
   // "Your share" or "Whole group", kept on this device and across groups.
   const modeStore = useMemo(() => createDonutModeStore(), []);
   const [storedMode, setStoredMode] = useState(() => modeStore.read());
@@ -81,6 +84,7 @@ export function SplitsBreakdownSection({
         onToggleBreakdown={onToggleBreakdown}
         onOpenHistory={onOpenHistory}
         onAddExpense={onAddExpense}
+        trip={trip}
         {...leadControls}
       /> : null}
       {isRefreshingDerived ? (

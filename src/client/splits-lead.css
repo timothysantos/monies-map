@@ -151,3 +151,27 @@ html[data-money-privacy="hidden"] .panel-splits .splits-lead .lsd-amount {
 .panel-splits .splits-search .search-filter-input::placeholder {
   color: var(--muted);
 }
+
+/* The lead's trip chip (splits-lead-card.jsx) opens the trip's page: it
+   keeps the chip's look and reaches 44px for a thumb with an invisible
+   layer, as a row's trip chip does on Entries. */
+.splits-lead-trip {
+  position: relative;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.splits-lead-trip::before {
+  content: "";
+  position: absolute;
+  inset: -8px -2px;
+}
+
+.splits-lead-trip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
