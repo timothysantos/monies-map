@@ -74,8 +74,9 @@ What it answers:
   month), `salaries` (each person's detected salary: status, amount, day,
   matched the last 3 months, extra, payers), `usual` (the last 3 complete
   months' average income) and `lastMonth`.
-- `setAside` (bills, saving, investing and their rows, each bill with what
-  covered it), `leftToSpendMinor`, `leftToSplitMinor`, `categories` (each
+- `setAside` (bills, saving, investing and their rows, each bill paid or
+  not paid yet, with what covered it and what it cost over its plan),
+  `billsOverMinor` (the bills' overage, so the lines add up to spent), `leftToSpendMinor`, `leftToSplitMinor`, `categories` (each
   everyday line's plan, spent, left, over and usual), `otherCategories`
   (spending or a usual with no line) and `usualMonths`.
 - `rails` (null with no funding and no income rows): plan, spent, left,
@@ -95,10 +96,11 @@ Example (household, 18 December, typed funding of $10,000):
   "clock": { "month": "2026-12", "stage": "current", "daysInMonth": 31, "daysGone": 17, "daysLeft": 14, "daysGoneShare": 0.5484 },
   "funding": { "source": "typed", "amountMinor": 1000000 },
   "setAside": { "billsMinor": 200000, "savingMinor": 150000, "investingMinor": 50000, "totalMinor": 400000,
-    "rows": [{ "id": "rent", "label": "Rent", "categoryName": "Housing", "job": "bill", "plannedMinor": 200000, "dueDate": "2026-12-01", "coveredMinor": 200000 }] },
+    "rows": [{ "id": "rent", "label": "Rent", "categoryName": "Housing", "job": "bill", "plannedMinor": 200000, "dueDate": "2026-12-01", "coveredMinor": 200000, "status": "paid", "overMinor": 0 }] },
   "leftToSpendMinor": 600000, "leftToSplitMinor": 500000,
   "categories": [{ "name": "Groceries", "rowIds": ["groceries"], "plannedMinor": 60000, "spentMinor": 30000, "leftMinor": 30000, "overMinor": 0, "usualMinor": 55000 }],
   "otherCategories": [{ "name": "Transport", "spentMinor": 20000, "usualMinor": 18000 }],
+  "billsOverMinor": 0,
   "rails": { "planMinor": 600000, "spentMinor": 100000, "leftMinor": 500000, "shareLeft": 0.8333, "daysInMonth": 31, "daysLeft": 14,
     "perDayMinor": 35714, "moneyVsMonth": { "daysGoneShare": 0.5484, "spentShare": 0.1667, "differencePoints": -38 } },
   "monthEnd": null,
@@ -115,8 +117,9 @@ Example (household, 18 December, typed funding of $10,000):
 
 What the month can spend is saved with `POST /api/month-plan/funding`
 (`{ month, viewId, basis, amountMinor, scope? }`): one batch with its audit
-event; a basis other than `typed` must carry the amount the read offered
-(409 when the entries changed since). The plan's lines keep saving through
+event, the scope stored with it; a basis other than `typed` must carry the
+amount the read offered in that scope (409 when the entries changed since);
+503 with a plain message while the database lacks the funding table. The plan's lines keep saving through
 `/api/month-plan/save` and `/api/month-plan/apply-changes`.
 
 ## Route Flow

@@ -3647,24 +3647,36 @@ Canonical terms:
   - `salaries`: each person's salary that came in during last month
     (`detected salary`, below), added up;
   - `usual`: what usually comes in, the average income of the last 3
-    complete months (only months with entries count; `months` names them);
+    complete months: only months recorded from their first day (an entry
+    before it began) with entries count, `months` names them, and with
+    none there is no usual option;
   - `last_month`: last month's income, offered only once last month has
     ended and was recorded from its first day (an entry before it began);
   - `typed`: an amount the person typed.
-  A month with no funding chosen reads its planned income rows instead
+  The scope the amount was worked out in is stored with it; read in
+  another scope, a saved basis shows as typed at its saved amount (the
+  amounts differ by scope). A month with no funding chosen reads its planned income rows instead
   (source `plan_income`, the plan as it was before this step); with neither
   it has no plan to measure (no rails, no kept).
 - `detected salary`: per person, from that person's own direct income
-  that is not a payback: income in the `Salary` category, or the `regular
-  income` the account routines recognise (at least $500 from the same payer
-  in two months in a row; the payer matched by its word, `payerWord`). The
-  regular part is the payment closest to the person's usual amount from that
-  payer; another payment from the same payer that month is `extra` (a
-  bonus), never part of the salary. It says the day it arrived and whether
-  it `matched the last 3 months` (within 1% in each of the 3 months before).
-  `arrived`, `due` (the month that funds the plan is still going and the
-  usual day has not passed), `missing` (it did not come) or `none` (no
-  salary in the last 4 months). Only what arrived is added up.
+  that is not a payback, in payments of at least $500 (smaller ones, such
+  as expense claims, are never salary), from one payer (matched across
+  banks by its word, `payerWord`): payments in the `Salary` category, or
+  the `regular income` the account routines recognise (a payment with one
+  within 5% in the month before or after). Money from inside the household
+  is never a salary: a transfer linked to another of its accounts, or money
+  naming one of its people ("PAYNOW TRANSFER FROM TIM"), so the household
+  view never counts pay twice. A payer with nothing in the latest two
+  complete months up to the funding month has stopped paying (a job
+  change) and drops out. A month's salary from a payer is its payments
+  within 5% of the payer's usual amount, as many as it usually pays in a
+  month (pay twice a month is added up); anything else from that payer
+  that month is `extra` (a bonus, a 13th month). It says the day it
+  arrived and whether it `matched the last 3 months` (within 1% in each of
+  the 3 months before). `arrived`, `due` (the month that funds the plan is
+  still going and the usual day has not passed), `missing` (it did not
+  come) or `none` (no salary in the last 4 months). Only what arrived is
+  added up.
 - `set aside`: what comes out first: bills and dated payments (planned
   items), saving (the `Savings` line) and investing (rows in the
   Investments category), as the money jobs classify plan rows.
@@ -3672,15 +3684,23 @@ Canonical terms:
   everyday spending is measured against.
 - `left to split`: left to spend less what the everyday categories got
   (budget lines); below zero when the categories got more than there is.
-- `usual` (a category's): its average spending over the last 3 complete
-  months that have entries (paybacks lower it; Investments and Savings are
-  moved money, not spending). A category whose spending is a bill already
-  set aside is not offered as an everyday line.
-- `everyday spent`: the spend money job's spending less what went to the
-  bills set aside. A bill is `covered` by its linked entries, or with none
-  linked by spending in its category (bills in date order, never more than
-  its plan, and what one bill took is never counted on a category line
-  again). What a bill costs over its plan is everyday spending.
+- `usual` (a category's): its average spending over the same complete
+  months as what usually comes in (paybacks lower it; Investments and
+  Savings are moved money, not spending), leaving out the entries shaped
+  like this month's dated bills (the bill's category, within 10% of its
+  plan, within 7 days of its due day).
+- `bill paid`: a bill is paid by its linked entries, or with none linked
+  by the one entry of the month that matches it (its category, within 10%
+  of its plan, within 7 days of its due day; bills in date order, an entry
+  pays one bill). Until then it reads `not_paid_yet`. Ordinary spending in
+  a bill's category never pays it (a $250 dinner on the 10th is not the
+  $200 anniversary dinner due on the 28th) and stays everyday spending.
+  `covered` is what was paid up to the plan; what it cost over the plan is
+  the bill's `over`, added up as `billsOverMinor`.
+- `everyday spent`: the spend money job's spending less what the bills
+  covered. The category lines, the other categories and `billsOverMinor`
+  add up to it; a category line with no bill entry in it spends what the
+  Month page's line for that category does.
 - `left` (during the month): left to spend less everyday spent; below zero
   when over plan. `share left` is left over left to spend between 0 and 1.
 - `days left`: the days of the month still to come, today included (31 on
@@ -3710,7 +3730,9 @@ Saving: the plan's lines save through the existing plan commands
 is new: `POST /api/month-plan/funding` (`{ month, viewId, basis,
 amountMinor, scope? }`, `saveMonthPlanFunding`), one `db.batch()` with a
 `month_plan_funding_set` audit event. A basis other than `typed` must carry
-the amount the server works out now, else 409 and nothing is written. A
+the amount the server works out now in the saved scope, else 409 and
+nothing is written; while the database lacks the funding table it answers
+503 with a plain message. A
 month can be read and funded up to next month. The funding is not part of a
 month's stored totals, so it writes no month refresh marker.
 
