@@ -401,3 +401,45 @@ for (const size of PHONES) {
     await expectFits(page);
   });
 }
+
+// The plan setup's amounts (new-look-plan-setup.jsx): step 1's typed amount
+// finishes on Return; step 2's lines go on to the next one. Nothing saves
+// before next.
+test("the plan setup: Return finishes the month's amount, and goes from one line's amount to the next", async ({ page }) => {
+  const month = STRESS.month;
+  await start(page, {
+    seed: async (current) => {
+      await reseedDemo(current);
+      const row = (fields) => postJson(current, "/api/month-plan/save", { month, note: "", ownershipType: "direct", ownerName: "Tim", planDate: null, accountName: null, ...fields });
+      await row({ rowId: "nl-fields-rent", sectionKey: "planned_items", categoryName: "Home", label: "Rent", planDate: `${month}-01`, accountName: "UOB One", plannedMinor: 200_000 });
+      await row({ rowId: "nl-fields-save", sectionKey: "budget_buckets", categoryName: "Savings", label: "Savings", plannedMinor: 100_000 });
+    }
+  });
+  await page.goto(`/month?view=person-tim&month=${month}&scope=direct_plus_shared`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("[data-setup-step='1']")).toBeVisible({ timeout: 60_000 });
+  const saves = [];
+  page.on("request", (request) => { if (/\/api\/month-plan\/(save|funding)/.test(request.url())) saves.push(request.url()); });
+  await page.locator("[data-funding-basis='typed']").click();
+  const typed = page.locator("[data-funding-typed]");
+  await expect(typed).toHaveAttribute("enterkeyhint", "done");
+  await expect(typed).toHaveAttribute("type", "text");
+  await typed.fill("9000");
+  await typed.press("Enter");
+  await expect(typed).not.toBeFocused();
+  expect(saves).toEqual([]);
+  await page.locator("[data-setup-action='next']").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  const lines = page.locator(".nlm-line .nlm-amount");
+  await expect(lines.first()).toBeVisible();
+  const count = await lines.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  await expect(lines.first()).toHaveAttribute("enterkeyhint", "next");
+  const before = saves.length;
+  await lines.first().focus();
+  await lines.first().press("Enter");
+  await expect(lines.nth(1)).toBeFocused();
+  await lines.nth(count - 1).focus();
+  await lines.nth(count - 1).press("Enter");
+  await expect(lines.nth(count - 1)).not.toBeFocused();
+  expect(saves.length).toBe(before);
+});
