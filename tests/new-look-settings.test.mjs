@@ -66,3 +66,14 @@ test("every rule in the new look's Settings styles waits for the switch and uses
   assert.doesNotMatch(body, /#[0-9a-f]{3,8}\b/i, "a raw hex colour");
   assert.doesNotMatch(body, /rgba?\(\s*\d/i, "a raw rgb colour");
 });
+
+// Settings' row to Subscriptions and bills writes out the card sheet's hash
+// (importing summary-card-order.js would split first-screen files); it must
+// stay the one Summary opens the sheet from.
+test("the Subscriptions and bills row opens the card's own sheet hash", async () => {
+  const { summaryTileHash, summaryTileFromHash } = await import("../src/client/summary-card-order.js");
+  const source = await readFile(new URL("../src/client/settings-places.jsx", import.meta.url), "utf8");
+  const written = /SUBSCRIPTIONS_SHEET_HASH = "([^"]+)"/.exec(source)?.[1];
+  assert.equal(written, summaryTileHash("subs"));
+  assert.equal(summaryTileFromHash(written), "subs");
+});
