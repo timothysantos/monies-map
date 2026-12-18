@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check";
 import { STRESS, seedStressHousehold } from "./fit-stress-fixture";
-import { postJson, reseedDemo } from "./helpers";
+import { pickCategory, postJson, reseedDemo } from "./helpers";
 
 // The new look's Month page and plan setup (design.md "New look", "Month";
 // DOMAIN.md "Month Spend Plan"), with Settings' "Try the new look" on: the
@@ -184,14 +184,31 @@ test("a month with no funding opens on step 1; choosing the salaries saves them 
   await expect(page.locator("[data-setup-step='2']")).toBeVisible();
   await action(page, "next").click();
   await expect(page.locator("[data-setup-step='3']")).toBeVisible();
-  // Step 3: give groceries $650; left to split follows, saved only on Done.
-  const groceries = page.locator(".nlm-line[data-line='Groceries'] .nlm-amount");
-  await groceries.fill("650");
-  await expect(page.locator(".nlm-wordsplit-big").first()).toHaveText("$5,950");
-  expect((await spendPlan(page)).categories.find((line) => line.name === "Groceries").plannedMinor).toBe(60_000);
+  // Step 3 in the household view: the category lines are read only (owner
+  // call: each person sets their own), so Done saves nothing.
+  await expect(page.locator(".nlm-wordsplit-big").first()).toHaveText("$6,000");
+  const groceries = page.locator(".nlm-line[data-line='Groceries']");
+  await expect(groceries.locator(".nlm-amount")).toHaveCount(0);
+  await expect(groceries.locator("[data-line-reason='household']")).toHaveText("each of you sets this in your own view");
   await action(page, "next").click();
   await expect(page.locator(".nlm-page[data-month-screen='month']")).toBeVisible();
-  await expect.poll(async () => (await spendPlan(page)).categories.find((line) => line.name === "Groceries").plannedMinor).toBe(65_000);
+});
+
+test("in a person's own view step 3 gives a category money, saved only on Done", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); } });
+  const timsPlan = async () => (await page.request.get(`/api/month-plan/spend?view=person-tim&month=${THIS_MONTH}&scope=direct_plus_shared`)).json();
+  await openMonth(page, { view: "person-tim" });
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='3']")).toBeVisible();
+  const leftToSpend = (await timsPlan()).leftToSpendMinor;
+  await page.locator(".nlm-line[data-line='Groceries'] .nlm-amount").fill("650");
+  await expect(page.locator(".nlm-wordsplit-big").first()).toHaveText(`$${((leftToSpend - 65_000 - 40_000) / 100).toLocaleString("en-SG")}`);
+  expect((await timsPlan()).categories.find((line) => line.name === "Groceries").plannedMinor).toBe(60_000);
+  await action(page, "next").click();
+  await expect(page.locator(".nlm-page[data-month-screen='month']")).toBeVisible();
+  await expect.poll(async () => (await timsPlan()).categories.find((line) => line.name === "Groceries").plannedMinor).toBe(65_000);
 });
 
 test("typing an amount saves it as typed; a refused amount saves nothing", async ({ page }) => {
@@ -306,16 +323,156 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { 
     await field.fill("123,456.78");
     await action(page, "next").click();
     await expect(page.locator("[data-setup-step='2']")).toBeVisible();
-    // An amount in step 3 with the keyboard up.
-    await action(page, "next").click();
+    // An amount in step 2 with the keyboard up (the household's category
+    // lines in step 3 are read only).
     const amount = page.locator(".nlm-line .nlm-amount").first();
     await amount.focus();
     await setKeyboard(page, 300);
     await expectFits(page, { mustSee: [".nlm-line .nlm-amount:focus"] });
     await setKeyboard(page, 0);
     await action(page, "next").click();
+    await expect(page.locator("[data-setup-step='3']")).toBeVisible();
+    await action(page, "next").click();
     await expect(page.locator(".nlm-page[data-month-screen='month']")).toBeVisible();
     await expectFits(page);
     expect(TODAY.slice(0, 7)).toBe(THIS_MONTH);
   });
 }
+
+// --- Review fixes (2026-12-18) ---------------------------------------------
+
+test("a plan from the month's income rows opens on the month; step 1 is reached from change the plan", async ({ page }) => {
+  await start(page, {
+    seed: async (current) => {
+      await reseedDemo(current);
+      await seedPlan(current);
+      await planRow(current, { rowId: "nl-income", sectionKey: "income", categoryName: "Salary", label: "Salary", plannedMinor: 900_000 });
+    }
+  });
+  expect((await spendPlan(page)).funding.source).toBe("plan_income");
+  await openMonth(page);
+  expect(await screen(page)).toBe("month");
+  await page.locator("[data-month-action='change-plan']").click();
+  expect(await step(page)).toBe("1");
+});
+
+test("a category's figure keeps its cents", async ({ page }) => {
+  await start(page, {
+    seed: async (current) => {
+      await reseedDemo(current);
+      await seedPlan(current);
+      await postJson(current, "/api/entries/create", { date: EARLY_DAY, description: "SHENG SIONG", accountName: "UOB One", categoryName: "Groceries", amountMinor: 60, entryType: "expense", ownershipType: "direct", ownerName: "Tim" });
+      await postJson(current, "/api/entries/create", { date: EARLY_DAY, description: "TOAST BOX", accountName: "UOB One", categoryName: "Food & Drinks", amountMinor: 1_260, entryType: "expense", ownershipType: "direct", ownerName: "Tim" });
+      await seedFunding(current);
+    }
+  });
+  await openMonth(page);
+  await expect(page.locator(".nlm-typebar[data-category='Groceries'] .nlm-typebar-figure")).toHaveText("+$102.60");
+  await expect(page.locator(".nlm-typebar[data-category='Food & Drinks'] .nlm-typebar-figure")).toHaveText("$187.40");
+});
+
+test("with money hidden the name bars are not filled", async ({ page }) => {
+  await start(page, { moneyShown: false, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  const fills = page.locator(".nlm-typebar-fill");
+  await expect(fills.first()).toBeAttached();
+  for (const style of await fills.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("style")))) {
+    expect(style).toContain("width: 0%");
+  }
+});
+
+test("Open plan from a category's figure goes to the categories against their plan", async ({ page }) => {
+  await start(page, { size: { width: 320, height: 568 }, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  await page.locator(".nlm-typebar[data-category='Food & Drinks'] .nlm-typebar-figure").click();
+  await page.locator("[data-figure-menu='plan']").getByRole("button", { name: "Open plan" }).click();
+  await expect.poll(() => new URL(page.url()).hash).toBe("#month-plan");
+  await expect(page.locator("#month-plan")).toBeInViewport();
+  await expect(page.locator("#month-plan")).toBeFocused();
+});
+
+test("in a person's view a shared line is read only, with a plain note that it changes in the full plan", async ({ page }) => {
+  await start(page, {
+    seed: async (current) => {
+      await reseedDemo(current);
+      await seedPlan(current);
+      await planRow(current, { rowId: "nl-phone", sectionKey: "planned_items", categoryName: "Bills", label: "Phone", planDate: `${THIS_MONTH}-12`, accountName: "UOB One", plannedMinor: 8_000, ownershipType: "shared", ownerName: undefined, splitBasisPoints: 5_000 });
+    }
+  });
+  await openMonth(page, { view: "person-tim" });
+  await page.locator("[data-funding-basis='typed']").click();
+  await page.locator("[data-funding-typed]").fill("5000");
+  await action(page, "next").click();
+  const phone = page.locator(".nlm-line[data-line='Phone']");
+  await expect(phone).toBeVisible();
+  await expect(phone.locator(".nlm-amount")).toHaveCount(0);
+  await expect(phone.locator("[data-line-reason='shared']")).toHaveText("shared with the household: change it in the full plan");
+  // Tim's own rent still changes here.
+  await expect(page.locator(".nlm-line[data-line='Rent'] .nlm-amount")).toBeVisible();
+});
+
+test("a failed refresh after a save keeps the step on screen and offers the retry notice", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); } });
+  await openMonth(page);
+  await page.route("**/api/month-plan/spend**", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{\"ok\":false}" }));
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await expect(page.locator(".refresh-failure-notice")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await expect(page.getByText("The month could not be read.")).toHaveCount(0);
+  // The retry reads it again once the read answers.
+  await page.unroute("**/api/month-plan/spend**");
+  await page.locator(".refresh-failure-notice").getByRole("button").first().click();
+  await expect(page.locator(".refresh-failure-notice")).toHaveCount(0);
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+});
+
+test("Back then Next after a save sends nothing again, even before the plan is read again", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedPlan(current); } });
+  await openMonth(page);
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await expect.poll(async () => (await spendPlan(page)).funding?.source).toBe("salaries");
+  // From here the page's plan reads are slow to answer.
+  await page.route("**/api/month-plan/spend**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 30_000));
+    await route.continue().catch(() => {});
+  });
+  const saves = [];
+  page.on("request", (request) => { if (/\/api\/month-plan\/(apply-changes|funding)$/.test(request.url())) saves.push(request.url()); });
+  await page.locator(".nlm-line[data-line='Rent'] .nlm-amount").fill("2100");
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='3']")).toBeVisible();
+  await action(page, "back").click();
+  await expect(page.locator(".nlm-line[data-line='Rent'] .nlm-amount")).toHaveValue("2100");
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='3']")).toBeVisible();
+  await action(page, "back").click();
+  await action(page, "back").click();
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await expect(page.locator(".nlm-message")).toHaveCount(0);
+  expect(saves.filter((url) => url.endsWith("apply-changes"))).toHaveLength(1);
+  expect(saves.filter((url) => url.endsWith("funding"))).toHaveLength(0);
+});
+
+test("an entry changed in Entries shows on Month when the person comes back", async ({ page }) => {
+  await start(page, { size: DESKTOP, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  const before = await spendPlan(page);
+  await expect(page.locator(".nlm-fillnum")).toHaveText(`$${Math.floor(before.rails.leftMinor / 100).toLocaleString("en-SG")}`);
+  await page.locator(".nl-words [data-word='entries']").click();
+  const row = page.locator(".entry-row").filter({ hasText: "FAIRPRICE XTRA" }).first();
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await row.click();
+  const editor = page.locator(".entry-edit-card").first();
+  await expect(editor).toBeVisible();
+  await pickCategory(page, editor.locator("[data-row='category']"), "Savings");
+  const saved = page.waitForResponse((response) => response.url().includes("/api/entries/update") && response.ok());
+  await page.getByRole("button", { name: "Save category" }).click();
+  await saved;
+  await page.locator(".nl-words [data-word='month']").click();
+  const after = await spendPlan(page);
+  expect(after.rails.leftMinor).toBeGreaterThan(before.rails.leftMinor);
+  await expect(page.locator(".nlm-fillnum")).toHaveText(`$${Math.floor(after.rails.leftMinor / 100).toLocaleString("en-SG")}`);
+});

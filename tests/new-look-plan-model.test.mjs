@@ -5,7 +5,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadSpendPlan, saveFunding, savePlanChanges } from "../src/client/new-look-plan-data.js";
+import { QueryClient } from "@tanstack/react-query";
+
+import { createSpendPlanSource, loadSpendPlan, saveFunding, savePlanChanges, spendPlanQueryKey } from "../src/client/new-look-plan-data.js";
 import {
   asideTotals,
   buildFundingChoices,
@@ -17,10 +19,14 @@ import {
   fillWithUsual,
   fundingRequest,
   fundingUnchanged,
+  moneyWords,
   openingScreen,
+  planReadState,
   parseTypedAmount,
   readSpendPlan,
+  rereadReason,
   saveOutcome,
+  withSavedLines,
   wordSize
 } from "../src/client/new-look-plan-model.js";
 
@@ -81,7 +87,9 @@ test("a month with no funding chosen opens on the setup, salaries first, last mo
   const noFunding = december({ funding: null, rails: null, leftToSpendMinor: null, leftToSplitMinor: null });
   assert.equal(openingScreen(noFunding), "setup");
   // The plan as it was (income rows) is not a funding chosen in step 1.
-  assert.equal(openingScreen(december({ funding: { source: "plan_income", amountMinor: 800_000 } })), "setup");
+  // A plan that already exists from its income rows opens on the month
+  // (owner call, 2026-12-18); step 1 is reached from "change the plan".
+  assert.equal(openingScreen(december({ funding: { source: "plan_income", amountMinor: 800_000 } })), "month");
   const choices = buildFundingChoices(noFunding);
   assert.equal(choices.selected, "salaries");
   assert.deepEqual(choices.choices.map((choice) => [choice.basis, choice.amountMinor, choice.available]), [
@@ -213,9 +221,11 @@ test("a month that ended opens on what was kept, each category under or over its
 
 test("a typed amount reads dollars with commas and cents; anything else is refused", () => {
   assert.equal(parseTypedAmount("4,400"), 440_000);
+  assert.equal(parseTypedAmount("1,234,567.89"), 123_456_789);
   assert.equal(parseTypedAmount("$4400.5"), 440_050);
   assert.equal(parseTypedAmount(" 0 "), 0);
-  for (const bad of ["", "abc", "-5", "4.567", "1e5", "10000001"]) {
+  // Thousands commas only in groups of three; at most two decimals.
+  for (const bad of ["", "abc", "-5", "4.567", "4.400", "1e5", "10000001", "1,0,0", "44,00", ",400", "4,400,", "1,2345", "4.", ".5,0"]) {
     assert.equal(parseTypedAmount(bad), null, bad);
   }
 });
@@ -253,39 +263,55 @@ test("the plan read is refused when it is not the plan's answer", async () => {
   await assert.rejects(() => loadSpendPlan({ viewId: "household", month: "2026-12", scope: "direct_plus_shared", fetchImpl: failing }), /500/);
 });
 
-// The Month page's own view rows (view.monthPage.planSections).
+// The Month page's own view rows (view.monthPage.planSections), as the
+// server sends them: a view row's sourcePlannedMinor is its own plannedMinor
+// (normalizePlanRowForView), even for a shared row shown at a person's share,
+// so a shared row is known by its ownership and splits.
+const split = (personId, ratioBasisPoints) => ({ personId, personName: personId, ratioBasisPoints, amountMinor: 0 });
+const row = (id, plannedMinor, fields = {}) => ({ id, plannedMinor, sourceRowIds: [id], sourcePlannedMinor: plannedMinor, ownershipType: "direct", splits: [split("person-tim", 10_000)], ...fields });
 const SECTIONS = [
   { key: "planned_items", rows: [
-    { id: "rent", plannedMinor: 240_000, sourceRowIds: ["rent"], sourcePlannedMinor: 240_000 },
-    // Shown at Tim's half of a shared phone bill.
-    { id: "phone", plannedMinor: 40_000, sourceRowIds: ["phone"], sourcePlannedMinor: 80_000 }
+    row("rent", 240_000),
+    // Tim's half of a shared phone bill.
+    row("phone", 40_000, { ownershipType: "shared", splits: [split("person-tim", 5_000), split("person-joyce", 5_000)] })
   ] },
   { key: "budget_buckets", rows: [
-    { id: "save", plannedMinor: 100_000, sourceRowIds: ["save"], sourcePlannedMinor: 100_000 },
-    { id: "ifast", plannedMinor: 40_000 },
-    { id: "groceries", plannedMinor: 60_000, sourceRowIds: ["groceries"], sourcePlannedMinor: 60_000 },
-    { id: "transport", plannedMinor: 20_000, sourceRowIds: ["transport"], sourcePlannedMinor: 20_000 }
+    row("save", 100_000),
+    row("ifast", 40_000),
+    row("groceries", 60_000),
+    row("transport", 20_000)
   ] }
 ];
 
-test("each plan line saves through its one stored row; combined, shared-share and new lines in the household stay read only", () => {
-  const lines = buildPlanLines({ plan: december(), planSections: SECTIONS, viewId: "household", scope: "direct_plus_shared" });
-  assert.deepEqual(lines.aside.map((line) => [line.key, line.editable, line.rowId ?? line.reason]), [
+test("in a person's view a line saves through its one stored row; a shared line and a combined one stay read only", () => {
+  const tims = buildPlanLines({ plan: december(), planSections: SECTIONS, viewId: "person-tim", scope: "direct_plus_shared" });
+  assert.deepEqual(tims.aside.map((line) => [line.key, line.editable, line.rowId ?? line.reason]), [
     ["rent", true, "rent"], ["phone", false, "shared"], ["save", true, "save"], ["ifast", true, "ifast"]
   ]);
-  assert.deepEqual(lines.categories.map((line) => [line.name, line.editable, line.isNew, line.rowId ?? line.reason]), [
+  assert.deepEqual(tims.categories.map((line) => [line.name, line.editable, line.isNew, line.rowId ?? line.reason]), [
     ["Groceries", true, false, "groceries"],
     ["Food & Drinks", false, false, "many"],
     ["Transport", true, false, "transport"],
-    // A usual with no line: a new line only in a person's view.
-    ["Fun", false, true, "new"],
-    ["Gifts", false, true, "new"]
+    // A usual with no line: a new line, Tim's own.
+    ["Fun", true, true, undefined],
+    ["Gifts", true, true, undefined]
   ]);
-  const tims = buildPlanLines({ plan: december(), planSections: SECTIONS, viewId: "person-tim", scope: "direct_plus_shared" });
-  assert.deepEqual(tims.categories.filter((line) => line.isNew).map((line) => line.editable), [true, true]);
   // Shared only: a new line would need its split, so none is added there.
   const shared = buildPlanLines({ plan: december(), planSections: SECTIONS, viewId: "person-tim", scope: "shared" });
   assert.deepEqual(shared.categories.filter((line) => line.isNew).map((line) => line.editable), [false, false]);
+});
+
+test("in the household view the category lines stay read only (owner call); its set-aside lines save as stored", () => {
+  const household = buildPlanLines({ plan: december(), planSections: SECTIONS, viewId: "household", scope: "direct_plus_shared" });
+  assert.deepEqual(household.categories.map((line) => [line.name, line.editable, line.reason]), [
+    ["Groceries", false, "household"],
+    ["Food & Drinks", false, "household"],
+    ["Transport", false, "household"],
+    ["Fun", false, "new"],
+    ["Gifts", false, "new"]
+  ]);
+  // The household shows a shared line whole, so it saves as it is stored.
+  assert.deepEqual(household.aside.map((line) => [line.key, line.editable]), [["rent", true], ["phone", true], ["save", true], ["ifast", true]]);
 });
 
 test("Next and Done send only the changed lines, each with what it held; fill with usual holds, it does not save", () => {
@@ -320,4 +346,102 @@ test("words grow with their share of the money, never past the cap", () => {
   // A long name grows less.
   assert.equal(wordSize(100, 100, { name: "Kids' enrichment classes and weekend tuition" }), 26);
   assert.equal(wordSize(100, 100, { name: "Groceries" }), 44);
+});
+
+test("with money hidden the name bars are not filled, so nothing shows at or over a plan", () => {
+  const view = buildMonthView(december(), { moneyShown: false });
+  assert.deepEqual(view.categories.map((line) => line.fill), [0, 0, 0]);
+  assert.deepEqual(view.categories.map((line) => line.over), [false, false, false]);
+  const ended = december({ clock: { ...december().clock, stage: "past" }, monthEnd: { keptMinor: 100, overMinor: 0, categories: [{ name: "Groceries", underMinor: 0, overMinor: 10_200 }] } });
+  assert.deepEqual(buildMonthEnd(ended, { moneyShown: false }).categories.map((line) => [line.fill, line.over]), [[0, false]]);
+  // Shown, the same bars fill.
+  assert.deepEqual(buildMonthView(december(), { moneyShown: true }).categories.map((line) => line.fill > 0), [true, true, true]);
+});
+
+test("a category's figure shows cents when it has them, never $13 for $12.60 or +$0 over", () => {
+  assert.equal(moneyWords(1_260, { shown: true, exact: true }), "$12.60");
+  assert.equal(moneyWords(40, { shown: true, exact: true }), "$0.40");
+  assert.equal(moneyWords(60_000, { shown: true, exact: true }), "$600");
+  // The big number stays whole dollars; hidden is dots either way.
+  assert.equal(moneyWords(1_260, { shown: true }), "$13");
+  assert.equal(moneyWords(1_260, { shown: false, exact: true }), "••••");
+  const view = buildMonthView(december({ categories: [{ name: "Groceries", rowIds: ["groceries"], plannedMinor: 60_000, spentMinor: 60_040, leftMinor: 0, overMinor: 40, usualMinor: 0 }] }), { moneyShown: true });
+  assert.equal(view.categories[0].overMinor, 40);
+});
+
+test("a line just saved is held at its saved amount until the plan is read again, so Back then Next sends nothing", () => {
+  const lines = buildPlanLines({ plan: december(), planSections: SECTIONS, viewId: "person-tim", scope: "direct_plus_shared" });
+  const held = { rent: 250_000, "new:Fun": 30_000 };
+  const saved = withSavedLines(lines.aside.concat(lines.categories), held);
+  const rent = saved.find((line) => line.key === "rent");
+  assert.deepEqual([rent.savedMinor, rent.expectedMinor, rent.editable], [250_000, 250_000, true]);
+  const fun = saved.find((line) => line.key === "new:Fun");
+  assert.deepEqual([fun.savedMinor, fun.editable, fun.reason], [30_000, false, "added"]);
+  assert.deepEqual(buildPlanChanges(saved, held, { ownerName: "Tim" }), []);
+  // Changed again after the save: sent with the saved amount as what it held.
+  assert.deepEqual(buildPlanChanges(saved, { rent: 260_000 }), [{ action: "update", rowId: "rent", expectedMinor: 250_000, plannedMinor: 260_000 }]);
+  // Untouched lines are unchanged.
+  assert.equal(saved.find((line) => line.key === "save"), lines.aside.find((line) => line.key === "save"));
+});
+
+test("the page shows an error only when the first read failed; a failed refresh keeps the plan on screen", () => {
+  assert.equal(planReadState({ plan: null, failed: false }), "loading");
+  assert.equal(planReadState({ plan: null, failed: true }), "error");
+  assert.equal(planReadState({ plan: december(), failed: true }), "ready");
+  assert.equal(planReadState({ plan: december(), failed: false }), "ready");
+});
+
+test("the plan is read again when the Month page under it changed, when it was invalidated, or when it is stale", () => {
+  const base = { hasPlan: true, invalidated: false, updatedAt: 1_000, now: 2_000, pageSeen: true };
+  assert.equal(rereadReason({ ...base, hasPlan: false }), "first");
+  assert.equal(rereadReason(base), null);
+  assert.equal(rereadReason({ ...base, pageSeen: false }), "page");
+  assert.equal(rereadReason({ ...base, invalidated: true }), "invalidated");
+  assert.equal(rereadReason({ ...base, now: 1_000 + 30_001 }), "stale");
+  assert.equal(rereadReason({ ...base, now: 1_000 + 29_000 }), null);
+});
+
+test("the plan read stays while the page watches it, past the cache's clean-up, and through a removal", async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: 10 } } });
+  const key = spendPlanQueryKey("household", "2026-12", "direct_plus_shared");
+  const plan = december();
+  queryClient.setQueryData(key, plan);
+  const source = createSpendPlanSource(queryClient, key);
+  let heard = 0;
+  const stop = source.subscribe(() => { heard += 1; });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(queryClient.getQueryData(key), plan, "watched, it is not collected");
+  assert.equal(source.getSnapshot().plan, plan);
+  // Someone removes the family: the page keeps what it showed.
+  queryClient.removeQueries({ queryKey: ["new-look-month-plan"] });
+  assert.equal(source.getSnapshot().plan, plan);
+  // A newer read replaces it and is heard.
+  const newer = december({ leftToSpendMinor: 1 });
+  queryClient.setQueryData(key, newer);
+  assert.equal(source.getSnapshot().plan, newer);
+  assert.ok(heard >= 1);
+  // Invalidated: still shown, marked for a read.
+  await queryClient.invalidateQueries({ queryKey: ["new-look-month-plan"] });
+  assert.equal(source.getSnapshot().plan, newer);
+  assert.equal(source.getSnapshot().invalidated, true);
+  stop();
+  // Unwatched, the cache may collect it.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(queryClient.getQueryData(key), undefined);
+});
+
+test("an entry, import or month change marks the month plan reads stale without cancelling one on its way", async () => {
+  const { invalidateEntriesMutationQueries, invalidateImportMutationQueries, invalidateMonthQueries } = await import("../src/client/query-mutations.js");
+  const key = spendPlanQueryKey("person-tim", "2026-12", "direct_plus_shared");
+  for (const invalidate of [
+    (client) => invalidateEntriesMutationQueries(client, { monthKey: "2026-12", viewId: "person-tim", scope: "direct_plus_shared" }),
+    (client) => invalidateImportMutationQueries(client, { monthKeys: ["2026-12"], viewId: "person-tim", scope: "direct_plus_shared" }),
+    (client) => invalidateMonthQueries(client, { month: "2026-12", viewId: "person-tim", scope: "direct_plus_shared" })
+  ]) {
+    const client = new QueryClient();
+    client.setQueryData(key, december());
+    await invalidate(client);
+    assert.equal(client.getQueryState(key).isInvalidated, true);
+    assert.ok(client.getQueryData(key), "the plan on screen stays until it is read again");
+  }
 });
