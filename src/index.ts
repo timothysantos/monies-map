@@ -150,7 +150,7 @@ import { handleAskTurn } from "./server/ask-turn-route";
 import { handleAskHabitsRoute } from "./server/ask-habits-routes";
 import { handleReceiptMatch, RECEIPT_MATCH_PATH } from "./server/receipt-match-route";
 import { applyHabitsToNewEntry } from "./server/ask-auto-apply";
-import { forgetEntryHabitConfirmations, learnCategoryHabit, learnCategoryHabitForEntry, learnSplitHabitFromEntry, learnSplitHabitFromSavedSplit, readEntryHabitFacts } from "./domain/app-repository-ask-habits";
+import { forgetEntryHabitConfirmations, learnCategoryHabit, learnCategoryHabitForEntry, learnSplitHabitFromEntry, learnSplitHabitFromSavedSplit, overrideCategoryHabitForEntry, readEntryHabitFacts } from "./domain/app-repository-ask-habits";
 import { aiVisitorKey } from "./domain/ai-assistance";
 import { handleViewerPreferencesRoute, isViewerPreferencesPath } from "./server/viewer-preferences-route";
 import { handleTripEventsRoute, isTripEventsPath } from "./server/trip-events-route";
@@ -1397,6 +1397,7 @@ export default {
         changes?: Array<{ entryId?: unknown; fromCategoryName?: unknown; categoryName?: unknown }>;
         confirmedCount?: unknown;
         learn?: unknown;
+        undo?: unknown;
       }>();
 
       // Many entries at once (Ask's bulk recategorise and its Undo).
@@ -1417,6 +1418,11 @@ export default {
           const [only] = body.changes;
           if (body.learn === true && body.changes.length === 1 && text(only?.entryId) && text(only?.categoryName)) {
             await learnCategoryHabitForEntry(env.DB, { entryId: text(only.entryId), categoryName: text(only.categoryName), source: "ask" });
+          }
+          // The Undo of a choice that was learned (the new look's card):
+          // an override, so a yes and its Undo never build a habit.
+          if (body.undo === true && body.changes.length === 1 && text(only?.entryId)) {
+            await overrideCategoryHabitForEntry(env.DB, text(only.entryId));
           }
           return json({ ok: true, ...updated });
         } catch (error) {

@@ -62,9 +62,13 @@ test("yes on an Other card files it through the category command, and Undo puts 
   const { fetchImpl, calls } = fakeFetch(() => ({ body: { ok: true } }));
   const { undo, done } = await runCardYes({ kind: "category", entryId: "e1", categoryName: "Groceries", month: "2026-12" }, { fetchImpl });
   assert.equal(done, 1);
-  assert.deepEqual(calls[0], { path: "/api/entries/update-category", method: "POST", body: { entryId: "e1", categoryName: "Groceries" } });
+  assert.deepEqual(calls[0], {
+    path: "/api/entries/update-category",
+    method: "POST",
+    body: { changes: [{ entryId: "e1", fromCategoryName: "Other", categoryName: "Groceries" }], confirmedCount: 1, learn: true }
+  }, "only from Other: a category set since is refused, never overwritten; the choice is learned");
   await undo.run();
-  assert.deepEqual(calls[1].body, { changes: [{ entryId: "e1", fromCategoryName: "Groceries", categoryName: "Other" }], confirmedCount: 1 }, "Undo refuses if the entry changed since");
+  assert.deepEqual(calls[1].body, { changes: [{ entryId: "e1", fromCategoryName: "Groceries", categoryName: "Other" }], confirmedCount: 1, undo: true }, "Undo puts back Other, which the yes replaced, and counts against the habit");
 });
 
 test("yes on a group of Other files each by its guess in one request, and one Undo puts them all back", async () => {
@@ -91,7 +95,7 @@ test("yes on a usually shared card adds it with the usual split, and Undo takes 
 
 test("yes on a transfer links the one pair; a refused or skipped link is an error, not a success", async () => {
   const linked = fakeFetch(() => ({ body: { ok: true, linked: [{}], skipped: [] } }));
-  assert.deepEqual(await runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: linked.fetchImpl }), { done: 1, undo: null }, "no unlink command: no Undo");
+  assert.deepEqual(await runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: linked.fetchImpl }), { done: 1, skipped: 0, undo: null }, "no unlink command here: no Undo");
   assert.deepEqual(linked.calls[0].body, { pairs: [{ fromEntryId: "a", toEntryId: "b" }] });
   const skipped = fakeFetch(() => ({ body: { ok: true, linked: [], skipped: [{}] } }));
   await assert.rejects(runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: skipped.fetchImpl }));
@@ -112,5 +116,6 @@ test("yes on a group of usually shared adds them all in one request with one Und
   const pairs = fakeFetch(() => ({ body: { ok: true, linked: [{}], skipped: [{}] } }));
   const result = await runCardYes({ kind: "link", pairs: [{ fromEntryId: "a", toEntryId: "b" }, { fromEntryId: "c", toEntryId: "d" }] }, { fetchImpl: pairs.fetchImpl });
   assert.equal(result.done, 1, "one changed since and was left");
+  assert.equal(result.skipped, 1, "and it is counted, so the line can say so");
   assert.equal(pairs.calls[0].body.pairs.length, 2);
 });
