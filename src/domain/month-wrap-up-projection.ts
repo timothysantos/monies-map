@@ -23,10 +23,13 @@ import { loadUsualEntries } from "./pages/ask-usual";
 import { loadSummarySplitBalances } from "./pages/summary-split-balances";
 import { buildUsuallySharedDto } from "./pages/usually-shared";
 import { buildImportInbox } from "./import-inbox";
-import { MONTH_WRAP_UP_CONFIG, monthWrapUpEndDate, monthWrapUpIsOpen } from "./month-wrap-up";
+import { MONTH_WRAP_UP_CONFIG, lastDayOfMonth, monthWrapUpEndDate, monthWrapUpIsOpen } from "./month-wrap-up";
+import { isLeftInOther, MONTH_ESTIMATES_SQL, monthDoneState, monthHasEnded } from "./month-done";
+import { buildSplitsFacts, loadSplitRecords } from "./pages/reminders";
+import { openSplitsAsOf } from "./reminders/splits-reminders";
+import type { ReminderSplitsFacts } from "./reminders/facts";
 import { addMonths } from "./money-signals/format";
 import { effectiveScopeForView } from "./person-view-scope";
-import { UNCATEGORISED_CATEGORY_NAMES } from "./reminders/thresholds";
 import { loadRoutePageContext } from "./route-context";
 import { splitBalanceWords } from "./splits-projection";
 import { buildSummaryChanged } from "./summary-changed";
@@ -53,11 +56,16 @@ export interface MonthWrapUpFacts {
   // Ids of the month's foreign currency estimates no statement has confirmed.
   estimateIds: string[];
   // The view's active bank and card accounts, as the Import inbox reads them.
-  statementAccounts: AccountDto[];
+  statementAccounts: StatementAccount[];
   recentImports: ImportBatchDto[];
   splitBalances: SummarySplitBalanceDto[];
   personNameById: Record<string, string>;
   usuallyShared: UsuallySharedGroupDto[];
+  // The household's people in order (the first two are the settle-up pair)
+  // and Splits as To do reads them, for the "splits" blocker. Absent: the
+  // blocker reads the balances above.
+  people?: Array<{ id: string; name: string }>;
+  splitsFacts?: ReminderSplitsFacts;
 }
 
 const inMonth = (month: string) => (entry: { date: string }) => entry.date.slice(0, 7) === month;
@@ -85,7 +93,7 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     .map((row) => ({ category: row.category, direction: row.direction, diffMinor: row.diffMinor, amountMinor: row.amountMinor, ids: row.ids }));
 
   const expenses = monthEntries.filter((entry) => entry.entryType === "expense");
-  const other = expenses.filter((entry) => UNCATEGORISED_CATEGORY_NAMES.includes(entry.categoryName));
+  const other = expenses.filter(isLeftInOther);
   const estimateIds = new Set(facts.estimateIds);
   const estimates = expenses.filter((entry) => estimateIds.has(entry.id));
 
@@ -130,6 +138,29 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     .map((entry) => entry.id)
     .sort();
 
+  // Done or not (month-done.ts, the rule To do reads too). A statement
+  // account with statements counts as in for the month only once it has the
+  // month's; for a month that has ended, the ones not out from the bank yet
+  // (the Import inbox does not expect them) are named as waiting.
+  const ended = monthHasEnded(month, today);
+  const withStatements = facts.statementAccounts.filter((account) => account.latestCheckpointMonth);
+  // (hasMonthStatement is the read's; facts built by hand give the latest month.)
+  const withoutMonth = withStatements.filter((account) => !(account.hasMonthStatement ?? account.latestCheckpointMonth === month));
+  const missingNames = new Set(missing.map((file) => file.name));
+  const waiting = ended ? withoutMonth.filter((account) => !missingNames.has(account.name)).map((account) => ({ id: account.id, name: account.name })) : [];
+  const splitsOpenCount = facts.splitsFacts && facts.people
+    ? openSplitsAsOf({ today, viewId, people: facts.people, splits: facts.splitsFacts }, lastDayOfMonth(month)).count
+    : balances.length;
+  const done = monthDoneState({
+    month,
+    today,
+    statementAccountCount: withStatements.length,
+    statementsMissingCount: withoutMonth.length,
+    otherCount: other.length,
+    estimateCount: estimates.length,
+    splitsOpenCount
+  });
+
   return {
     viewId,
     scope: facts.scope,
@@ -137,23 +168,18 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     changed: changedRows.length && card ? { baseMonth: card.baseMonth, rowCount: card.rows.length, rows: changedRows } : null,
     other: { ids: other.map((entry) => entry.id).sort(), amountMinor: total(other) },
     estimates: { ids: estimates.map((entry) => entry.id).sort(), amountMinor: total(estimates) },
-    statements: { accountCount: facts.statementAccounts.length, missing },
-    splits: { balances, usuallySharedIds }
+    statements: { accountCount: facts.statementAccounts.length, missing, ...(waiting.length ? { waiting } : {}) },
+    splits: { balances, usuallySharedIds },
+    done
   };
 }
 
 const WRAP_UP_RECENT_IMPORTS = 30;
 
 // The month's foreign currency estimates still waiting for their statement
-// (DOMAIN.md "Foreign Currency Estimate"): bounded by the month.
-export const WRAP_UP_ESTIMATES_SQL = `
-  SELECT id FROM transactions
-  WHERE household_id = ?
-    AND transaction_date >= ? AND transaction_date <= ?
-    AND entry_type = 'expense'
-    AND original_currency IS NOT NULL
-    AND bank_certification_status = 'provisional'
-`;
+// (DOMAIN.md "Foreign Currency Estimate"): bounded by the month. One read
+// with To do (month-done.ts).
+export const WRAP_UP_ESTIMATES_SQL = MONTH_ESTIMATES_SQL;
 
 // The active bank and card accounts with their latest statement month,
 // grouped in SQL: all the Import inbox's statement plan reads of an account.
@@ -161,7 +187,10 @@ export const WRAP_UP_ACCOUNTS_SQL = `
   SELECT accounts.id, accounts.account_name, accounts.account_kind, accounts.is_joint, accounts.owner_person_id,
     institutions.name AS institution_name, people.display_name AS owner_name,
     (SELECT MAX(checkpoints.checkpoint_month) FROM account_balance_checkpoints AS checkpoints
-      WHERE checkpoints.household_id = accounts.household_id AND checkpoints.account_id = accounts.id) AS latest_checkpoint_month
+      WHERE checkpoints.household_id = accounts.household_id AND checkpoints.account_id = accounts.id) AS latest_checkpoint_month,
+    EXISTS (SELECT 1 FROM account_balance_checkpoints AS checkpoints
+      WHERE checkpoints.household_id = accounts.household_id AND checkpoints.account_id = accounts.id
+        AND checkpoints.checkpoint_month = ?) AS has_month_statement
   FROM accounts
   INNER JOIN institutions ON institutions.id = accounts.institution_id
   LEFT JOIN people ON people.id = accounts.owner_person_id
@@ -177,11 +206,14 @@ interface AccountRow {
   institution_name: string;
   owner_name: string | null;
   latest_checkpoint_month: string | null;
+  has_month_statement: number;
 }
 
+type StatementAccount = AccountDto & { hasMonthStatement?: boolean };
+
 // A person sees the accounts they own and joint ones, as reminders do.
-async function loadStatementAccounts(db: D1Database, viewId: string): Promise<AccountDto[]> {
-  const result = await db.prepare(WRAP_UP_ACCOUNTS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<AccountRow>();
+async function loadStatementAccounts(db: D1Database, viewId: string, month: string): Promise<StatementAccount[]> {
+  const result = await db.prepare(WRAP_UP_ACCOUNTS_SQL).bind(month, DEFAULT_HOUSEHOLD_ID).all<AccountRow>();
   return result.results
     .filter((row) => viewId === "household" || row.is_joint === 1 || row.owner_person_id === viewId)
     .map((row) => ({
@@ -195,7 +227,8 @@ async function loadStatementAccounts(db: D1Database, viewId: string): Promise<Ac
       currency: "",
       isJoint: row.is_joint === 1,
       isActive: true,
-      latestCheckpointMonth: row.latest_checkpoint_month ?? undefined
+      latestCheckpointMonth: row.latest_checkpoint_month ?? undefined,
+      hasMonthStatement: row.has_month_statement === 1
     }));
 }
 
@@ -211,20 +244,23 @@ export async function buildMonthWrapUpDto(
     return { wrapUp: null };
   }
   const end = monthWrapUpEndDate(month, today);
-  const { viewId, personNameById } = await loadRoutePageContext(db, selectedViewId);
+  const { viewId, personNameById, household } = await loadRoutePageContext(db, selectedViewId);
   const scope = effectiveScopeForView(viewId, selectedScope);
   // Every read starts at once: none needs another's answer.
-  const [entries, estimates, statementAccounts, recentImports, splitBalances, usuallyShared] = await Promise.all([
+  const [entries, estimates, statementAccounts, recentImports, splitBalances, usuallyShared, splitRecords] = await Promise.all([
     loadUsualEntries(db, viewId, scope, month),
     db.prepare(WRAP_UP_ESTIMATES_SQL).bind(DEFAULT_HOUSEHOLD_ID, `${month}-01`, end).all<{ id: string }>(),
-    loadStatementAccounts(db, viewId),
+    loadStatementAccounts(db, viewId, month),
     // The latest imports only: the inbox reads them for statements one PDF
     // shares between accounts, and the newest such statement wins.
     loadImportBatches(db, { includeOverlapDetails: false, limit: WRAP_UP_RECENT_IMPORTS }),
     loadSummarySplitBalances(db, viewId, personNameById),
     // The sweep reads back from the month's end over its days.
-    buildUsuallySharedDto(db, { today: end, days: Math.max(1, Number(end.slice(8, 10)) - 1) })
+    buildUsuallySharedDto(db, { today: end, days: Math.max(1, Number(end.slice(8, 10)) - 1) }),
+    // Splits as To do reads them, so both say the same about "splits".
+    loadSplitRecords(db)
   ]);
+  const people = household.people.map((person) => ({ id: person.id, name: person.name }));
   return {
     wrapUp: buildMonthWrapUp({
       viewId,
@@ -237,7 +273,9 @@ export async function buildMonthWrapUpDto(
       recentImports,
       splitBalances,
       personNameById,
-      usuallyShared: usuallyShared.groups
+      usuallyShared: usuallyShared.groups,
+      people,
+      splitsFacts: buildSplitsFacts(viewId, people, splitRecords)
     })
   };
 }

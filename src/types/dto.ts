@@ -1487,11 +1487,16 @@ export interface MonthWrapUpDto {
   other: { ids: string[]; amountMinor: number };
   estimates: { ids: string[]; amountMinor: number };
   // The Import inbox's expected statements for the month, among the view's
-  // active bank and card accounts.
-  statements: { accountCount: number; missing: Array<{ id: string; name: string }> };
+  // active bank and card accounts; for a month that has ended, `waiting`
+  // names the accounts whose statement for it is not out from the bank yet
+  // (not in `missing`, which the Import inbox already expects).
+  statements: { accountCount: number; missing: Array<{ id: string; name: string }>; waiting?: Array<{ id: string; name: string }> };
   // What is owed right now, and the month's entries the "Usually shared"
   // rule would put on Splits.
   splits: { balances: MonthWrapUpSplitBalanceDto[]; usuallySharedIds: string[] };
+  // Whether the month is done (month-done.ts, the rule To do reads too):
+  // ended, and the blockers that do not pass yet.
+  done?: { ended: boolean; left: Array<"statements" | "other" | "estimates" | "splits">; done: boolean };
 }
 
 export interface SummaryPageDto {
@@ -2400,11 +2405,14 @@ export interface PriceChangeReminderDto extends ReminderBaseDto {
   currency: string;
 }
 
+// A month that has ended with its statements all in but is not done yet
+// (month-done.ts): only the blockers still left, minus any another card
+// already says (a Splits reminder).
 export interface MonthCloseCheckDto {
-  id: "statements" | "other" | "splits" | "note";
+  id: "other" | "estimates" | "splits";
   done: boolean;
-  // statements: how many statement accounts are in; other: entries still in
-  // Other; splits: open settle-ups and records waiting.
+  // other: expenses still in Other; estimates: foreign currency estimates
+  // the bank has not confirmed; splits: open settle-ups and records waiting.
   count: number;
   // splits only, when the open balance is one amount with one person.
   amountMinor?: number;
@@ -2415,9 +2423,10 @@ export interface MonthCloseCheckDto {
 export interface MonthCloseReminderDto extends ReminderBaseDto {
   kind: "month_close";
   month: string;
-  // Statements, Other, Splits, Month note, in that order.
+  // What is left, in Other, estimates, Splits order; empty once done.
   checks: MonthCloseCheckDto[];
-  // Every check done: the device shows one "all in" line once, then nothing.
+  // The month is done: the device shows one "all in" line once (only after
+  // it showed the card open), then nothing.
   allDone: boolean;
 }
 

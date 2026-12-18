@@ -135,3 +135,39 @@ async function wrapUpEnd(month) {
   const { lastDayOfMonth } = await import("../src/domain/month-wrap-up.ts");
   return lastDayOfMonth(month);
 }
+
+// The one done rule (month-done.ts): the Month page's wrap-up and Ask's To
+// do read the same facts the same way, so they never disagree about a month.
+test("the wrap-up and To do agree on whether last month is done and what is left, in every view", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await seedLastMonth({ api, db });
+  // Every active statement account has last month's statement.
+  const accounts = await rows(db, "SELECT id FROM accounts WHERE household_id = 'household-1' AND is_active = 1 AND account_kind IN ('bank', 'credit_card')");
+  for (const account of accounts) {
+    await db.prepare(`
+      INSERT OR REPLACE INTO account_balance_checkpoints (id, household_id, account_id, checkpoint_month, statement_end_date, statement_balance_minor)
+      VALUES (?, 'household-1', ?, ?, ?, 0)
+    `).bind(`agree-${account.id}`, account.id, lastMonth, `${lastMonth}-28`).run();
+  }
+  const agree = async (view, label) => {
+    const wrap = await wrapUp(api, view, lastMonth);
+    const { reminders } = (await api(`/api/reminders?view=${view}`)).payload;
+    const card = reminders.find((reminder) => reminder.kind === "month_close" && reminder.month === lastMonth);
+    const splitsCovered = reminders.some((reminder) => reminder.kind === "splits_waiting");
+    assert.equal(wrap.done.ended, true, label);
+    assert.deepEqual(card?.checks.map((check) => check.id) ?? [], wrap.done.left.filter((id) => !(id === "splits" && splitsCovered)), `${label}: To do lists what the wrap-up has left`);
+    assert.equal(Boolean(card?.allDone), wrap.done.done, `${label}: both say done, or neither`);
+    return wrap.done;
+  };
+  for (const view of ["household", TIM]) {
+    const open = await agree(view, `${view}, open`);
+    assert.ok(open.left.includes("other") && open.left.includes("estimates"), view);
+  }
+  // Sort Other and confirm the estimate: the same answer on both, still per view.
+  await db.prepare("UPDATE transactions SET category_id = (SELECT id FROM categories WHERE name = 'Groceries') WHERE description IN ('Wrap mystery shop', 'Wrap unknown')").run();
+  await db.prepare("UPDATE transactions SET bank_certification_status = 'statement_certified' WHERE description = 'E-MART Yongsan' AND household_id = 'household-1'").run();
+  for (const view of ["household", TIM]) {
+    const after = await agree(view, `${view}, sorted`);
+    assert.ok(!after.left.includes("other") && !after.left.includes("estimates"), view);
+  }
+});

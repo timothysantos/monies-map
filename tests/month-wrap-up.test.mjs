@@ -168,14 +168,16 @@ test("the checklist: what is left, a done check stays as a tick, and a check tha
     ]),
     monthNote: "  "
   });
+  // The plan and the note are information (optional), never counted.
   assert.deepEqual(result.checks, [
     { id: "other", done: false },
     { id: "estimates", done: false },
     { id: "statements", done: false },
     { id: "splits", done: false },
-    { id: "plan", done: false },
-    { id: "note", done: false }
+    { id: "plan", done: false, optional: true },
+    { id: "note", done: false, optional: true }
   ]);
+  assert.equal(result.blockerCount, 4);
   // A planned item over its amount (Rent) is not a category over plan.
   assert.deepEqual(result.overPlan, [{ id: "groceries", name: "Groceries", plannedMinor: 60_000, actualMinor: 73_210, overMinor: 13_210 }]);
   assert.equal(result.doneCount, 0);
@@ -191,20 +193,83 @@ test("the checklist: what is left, a done check stays as a tick, and a check tha
   assert.equal(quiet.hasPlan, false);
 });
 
-test("a month with everything done folds to one line", () => {
-  const wrapUp = buildMonthWrapUp(octoberFacts({
+// October with every blocker passing: no Other, no estimate, the one
+// statement account has October's, nothing on Splits, nothing usually shared.
+function doneOctoberFacts(overrides = {}) {
+  const facts = octoberFacts({
     estimateIds: [],
     statementAccounts: [account("acct-ocbc", "OCBC 365", "OCBC", "2026-10")],
     splitBalances: [{ id: "split-group-home", name: "Home", currency: "SGD", balanceMinor: 0, owes: "Settled up" }],
-    usuallyShared: []
-  }));
-  wrapUp.other = { ids: [], amountMinor: 0 };
+    usuallyShared: [],
+    ...overrides
+  });
+  facts.entries = facts.entries.filter((item) => item.categoryName !== "Other");
+  return facts;
+}
+
+test("a month whose blockers all pass is done, and folds to one line", () => {
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts());
+  assert.deepEqual(wrapUp.done, { ended: true, left: [], done: true });
   const result = buildMonthWrapUpChecks({
     wrapUp,
     planSections: planSections([{ id: "groceries", label: "Groceries", plannedMinor: 80_000, actualMinor: 73_210 }]),
     monthNote: "A quiet month"
   });
   assert.deepEqual(result.checks.map((check) => check.done), [true, true, true, true, true, true]);
-  assert.equal(result.doneCount, 6);
+  assert.deepEqual([result.doneCount, result.blockerCount, result.wrappedUp], [4, 4, true]);
+});
+
+test("a missing note and spending over plan never hold a month open", () => {
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts());
+  const result = buildMonthWrapUpChecks({
+    wrapUp,
+    planSections: planSections([{ id: "groceries", label: "Groceries", plannedMinor: 60_000, actualMinor: 73_210 }]),
+    monthNote: ""
+  });
+  assert.deepEqual(result.checks.filter((check) => !check.done).map((check) => [check.id, check.optional]), [["plan", true], ["note", true]]);
   assert.equal(result.wrappedUp, true);
+});
+
+test("one foreign currency estimate the bank has not confirmed keeps the month open", () => {
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts({ estimateIds: ["e010"] }));
+  assert.deepEqual(wrapUp.estimates.ids, ["e010"]);
+  assert.deepEqual(wrapUp.done, { ended: true, left: ["estimates"], done: false });
+  assert.equal(buildMonthWrapUpChecks({ wrapUp, planSections: [], monthNote: "x" }).wrappedUp, false);
+});
+
+test("a statement not out from the bank yet keeps the month open and is named as waiting, with nothing to do", () => {
+  // UOB's October statement is not imported and the Import inbox does not
+  // expect it yet (it is asked as on 2 Nov).
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts({
+    today: "2026-11-02",
+    statementAccounts: [account("acct-ocbc", "OCBC 365", "OCBC", "2026-10"), account("acct-uob", "UOB One Card", "UOB", "2026-09")]
+  }));
+  assert.deepEqual(wrapUp.statements.missing, []);
+  assert.deepEqual(wrapUp.statements.waiting, [{ id: "acct-uob", name: "UOB One Card" }]);
+  assert.deepEqual(wrapUp.done.left, ["statements"]);
+  // An account with no statement at all is setup, not a blocker.
+  const fresh = buildMonthWrapUp(doneOctoberFacts({
+    statementAccounts: [account("acct-ocbc", "OCBC 365", "OCBC", "2026-10"), account("acct-new", "New Card", "UOB", undefined)]
+  }));
+  assert.equal(fresh.done.done, true);
+});
+
+test("Splits blocks only for what is open from on or before the month's last day; usually shared never blocks", () => {
+  const people = [{ id: "person-ethan", name: "Ethan" }, { id: "person-serene", name: "Serene" }];
+  const group = (oldestOpenDate) => ({ id: "g", name: "Home", currency: "SGD", balanceMinor: 5_000, oldestOpenDate });
+  const open = buildMonthWrapUp(doneOctoberFacts({ people, splitsFacts: { settleUps: [], groups: [group("2026-10-20")] } }));
+  assert.deepEqual(open.done.left, ["splits"]);
+  // A balance first opened in November is November's.
+  const later = buildMonthWrapUp(doneOctoberFacts({ people, splitsFacts: { settleUps: [], groups: [group("2026-11-03")] } }));
+  assert.equal(later.done.done, true);
+  // Entries usually shared, not on Splits yet: information, not a blocker.
+  const usually = buildMonthWrapUp(doneOctoberFacts({ usuallyShared: octoberFacts().usuallyShared }));
+  assert.deepEqual(usually.splits.usuallySharedIds, ["us-1", "us-2"]);
+  assert.equal(usually.done.done, true);
+});
+
+test("the month in progress is never done, even with every blocker passing", () => {
+  const wrapUp = buildMonthWrapUp(doneOctoberFacts({ today: "2026-10-30", statementAccounts: [] }));
+  assert.deepEqual(wrapUp.done, { ended: false, left: [], done: false });
+  assert.equal(buildMonthWrapUpChecks({ wrapUp, planSections: [], monthNote: "x" }).wrappedUp, false);
 });

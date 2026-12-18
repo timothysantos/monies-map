@@ -43,7 +43,12 @@ test.after(async () => {
 // Month wrap-up: measured 17 round trips in 4 steps, 108,500 rows, 4.4 MB of rows
 // (most of it the Usually shared sweep's year of history and What changed's 7
 // months, both reads the Splits page and Summary already make), ~330 ms node CPU.
-const MAX_WRAP_STATEMENTS = 24;
+// 28 (2026-12-18, the done rule, src/domain/month-done.ts): the "splits"
+// blocker reads Splits as To do does (loadSplitRecords, 8 statements), so the
+// Month page and To do can never disagree about a month; measured 18 round
+// trips before and 26 after, in the same 4 steps (one wave beside the other
+// reads), 110,337 rows before and 110,418 after, 4.53 MB of rows both.
+const MAX_WRAP_STATEMENTS = 28;
 const MAX_WRAP_ROWS = 200_000;
 const MAX_WRAP_BYTES = 8_000_000;
 
