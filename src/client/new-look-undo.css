@@ -1,0 +1,414 @@
+/* The new look's undo bar and notices (undo-bar.jsx; design.md "New look",
+   "Undo bar"). One line on a hairline, the words left and one teal action
+   word right, on the page colour: the mock's "deleted Cold Storage · undo".
+   It rests just above the foot, and above the shelf or the picked rows' bar
+   when one shows, so it never covers the +, Add expense or the word bar.
+   Tokens only (new-look.css). Loaded with the new look's chunk. */
+
+html[data-new-look] .nl-undo-bar {
+  --nl-undo-lift: 0px;
+  position: fixed;
+  right: calc(var(--nl-sheet-pad) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nl-shelf-bottom) + var(--nl-undo-lift));
+  left: calc(var(--nl-sheet-pad) + env(safe-area-inset-left, 0px));
+  z-index: 72;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--nl-target);
+  margin: 0 auto;
+  max-width: calc(760px - 2 * var(--nl-sheet-pad));
+  padding: 4px 0;
+  border-top: var(--nl-rule);
+  background: var(--page);
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+/* The shelf is up (Entries' +, Splits' group bar and Add expense): the
+   line rests on it. Floats are children of <body>: a child :has(). */
+html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) > .nl-undo-bar {
+  --nl-undo-lift: var(--nl-shelf-h);
+}
+
+html[data-new-look] body:has(> .entries-pick-bar) > .nl-undo-bar {
+  --nl-undo-lift: var(--nl-pick-bar-h, var(--nl-shelf-h));
+}
+
+html[data-new-look] .nl-undo-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-new-look] .nl-undo-bar.is-failed .nl-undo-bar-text {
+  color: var(--nl-red);
+  white-space: normal;
+}
+
+html[data-new-look] .nl-undo-bar :is(.nl-undo-bar-action, .nl-undo-bar-close) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--nl-target);
+  min-height: var(--nl-target);
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--nl-font);
+  cursor: pointer;
+}
+
+html[data-new-look] .nl-undo-bar-action {
+  color: var(--nl-teal);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+html[data-new-look] .nl-undo-bar-close {
+  margin-right: -10px;
+  color: var(--nl-soft);
+  font-size: 22px;
+  font-weight: 300;
+}
+
+html[data-new-look] .nl-undo-bar :is(.nl-undo-bar-action, .nl-undo-bar-close):disabled {
+  color: var(--nl-soft);
+  cursor: default;
+}
+
+html[data-new-look] .nl-undo-bar :is(.nl-undo-bar-action, .nl-undo-bar-close):focus-visible {
+  outline: var(--nl-field-focus);
+  outline-offset: -2px;
+}
+
+/* In a sheet: on the scrim just above the sheet's top edge (or at the top
+   of the screen); undo-bar.jsx sets top or bottom. Never over its buttons. */
+html[data-new-look] .nl-undo-bar.is-in-sheet {
+  z-index: 1;
+}
+
+/* The delete entry ask (entry-delete-dialog.jsx), kept because a delete
+   cannot be undone: type first, as the mock's sheets. */
+html[data-new-look] .nl-delete-lead {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0 8px;
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .nl-delete-lead p {
+  margin: 0;
+}
+
+html[data-new-look] .nl-delete-lead-name {
+  overflow-wrap: anywhere;
+  color: var(--nl-ink);
+  font-size: var(--nl-title-size);
+  font-weight: var(--nl-title-weight);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+html[data-new-look] .nl-delete-lead-amount {
+  color: var(--nl-ink);
+  font-size: var(--nl-amount-size);
+  font-weight: var(--nl-amount-weight);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+html[data-new-look] :is(.nl-delete-lead-sub, .nl-delete-lead-note) {
+  color: var(--nl-soft);
+  font-size: var(--nl-label-size);
+  line-height: 1.4;
+}
+
+html[data-new-look] .nl-delete-lead-note {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: var(--nl-hairline);
+  font-size: 15px;
+}
+
+/* ---- The add screen (cash-pad-sheet.jsx, "Just paid") ---------------------
+   The mock's "add · i paid": close top left and the quiet line top right,
+   the amount huge on the left with a caret, "where" as a label over an
+   underline with the recent shops as teal words under it, category and
+   who as hairline rows, the keys flat under a hairline, and one accent
+   Save that names the amount. `.is-type-first` outranks the page group's
+   older pad rules (new-look-entries.css). */
+html[data-new-look] .cash-pad.is-type-first {
+  gap: 6px;
+  padding-top: 10px;
+  padding-right: max(var(--nl-sheet-pad), env(safe-area-inset-right, 0px));
+  padding-left: max(var(--nl-sheet-pad), env(safe-area-inset-left, 0px));
+  border-top: var(--nl-rule);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--nl-font);
+}
+
+/* Head: close as a word on the left, the quiet line on the right; the
+   title stays the dialog's name for a screen reader. */
+html[data-new-look] .cash-pad.is-type-first .cash-pad-head {
+  position: relative;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: var(--nl-target);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-close {
+  width: auto;
+  min-width: var(--nl-target);
+  height: var(--nl-target);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-size: 15px;
+  justify-items: start;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-close svg {
+  display: none;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-close::after {
+  content: attr(aria-label);
+  text-transform: lowercase;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-head .cash-pad-type-instead {
+  margin: 0 0 0 auto;
+  color: var(--nl-teal);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-line {
+  position: absolute;
+  top: 10px;
+  right: max(var(--nl-sheet-pad), env(safe-area-inset-right, 0px));
+  justify-content: flex-end;
+  max-width: calc(100% - 2 * var(--nl-sheet-pad) - var(--nl-target) - 8px);
+  min-height: var(--nl-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-size: 15px;
+  text-transform: lowercase;
+}
+
+/* With Type it instead in the head the line takes its own row. */
+html[data-new-look] .cash-pad.is-type-first.has-type-instead .cash-pad-line {
+  position: static;
+  max-width: none;
+  justify-content: flex-start;
+}
+
+/* Nothing chosen yet is not a warning: no rose on open. */
+html[data-new-look] .cash-pad.is-type-first .cash-pad-line .cash-pad-line-ask {
+  color: var(--nl-soft);
+  font-weight: 400;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-line .cash-pad-line-caret {
+  display: none;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-amount {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 0;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-amount :is(.cash-pad-amount-sign, .cash-pad-amount-figure) {
+  color: var(--nl-ink);
+  font-size: var(--nl-amount-big);
+  font-weight: var(--nl-amount-weight);
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-amount-figure.is-empty {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-amount-figure.is-long {
+  font-size: var(--nl-amount-size);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-amount :is(.cash-pad-amount-sign, .cash-pad-amount-figure.is-longer) {
+  font-size: calc(var(--nl-amount-size) * 0.75);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-caret {
+  align-self: center;
+  width: 3px;
+  height: 0.8em;
+  margin-left: 4px;
+  background: var(--nl-gold-fill);
+  font-size: var(--nl-amount-size);
+}
+
+html[data-new-look] .cash-pad.is-type-first.is-details .cash-pad-amount :is(.cash-pad-amount-sign, .cash-pad-amount-figure) {
+  font-size: 32px;
+}
+
+html[data-new-look] .cash-pad.is-type-first.is-details .cash-pad-caret {
+  display: none;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-what {
+  display: grid;
+  gap: 0;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-where {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0 4px;
+  border-bottom: var(--nl-field-line);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-where:focus-within {
+  border-bottom: var(--nl-field-focus);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-where-label {
+  color: var(--nl-soft);
+  font-size: var(--nl-label-size);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-shop {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 22px;
+  font-weight: 300;
+  outline: none;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-shops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin-top: 2px;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-shop-word {
+  min-height: var(--nl-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-teal);
+  font-family: var(--nl-font);
+  font-size: var(--nl-word-size);
+  font-weight: var(--nl-word-weight);
+  cursor: pointer;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-shop-word.is-on {
+  color: var(--nl-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--nl-gold-fill);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: none;
+  min-height: var(--nl-row-min);
+  padding: 12px 0;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-row-label {
+  color: var(--nl-soft);
+  font-size: var(--nl-label-size);
+  font-weight: 400;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-row-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--nl-ink);
+  font-size: var(--nl-value-size);
+  font-weight: var(--nl-value-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-row-value.is-soft {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-row-chev {
+  margin-left: 6px;
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-keys {
+  gap: 8px;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-grid {
+  gap: 0;
+  border-top: var(--nl-hairline);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-key {
+  min-height: 52px;
+  font-size: 26px;
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-key:active {
+  background: var(--nl-line);
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-save {
+  min-height: var(--nl-action-h);
+  font-size: 19px;
+  text-transform: none;
+}

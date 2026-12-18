@@ -3,7 +3,7 @@
 // rows that need a few words, the waiting list's labels and the Save body.
 // The pad component only draws what this returns.
 
-import { formatCashAmount, formatCashFigure, padTextToMinor } from "../domain/cash-entry";
+import { formatCashAmount, formatCashFigure, isPadDefaultDescription, padTextToMinor } from "../domain/cash-entry";
 import { cashPadCopy } from "./copy/cash-pad-copy";
 
 const NOT_A_CHIP = new Set(["Other", "Other - Income", "Transfer", "Income", "Salary", "Extra Income", "Savings", "Investments"]);
@@ -145,4 +145,39 @@ export function buildCashBody({ requestId, personId, padText, currency, date, ac
 export function padAmountText(padText, currency) {
   const minor = padTextToMinor(padText, currency);
   return minor ? formatCashAmount(minor, currency) : formatCashAmount(0, currency);
+}
+
+/**
+ * The new look's recent shops under "where" (owner-approved mock): the
+ * shops of the person's recent payments the pad already has (the Again
+ * chips from the defaults read), so no request of their own. One word per
+ * shop, newest first, at most `limit`; the pad's own "Cash" or "Card
+ * payment" name is not a shop. Each sets the shop and its last category, never the
+ * amount.
+ * @param {Array<{ description?: string, categoryName?: string | null }>} again
+ * @returns {Array<{ shop: string, categoryName: string }>}
+ */
+export function recentShopWords(again = [], limit = 4) {
+  const seen = new Set();
+  const words = [];
+  for (const chip of again) {
+    const shop = String(chip?.description ?? "").trim();
+    const key = shop.toLowerCase();
+    if (!shop || seen.has(key) || isPadDefaultDescription(shop)) continue;
+    seen.add(key);
+    words.push({ shop, categoryName: chip.categoryName ?? "" });
+    if (words.length >= limit) break;
+  }
+  return words;
+}
+
+/**
+ * The new look's Save names the amount being saved ("save $84.20"); with
+ * money hidden, or nothing typed yet, it is the plain word.
+ * @param {{ padText: string, currency: string, areTotalsVisible: boolean }} input
+ */
+export function padSaveLabel({ padText, currency, areTotalsVisible }) {
+  const minor = padTextToMinor(padText, currency);
+  if (!minor || !areTotalsVisible) return cashPadCopy.newLook.saveBare;
+  return cashPadCopy.newLook.save(formatCashAmount(minor, currency));
 }

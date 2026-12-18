@@ -23,11 +23,12 @@ import {
   sendCashEntry,
   subscribeCashQueue
 } from "./cash-queue";
-import { DETAILS_CLOSED, againChipLabel, buildCashBody, canRememberCash, cashCategoryChips, describeCashLine, nextCashDetails, payWayChoices, quickRowLabel, savedWhat, tapButtonLabel } from "./cash-pad-model";
+import { DETAILS_CLOSED, againChipLabel, buildCashBody, canRememberCash, cashCategoryChips, describeCashLine, nextCashDetails, padSaveLabel, payWayChoices, quickRowLabel, recentShopWords, savedWhat, tapButtonLabel } from "./cash-pad-model";
 import { cashPadCopy as copy } from "./copy/cash-pad-copy";
 import { addSavedEntryToSplits, rememberCashWallet, requestSplitSuggestion, undoSavedEntry, updateSavedEntryCategory } from "./ask-api";
 import { CategoryPickerHost } from "./category-picker-host";
 import { useMoneyPrivacy } from "./money-privacy";
+import { useNewLook } from "./new-look-switch";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { ENTRY_DESCRIPTION_MAX } from "./input-limits";
 import { todayInAppTimeZone } from "./app-dates";
@@ -123,6 +124,11 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
   // dialog does not hand focus back on its way out.
   const leavingToTypeRef = useRef(false);
   const { areTotalsVisible } = useMoneyPrivacy();
+  // The new look's add screen (owner-approved mock "add · i paid"): the
+  // amount huge with a caret, "where" over an underline with the recent
+  // shops one tap away, category and who as hairline rows, the keys flat,
+  // and Save naming the amount. Same state, commands and keys as before.
+  const newLook = useNewLook();
   const [today] = useState(() => todayInAppTimeZone());
   const [personId, setPersonId] = useState(() => firstPersonId(people, startPersonId || viewId));
   const person = people.find((item) => item.id === personId) ?? people[0];
@@ -492,6 +498,7 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
   const details = changeOpen && !listOpen && !saved;
   const askingWallet = details && askWallet && error === copy.walletQuestion;
   const amountText = groupCashPadText(padText);
+  const shopWords = newLook ? recentShopWords(defaults?.personId === personId ? defaults?.again ?? [] : []) : [];
   const wayRow = cards.length ? (
     <ChoiceRow
       name="way"
@@ -518,7 +525,7 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
         <Dialog.Overlay className="cash-pad-backdrop" />
         <Dialog.Content
           ref={setPadElement}
-          className={`cash-pad${details ? " is-details" : ""}${saved ? " is-saved" : ""}`}
+          className={`cash-pad${newLook ? " is-type-first" : ""}${newLook && onTypeInstead && !saved && !listOpen ? " has-type-instead" : ""}${details ? " is-details" : ""}${saved ? " is-saved" : ""}`}
           aria-describedby="cash-pad-description"
           onKeyDown={onKeyDown}
           onOpenAutoFocus={(event) => {
@@ -702,6 +709,107 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                   onUndone={(change) => wordsUndone(change, saved.entryId)}
                 />
               </div>
+            ) : newLook ? (
+              <>
+                <output className="cash-pad-amount" aria-label={copy.amountLabel} aria-live="polite">
+                  <span className="cash-pad-amount-sign">{formatCashAmount(0, activeCurrency).replace(/[\d.,\s]/g, "")}</span>
+                  <span className={`cash-pad-amount-figure${padText ? "" : " is-empty"}${amountText.length > 12 ? " is-longer" : amountText.length > 9 ? " is-long" : ""}`}>{amountText}</span>
+                  <span className="cash-pad-caret" aria-hidden="true" />
+                </output>
+                {tap ? <p className="cash-pad-again-chosen">{copy.taps.chosen(tap.merchant, tap.accountName)}</p> : null}
+                {details ? null : (
+                  <div className="cash-pad-what">
+                    {tap ? null : (
+                      <label className="cash-pad-where">
+                        <span className="cash-pad-where-label">{copy.newLook.where}</span>
+                        <input
+                          type="text"
+                          className="cash-pad-shop"
+                          aria-label={copy.shopLabel}
+                          value={shop}
+                          maxLength={ENTRY_DESCRIPTION_MAX}
+                          enterKeyHint="done"
+                          autoComplete="off"
+                          onChange={(event) => setShop(event.target.value)}
+                          onKeyDown={(event) => {
+                            // Enter saves, as the mock's sheets do.
+                            if (event.key === "Enter" && canSave) {
+                              event.preventDefault();
+                              void save();
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                    {!tap && shopWords.length ? (
+                      <div className="cash-pad-shops" role="group" aria-label={copy.newLook.recentShops}>
+                        {shopWords.map((word) => (
+                          <button
+                            key={word.shop}
+                            type="button"
+                            className={`cash-pad-shop-word${shop === word.shop ? " is-on" : ""}`}
+                            aria-pressed={shop === word.shop}
+                            onClick={() => {
+                              setShop(word.shop);
+                              if (word.categoryName && categoryNames.includes(word.categoryName)) setPadCategory(word.categoryName);
+                            }}
+                          >
+                            {word.shop}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    <CategoryPickerHost
+                      open={padPickerOpen}
+                      onOpenChange={setPadPickerOpen}
+                      anchor={(
+                        <button type="button" className={`cash-pad-row cash-pad-category${padCategory ? " is-on" : ""}`} aria-label={`${copy.chooseCategory}: ${padCategory || ""}`.replace(/: $/, "")} onClick={() => setPadPickerOpen(true)}>
+                          <span className="cash-pad-row-label">{copy.newLook.category}</span>
+                          <span className={`cash-pad-row-value${padCategory ? "" : " is-soft"}`}>{padCategory || copy.newLook.noCategory}<span className="cash-pad-row-chev" aria-hidden="true">›</span></span>
+                        </button>
+                      )}
+                      title={copy.categoryTitle}
+                      options={pickerOptions}
+                      value={padCategory}
+                      description={shop}
+                      onChoose={(name) => { setPadCategory(name); }}
+                    />
+                    {people.length > 1 ? (
+                      <button type="button" className="cash-pad-row cash-pad-who" aria-label={`${copy.change.person}: ${person?.name ?? ""}`} onClick={() => moveDetails("line")}>
+                        <span className="cash-pad-row-label">{copy.newLook.who}</span>
+                        <span className="cash-pad-row-value">{person?.name ?? ""}<span className="cash-pad-row-chev" aria-hidden="true">›</span></span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+                {offer ? (
+                  <div className="cash-pad-offer" role="alert">
+                    <p>{copy.offer.question(offer.merchant, offer.time)}</p>
+                    <div className="cash-pad-chips">
+                      <button type="button" className="cash-pad-chip is-on" disabled={saving} onClick={() => void save("tap")}>{copy.offer.yes}</button>
+                      <button type="button" className="cash-pad-chip" disabled={saving} onClick={() => void save("new")}>{copy.offer.no}</button>
+                    </div>
+                  </div>
+                ) : null}
+                {taps.length && !offer && !details ? (
+                  <div className="cash-pad-again" role="group" aria-label={copy.taps.title}>
+                    <span className="cash-pad-eyebrow">{copy.taps.title}</span>
+                    <div className="cash-pad-chips">
+                      {taps.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`cash-pad-chip${tap?.id === item.id ? " is-on" : ""}`}
+                          aria-pressed={tap?.id === item.id}
+                          onClick={() => chooseTap(item)}
+                        >
+                          {tapButtonLabel(item)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <>
                 <output className="cash-pad-amount" aria-label={copy.amountLabel} aria-live="polite">
@@ -841,7 +949,9 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                 </button>
               </div>}
               <button type="button" className="cash-pad-save" disabled={!canSave} onClick={() => void save()}>
-                {saving ? copy.saving : copy.save}
+                {newLook
+                  ? (saving ? copy.newLook.saving : padSaveLabel({ padText, currency: activeCurrency, areTotalsVisible }))
+                  : (saving ? copy.saving : copy.save)}
               </button>
             </div>
           )}
