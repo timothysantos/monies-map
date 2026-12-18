@@ -407,8 +407,10 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
 
   /* The label's tap reach: its own line, 8 px up into the gap under the
      shop and down to the row's foot, 40 px in all. */
+  /* Its reach stops where the appearance button's starts (8 px apart), so
+     neither covers the other's. */
   html[data-new-look] .entries-panel-root .entry-row-category-label .entry-row-category-button::after {
-    inset: -8px -6px -14px;
+    inset: -8px -6px -14px -4px;
   }
 
   /* The category's appearance button: a 30 px mark with a 40 px reach. */
@@ -419,7 +421,7 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
   html[data-new-look] .entries-panel-root .entry-row-category .category-icon::after {
     content: "";
     position: absolute;
-    inset: -6px;
+    inset: -6px -4px -6px -6px;
   }
 
   /* A trip chip on the second line: a word with a 40 px reach. */
