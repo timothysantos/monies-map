@@ -2210,19 +2210,26 @@ Wrap-up"; `month-wrap-up-section.jsx`, `month-wrap-up-model.js`,
   `GET /api/month-wrap-up?view=&scope=&month=` through `fetchRequiredQuery`
   once the page is usable, only for a month that can be wrapped up and has
   entries. A failed read shows nothing.
-- Head: "Wrap up", "October: 3 of 6 checks done". Then a What changed box
+- Head: "Wrap up", "October: 2 of 4 checks done" (the four blockers of
+  DOMAIN.md "Done Month" only). Then a What changed box
   (the 3 biggest rows: name, "down $450.00", the month's amount as a
   `spent` figure; "Against September"; "See all" mounts the What changed card
   for that month and scrolls to it). Then one row per check: a dashed circle
   in the accent and one action while something is left, a quiet tick in
-  plain ink when done (not hidden). On a phone the action sits under the
-  words (44 px target).
-- All done: one line, a tick and "October is wrapped up".
+  plain ink when done (not hidden). Over plan and the monthly note are
+  information: no mark, a muted label, their action kept (`is-info`). A
+  statement not out from the bank yet is named with no action. On a phone the
+  action sits under the words (44 px target).
+- Done (`wrapUp.done`, `month-done.ts`): one line, a tick and "October is
+  wrapped up", with no visit needed; under it, only the information still
+  worth saying (over plan, a note not written) as info rows. The month in
+  progress is never done.
 - Colours: tokens only; money tones as text (a debt or over plan rose, owed
   to you mint, the household's "Tim owes Joyce" plain).
 - Hidden money: counts and names only, What changed A to Z, no tone, never
   who owes whom ("2 to settle").
-- Proof: `tests/e2e/month-wrap-up.spec.js` (390 and 1440).
+- Proof: `tests/e2e/month-wrap-up.spec.js` (390 and 1440, and the phone fit
+  check at 320x568, 375x557 and 390x844 on the heavy household).
 
 ## Miles and cashback
 

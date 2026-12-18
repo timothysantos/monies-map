@@ -2457,29 +2457,61 @@ no AI, no write. It never predicts and never says "safe to spend".
 
 The Month page's "Wrap up" card (owner go-ahead 2026-11-14, built without a
 mockup; `src/domain/month-wrap-up.ts`, `month-wrap-up-projection.ts`): a
-checklist that helps close a month. Guidance only: nothing records a month
-as closed, nothing is written, no AI, nothing predicted. It shows for a month
-that has ended, or the month in progress in its last 3 days
-(`MONTH_WRAP_UP_CONFIG.lastDaysOfMonth`), never for a future month or a month
-with no entries, and follows the view and scope in force. Every check reads
-an existing projection and adds no money rule of its own:
+checklist that helps close a month. Nothing is written, no AI, nothing
+predicted. It shows for a month that has ended, or the month in progress in
+its last 3 days (`MONTH_WRAP_UP_CONFIG.lastDaysOfMonth`), never for a future
+month or a month with no entries, and follows the view and scope in force.
+Every check reads an existing projection and adds no money rule of its own:
 - What changed (information, not a check): the 3 biggest rows of the What
   Changed Card for the month (the whole month against the month before);
   "See all" opens that card for the month.
-- Left in Other: the month's expenses in Other (no category).
-- Foreign currency estimates: the month's estimates no statement has
-  confirmed (`original_currency` set, still provisional).
-- Statements imported: the Import Inbox's expected statements for the month
-  among the view's active bank and card accounts (left out with none).
-- Splits to settle: what is owed right now (the Splits tile's balances) and
-  the month's entries the Usually Shared rule would put on Splits.
-- Over plan: the category budgets over plan (`budgetLinesOverPlan`, the rule
-  the "category over plan" insight reads; left out with no plan).
-- Monthly note: written or not.
-A done check stays as a tick; with every check done the card is one line,
-"October is wrapped up". Read from `GET /api/month-wrap-up`; the plan and
-the note come from the Month page itself. Its Other and estimates amounts
-are openable figures (`monthWrapUpFigureMinor`).
+- Left in Other (blocker): the month's expenses in Other (no category).
+- Foreign currency estimates (blocker): the month's estimates no statement
+  has confirmed (`original_currency` set, still provisional).
+- Statements imported (blocker): every statement account in the view that
+  has statements has the month's (left out with no statement accounts). The
+  Import Inbox's expected statements are named with Open Imports; for a month
+  that has ended, a statement the bank has not put out yet is named as "Not
+  out from the bank yet" with no action (nothing to do but wait).
+- Splits to settle (blocker): open settle-ups and group balances from
+  records on or before the month's last day (read as To do reads them); the
+  lines name what is owed right now (the Splits tile's balances). The
+  month's entries the Usually Shared rule would put on Splits are a line
+  under the row, never a blocker.
+- Over plan (information): the category budgets over plan
+  (`budgetLinesOverPlan`, the rule the "category over plan" insight reads;
+  left out with no plan).
+- Monthly note (information): written or not.
+A blocker shows as a tick or a dashed circle; information has no mark and is
+never counted ("October: 2 of 4 checks done" counts blockers only). Once the
+month is done (see "Done Month") the card is one line, "October is wrapped
+up", with no visit needed, and under it only the information still worth
+saying (over plan, a note not written). Read from `GET /api/month-wrap-up`;
+the plan and the note come from the Month page itself. Its Other and
+estimates amounts are openable figures (`monthWrapUpFigureMinor`).
+
+### Done Month
+
+When a month is done (owner lever "the month closes itself", 2026-12-18;
+`src/domain/month-done.ts`, `monthDoneState`): the one rule the Month
+page's wrap-up and To do both read, so they can never disagree. A month is
+done once it has ended and every blocker passes: statements imported, nothing
+left in Other, no unconfirmed foreign currency estimate, nothing on Splits to
+settle from the month. The month in progress is never done.
+
+Why these are blockers and the rest are not: a blocker is something that
+leaves the month's records unfinished (the bank's word is not in, an expense
+has no category, an amount may still change, money between the two people
+is still open). The monthly note is optional, spending over plan is a fact
+about the month rather than something to fix, and "Usually shared, not on
+Splits yet" is a suggestion the person may ignore, so none of them holds a
+month open.
+
+Derived, never stored: there is no "closed" flag or table. Nothing records
+a month as closed, so an entry added to it later (a late refund in Other)
+simply makes the month not done again until that check passes, and there is
+nothing to reopen. "Marked done without a visit" is the wrap-up card's line
+and To do's silence, both read from the data each time.
 
 ### Words Used
 
@@ -5033,7 +5065,8 @@ Canonical terms:
   the suggestions>`). Next month's statement is a new reminder; a new problem,
   file, link or suggestion is a new key, so it lights the dot again.
 - kinds: `card bill due`, `statement not imported yet`, `Splits balance
-  waiting`, `subscription price change`, `month ready to close`, `tax relief
+  waiting`, `subscription price change`, `month leftovers` (the
+  `month_close` kind), `tax relief
   room`, `need a few words` (quick payments of the last 3 days with only
   their amount, DOMAIN.md "Quick Entry"; it opens the quick pad's list in
   Ask), and the To do kinds (2026-12-18): `scheduled check` (Money insights'
@@ -5065,9 +5098,15 @@ Canonical terms:
   (`localStorage` `monies.reminders.v1`, versioned, pruned after 90 days,
   every access in `try/catch`); never the server, never the other person's
   device
-- `month checklist`: the `month ready to close` card: four checks (statements
-  imported, nothing left in Other, Splits to settle, a month note), each open
-  one opening its page. Guidance only: nothing records a month as closed
+- `month leftovers`: the `month_close` card, for a month that has ended once
+  every statement account has its statement for it: only the blockers of the
+  "Done Month" rule still left (expenses in Other, unconfirmed foreign
+  currency estimates, Splits to settle), each a row with the one action that
+  settles it (Entries filtered to Other for the month; the Month page's
+  wrap-up, whose row opens exactly the estimates; Splits). Never a checklist
+  of what passed and never the note. A done month shows nothing, except the
+  one mint "September is all in" line once on a device that showed its card
+  open. Derived: nothing records a month as closed
 - `new reminder`: one this device has not shown in Ask yet, or one back from
   Later; the only thing that lights the Ask dot (the `conversation in
   progress` dot, one dot for both)
@@ -5080,15 +5119,19 @@ Important distinctions:
   missing-statement reminder is the next statement not yet in, the
   check-up's `statement_gap` is a month between two statements.
 - Reminders clear themselves when the thing is done (the statement imported,
-  the payment recorded, the settle-up paid, the note written); there is no
+  the payment recorded, the settle-up paid, the entry categorised); there is no
   manual "done".
 - `Card bill due` is the `card bill` rule (see "Card Bill"): from 7 days
   before the due date, and for 30 days after it while less than the minimum
   is paid. A payment from a bank not imported yet is not seen; "Paid from
   another account" hides that bill on this device.
 - While a `card bill due` or `scheduled check` card is shown, "Since you
-  last looked" leaves out the same headline; while a month checklist still asks about Splits,
-  its Splits row replaces the standalone Splits reminder.
+  last looked" leaves out the same headline. One card per subject: while a
+  `Splits balance waiting` reminder is in the list, a month's leftovers
+  leave their Splits row out (and show no card when Splits was all that was
+  left); a late statement is always its own `statement not imported yet`
+  card, never a leftover row (the month's card waits until every statement
+  is in).
 - With money hidden the cards show `••••`, no tone and no words that say
   who owes whom.
 

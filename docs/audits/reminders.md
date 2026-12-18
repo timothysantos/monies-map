@@ -80,6 +80,41 @@ files for any reason but a missing table) is logged and leaves its kinds
 out; the answer then carries `todoIncomplete: true`, and the screen shows
 no "Nothing needs you" for it (the other reminders still show).
 
+## The month closes itself (2026-12-18)
+
+Owner lever 4 of the app-wide sweep: "Wrap-up already knows its checks. When
+they pass, the month is marked done without a visit, and only the leftover
+exception goes into the inbox." Branch `sweep/month-closes-itself`.
+
+- One rule, `monthDoneState` in `src/domain/month-done.ts`, read by the Month
+  page's wrap-up (server side, sent as `wrapUp.done`) and by the `month_close`
+  reminder. Blockers: statements, Other, unconfirmed estimates, Splits from
+  the month. Information only: the monthly note, Over plan, "Usually shared".
+  The month in progress is never done. No stored state: derived each read.
+- The two read the same facts the same way: Other is expenses in Other
+  (`isLeftInOther`, before To do also counted money in under "Other -
+  Income"), estimates are `MONTH_ESTIMATES_SQL` among the view's entries,
+  statements are "every statement account with statements has the month's",
+  and Splits is `openSplitsAsOf` at the month's last day over
+  `loadSplitRecords` (the wrap-up now reads Splits as To do does). Proved in
+  `tests/month-wrap-up-api.test.mjs` ("agree on whether last month is done").
+  Scope: To do reads `direct_plus_shared`; the Month page follows the scope
+  in force, so a person view on "direct" only can differ (the default agrees).
+- To do: the card lists only the leftovers (no progress dots, no ticked
+  rows, no note row). Its read swaps the note read for the estimates read:
+  same statement count. The months are read together (they were one after
+  the other early in a month).
+- Reads, `tests/reminders-budget.test.mjs` (10k household, statements seeded):
+  21 round trips, 28 statements, 82,192 rows and 888,322 row bytes before;
+  21, 28, 82,193 and 888,324 after (no bound changed). The response grew
+  1,100 to 1,889 bytes there: the four Splits reminders the month's card used
+  to hide now show (bound 8,000). `tests/page-load-scale-guard.test.mjs`:
+  reminders 18 round trips in 1 wave, 66,810 rows, before and after.
+  `scripts/measure-page-reads.mjs --only reminders` (real day, 18 Dec):
+  20 trips in 1 wave, 87,215 rows before and after. The wrap-up (not a
+  reminders read): 18 to 26 round trips in the same 4 steps, 110,337 to
+  110,418 rows; its guard bound raised from 24 to 28 for the Splits records.
+
 ## The rules as built
 
 Every reminder has a stable key (kind, subject, occurrence), so Later and
@@ -93,15 +128,16 @@ Every reminder has a stable key (kind, subject, occurrence), so Later and
 | `splits_waiting`, settle-up | an open settle-up (status open, not marked paid) dated more than 14 days ago; whole weeks | paid, matched, settled another way, "Not for this balance" |
 | `splits_waiting`, balance | otherwise a group's open balance of at least $20 (a foreign group through its latest rate; none, quiet) whose oldest open record is 28 days old or more | settled, under the floor |
 | `price_change` | a listed series of Subscriptions and bills (the repeating charge engine's, `findHouseholdRepeating` → `seriesCharges`; any category, expenses only, owner decision 2026-12-02) charged one amount for 3 or more months in a row (2 charges for one every 3, 6 or 12 months), then a new amount that differs by at least $1 and 5%; shown for 45 days from the first new charge; only a series of one fixed amount, never a foreign-currency charge, never a month of several charges, never "might repeat" or a series taken off the list. Its rhythm is the engine's (or the household's "Repeats"), never a category's name | 45 days, Got it; a later change is a new reminder |
-| `month_close` | for the last complete month, and for the month before it while that ended no more than 45 days ago: every active statement account that has any statement also has that month's; four checks (statements, nothing in Other, Splits to settle as of the month's end, a month note); done when all four are | one "September is all in" line the next visit, once, and only on a device that showed it open; "Not for this month" |
+| `month_close` | for the last complete month, and for the month before it while that ended no more than 45 days ago: every active statement account that has any statement also has that month's; then only the leftovers of the done rule (`month-done.ts`, DOMAIN.md "Done Month"): expenses in Other, unconfirmed foreign currency estimates, Splits to settle as of the month's end (left out while a Splits reminder is listed); never the note; done when none is left | one "September is all in" line the next visit, once, and only on a device that showed it open; "Not for this month" |
 
 View scope: a person view reads that person's accounts plus joint ones and
 Splits from that person's side; the household view reads every account and
 Splits between the two. Order: overdue bills, bills due soonest, month
 checklists (oldest month first), statements (oldest first), Splits (longest
-waiting first), price changes; ties, more money first, then key. While a
-month checklist still asks about Splits, its Splits row replaces the
-standalone Splits reminders. "Since you last looked" leaves out the card bill
+waiting first), price changes; ties, more money first, then key. One card
+per subject (2026-12-18): a Splits reminder stands, and a month's leftovers
+leave their Splits row out while one is listed (before, the month's Splits
+row hid every Splits reminder). "Since you last looked" leaves out the card bill
 a visible reminder says (`coveredSignalKeys`; the signal's own key is
 `card-bill:<account>:<month>`).
 

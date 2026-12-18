@@ -363,7 +363,7 @@ write routes that resolve each candidate (`/api/transfers/link`,
 
 Up to a few short cards at the top of Ask's chat mode and a dot on the Ask tab:
 a card bill due, a statement that should be out, a Splits settle-up that has
-waited, a subscription price change and a month ready to close. Fixed rules
+waited, a subscription price change and what is left of a month that has ended (DOMAIN.md "Done Month"). Fixed rules
 (`src/domain/reminders/`, pure) over data the app already holds, one read-only
 route (`GET /api/reminders`) read when Ask opens, words in a fixed copy file,
 Later and Got it kept on the device. No AI, no write, no new table. The
