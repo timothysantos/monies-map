@@ -1,0 +1,152 @@
+// The new look's cards: their reads and their "yes" (design.md "New look",
+// "Cards waiting"). Only existing endpoints, read for the household (either
+// person decides any card), and only while the new look's Home is on screen
+// and the page is usable:
+//
+//   GET  /api/entries-page?view=household&month=…   entries left in Other
+//   GET  /api/ledger-checkup/clear-pairs            clear transfer pairs
+//   GET  /api/splits/usually-shared                 usually shared entries
+//   GET  /api/reminders?view=household              waiting bank files (To do)
+//   POST /api/entries/category-guess                the best guess, for the newest five in Other
+//
+// The four reads go together; the guesses follow (two steps). Every write
+// is an existing command with its own Undo where the command has one:
+//
+//   category  POST /api/entries/update-category, Undo puts Other back
+//   split     POST /api/splits/expenses/add-usual, Undo POST …/remove-added
+//   link      POST /api/ledger-checkup/clear-pairs (no unlink command: no Undo)
+// The answers are read here with small readers of their own rather than the
+// pages' API modules: those are shared with the first screen's chunks, and a
+// module this lazy chunk shares with them is split into a first-screen file
+// of its own (scripts/check-initial-bundle.mjs).
+import { DECK_GUESS_MAX, OTHER_CATEGORY, entriesLeftInOther } from "./new-look-deck-model";
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+// The clear pairs preview's rows (check-api.js readClearPairsPreview's shape).
+export function readClearPairRows(body) {
+  if (!body || body.ok !== true || !Array.isArray(body.rows)) return [];
+  return body.rows
+    .filter((row) => row && typeof row.fromEntryId === "string" && typeof row.toEntryId === "string" && typeof row.date === "string" && Number.isFinite(row.amountMinor))
+    .map((row) => ({
+      fromEntryId: row.fromEntryId,
+      toEntryId: row.toEntryId,
+      date: row.date,
+      amountMinor: row.amountMinor,
+      currency: typeof row.currency === "string" ? row.currency : "SGD",
+      fromAccountName: typeof row.fromAccountName === "string" ? row.fromAccountName : "",
+      toAccountName: typeof row.toAccountName === "string" ? row.toAccountName : ""
+    }));
+}
+
+// The waiting files reminder in GET /api/reminders (reminders-api.js).
+export function readWaitingFiles(body) {
+  const files = Array.isArray(body?.reminders) ? body.reminders.find((item) => item?.kind === "waiting_files") : null;
+  const count = Number(files?.count);
+  return files && Number.isFinite(count) && count > 0 ? { count: Math.trunc(count), newestDate: String(files.newestDate ?? "") } : null;
+}
+
+// The best guess for a description (POST /api/entries/category-guess, as
+// category-guess-api.js asks it): read only, and any failure is no guess.
+export async function requestCategoryGuess(description, { signal = undefined, fetchImpl = fetch } = {}) {
+  const text = String(description ?? "").trim();
+  if (!text || text.length > 240) return null;
+  try {
+    const response = await fetchImpl("/api/entries/category-guess", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ description: text }), signal });
+    if (!response.ok) return null;
+    const body = await response.json();
+    const name = body?.ok === true ? body.guess?.categoryName : null;
+    return typeof name === "string" && name ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+export function deckQueryKey(month) {
+  return ["new-look-deck", month || ""];
+}
+
+async function readJson(fetchImpl, path, signal) {
+  const response = await fetchImpl(path, { cache: "no-store", signal, headers: { Accept: "application/json" } });
+  if (!response.ok) {
+    throw new Error(`${path} failed (${response.status}).`);
+  }
+  return response.json();
+}
+
+// One source failing leaves the others' cards: a source is optional.
+async function optional(read) {
+  try {
+    return await read();
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    return null;
+  }
+}
+
+/**
+ * The deck's sources for a month, as buildDeck reads them.
+ * @param {{ month: string, signal?: AbortSignal, fetchImpl?: typeof fetch, guess?: typeof requestCategoryGuess }} options
+ */
+export async function loadDeckSources({ month, signal = undefined, fetchImpl = fetch, guess = requestCategoryGuess }) {
+  const [entriesPage, pairs, shared, reminders] = await Promise.all([
+    optional(() => readJson(fetchImpl, `/api/entries-page?${new URLSearchParams({ view: "household", month })}`, signal)),
+    optional(async () => readClearPairRows(await readJson(fetchImpl, "/api/ledger-checkup/clear-pairs", signal))),
+    optional(() => readJson(fetchImpl, "/api/splits/usually-shared", signal)),
+    optional(async () => readWaitingFiles(await readJson(fetchImpl, "/api/reminders?view=household", signal)))
+  ]);
+  const others = entriesLeftInOther(entriesPage?.monthPage?.entries, DECK_GUESS_MAX);
+  const guesses = await Promise.all(others.map((entry) => guess(entry.description, { signal, fetchImpl })));
+  return {
+    otherEntries: others.map((entry, index) => ({ entry, guess: guesses[index] })),
+    clearPairs: pairs ?? [],
+    sharedGroups: Array.isArray(shared?.groups) ? shared.groups : [],
+    waitingFiles: reminders ?? null
+  };
+}
+
+async function postJson(fetchImpl, path, body) {
+  const response = await fetchImpl(path, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.ok !== true) {
+    throw new Error(data?.error || "That could not be saved.");
+  }
+  return data;
+}
+
+/**
+ * Runs a card's yes through its existing command. Resolves with the Undo to
+ * offer (or null when the command has none).
+ * @returns {Promise<null | { run: () => Promise<void> }>}
+ */
+export async function runCardYes(yes, { fetchImpl = fetch } = {}) {
+  if (yes.kind === "category") {
+    await postJson(fetchImpl, "/api/entries/update-category", { entryId: yes.entryId, categoryName: yes.categoryName });
+    return {
+      run: async () => {
+        // Ask's undo form: it refuses if the entry changed since.
+        await postJson(fetchImpl, "/api/entries/update-category", {
+          changes: [{ entryId: yes.entryId, fromCategoryName: yes.categoryName, categoryName: OTHER_CATEGORY }]
+        });
+      }
+    };
+  }
+  if (yes.kind === "split") {
+    const result = await postJson(fetchImpl, "/api/splits/expenses/add-usual", {
+      groups: [{ splitGroupId: yes.splitGroupId, payerShareBasisPoints: yes.payerShareBasisPoints, entryIds: [yes.entryId] }],
+      confirmedCount: 1
+    });
+    const ids = Array.isArray(result.undoSplitExpenseIds) ? result.undoSplitExpenseIds : [];
+    return ids.length
+      ? { run: async () => { await postJson(fetchImpl, "/api/splits/expenses/remove-added", { splitExpenseIds: ids }); } }
+      : null;
+  }
+  if (yes.kind === "link") {
+    const result = await postJson(fetchImpl, "/api/ledger-checkup/clear-pairs", { pairs: [{ fromEntryId: yes.fromEntryId, toEntryId: yes.toEntryId }] });
+    if (!Array.isArray(result.linked) || !result.linked.length) {
+      throw new Error("Those two changed since, so they were left as they were.");
+    }
+    return null;
+  }
+  throw new Error(`Unknown card action ${yes.kind}.`);
+}

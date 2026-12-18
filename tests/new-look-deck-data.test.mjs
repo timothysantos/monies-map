@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { loadDeckSources, readClearPairRows, readWaitingFiles, runCardYes } from "../src/client/new-look-deck-data.js";
+
+function fakeFetch(routes) {
+  const calls = [];
+  const fetchImpl = async (path, init = {}) => {
+    calls.push({ path, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
+    const answer = routes(path, init);
+    if (answer instanceof Error) throw answer;
+    const { status = 200, body } = answer ?? { status: 404, body: {} };
+    return { ok: status >= 200 && status < 300, status, json: async () => body };
+  };
+  return { fetchImpl, calls };
+}
+
+const otherEntry = { id: "e1", date: "2026-12-16", description: "Cold Storage", categoryName: "Other", entryType: "expense", amountMinor: 4_210, ownerName: "Serene", ownershipType: "direct", accountName: "UOB One" };
+
+test("the cards read the household's data, whoever is looking", async () => {
+  const { fetchImpl, calls } = fakeFetch((path) => {
+    if (path.startsWith("/api/entries-page")) return { body: { monthPage: { entries: [otherEntry] } } };
+    if (path === "/api/ledger-checkup/clear-pairs") return { body: { ok: true, rows: [{ fromEntryId: "a", toEntryId: "b", date: "2026-12-01", amountMinor: 100 }], pairs: [] } };
+    if (path === "/api/splits/usually-shared") return { body: { ok: true, groups: [{ key: "g", entries: [] }] } };
+    if (path.startsWith("/api/reminders")) return { body: { today: "2026-12-18", reminders: [{ kind: "waiting_files", count: 2, newestDate: "2026-12-18" }] } };
+    if (path === "/api/entries/category-guess") return { body: { ok: true, guess: { categoryName: "Groceries" } } };
+    return null;
+  });
+  const sources = await loadDeckSources({ month: "2026-12", fetchImpl });
+  assert.ok(calls.some((call) => call.path === "/api/entries-page?view=household&month=2026-12"));
+  assert.ok(calls.some((call) => call.path === "/api/reminders?view=household"));
+  assert.deepEqual(sources.otherEntries.map((item) => [item.entry.id, item.guess]), [["e1", "Groceries"]]);
+  assert.equal(sources.clearPairs[0].currency, "SGD");
+  assert.equal(sources.sharedGroups.length, 1);
+  assert.deepEqual(sources.waitingFiles, { count: 2, newestDate: "2026-12-18" });
+  assert.ok(calls.every((call) => !/view=person/.test(call.path)), "never one person's view");
+});
+
+test("a source that fails leaves the others' cards", async () => {
+  const { fetchImpl } = fakeFetch((path) => {
+    if (path.startsWith("/api/entries-page")) return { status: 500, body: {} };
+    if (path === "/api/ledger-checkup/clear-pairs") return new Error("offline");
+    if (path === "/api/splits/usually-shared") return { body: { ok: true, groups: [{ key: "g", entries: [] }] } };
+    if (path.startsWith("/api/reminders")) return { body: { reminders: [] } };
+    return null;
+  });
+  const sources = await loadDeckSources({ month: "2026-12", fetchImpl });
+  assert.deepEqual(sources.otherEntries, []);
+  assert.deepEqual(sources.clearPairs, []);
+  assert.equal(sources.sharedGroups.length, 1);
+  assert.equal(sources.waitingFiles, null);
+});
+
+test("the readers keep only what they understand", () => {
+  assert.deepEqual(readClearPairRows({ ok: false, rows: [{}] }), []);
+  assert.deepEqual(readClearPairRows({ ok: true, rows: [{ fromEntryId: "a", toEntryId: "b", date: "2026-12-01", amountMinor: "100" }] }), [], "a text amount is not a row");
+  assert.equal(readWaitingFiles({ reminders: [{ kind: "waiting_files", count: 0 }] }), null);
+  assert.equal(readWaitingFiles(null), null);
+});
+
+test("yes on an Other card files it through the category command, and Undo puts Other back", async () => {
+  const { fetchImpl, calls } = fakeFetch(() => ({ body: { ok: true } }));
+  const undo = await runCardYes({ kind: "category", entryId: "e1", categoryName: "Groceries", month: "2026-12" }, { fetchImpl });
+  assert.deepEqual(calls[0], { path: "/api/entries/update-category", method: "POST", body: { entryId: "e1", categoryName: "Groceries" } });
+  await undo.run();
+  assert.deepEqual(calls[1].body, { changes: [{ entryId: "e1", fromCategoryName: "Groceries", categoryName: "Other" }] }, "Undo refuses if the entry changed since");
+});
+
+test("yes on a usually shared card adds it with the usual split, and Undo takes it back off", async () => {
+  const { fetchImpl, calls } = fakeFetch((path) => (path.endsWith("add-usual") ? { body: { ok: true, undoSplitExpenseIds: ["sx1"] } } : { body: { ok: true } }));
+  const undo = await runCardYes({ kind: "split", entryId: "s1", splitGroupId: "split-group-none", payerShareBasisPoints: 5000 }, { fetchImpl });
+  assert.deepEqual(calls[0].body, { groups: [{ splitGroupId: "split-group-none", payerShareBasisPoints: 5000, entryIds: ["s1"] }], confirmedCount: 1 });
+  await undo.run();
+  assert.deepEqual(calls[1], { path: "/api/splits/expenses/remove-added", method: "POST", body: { splitExpenseIds: ["sx1"] } });
+});
+
+test("yes on a transfer links the one pair; a refused or skipped link is an error, not a success", async () => {
+  const linked = fakeFetch(() => ({ body: { ok: true, linked: [{}], skipped: [] } }));
+  assert.equal(await runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: linked.fetchImpl }), null, "no unlink command: no Undo");
+  assert.deepEqual(linked.calls[0].body, { pairs: [{ fromEntryId: "a", toEntryId: "b" }] });
+  const skipped = fakeFetch(() => ({ body: { ok: true, linked: [], skipped: [{}] } }));
+  await assert.rejects(runCardYes({ kind: "link", fromEntryId: "a", toEntryId: "b" }, { fetchImpl: skipped.fetchImpl }));
+  const refused = fakeFetch(() => ({ status: 400, body: { ok: false, error: "No." } }));
+  await assert.rejects(runCardYes({ kind: "category", entryId: "e1", categoryName: "Food" }, { fetchImpl: refused.fetchImpl }), /No\./);
+  await assert.rejects(runCardYes({ kind: "delete" }, { fetchImpl: refused.fetchImpl }), /Unknown card action/);
+});
