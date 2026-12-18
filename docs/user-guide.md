@@ -149,8 +149,8 @@ masked too.
 
 ![With totals hidden, every amount shows as dots](/faq/guide/desktop/thumbs/money-hidden.webp)
 
-1. Select the **eye button** at the top right (on a phone, the round floating
-   eye button above the bottom navigation).
+1. Select the **eye button** at the top right (on a phone, open **•••** in
+   the bottom navigation and tap **Show money totals**).
 2. Amounts appear everywhere at once. Select it again to hide them.
 
 The choice is remembered only in that browser. A different browser or a
@@ -194,18 +194,22 @@ The app is designed for phones as well as desktops. The differences:
 
 - **Bottom navigation.** Summary, Entries, Splits and Ask sit at the
   bottom, with Ask in your accent colour and bolder so it is easy to find.
-  The **•••** button opens Imports, Settings, FAQ and Check my books.
+  The **•••** button opens Imports, Settings, FAQ and Check my books, and
+  its last row, **Show money totals** or **Hide money totals**, shows or
+  hides every amount.
   ![On a phone, the ••• button opens Imports, Settings, FAQ and Check my books](/faq/guide/phone/thumbs/phone-more.webp)
-- **View and scope bar.** On Summary, Month and Entries, a floating bar above
-  the navigation shows who and what you are viewing (for example
-  `Ethan · Direct + Shared`), with the person in their own colour. Tap it to
+- **View and scope bar.** On Summary, Month and Entries, a bar sitting
+  right on top of the navigation shows who and what you are viewing (for
+  example `Ethan · Direct + Shared`), with the person in their own colour. A
+  long name is cut short with "…" so the scope always shows. Tap it to
   change the view first, then the scope; on Entries the sheet also has the
   filters, with **Reset filters** and **Done** at the bottom. Swipe the sheet
-  down to close it. Entries adds previous and next month buttons beside the
-  bar.
+  down to close it. The month and its **‹** **›** buttons are at the top of
+  the page.
   ![The floating View and scope bar opens a sheet to change person and scope](/faq/guide/phone/thumbs/phone-view-scope.webp)
   When you filter Entries, this bar names the filters and how many entries
-  match. Tap a search summary to go straight to the search box, or a category
+  match (when Ask opened Entries for you, the **From Ask** chip above the bar
+  names them instead, so they show once). Tap a search summary to go straight to the search box, or a category
   summary to open the category choices. Tap the person chip to change view or
   scope. **Clear** removes all filters at once. Your person, month and scope stay. The usual **Direct + Shared**
   words make room for the filters and return after Clear. **Direct** or
@@ -221,8 +225,8 @@ The app is designed for phones as well as desktops. The differences:
 
 - **Month button.** On Summary, the button beside the bar says **All
   months**. Tap it to pick one month of the range
-  ([Pick a month](#pick-a-month)). With a month picked it shows that month,
-  with **‹** and **›** to step to the month before or after.
+  ([Pick a month](#pick-a-month)). With a month picked it shows that month;
+  tap it again to pick another.
 - **Edit sheets.** Adding or editing a row opens a sheet from the bottom of
   the screen instead of editing inside the table. **Save** saves;
   **Cancel**, the ✕ or tapping outside closes it without saving. You can also
@@ -237,9 +241,9 @@ The app is designed for phones as well as desktops. The differences:
   it, or **See the entries** to open the entries behind the actual. **Save**
   and **Cancel** are at the bottom, in reach of your thumb.
   ![Editing a plan row on a phone opens a sheet](/faq/guide/phone/thumbs/phone-month-sheet.webp)
-- **Floating buttons.** The round **+** button on Entries opens a new entry
-  card on Ask; on Splits, the receipt button opens one that is already
-  shared on Splits. The eye button hides or shows totals. While you are moving
+- **Floating buttons.** The round **+** button beside the bar on Entries
+  opens a new entry card on Ask; on Splits, **Add expense** beside the person
+  opens one that is already shared on Splits. While you are moving
   through a long Summary, Month, Entries or Splits page, a round arrow
   button briefly appears above the bar: it takes you to the end while you
   scroll down, or back to the top while you scroll up.
@@ -315,12 +319,16 @@ opens on that range.
   savings. A thin blue bar under it shows your plan on the same scale: what
   you planned to spend, to invest and to save. Under the bars a short key is
   always there, with no hovering: a colour square and the amount for each
-  part ("Spent $20,900", "Kept $38,000", "From savings $54,871"; a wider
-  screen adds the share of what you earned), then the thin bar, named
-  **Plan** (a wider screen adds the plan: "Plan: spend $24,767 · keep
-  $4,130"). One line says it in words ("You kept $12,000 and invested $8,000
-  of the $247,000 you earned"; on a phone, "Kept $12,000 · invested $8,000 of
-  $247,000"). Click a part of the bar, a line of the key or the sentence (on
+  part ("Spent $20,900", "From savings $54,871"; a wider screen adds the
+  share of what you earned), then the thin bar, named **Plan** (a wider
+  screen adds the plan: "Plan: spend $24,767 · keep $4,130"). What you kept
+  is the **Saved** figure beside the card, with its target, so the key names
+  **Kept** with its share only. A line under it says what else happened in
+  words: what you invested ("You invested $8,000 of the $247,000 you
+  earned"; on a phone, "Invested $8,000 of $247,000"), or how much you
+  spent past what you earned. In **Simple**, which has no Saved figure, the
+  key and the line say what you kept ("You kept $38,000 of the $247,000 you
+  earned (15%)"). Click a part of the bar, a line of the key or the sentence (on
   a phone, tap it) to see where it came from ([Dig into any
   figure](#dig-into-any-figure)).
 - **Where your money goes**: each line of your plan has a purpose: spend within the
@@ -498,7 +506,9 @@ opens on that range.
   middle of the ring and under it. Under the total, a note such as "▼ 6% vs the 6
   months before" shows whether spending went down (green) or up (red) against
   the same number of months before the ones you are looking at; it is left out
-  when there is not enough history, and while money is hidden. The top five show; **Show all** lists
+  when there is not enough history, and while money is hidden. The top five show, on a phone
+  too, so every bubble's category is named in the list; a slice too small to
+  reach 1% says **<1%**. **Show all** lists
   the rest. Pick a month to see that month's ([Month](#month)).
 - **Plan vs actual**: the latest six months show as small tiles (what you
   spent and how far under or over plan; select one to open that month). **Open
@@ -1195,9 +1205,12 @@ The view switch stays at the top, the group tiles slide sideways beside the
 cream **New** / **All** tile, and when you scroll down a bar with the open
 group takes their place (tap it to open **All groups**). On the group card
 **Simplify settlement** is a row of its own, and **History** and **Settle
-group** share the last line. The round
-receipt button opens a new entry card on [Ask](#ask), already set to share
-with the other person in the group you are looking at. **+ Add expense**
+group** share the last line. A group made for a trip or event has a chip
+with the trip's name on its card: tap it to open the trip's page (the trip
+page's **Open Splits** comes back here). **Add expense** (with the receipt
+icon, beside your name at the bottom) opens a new entry card on
+[Ask](#ask), already set to share with the other person in the group you
+are looking at. **+ Add expense**
 (and **Edit in form** on Ask) opens the new expense as a card in a sheet,
 with **Save expense** at the bottom. From Ask the card arrives filled in
 with what you had written there (what it was, the amount, the date, who

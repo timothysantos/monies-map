@@ -254,3 +254,17 @@ The filter context line and View and scope body share one resolved lazy boundary
 A summary tap mounts/focuses search synchronously; the body captures the opening
 intent once. Avoid a second lazy import between that tap and field focus, and
 never re-derive activation intent while the person edits the open sheet.
+
+## Phone chrome is one dock (2026-12-18)
+
+The owner's app-wide audit found the phone's bottom chrome covering about
+19% of the screen (25% with the round money and + buttons). Decision, built
+without a mock-up under the owner's "build on my recommendations" rule and
+recorded in design.md "Phone Chrome": the Support bar sits on the tab bar
+as one dock, the money eye moves into the ••• menu (`MoneyMenuRow`), the
+Entries + and Splits' "Add expense" sit beside the bar instead of above
+it, and the bar drops its month arrows (the header has them; the Summary
+tab's chip opens Pick a month). This is CSS and markup inside the existing
+shell components: no new first-screen module, no new state, the same URL
+params. A later merge of the tab bar and the Support bar into one element
+would be the next step if the owner wants the last 4 px and one surface.

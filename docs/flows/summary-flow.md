@@ -54,7 +54,8 @@ The route may include view, scope and range parameters (`summary_focus`, the
 old Spending mix month chip, is ignored). `App.jsx` reads
 the URL and keeps the selected Summary view in sync with browser location. In a
 person view the scope control sets `scope`: on desktop and tablet the compact
-`Direct` / `Shared` / `Both` switch in the title row after "Viewing • name",
+`Direct` / `Shared` / `Direct + Shared` switch (the same scope words as every
+other screen) in the title row after "Viewing • name",
 above the full-width lead (what each counts is its tooltip), on a phone the scope section of the
 floating View and scope bar's dialog, with a line saying what the scope
 counts (the desktop switch is not rendered there). Both show the scope of the

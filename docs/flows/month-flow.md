@@ -69,9 +69,9 @@ header's range picked (`summary-flow.md`). `/month?month=YYYY-MM` deep links
 with that month picked. The header keeps the range (start and end pickers,
 arrows that move the range); a range change moves a month the new range no
 longer has to the nearest month it has. The month is changed in the phone's
-floating island (`‹ Sep 2026 ›`: the arrows step through the range's months
-and stop at its ends; the middle opens the "Pick a month" sheet, whose All
-months card returns to `/summary`) or in the desktop month row. Every month
+floating island (`Sep 2026 ▾` opens the "Pick a month" sheet, whose All
+months card returns to `/summary`; the step arrows show on the desktop
+floating bar only since 2026-12-18) or in the desktop month row. Every month
 choice keeps the range pinned in the URL (`summary_start`, `summary_end`).
 The Summary tab link opens All months.
 

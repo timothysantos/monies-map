@@ -48,10 +48,13 @@ while `from_ask=1` and a list filter are in the URL: "From Ask · Groceries ·
 over $50.00 ✕". It names the filters as the URL now has them. Its main
 button goes back to `/ask` (view, month and scope), where the conversation
 is as it was; ✕ removes the list filters and `from_ask` and keeps the view,
-month and scope. On a phone it floats just above the View and scope bar,
-left of the + button; on a wide screen it sits at the top of the list.
+month and scope. On a phone it floats just above the View and scope bar
+(the + sits beside the bar); on a wide screen it sits at the top of the list.
 
-On phones, the floating island names the effective filters and row count.
+On phones, the floating island names the effective filters and row count,
+except while the From Ask chip shows: the chip names them then, so one
+filter shows once (2026-12-18). The bar has no month arrows on a phone (the
+header has them), and the + sits beside the bar.
 Tapping that summary opens the existing View and scope sheet at its filters;
 Clear resets every Entries filter (also figure/range bounds and `from_ask`),
 keeping view, month and scope. Default scope wording makes room on the same
@@ -138,7 +141,9 @@ the same handlers, so the saved request is the one the rows sent
 (`entries-lsd.spec.js`). A certified entry's date and wallet chips show a
 lock and open nothing (the owner chip still edits), and the bank state chip
 is never an editor (design.md "Tappable chips"). The bank state chip names the tool that saved
-a provisional entry ("Apple Pay · provisional", "Ask · provisional"), More
+an entry the bank has not checked ("Apple Pay · not checked yet", "Ask · not
+checked yet"; others "Not checked by the bank yet" or "Imported · not
+checked yet", `copy/bank-state-copy.js`, the same words as Ask), More
 details adds a read-only "Added by" row when the entry's `addedBy` is known
 (and its folded hint ends "added by", `moreDetailsSummary`),
 and a list row shows a small muted glyph inside its amount's line ("Added

@@ -147,9 +147,13 @@ the bottom row; a wide screen adds "+ Add expense" between them, in a column
 at the card's right. Simplify settlement stays in the page head on a wide
 screen (with "Review matches (n)") and is a Detail row on the card on a phone,
 where the head is hidden and the receipt button adds expenses. On a phone
-the card's top (bubble, name, balance) and its chips keep out of the column
-the floating eye and receipt buttons cover, as Money insights do, so the
-balance never reads under them (`tests/e2e/splits-floating-clear.spec.js`).
+the floating chrome is the bottom dock only (the person bar and "Add
+expense" in one row above Splits' group bar; 2026-12-18), so the card keeps
+its whole width (`tests/e2e/splits-floating-clear.spec.js`). A group a trip
+or event names (`splitGroupId`) adds a Support chip with the trip's glyph
+and name that opens the trip page (`use-split-group-trip.js` reads the
+household's trip list through its shared lease once Splits has painted;
+accessible name "Open {trip}"), the way back from the trip's Open Splits.
 A household
 view has no balance, so the spend is the figure and only History shows. In the
 bank-match review the card steps aside for the review's own lead. The search
@@ -269,8 +273,7 @@ of the block (`aria-expanded`, `aria-controls`, at most about 96px). Row 1: the
 top insight's own kind chip, then "+N more" (when more wait behind it) and the
 chevron. Row 2: its bold headline, one line. Row 3: the start of its think line
 in muted ink, one line. Both lines end in an ellipsis when cut. On a phone the
-card spans under the floating eye button's column, which can cover the pill and
-chevron while scrolling. The card takes the pastel surface of the headline's
+card keeps its whole width (no floating eye since 2026-12-18). The card takes the pastel surface of the headline's
 kind (butter To do, lavender Something to think about, sky Worth knowing, mint
 Going well, neutral otherwise; ink text), and two thin offset edges under it
 (`data-more`) read as a deck when more than one insight exists. On Splits the
@@ -858,11 +861,15 @@ bar's shadow) with two 44 px targets: "✦ From Ask · Groceries · over
 $50.00" (accent "From Ask", the filters in ink, cut with an ellipsis when
 long) goes back to Ask; "✕" (muted, behind a hairline) clears the filters
 Ask set. On a phone it floats just above the View and scope bar (bottom
-140 px) and left of the round + button: in the thumb zone and in view
-while the list scrolls, so the person can always see the list is narrowed
-and undo it with one tap; the list gets 56 px more bottom padding, and the
-chip hides under a sheet or dialog as the bar does. On a wide screen it sits
-at the top of the list, under the page title.
+132 px; the + sits beside the bar, so the chip may take the width): in the
+thumb zone and in view while the list scrolls, so the person can always see
+the list is narrowed and undo it with one tap; the list gets 56 px more
+bottom padding, and the chip hides under a sheet or dialog as the bar does.
+While it shows, the bar's island line does not repeat the same filters
+(2026-12-18: one filter showed in the chip, the island and the filter bar
+at once; `island: null` in `entries-panel.jsx` while `showAskChip`); the
+page's own search field and Filters tile still show their state. On a wide
+screen it sits at the top of the list, under the page title.
 
 ## Desktop Ask
 
@@ -1305,7 +1312,15 @@ Where it is used:
   plain line ("You kept $38,000 of the $247,000 you earned (15%)", "You kept
   $12,000 and invested $8,000 of the $247,000 you earned", "You spent
   $54,871 more than you earned" or "You invested $500, $300 of it from
-  savings"), then the money jobs line, which took the old muted "Plan: spend
+  savings"), then the money jobs line. Kept once (2026-12-18, owner's
+  audit: the hero said it twice and Saved a third time): in the Plan view,
+  which shows the Saved figure with its target beside the card on Summary
+  and Month, the bar takes `keptShownApart`, so the Kept legend line keeps
+  its name and share without the amount and the sentence leaves the kept
+  amount out: none at all for a plain saving, "You invested $8,000 of the
+  $247,000 you earned" (phone "Invested $8,000 of $247,000") with
+  investing; spending past the income keeps its sentence. Simple (no Saved
+  figure) and Ask's answer card say it as before. Then which took the old muted "Plan: spend
   $x and save $y." line's place. Amounts here are whole dollars. Every figure
   is one the lead already has (income, spend, planned spend, savings target,
   the category share, the page's `investmentMoves`) plus the Summary's
@@ -1626,9 +1641,12 @@ Where it is used:
   The main tap still hides or shows the slice in the donut (`aria-pressed`);
   a hidden category stays listed, dimmed, with the existing "Hidden" word,
   and the donut's total follows the shown ones while the shares stay of all
-  spending. A desktop shows the top five and a phone the top three (the
-  owner leaned to the donut and three rows on a phone, so it stays short
-  without hiding the list); a last row, "Show all N" / "Show fewer"
+  spending. It shows the top five on a phone too (2026-12-18: three rows
+  left two of the five bubbles named by an icon and a share only, and a
+  heavy household's new categories share one icon), one row per bubble
+  (`MAX_BUBBLES`), so every slice a bubble points at is named under the
+  donut; a bubble and the pill say "<1%" for a slice too small to round to
+  1% (`shareText`, never "0%"); a last row, "Show all N" / "Show fewer"
   (`aria-expanded`), lists the rest. "Hide list" / "Show list" in the
   card's head (a quiet text button, `aria-expanded`) folds the list away:
   the donut then takes the whole card, bigger (340 px on a phone, 440 px
@@ -1733,7 +1751,7 @@ Where it is used:
   quick facts and menu name the category; on Entries its View entries
   narrows this list to that category), and Spending mix's lean ranked list
   (`SpendingMixList`) beside it once the card is 700 px wide (under it on a
-  phone): the top five (three on a phone), then "Show all N" / "Show
+  phone): the top five, then "Show all N" / "Show
   fewer". A row is one 44 px line: a colour dot, the name, "N entries" (wide
   only; the slice's menu says it on a phone), the amount and the share to
   one decimal. The row's tap is the old "Filter": it adds or removes the
@@ -3384,8 +3402,8 @@ scope control:
 - Desktop and tablet (wider than the phone layout in `use-viewport.js`):
   Month shows the scope pills in its header, and Entries its scope switch; both
   are a grey track with a raised white selection ("Desktop Chrome"). Summary shows
-  `SummaryScopeSwitch`: a compact one-click `Direct` / `Shared` / `Both`
-  switch (`messages.summary.scopeSwitchLabel`) in the title row, after
+  `SummaryScopeSwitch`: a compact one-click `Direct` / `Shared` /
+  `Direct + Shared` switch (`messages.summary.scopeSwitchLabel`) in the title row, after
   "Viewing • Tim", in Plan and Simple alike, with `aria-pressed` on the
   active option and what each scope counts (`messages.views.scopeHint`) as
   that option's `title` tooltip; there is no visible explanation row. The
@@ -3399,9 +3417,15 @@ scope control:
   View and scope bar from `App.jsx` (`stickyScopeConfig`), and Summary does
   not render its switch at all. The bar's sheet holds the view and the scope
   as segmented chips and its lead carries the line saying what the scope
-  counts, on every tab. Entries adds month arrows beside the bar; the
-  Summary tab (Summary or Month) adds its month control instead ("Summary
-  Tab Month Choice" below), because its range moves from the header.
+  counts, on every tab. Entries' month and its arrows are the header's only
+  (the bar repeats none since 2026-12-18); the Summary tab (Summary or
+  Month) adds its month chip ("Summary Tab Month Choice" below), because
+  its range moves from the header.
+
+One set of scope words on every screen (2026-12-18): **Direct**, **Shared**,
+**Direct + Shared** (the DTO's `scopes` labels, `messages.views.scopeShortLabel`
+and `messages.summary.scopeSwitchLabel`; Summary's switch said "Both" and
+Month and Entries "Direct ownership" before).
 
 The bar is the phone's Support bar ("Phone Chrome" below): the person's chip
 in their colour (`ContextPersonChip`, `getPersonColourVars`), the short scope
@@ -3410,7 +3434,8 @@ name (`messages.views.scopeShortLabel`: `Direct`, `Shared`,
 all on one row. The trigger's accessible name stays `Tim · Direct + Shared
 View and scope` (`View` for the household, which has one Combined scope:
 the chip reads `Household`, there is no scope text and the sheet has no scope
-group). On Month and Summary the floating money toggle sits above the bar.
+group). Nothing floats above the bar: money shows and hides from the •••
+menu, and on Entries the + sits beside the bar ("Phone Chrome").
 
 ### Island context line
 
@@ -3489,8 +3514,9 @@ picking the range on both routes; the months offered are the range's months
 - Phone chip (`SummaryMonthIslandControl` in `summary-month-picker.jsx`,
   entry chunk): in the Support bar beside the View and scope trigger,
   `All months ▾` (`Month` is heard, not shown); with a month picked
-  `‹ Sep 2026 ›`, where the arrows are 44 px buttons that step through the
-  range's months (disabled at its ends) and the middle opens the sheet. The
+  `Sep 2026 ▾`, which opens the sheet too. The step arrows (44 px, disabled
+  at the range's ends) show on the desktop floating bar only; a phone hides
+  them (2026-12-18) to keep its bar short and its names whole. The
   quiet chip (`.mobile-month-chip`) sits inside a 44 px button and never
   wraps.
 - "Pick a month" sheet (`summary-month-sheet.jsx` and its CSS, a lazy chunk
@@ -4123,11 +4149,26 @@ measures what a finger reaches on Summary, Month, Entries, Splits, Imports and
 Settings. The Month plan rows' category icon and actual-amount links are left to
 the plan-table redesign.
 
+- One dock (2026-12-18, owner's audit: the bars covered about 19% of the
+  screen, 25% with the round buttons, and the first row could sit under the
+  person bar). The Support bar sits right on the tab bar, 4 px above it, so
+  the two read as one dock, and nothing floats above it: the money eye is
+  the ••• menu's last row (`MoneyMenuRow` in `app-shell-navigation.jsx`,
+  "Hide money totals" / "Show money totals", `aria-pressed`, hidden on a
+  wide screen where the header keeps its eye), the Entries + sits beside the
+  bar's row (the bar leaves it 62 px), and Splits' "Add expense" sits beside
+  the person bar. The bar repeats no month arrows (the header has them). The
+  dock covers 124 px of a 844 px phone on Summary and Month (was 180) and
+  about 130 px on Entries (was 262); the page's bottom padding follows
+  (152 px). Proof: `tests/e2e/mobile-chrome.spec.js`,
+  `tests/e2e/money-insights-phone.spec.js`.
 - Support bar (`.mobile-context-sticky-bar` in `App.jsx`): one white surface
   (chrome radius and shadow, no border-radius or shadow on anything inside it),
-  48 px tall, 80 px above the bottom: the person chip, the scope as quiet text
+  48 px tall, 76 px above the bottom: the person chip, the scope as quiet text
   and a caret in the trigger, then the month control (Summary tab: the month
-  chip; Entries: two 44 px arrows). The household gets a neutral chip.
+  chip). The household gets a neutral chip. A long name gives way: the chip
+  ends in an ellipsis, while the scope words and the month chip never do
+  (the heavy household's names overlapped the month at 320 to 390 px).
 - View and scope sheet (`mobile-context-sheet.jsx`, its CSS and
   `copy/mobile-context-copy.js`, a lazy chunk): Lead is who you are viewing,
   a large person chip with the scope name and what it counts
@@ -4158,10 +4199,12 @@ the plan-table redesign.
   edge, label 700 in `--tab-pill-ink`; the others' open pill is 12%). Only tokens, so every colour
   preset follows; `tests/colour-contrast.test.mjs` checks the label on the bar
   and on the open pill for every preset.
-- The round buttons: the money toggle (44 px, above the Support bar, higher on
-  Entries and Splits to clear the + button) and the + button (54 px, accent
-  fill with the same lift in the accent's shade) share the tab bar's right
-  edge. The More pages popover uses the chrome radius and lift and 44 px
+- The round + button (54 px, accent fill with the same lift in the
+  accent's shade) shares the tab bar's right edge, centred on the Support
+  bar's row. On Splits the receipt button is a 44 px pill with its icon and
+  "Add expense" (`messages.shell.addSplitsExpenseShort`; accessible name
+  "+ Add expense") at the person bar's height, which leaves it 160 px; a
+  wide screen keeps the round receipt button. The More pages popover uses the chrome radius and lift and 44 px
   rows. Proof: `tests/e2e/mobile-chrome.spec.js`.
 - The direction button (`scroll-direction-fab.js`, Go to top / Go to
   bottom) shows for five seconds while a long Summary, Month, Entries or
@@ -4259,6 +4302,11 @@ searched.
   editor with the new category instead, so the connected split is asked about.
 - The Entries row's label is a button that looks like the quiet label it was
   (underline on hover, focus ring, a hit area that reaches above the text).
+  The hit area reaches 44 x 44 px (2026-12-18): up into the row's padding
+  and down over the top few px of the shop name, which is part of the row's
+  own large target, so rows keep their height
+  (`tests/e2e/phone-tap-targets.spec.js` measures it; `phone-fit.spec.js`
+  no longer skips it). A row's trip chip reaches 44 px too.
 - It lives in lazy chunks (list, popover, styles, copy, guess request); the
   first screen carries only the host and the trigger.
 - The last category is always in reach, by scrolling and by search, on a

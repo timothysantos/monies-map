@@ -163,7 +163,10 @@ seeds; `tests/e2e/splits-settled-lazy.spec.js` the browser behaviour.
 The Splits URL actions are `split_group`, `split_mode` (`entries` or
 `matches`), `split_search`, `editing_split_expense=<id>` (an open or settled
 split's card) and `split_action=add-expense` (New split expense for the open
-group: Ask's "Edit in form" from the receipt button). The add-expense link
+group: Ask's "Edit in form" from the receipt button, labelled "Add expense"
+on a phone beside the person bar). A group a trip names shows the trip's
+chip on its lead card, which opens the trip page
+(`use-split-group-trip.js`; existing trip list, no new request field). The add-expense link
 opens the dialog once the page is there and is then dropped from the URL;
 from Ask the dialog opens filled in with the card's values, which arrive in
 history state (`askSplitDraft`, `src/client/ask-split-form-handoff.js`,
