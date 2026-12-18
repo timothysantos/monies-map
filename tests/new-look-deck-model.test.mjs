@@ -5,7 +5,6 @@ import {
   DECK_MAX,
   buildDeck,
   buildDeckItems,
-  canActOnCard,
   cardWhoseLine,
   dayAfter,
   deckDecisionCount,
@@ -140,15 +139,13 @@ test("an uneven usual split names both shares", () => {
 
 test("cards are the household's: either person may decide any card", () => {
   const deck = buildDeck({ otherEntries: [{ entry: entry({ ownerName: "Serene" }), guess: "Groceries" }], sharedGroups: [sharedGroup] });
+  // The deck is built from the household's data only: nothing about who
+  // is looking goes in, so the same cards show for either person.
+  assert.equal(buildDeck.length, 1, "one argument: the sources, no viewer");
   for (const card of deck) {
-    assert.equal(canActOnCard(card, "person-ethan"), true, "Ethan may decide Serene's card");
-    assert.equal(canActOnCard(card, "person-serene"), true);
-    assert.equal(canActOnCard(card, "household"), true);
     assert.match(cardWhoseLine(card), /· either of you$/);
   }
   assert.equal(cardWhoseLine(deck.find((card) => card.kind === "category")), "Serene's UOB One · either of you");
-  assert.equal(canActOnCard(null, "person-ethan"), false, "no card, nothing to act on");
-  assert.equal(canActOnCard(deck[0], ""), false, "nobody signed in acts on nothing");
 });
 
 test("a shared entry names no owner on its Other card", () => {

@@ -253,14 +253,6 @@ export function cardWhoseLine(card) {
   return `${whose} · either of you`;
 }
 
-/**
- * Whether a person (or the household view) may act on a card: always, for
- * anyone in the household (owner instruction, 2026-12-18). The viewer is
- * deliberately not compared with the card's owner.
- */
-export function canActOnCard(card, viewerId) {
-  return Boolean(card) && typeof viewerId === "string" && viewerId.length > 0;
-}
 
 // ---- The fold: the deck as one line, on this device ----------------------
 
