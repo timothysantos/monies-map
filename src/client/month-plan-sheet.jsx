@@ -4,6 +4,7 @@ import { useId } from "react";
 
 import { CategoryAppearancePopover } from "./category-visuals";
 import { messages } from "./copy/en-SG";
+import { amountFieldProps } from "./field-keys";
 import { monthMessages } from "./copy/en-SG-month";
 import { planStudioAddCopy } from "./copy/plan-studio-add-copy";
 import { EntryMobileSheet } from "./entry-mobile-sheet";
@@ -109,9 +110,8 @@ export function MonthPlanSheet({
               // As wide as the figure, so a long item name keeps its line.
               style={{ width: `${Math.max(3, String(dialog.plannedMinor ?? "").length)}ch` }}
               aria-label={table.planned}
-              inputMode="decimal"
-              enterKeyHint="done"
-              autoComplete="off"
+              // Return submits the sheet's form (its Save).
+              {...amountFieldProps("done")}
               value={dialog.plannedMinor ?? ""}
               onMouseDown={selectAllOnFocus}
               onFocus={selectAllOnFocus}
