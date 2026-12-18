@@ -2253,9 +2253,15 @@ in one sheet; tap a thing to fix to go straight to it, or a file to open it.
 
 ## Settings
 
-Settings is one list. Each row is a section with a short word on the right
-(the people's names, how many accounts or categories, **1 to check**, **Not
-set up**). Select a row to open it; it opens right under its row.
+Settings is a list of rows in five groups: **Household** (People, Accounts,
+Cards and rewards, Payment ways), **Things to check** (Balance trust rules,
+Unresolved transfers, Recent balance activity, Error diagnostics), **Adding
+entries** (Apple Pay shortcut, Send files to Monies Map, Purchases from
+another app), **Sorting entries** (Categories, Category matching, What Ask
+remembers) and **Ask and the app** (Ask and AI, Colours, Summary view). Each
+row is a section with a short word on the right (the people's names, how many
+accounts or categories, **1 to check**, **Not set up**). Select a row to open
+it; it opens right under its row.
 
 - **People**: rename the two household members.
 - **Accounts**: add, edit, archive and reconcile accounts.

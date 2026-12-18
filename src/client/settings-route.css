@@ -430,6 +430,24 @@
    The page is one list of 52 px rows; an opened section unfolds under its row.
    Rounded groups come from the sibling selectors below: a run of rows is one
    group, and an open section's body ends the run before it. */
+/* The page's groups of rows, each under a small plain heading. */
+.settings-group {
+  min-width: 0;
+}
+
+.settings-group + .settings-group {
+  margin-top: 22px;
+}
+
+.settings-group-title {
+  margin: 0 0 8px 4px;
+  color: var(--eyebrow);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .settings-list {
   display: block;
   /* A grid item: without this a long status (two long names) widens the

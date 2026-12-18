@@ -4,6 +4,14 @@ import { countOf } from "./wording";
 
 export const settingsMessages = {
   viewing: (label) => `Viewing settings for ${label}`,
+  // The headings over the page's groups of rows (settings-section.jsx).
+  groups: {
+    household: "Household",
+    checks: "Things to check",
+    adding: "Adding entries",
+    sorting: "Sorting entries",
+    app: "Ask and the app"
+  },
   // The status word on a closed row of the Settings list.
   statusNotSetUp: "Not set up",
   statusSetUp: "Set up",
