@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check.js";
+import { expectFits, expectShortcutClear, fakeKeyboard, setKeyboard } from "./fit-check.js";
 import { STRESS, seedStressHousehold } from "./fit-stress-fixture.js";
 import { postJson, reseedDemo } from "./helpers.js";
 import { setUpWrongCardLedger, writeStatementPdf } from "./uob-wrong-card-statement.js";
@@ -183,6 +183,8 @@ test.describe("Imports in the new look", () => {
       };
       await expect.poll(clear, { timeout: 5_000 }).toBe(true);
       await expectFits(page, { root: ".import-batch-bar" });
+      // The up and down shortcut never sits on the commit bar.
+      await expectShortcutClear(page);
     }
     await page.setViewportSize(PHONE);
     await shot(page, "imports-review");

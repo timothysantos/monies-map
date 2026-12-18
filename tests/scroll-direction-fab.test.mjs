@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { scrollFabIcon } from "../src/client/scroll-direction-fab.js";
+import { boxesOverlap, scrollFabIcon } from "../src/client/scroll-direction-fab.js";
 
 const source = readFileSync(new URL("../src/client/scroll-direction-fab.js", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/client/App.jsx", import.meta.url), "utf8");
@@ -56,4 +56,15 @@ test("no text arrow glyph is drawn as the icon", () => {
 
 test("an unknown direction is refused rather than drawn as the wrong arrow", () => {
   assert.throws(() => scrollFabIcon("sideways"), /direction/);
+});
+
+// A part marked data-keep-clear (the new look's strip) is never covered: the
+// shortcut steps aside while its box would overlap the part's.
+test("the shortcut knows when it would sit on a part that must stay clear", () => {
+  const fab = { top: 400, right: 56, bottom: 444, left: 12 };
+  assert.equal(boxesOverlap(fab, { top: 420, right: 390, bottom: 470, left: 0 }), true, "a strip across its height");
+  assert.equal(boxesOverlap(fab, { top: 444, right: 390, bottom: 480, left: 0 }), false, "touching edges do not overlap");
+  assert.equal(boxesOverlap(fab, { top: 100, right: 390, bottom: 160, left: 0 }), false, "a strip higher up");
+  assert.equal(boxesOverlap(fab, { top: 400, right: 390, bottom: 444, left: 60 }), false, "beside it");
+  assert.match(source, /data-keep-clear/, "the marker is the one the strip carries");
 });

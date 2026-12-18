@@ -632,16 +632,12 @@ html[data-new-look] .entries-fab {
 }
 
 /* The up and down shortcut (scroll-direction-fab.js) on Entries: a plain
-   mark at the left over the foot, not a round button over the strip and
-   the rows' middle. */
+   mark, not a round button over the rows (where it sits: new-look.css). */
 html[data-new-look] body:has(.entries-panel-root) .scroll-direction-fab {
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  bottom: calc(var(--nl-foot-h) + 16px + env(safe-area-inset-bottom, 0px));
   border: 0;
   background: var(--page);
   box-shadow: none;
   color: var(--nl-ink);
-  transform: none;
   backdrop-filter: none;
 }
 

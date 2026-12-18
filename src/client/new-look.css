@@ -50,6 +50,29 @@ html[data-new-look] .entries-fab {
   bottom: calc(var(--nl-foot-h) + 16px + env(safe-area-inset-bottom, 0px));
 }
 
+/* The up and down shortcut (scroll-direction-fab.js, public/styles.css):
+   at the left just above the foot, clear of the + and Add expense (right)
+   and of the strip and the rows' middle (in-flow content moves up as the
+   page scrolls down, so nothing that rests near the top reaches it). A page
+   with an action bar of its own over the foot (Imports' commit bar, Home's
+   cards, a Splits group bar) has it at the top right instead. The :is()
+   with an id that never exists outranks the old look's bottom offsets for
+   the island and the From Ask chip, whatever else is on the page. */
+html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--nl-foot-h) + 16px + env(safe-area-inset-bottom, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  transform: none;
+}
+
+html[data-new-look] body:has(.import-panel.has-sticky-bar, .import-commit-bar[data-sticky], .nl-thumb, > .splits-group-bar) :is(.scroll-direction-fab, #nl-outrank) {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: auto;
+  left: auto;
+}
+
 html[data-new-look-ask] body {
   overflow: hidden;
 }

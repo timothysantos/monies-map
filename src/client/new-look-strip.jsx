@@ -81,7 +81,7 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
   const colour = (segment) => (segment.isRest ? undefined : categoryColour(categories, segment.categoryName));
 
   return (
-    <section className={`nl-strip${compact ? " is-compact" : ""}`} aria-label={label} data-no-page-swipe="">
+    <section className={`nl-strip${compact ? " is-compact" : ""}`} aria-label={label} data-no-page-swipe="" data-keep-clear="">
       {strip.zoomed ? (
         <div className="nl-strip-trail">
           <button type="button" className="nl-link" data-strip-back="" onClick={() => setZoom(false)}>{copy.trailAll} ›</button>

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check";
+import { expectFits, expectShortcutClear, fakeKeyboard, setKeyboard } from "./fit-check";
 import { STRESS, seedStressHousehold } from "./fit-stress-fixture";
 import { categoryOption, openJustPaid, postJson, reseedDemo } from "./helpers";
 
@@ -150,6 +150,15 @@ test("the + sits over the foot: clear of the strip at rest and of the last row a
   await expect(pad.locator(".cash-pad-save")).toBeVisible();
   expect(await style(pad.locator(".cash-pad-save"), "background-color")).toBe(await token(page, "--nl-gold-fill"));
 });
+
+for (const size of [PHONE, { width: 320, height: 568 }]) {
+  test(`the scroll shortcut covers neither the +, the strip nor the foot at ${size.width}x${size.height}`, async ({ page }) => {
+    await start(page, { size });
+    await openNewLookEntries(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectShortcutClear(page);
+  });
+}
 
 test("a row opens the entry sheet in the calm style; Save is the one accent and a note saves", async ({ page }) => {
   const description = `NL ENTRIES NOTE ${Date.now()}`;

@@ -10,6 +10,16 @@ const HIDE_AFTER_MS = 5000;
 // chrome in every font (tests/scroll-direction-fab.test.mjs).
 const ICON_PATHS = { top: "m18 15-6-6-6 6", bottom: "m6 9 6 6 6-6" };
 
+// Parts a page marks `data-keep-clear` (the new look's strip, which moves
+// through every height as the page scrolls) are never covered: while the
+// shortcut would sit on one, it steps aside until the next scroll.
+const KEEP_CLEAR = "[data-keep-clear]";
+
+/** Whether two boxes ({ top, right, bottom, left }) overlap. */
+export function boxesOverlap(a, b) {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
 export function scrollFabIcon(direction) {
   const path = ICON_PATHS[direction];
   if (!path) throw new Error(`Unknown scroll direction: ${direction}`);
@@ -66,6 +76,11 @@ export function mountScrollDirectionFab() {
     button.innerHTML = scrollFabIcon(nextDirection);
     if (!button.isConnected) document.body.appendChild(button);
     clearHideTimer();
+    const box = button.getBoundingClientRect();
+    if ([...document.querySelectorAll(KEEP_CLEAR)].some((element) => boxesOverlap(box, element.getBoundingClientRect()))) {
+      hide();
+      return;
+    }
     hideTimer = window.setTimeout(hide, HIDE_AFTER_MS);
   };
   const update = () => {

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check";
+import { expectFits, expectShortcutClear, fakeKeyboard, setKeyboard } from "./fit-check";
 import { STRESS, seedStressHousehold } from "./fit-stress-fixture";
 import { loadSplitsPage, postJson, reseedDemo } from "./helpers";
 
@@ -63,6 +63,28 @@ async function seedTrip(page) {
   const { tripEvent } = await postJson(page, "/api/trip-events/save", { name: "Seoul trip", startDate: "2026-05-13", endDate: "2026-05-19", currency: "KRW" });
   await postJson(page, "/api/trip-events/entries/set", { entryIds: ids, tripEventId: tripEvent.id });
   return tripEvent;
+}
+
+for (const size of [PHONE, { width: 320, height: 568 }]) {
+  test(`the scroll shortcut covers neither the group bar nor the foot at ${size.width}x${size.height}`, async ({ page }) => {
+    // A dozen more splits, so the page is long enough for the shortcut.
+    await start(page, {
+      size,
+      seed: async (current) => {
+        await reseedDemo(current);
+        for (let index = 0; index < 12; index += 1) {
+          await postJson(current, "/api/splits/expenses/create", {
+            groupId: null, date: `2025-10-${String(index + 2).padStart(2, "0")}`, description: `Shortcut dinner ${index + 1}`,
+            categoryName: "Food & Drinks", payerPersonName: "Tim", amountMinor: 4_000 + index, splitBasisPoints: 5000,
+            splitAmountMinor: 2_000, currency: "SGD", paymentMethod: "cash", paymentStatus: "recorded"
+          });
+        }
+      }
+    });
+    await openSplits(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectShortcutClear(page);
+  });
 }
 
 test.describe("Splits", () => {

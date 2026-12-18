@@ -114,6 +114,40 @@ export async function expectFits(page, options = {}) {
   expect(problems, `fit problems at ${page.viewportSize()?.width}x${page.viewportSize()?.height}`).toEqual([]);
 }
 
+// The new look's things the up and down shortcut (scroll-direction-fab.js)
+// must never cover: the foot (ask field and words), the + on Entries, the
+// strip, and the pages' sticky action bars.
+export const SHORTCUT_MUST_NOT_COVER = ".nl-foot, .entries-fab, .nl-strip, .import-commit-bar, .import-batch-bar.is-sticky, .splits-group-bar, .entries-pick-bar";
+
+/**
+ * Scrolls down in `steps` wheel turns of `scrollBy` px; after each, where the
+ * shortcut shows, fails with every one of `cover` (in sight) its box
+ * overlaps. The shortcut must show at least once.
+ */
+export async function expectShortcutClear(page, { cover = SHORTCUT_MUST_NOT_COVER, scrollBy = 130, steps = 4 } = {}) {
+  const viewport = page.viewportSize();
+  await page.mouse.move(viewport.width / 2, viewport.height / 3);
+  let shown = 0;
+  for (let step = 0; step < steps; step += 1) {
+    await page.mouse.wheel(0, scrollBy);
+    await page.waitForTimeout(120);
+    const found = await page.evaluate((selector) => {
+      const button = document.querySelector(".scroll-direction-fab");
+      if (!button) return null;
+      const fab = button.getBoundingClientRect();
+      return [...document.querySelectorAll(selector)].filter((element) => {
+        const box = element.getBoundingClientRect();
+        if (!box.width || !box.height || getComputedStyle(element).visibility === "hidden") return false;
+        return fab.left < box.right && box.left < fab.right && fab.top < box.bottom && box.top < fab.bottom;
+      }).map((element) => element.className);
+    }, cover);
+    if (found === null) continue;
+    shown += 1;
+    expect(found, `the scroll shortcut at ${viewport.width}x${viewport.height} covers (step ${step + 1})`).toEqual([]);
+  }
+  expect(shown, "the shortcut showed while scrolling").toBeGreaterThan(0);
+}
+
 function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, minTarget, minRows }) {
   const problems = [];
   const width = window.innerWidth;
