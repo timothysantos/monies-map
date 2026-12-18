@@ -172,3 +172,27 @@ test("a line with no action has no action word, and dismiss of an unknown key do
   queue.clear();
   assert.equal(current(), null);
 });
+
+test("the undone words leave on time even while the pointer rests on the line", async () => {
+  const { clock, queue, current } = setup();
+  queue.show({ key: "b", message: "B", actionLabel: "undo", doneMessage: "B is back", action: async () => ({ ok: true }) });
+  queue.show({ key: "a", message: "A", actionLabel: "undo", doneMessage: "A is back", action: async () => ({ ok: true }) });
+  queue.pause();
+  await queue.run("a");
+  assert.equal(current().message, "A is back");
+  clock.advance(UNDO_BAR_DONE_MS);
+  // B is back on screen with the time it had left, counting again.
+  assert.equal(current().key, "b");
+  clock.advance(UNDO_BAR_TIMEOUT_MS);
+  assert.equal(current(), null);
+});
+
+test("a pause ends with its line: the next line counts down even though no leave came", () => {
+  const { clock, queue, current } = setup();
+  queue.show({ key: "a", message: "A", actionLabel: "undo", action: async () => ({ ok: true }) });
+  queue.pause();
+  queue.dismiss("a");
+  queue.show({ key: "b", message: "B", actionLabel: "undo", action: async () => ({ ok: true }) });
+  clock.advance(UNDO_BAR_TIMEOUT_MS);
+  assert.equal(current(), null);
+});

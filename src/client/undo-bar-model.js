@@ -58,7 +58,8 @@ export function createUndoBarQueue(clock = {}) {
   // with the time it had left.
   function armTop() {
     const top = items.at(-1);
-    if (!top || paused || top.state === "working") return;
+    // The "undone" words leave on time even under the pointer.
+    if (!top || (paused && top.state !== "done") || top.state === "working") return;
     const ms = top.state === "done" ? UNDO_BAR_DONE_MS : top.remainingMs;
     if (ms == null || timers.has(top.serial)) return;
     top.armedAt = now();
@@ -70,7 +71,7 @@ export function createUndoBarQueue(clock = {}) {
 
   function freezeTop() {
     const top = items.at(-1);
-    if (!top || !timers.has(top.serial)) return;
+    if (!top || !timers.has(top.serial) || top.state === "done") return;
     stopTimer(top.serial);
     if (top.state !== "done" && top.remainingMs != null && top.armedAt != null) {
       top.remainingMs = Math.max(0, top.remainingMs - (now() - top.armedAt));
@@ -80,8 +81,12 @@ export function createUndoBarQueue(clock = {}) {
   function remove(serial, reason) {
     const index = items.findIndex((item) => item.serial === serial);
     if (index < 0) return;
+    const wasTop = index === items.length - 1;
     const [item] = items.splice(index, 1);
     stopTimer(serial);
+    // A new line on top starts its own time: the pointer rested on the old
+    // one, which is gone (no leave event comes from a removed line).
+    if (wasTop) paused = false;
     item.onDismiss?.(reason);
     armTop();
     publish();
@@ -97,6 +102,7 @@ export function createUndoBarQueue(clock = {}) {
     /** Shows a line; returns its key. */
     show(input) {
       freezeTop();
+      paused = false;
       nextSerial += 1;
       const key = input.key ?? `undo-${nextSerial}`;
       // A line with the same key is the same notice again (a second
