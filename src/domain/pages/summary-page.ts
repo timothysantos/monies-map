@@ -1,5 +1,6 @@
 import { getCurrentMonthKey } from "../../lib/month";
-import { buildSummaryPage, buildSummaryRange, loadPlannedSummaryMonthsForViews } from "../summary-projection";
+import { buildSummaryPage, buildSummaryRange, loadPlannedSummaryMonthsWithRows } from "../summary-projection";
+import { buildSummaryOverPlan } from "../summary-over-plan";
 import { adjustEntriesForView } from "../month-projection";
 import { effectiveScopeForView, filterEntriesForView } from "../person-view-scope";
 import { loadEntriesForMonths } from "../app-repository";
@@ -28,12 +29,12 @@ export async function buildSummaryPageDto(
   const { categories, trackedMonths, viewId, label, personNameById } = await loadRoutePageContext(db, selectedViewId);
   const effectiveSelectedMonth = resolveEffectiveMonth(trackedMonths, selectedMonth);
   const summaryRangeMonths = buildSummaryRange(trackedMonths, summaryStartMonth, summaryEndMonth ?? effectiveSelectedMonth);
-  const [summaryMonths, summaryEntries, investmentAccountIds, plannedSummaryMonthsByView, bankFeesYear, splitBalances] = await Promise.all([
+  const [summaryMonths, summaryEntries, investmentAccountIds, plannedWithRows, bankFeesYear, splitBalances] = await Promise.all([
     loadRepairedSummaryMonths(db, viewId),
     // Summary shows totals and charts, never an entry's text.
     loadEntriesForMonths(db, summaryRangeMonths, { figuresOnly: true }),
     loadInvestmentAccountIds(db),
-    loadPlannedSummaryMonthsForViews(db, [viewId], summaryRangeMonths),
+    loadPlannedSummaryMonthsWithRows(db, [viewId], summaryRangeMonths),
     // Bank fees this year (Money insights), for the range's last month.
     loadBankFeesYear(db, viewId, effectiveScopeForView(viewId, selectedScope), summaryRangeMonths.at(-1) ?? effectiveSelectedMonth),
     // Each split group's open balance, for the Splits tile.
@@ -47,6 +48,13 @@ export async function buildSummaryPageDto(
     effectiveScopeForView(viewId, selectedScope)
   );
 
+  const plannedSummaryMonthsByView = plannedWithRows.planned;
+  const overPlan = buildSummaryOverPlan(
+    summaryRangeMonths,
+    plannedWithRows.planRowsByMonth.get(summaryRangeMonths[0] ?? "") ?? [],
+    visibleSummaryEntries,
+    viewId
+  );
   const summaryPage = buildSummaryPage(
     viewId,
     visibleSummaryEntries,
@@ -80,7 +88,8 @@ export async function buildSummaryPageDto(
       ...summaryPage,
       ...(bankFeesYear && (bankFeesYear.parts.length || bankFeesYear.refundedParts.length) ? { bankFeesYear } : {}),
       ...(spendChange ? { spendChange } : {}),
-      ...(splitBalances.length ? { splitBalances } : {})
+      ...(splitBalances.length ? { splitBalances } : {}),
+      ...(overPlan ? { overPlan } : {})
     }
   };
 }

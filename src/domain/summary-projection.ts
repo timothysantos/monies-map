@@ -190,11 +190,14 @@ export function applyActualsFromEntries(
   };
 }
 
-export async function loadPlannedSummaryMonthsForViews(
+// The planned months of a range, and the plan rows they were built from
+// (Summary's categories over plan, summary-over-plan.ts, reads those, so
+// nothing is read twice).
+export async function loadPlannedSummaryMonthsWithRows(
   db: D1Database,
   viewIds: string[],
   months: string[]
-): Promise<Record<string, PlannedSummaryMonth[]>> {
+): Promise<{ planned: Record<string, PlannedSummaryMonth[]>; planRowsByMonth: ReadonlyMap<string, MonthPlanRowDto[]> }> {
   const uniqueViewIds = [...new Set(viewIds)].filter(Boolean);
   const uniqueMonths = [...new Set(months)].filter(Boolean).sort();
   // One plan read and one income read per view for the whole range, sent
@@ -209,7 +212,10 @@ export async function loadPlannedSummaryMonthsForViews(
       incomeRowsByViewMonth.set(`${viewId}:${month}`, rows);
     }
   });
-  return buildPlannedSummaryMonthsForViews(uniqueViewIds, uniqueMonths, monthPlanRowsByMonth, incomeRowsByViewMonth);
+  return {
+    planned: buildPlannedSummaryMonthsForViews(uniqueViewIds, uniqueMonths, monthPlanRowsByMonth, incomeRowsByViewMonth),
+    planRowsByMonth: monthPlanRowsByMonth
+  };
 }
 
 // The planned months from plan and income rows already read (the Month page

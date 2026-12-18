@@ -26,6 +26,11 @@
 // when more came out) narrowed to the moves it counted, and Tax reliefs'
 // figures (taxReliefFigureMinor) as `outflow` narrowed to their entries.
 //
+// A plan figure (`plan`: the Month wrap-up's and Summary's categories over
+// plan, summary-over-plan.ts) is an amount past a plan, actual less planned,
+// which no list of entries adds up to: it opens Open plan and Ask about
+// this, never View entries (tests/openable-figures.test.mjs).
+//
 // A row belongs to a figure when it adds to it (or takes from it), so
 // leaving the other rows out never changes the figure. The total is worked
 // out from the rows by the same calculation the card used: the money jobs'

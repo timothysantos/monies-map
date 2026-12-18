@@ -100,6 +100,14 @@ the note. Every figure is the summary DTO's month row
 money shows dots with only the bar's track
 (`tests/e2e/summary-month-lsd.spec.js`).
 
+Under the lead, a one-month Summary in Plan names its categories over plan
+(at most 3, rose, each an openable `plan` figure) from the DTO's optional
+`overPlan` (`summary-over-plan.ts`, the Month page's plan rows and the
+`budgetLinesOverPlan` rule; left out for a longer range or with nothing
+over). It reuses the plan rows the planned months already read
+(`loadPlannedSummaryMonthsWithRows`), so no read is added
+(`tests/summary-over-plan.test.mjs`; design.md "Summary lead").
+
 The Plan | Simple switch (`lead-view.js`, DOMAIN.md "Lead View") sets the
 page's mode. The panel builds the lead model once (`buildSummaryLeadModel`);
 the default is Simple (a login that never chose, with a plan or without,

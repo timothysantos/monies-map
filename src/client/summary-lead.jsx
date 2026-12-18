@@ -4,6 +4,9 @@ import { SpendLeadGroup } from "./ui/spend-lead-group";
 import { useMoneyPrivacy } from "./money-privacy";
 import { useMemo } from "react";
 import { useIsMobileLayout } from "./use-viewport";
+import { money } from "./formatters";
+import { moneyToneClass } from "./money-tone-class";
+import { summaryOverPlanCopy as overCopy } from "./copy/summary-over-plan-copy";
 
 // The Summary top (design.md, "Lead · Support · Detail" and "Summary lead"):
 // the lead card is spend against plan over the range, the full width of the
@@ -16,7 +19,7 @@ import { useIsMobileLayout } from "./use-viewport";
 // nothing shows (the old tile row scrolled sideways on a phone). `model` is
 // buildSummaryLeadModel's, built by the panel; `view` is Plan or Simple
 // (lead-view.js; Simple until the person chooses).
-export function SummaryLead({ model, view, onViewChange, categoryShare, rangeStartMonth, rangeEndMonth, spendChange = undefined }) {
+export function SummaryLead({ model, view, onViewChange, categoryShare, rangeStartMonth, rangeEndMonth, spendChange = undefined, overPlan = undefined }) {
   const phone = useIsMobileLayout();
   const { areTotalsVisible } = useMoneyPrivacy();
   // The same note, rule and words as under Spending mix's total (summary-lead-model.js).
@@ -25,6 +28,7 @@ export function SummaryLead({ model, view, onViewChange, categoryShare, rangeSta
     return null;
   }
   return (
+    <>
     <SpendLeadGroup
       model={model}
       view={view}
@@ -36,5 +40,36 @@ export function SummaryLead({ model, view, onViewChange, categoryShare, rangeSta
       periodLabel={formatSummaryLeadRange(rangeStartMonth, rangeEndMonth)}
       period={{ startMonth: rangeStartMonth, endMonth: rangeEndMonth, inProgress: rangeEndMonth === getCurrentMonthKey() }}
     />
+    {view === "plan" && areTotalsVisible && overPlan?.length ? <OverPlanLine rows={overPlan} month={rangeEndMonth} /> : null}
+    </>
+  );
+}
+
+// The categories over plan this month, under the lead (design.md "Summary
+// lead", "Over plan"): one short line, the server's at most 3 (furthest over
+// first, summary-over-plan.ts), each amount rose text and an openable plan
+// figure (Open plan, Ask about this), as the Month wrap-up's over-plan lines.
+// Plan only: Simple leaves the plan out. Hidden money: no line at all, since
+// "over plan" tells which side of the plan the money fell.
+function OverPlanLine({ rows, month }) {
+  return (
+    <p className="summary-over-plan" data-summary-over-plan data-fig-period={`${month}:${month}`} aria-label={overCopy.listLabel}>
+      <span className="summary-over-plan-label">{overCopy.label}</span>
+      {rows.map((row) => (
+        <span key={row.id} className="summary-over-plan-item">
+          {row.name}{" "}
+          <span
+            className={moneyToneClass("short")}
+            data-fig="plan"
+            data-fig-plan=""
+            data-fig-name={row.name}
+            role="button"
+            tabIndex={0}
+          >
+            {money(row.actualMinor - row.plannedMinor)}
+          </span>
+        </span>
+      ))}
+    </p>
   );
 }

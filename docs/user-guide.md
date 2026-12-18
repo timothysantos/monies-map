@@ -293,6 +293,11 @@ opens on that range.
   **Savings** is not counted as spending here, and your savings target and
   investment plan are not part of the spending plan, so this always agrees
   with the "Spend within" line under **Where your money goes** below.
+- **Over plan**: when Summary shows one month, a line under the Spent card
+  names up to three categories that went over their plan this month, with
+  how much over (in red). Select an amount to open that month's plan or ask
+  about it. The line is not there when nothing is over plan, when the month
+  has no plan, in **Simple**, or while money totals are hidden.
 - **Earned, spent and kept**: under the Spent figure, one bar stands for all
   the money you earned over the range. The red part is what you spent, the
   plum part is what you invested (entries in the **Investments** category,

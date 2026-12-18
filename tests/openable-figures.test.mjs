@@ -1121,3 +1121,15 @@ test("A run of days: the Ask answer's total equals the Entries total for the day
   }
   assert.equal(checked, 2);
 });
+
+test("Summary's categories over plan: each amount opens its month's plan and Ask, never View entries", () => {
+  // An over-plan amount is actual less planned: no list of entries adds up
+  // to it, so the menu offers no View entries (money-figures.ts, "plan").
+  const period = { startMonth: "2026-05", endMonth: "2026-05" };
+  const search = "?view=person-tim&month=2026-05&scope=direct";
+  const menu = figureMenu({ fig: "plan", plan: "", name: "Shopping", period, search });
+  assert.deepEqual(menu.items.map((item) => item.action), ["plan", "ask"]);
+  assert.deepEqual(menu.items[0].location, { pathname: "/month", search: "?view=person-tim&month=2026-05&scope=direct", hash: "#month-plan" });
+  assert.deepEqual(menu.title, { name: "Shopping", period: "May 2026" });
+  assert.equal(menu.items.some((item) => item.action === "entries"), false);
+});

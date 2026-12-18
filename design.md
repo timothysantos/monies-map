@@ -1192,6 +1192,20 @@ Where it is used:
   the Investments plan rows, so the "under / over plan" line always agrees
   with the spend job, and Saved is the bar's kept (realized savings plus
   money moved to Savings). The tones follow (`spendTone`, `signTone`).
+  Over plan (owner decision, 2026-12-18, "every screen opens on its
+  answer"): when Summary shows one month (its default) in Plan, one quiet
+  line under the lead names the (at most 3) category budgets over plan,
+  furthest over first: "Over plan: Shopping $474.96 Groceries $102.51 Food
+  $63.19" (`data-summary-over-plan`, `.summary-over-plan`). The rows are
+  the DTO's `overPlan` (`summary-over-plan.ts`: `budgetLinesOverPlan` on
+  the Month page's own plan rows and actuals, the rule the "category over
+  plan" insight and the Month wrap-up read). Each amount is rose text
+  (`short`, never a fill) and an openable `plan` figure: Open plan and Ask
+  about this, never View entries, since an over-plan amount is no entries
+  total. No line with nothing over plan, no plan, a range of several
+  months, in Simple, or with money hidden ("over plan" tells which side of
+  the plan the money fell). Long category names wrap; the amount does not
+  (`tests/e2e/open-on-answer.spec.js`, phone fit check).
   Summary lead layout (owner decision, 2026-10-20: the Plan view wasted
   space beside two tall, mostly empty Income and Saved cards that repeated
   the lead; before/after in `docs/audits/summary-plan-layout/`). Wider than

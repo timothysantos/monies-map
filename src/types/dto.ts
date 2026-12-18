@@ -1520,7 +1520,20 @@ export interface SummaryPageDto {
   // Each split group's open balance for the Splits tile, largest first; left
   // out when no group has been used.
   splitBalances?: SummarySplitBalanceDto[];
+  // A one-month range's category budgets over plan, furthest over first (at
+  // most 3; summary-over-plan.ts); left out when none is, or the range has
+  // several months.
+  overPlan?: SummaryOverPlanDto[];
   notes: string[];
+}
+
+// One category budget over its plan in the month Summary shows: the over
+// amount is actualMinor - plannedMinor.
+export interface SummaryOverPlanDto {
+  id: string;
+  name: string;
+  plannedMinor: number;
+  actualMinor: number;
 }
 
 export interface MonthPageDto {
