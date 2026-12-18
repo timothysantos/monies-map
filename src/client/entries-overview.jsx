@@ -38,7 +38,9 @@ export function EntriesTotals({
   onToggleExpenseBreakdown,
   breakdownSummary = [],
   filtersValue = "",
-  onOpenFilters = undefined
+  onOpenFilters = undefined,
+  // The new look shows its strip instead of this row (new-look-strip.jsx).
+  hideBreakdownRow = false
 }) {
   const copy = entriesMessages.totals;
   const shareAside = model.spent.shareMinor === null ? null : (
@@ -55,7 +57,7 @@ export function EntriesTotals({
           amountAside={shareAside}
         />
         <DetailRows label={entriesMessages.totalsLabel} className="entries-totals-rows">
-          <DetailRow
+          {hideBreakdownRow ? null : <DetailRow
             label={copy.spendingByCategory}
             // Folded, it says the top three shares ("Travel 39% · Other
             // 21% · Church 9%"); without spending the empty node keeps the
@@ -64,7 +66,7 @@ export function EntriesTotals({
             data-row="breakdown"
             aria-expanded={showExpenseBreakdown}
             onClick={onToggleExpenseBreakdown}
-          />
+          />}
           {onOpenFilters ? (
             <DetailRow
               label={copy.filters}

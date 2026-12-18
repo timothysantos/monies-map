@@ -124,6 +124,7 @@ import { useLiveSearchParams } from "./use-live-search-params";
 import { leadViewStore, useLeadView } from "./lead-view";
 import { LeadViewSwitch } from "./lead-view-switch";
 import { publishAppShell } from "./app-shell-watch";
+import { useNewLook } from "./new-look-switch";
 
 const AskPanel = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskPanel })));
 const EntriesPanel = lazy(() => loadRouteModule("entries").then((module) => ({ default: module.EntriesPanel })));
@@ -136,6 +137,9 @@ const MonthPanel = lazy(() => loadRouteModule("month").then((module) => ({ defau
 const SettingsPanel = lazy(() => loadRouteModule("settings").then((module) => ({ default: module.SettingsPanel })));
 const SplitsPanel = lazy(() => loadRouteModule("splits").then((module) => ({ default: module.SplitsPanel })));
 const SummaryPanel = lazy(() => loadRouteModule("summary").then((module) => ({ default: module.SummaryPanel })));
+// Settings' "Try the new look" (new-look-switch.js): its shell loads only
+// while the switch is on, so with it off the first screen is unchanged.
+const NewLookShell = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookShell })));
 // The phone's "Pick a month" sheet loads when it is first opened.
 const SummaryMonthSheet = lazy(() => import("./summary-month-sheet.jsx"));
 // Only an unlinked login ever sees this dialog, and it uses the shared sheet frame.
@@ -333,6 +337,7 @@ export function App() {
   // The Ask conversation lives above the routes (ask-conversation-store.js,
   // loaded with Ask); the shell only reads whether one is in progress, for
   // the Ask tab's dot and the way back in.
+  const newLook = useNewLook();
   const askConversation = useSyncExternalStore(askConversationPresence.subscribe, askConversationPresence.getSnapshot, askConversationPresence.getSnapshot);
   // New reminders for this view, from the answer Ask already kept (no request
   // of its own): the Ask tab's dot and the desktop Ask field's.
@@ -3341,11 +3346,56 @@ export function App() {
     );
   }
 
+  // The new look's ways in to Ask's new entry card ("i paid") and a shared
+  // receipt ("split"): the Ask page, as the + and receipt buttons on a phone.
+  function openNewLookAsk(mode, from) {
+    openAskFromPage(buildAskLocation(searchParams, { mode, from }), from);
+  }
+  const newLookShell = newLook && appShell && pageView ? (
+    <Suspense fallback={null}>
+      <NewLookShell
+        tabId={renderedTabId}
+        people={appShell.household.people}
+        selectedViewId={selectedViewId}
+        allowHousehold={renderedTabId !== "splits"}
+        onViewChange={handleViewChange}
+        scope={stickyScopeConfig && selectedViewSupportsScope && mobileContextScopes.length > 1
+          ? { selectedKey: stickyScopeConfig.selectedKey, keys: mobileContextScopes.map((scope) => scope.key), onChange: handleStickyScopeChange }
+          : null}
+        titleMonth={!routeUsesPeriod ? null : renderedTabId === "summary" ? (summaryPage?.focusMonth ?? summaryPage?.rangeEndMonth ?? selectedMonth) : selectedMonth}
+        onOpenMonth={isSummaryTab ? openMonthSheet : null}
+        renderMonthPicker={renderedTabId === "entries" ? (label) => (
+          <PeriodMonthPicker
+            triggerLabel={label}
+            title="Month"
+            hint="Choose a single month for this view."
+            yearsAriaLabel="Available years"
+            years={detailAvailableYears}
+            activeYear={monthPickerYear}
+            onYearChange={setMonthPickerYear}
+            months={detailAvailableMonthsForPickerYear}
+            selectedMonth={selectedMonth}
+            closeOnSelect
+            onSelect={handleDetailMonthSelect}
+          />
+        ) : null}
+        buildTabTarget={buildTabTarget}
+        getNavIntentProps={getNavIntentProps}
+        renderAsk={(visit, intent) => renderAskDockConversation({ layout: "popup", canExpand: false, intent, visit })}
+        onIPaid={() => openNewLookAsk("add", "entries")}
+        onSplit={() => openNewLookAsk("expense", "splits")}
+        onEntryMutation={onAskDockEntryMutation}
+        onSplitMutation={onAskDockSplitMutation}
+      />
+    </Suspense>
+  ) : null;
+
   // Render the shell chrome, the active route panel, and the login setup modal
   // in one place so the top-level orchestration stays explicit.
   return (
-    <main className="shell">
+    <main className={newLook ? "shell is-new-look" : "shell"}>
       <EnvironmentBanner environment={appEnvironment} />
+      {newLookShell}
       {/* Top chrome keeps the route tabs, view pills, and period controls in one visible block. */}
       <section className="control-bar">
         <div className={`context-block ${showMobileContextSticky ? "has-mobile-sticky-context" : ""}`}>
@@ -3644,7 +3694,7 @@ export function App() {
       {/* Desktop Ask: the field at the bottom right, beside the + or receipt
           button where there is one, and the panel or popup it opens. Not on
           /ask itself, where the page is Ask, nor on a phone (its Ask tab). */}
-      {selectedTabId !== "ask" && pageView && referenceData ? (
+      {!newLook && selectedTabId !== "ask" && pageView && referenceData ? (
         <AskDock
           besideFab={renderedTabId === "entries" || (renderedTabId === "splits" && pageView.id !== "household")}
           intentProps={getNavIntentProps("ask")}

@@ -25,6 +25,9 @@ import { moneyToneClass } from "./money-tone-class";
 import { DetailRow, DetailRows } from "./ui/lead-support-detail";
 import { SimpleDetail } from "./ui/spend-lead-group";
 import { CardHead, cardSubtitle, cardTitle, monthsContext } from "./summary-card-head";
+import { useNewLook } from "./new-look-switch";
+// The new look's Home (Settings' "Try the new look"): loads only while it is on.
+const NewLookHome = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookHome })));
 // Arrange cards loads only when it is opened.
 const SummaryCardEditor = lazy(() => import("./summary-card-editor").then((module) => ({ default: module.SummaryCardEditor })));
 // The Monthly Note dialog is only needed once a note is opened.
@@ -74,6 +77,7 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
   const navigate = useNavigate();
   const location = useLocation();
   const isMobileLayout = useIsMobileLayout();
+  const newLook = useNewLook();
   // From a 1,100px window the big cards show in full; below it (and for the
   // cards that are always tiles) a tile stands in and opens the card in a sheet.
   const isDesktop = useMediaQuery("(min-width: 1100px)");
@@ -380,6 +384,24 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
   const slotSpans = { lead: spanStyle(0), blocks: blocks.map((_, index) => spanStyle(index + 1)) };
   const sheetId = summaryTileFromHash(location.hash);
   const sheetOpen = Boolean(sheetId) && summaryCards.some((card) => card.id === sheetId && !card.hidden);
+
+  // The new look's Home reads the same lead figures and category share.
+  if (newLook) {
+    return (
+      <Suspense fallback={null}>
+        <NewLookHome
+          month={focus?.month ?? safeSummaryPage.rangeEndMonth ?? selectedMonth}
+          plannedMinor={leadModel?.plannedSpendMinor ?? 0}
+          spentMinor={leadModel?.spent.amountMinor ?? 0}
+          categoryShare={focus?.categoryShare ?? safeSummaryPage.categoryShareChart}
+          categories={categories}
+          enabled={cardsUsable}
+          fetchRequiredQuery={fetchRequiredQuery}
+          areTotalsVisible={isMoneyShown}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <article className="panel panel-accent">

@@ -34,6 +34,7 @@ import { figureCopy } from "./copy/figure-copy";
 import { splitShareCopy } from "./copy/split-share-copy";
 import { EntriesDateGroups } from "./entries-list";
 import { describeTopShares, EntriesBreakdownPanel, EntriesTotals, useEntriesBreakdownShown } from "./entries-overview";
+import { useNewLook } from "./new-look-switch";
 import { buildEntriesIslandContext } from "./entries-island-context";
 import { buildEntriesTotalsModel, describeEntryFilters } from "./entries-totals-model";
 import { EntriesFilterStack, SearchFilterInput } from "./entries-filter-stack";
@@ -123,6 +124,8 @@ const TripEventsEmptyActions = lazy(() => import("./entries-trip-events").then((
 const EntriesPickBar = lazy(() => import("./entries-pick-bar").then((module) => ({ default: module.EntriesPickBar })));
 // Apple Pay taps waiting for their amount (DOMAIN.md "Waiting Tap"): only
 // fetched when one is waiting.
+// The new look's strip (Settings' "Try the new look"): loads only while it is on.
+const NewLookStrip = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookStrip })));
 const WaitingTapCards = lazy(() => import("./waiting-tap-card").then((module) => ({ default: module.WaitingTapCards })));
 
 const QUICK_EXPENSE_DRAFT_STORAGE_KEY = "monies.quickExpenseDraft";
@@ -167,6 +170,7 @@ export function EntriesPanel({
   // Filter setters build on the URL as it is now (use-live-search-params.js).
   const [searchParams, setSearchParams] = useLiveSearchParams();
   const [showExpenseBreakdown, toggleExpenseBreakdown] = useEntriesBreakdownShown();
+  const newLook = useNewLook();
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const useMobileEntrySheet = useIsMobileLayout();
   const [isQuickExpenseSaving, setIsQuickExpenseSaving] = useState(false);
@@ -1776,6 +1780,7 @@ export function EntriesPanel({
             // screen has the filter bar on the page.
             filtersValue={describeEntryFilters(activeEntryFilterCount)}
             onOpenFilters={useMobileEntrySheet ? onOpenMobileContext : undefined}
+            hideBreakdownRow={newLook}
           />
 
           {/* With money hidden the block could only say "Reveal money totals"
@@ -1804,7 +1809,21 @@ export function EntriesPanel({
         tabIndex={-1}
       />
 
-      {showExpenseBreakdown && !entriesLoadError ? (
+      {newLook && !entriesLoadError && !tripViewId ? (
+        <div className="entries-panel-new-look-strip">
+          <Suspense fallback={null}>
+            <NewLookStrip
+              share={expenseBreakdown}
+              categories={categories}
+              selected={entryFilters.categories}
+              areTotalsVisible={areTotalsVisible}
+              onPick={(categoryName) => updateEntryFilter("category", entryFilters.categories.includes(categoryName)
+                ? entryFilters.categories.filter((item) => item !== categoryName)
+                : [...entryFilters.categories, categoryName])}
+            />
+          </Suspense>
+        </div>
+      ) : showExpenseBreakdown && !entriesLoadError ? (
         <EntriesBreakdownPanel
           expenseBreakdown={expenseBreakdown}
           categories={categories}
