@@ -5129,9 +5129,17 @@ rules" in `docs/audits/macro-loading-baseline.md`).
   in the same commit as the element, and CSS reads
   `body[data-entry-inline-editor] ...`. The callback is cached per flag and
   element ref, so rows need no extra hook. `PAGE_FLAG` lists every flag.
+- The new look's flags, held only while the switch is on: `entriesPage`
+  (a ref on the Entries panel: its up and down shortcut is a plain mark),
+  `pageActionBar` (Imports while a batch is open, through a layout effect,
+  and a ref on Home's cards: the shortcut moves to the top right; a Splits
+  group bar, a direct child of `<body>`, stays `body:has(> .splits-group-bar)`)
+  and `askKeyboard` (held by `useAskKeyboardFit` through
+  `attachKeyboardInset`'s `onKeyboard` while the phone keyboard is up on the
+  Ask page: the shell's word bar steps aside).
 - `tests/page-flags.test.mjs` fails on a descendant `:has()` in any
-  stylesheet, on a body flag the CSS reads that the client does not set (or
-  the other way round), and on a dialog overlay that is not a direct child
+  stylesheet, on a body flag `public/styles.css` or a `new-look*.css` reads
+  that the client does not set (or the other way round), and on a dialog overlay that is not a direct child
   of `<Dialog.Portal>`. `tests/e2e/page-chrome-while-editing.spec.js` pins
   the visible behaviour.
 
