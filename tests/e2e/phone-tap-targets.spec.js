@@ -216,8 +216,11 @@ test.describe("phone tap targets", () => {
   test("the measure reports a small control as short", async ({ page }) => {
     await page.goto("/summary?view=person-tim&month=2026-05&summary_start=2025-06&summary_end=2026-05");
     await page.locator(".period-range-segment").first().waitFor({ state: "visible", timeout: 60_000 });
-    // It shows before the range has loaded, disabled; measure it once usable.
+    // It shows before the range has loaded, disabled; measure it once the
+    // page is usable and the control is on screen.
+    await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 60_000 }).toBe(true);
     await expect(page.locator(".period-range-segment").first()).toBeEnabled({ timeout: 30_000 });
+    await expect(page.locator(".period-range-segment").first()).toBeInViewport();
     await page.addStyleTag({ content: ".period-range-segment::before { display: none !important; }" });
     const [result] = await measureAll(page, ".period-range-segment");
     expect(result.height).toBeLessThan(MIN);

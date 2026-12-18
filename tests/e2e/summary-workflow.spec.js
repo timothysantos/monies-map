@@ -27,8 +27,10 @@ test.describe("summary workflow", () => {
     await expect(page.getByRole("heading", { name: "Summary" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Spending mix" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Plan vs actual" })).toBeVisible();
-    // The month is picked in the floating bar (All months is Summary).
-    await expect(page.locator(".mobile-context-sticky-wrap").getByRole("button", { name: /All months/ })).toBeVisible();
+    // The month is picked in the floating bar. This range is one month, so
+    // the control names it in place of All months (2026-12-18).
+    const monthLabel = new Date(`${targetMonth}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+    await expect(page.locator(".mobile-context-sticky-wrap").locator(".mobile-month-choice-all")).toHaveText(new RegExp(monthLabel));
     await expect(page.locator(".summary-mix-total-amount")).toBeVisible();
   });
 
