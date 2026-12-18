@@ -1,0 +1,580 @@
+/* The new look's Month page and plan setup (design.md "New look", "Month"):
+   loaded with new-look-month.jsx only, while Settings' "Try the new look" is
+   on. The calm style Home uses: one big number in ink, hairline rails, light
+   type, the accent only on the one button that saves; rose for over plan.
+   Every colour is a new-look token (new-look.css), so the colour presets and
+   light or dark keep working. */
+.nlm-page {
+  min-width: 0;
+  padding: 2px 20px 8px;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+.nlm-page button {
+  font-family: var(--nl-font);
+}
+
+/* One column on a phone, in reading order; the mocks' desk panel joins
+   as a second column from 761 px. */
+.nlm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.nlm-grid.is-month {
+  grid-template-areas: "big" "rails" "cash" "cats" "pace" "links";
+}
+
+.nlm-grid.is-end {
+  grid-template-areas: "big" "cats" "side" "links";
+}
+
+.nlm-grid.is-setup {
+  grid-template-areas: "main" "side";
+}
+
+.nlm-area-big { grid-area: big; min-width: 0; }
+.nlm-area-rails { grid-area: rails; min-width: 0; }
+.nlm-area-cash { grid-area: cash; min-width: 0; }
+.nlm-area-cats { grid-area: cats; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.nlm-area-pace { grid-area: pace; min-width: 0; }
+.nlm-area-pace:empty { display: none; }
+.nlm-area-links { grid-area: links; min-width: 0; }
+.nlm-area-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.nlm-area-side { grid-area: side; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+/* The desk panel's title shows only as a second column. */
+.nlm-side-title {
+  display: none;
+  margin: 0;
+  color: var(--nl-ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.nlm-side-right {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* On a phone the setup's and month end's desk panels stay out: the step
+   already carries what they repeat. */
+.nlm-grid.is-setup .nlm-area-side,
+.nlm-grid.is-end .nlm-area-side {
+  display: none;
+}
+
+.nlm-fill .nl-fillnum[data-tone="kept"] {
+  --nl-fill-ink: var(--nl-green);
+}
+
+/* The big number opens its plan menu (design.md "Openable figures"). */
+.nlm-fillnum[data-fig] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.nlm-fillnum[data-fig]:focus-visible {
+  outline: 2px solid var(--nl-gold);
+  outline-offset: 2px;
+}
+
+.nlm-rails {
+  margin-top: 0;
+}
+
+.nlm-rails-sentence {
+  white-space: normal;
+  font-size: 16px;
+}
+
+/* The cash line: one row, only when the account check sees a shortfall. */
+.nlm-cash {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--nl-line);
+  border-bottom: 1px solid var(--nl-line);
+}
+
+.nlm-cash-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nlm-cash-line {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.nlm-cash-sub {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+.nlm-cash-short {
+  flex: none;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Name bars: the category's word set large on its own spent-against-plan bar. */
+.nlm-typebars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nlm-typebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.nlm-typebar-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--nl-line2);
+}
+
+.nlm-typebar-fill {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 4px;
+  background: var(--nl-ink);
+}
+
+.nlm-typebar[data-over] .nlm-typebar-fill {
+  background: var(--nl-red);
+}
+
+.nlm-typebar-name {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.6px;
+}
+
+.nlm-typebar[data-over] .nlm-typebar-name {
+  color: var(--nl-red);
+  font-weight: 600;
+}
+
+.nlm-typebar-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 72px;
+  white-space: nowrap;
+}
+
+.nlm-typebar-figure {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.nlm-typebar-figure[data-fig] {
+  cursor: pointer;
+}
+
+.nlm-typebar-sub {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.nlm-others,
+.nlm-bills-over,
+.nlm-note,
+.nlm-empty,
+.nlm-message {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.45;
+}
+
+.nlm-others,
+.nlm-note {
+  color: var(--nl-soft);
+}
+
+.nlm-others-label {
+  font-weight: 600;
+}
+
+.nlm-note.is-plan {
+  color: var(--nl-teal);
+}
+
+.nlm-bills-over {
+  font-weight: 600;
+}
+
+.nlm-empty {
+  font-size: 20px;
+}
+
+.nlm-message {
+  color: var(--nl-red);
+  font-weight: 600;
+}
+
+.nlm-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+}
+
+.nlm-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-teal);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---- Setup ------------------------------------------------------------- */
+.nlm-step-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.nlm-step-of {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nlm-step-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -1px;
+  line-height: 1.05;
+}
+
+.nlm-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.nlm-field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--nl-line2);
+}
+
+.nlm-field:focus-within .nlm-field-row {
+  border-bottom-color: var(--nl-gold);
+}
+
+.nlm-field-value,
+.nlm-field-input,
+.nlm-field-dollar {
+  font-family: var(--nl-number-font);
+  font-size: 56px;
+  font-stretch: var(--nl-number-stretch);
+  font-weight: var(--nl-number-weight);
+  letter-spacing: -1px;
+  line-height: 1.05;
+}
+
+.nlm-field-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  outline: none;
+}
+
+.nlm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nlm-chips-label {
+  flex-basis: 100%;
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nlm-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--nl-line2);
+  border-radius: 22px;
+  background: none;
+  color: var(--nl-ink);
+  font-size: 15px;
+  font-weight: 300;
+  cursor: pointer;
+}
+
+.nlm-chip[aria-pressed="true"] {
+  border-color: var(--nl-ink);
+  background: var(--nl-ink);
+  color: var(--page);
+  font-weight: 600;
+}
+
+.nlm-chip:disabled {
+  color: var(--nl-soft);
+  cursor: default;
+}
+
+.nlm-salaries,
+.nlm-lines,
+.nlm-side-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nlm-salary,
+.nlm-line,
+.nlm-side-rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--nl-line);
+}
+
+.nlm-line-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nlm-line-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 300;
+}
+
+.nlm-line-tag {
+  color: var(--nl-soft);
+  font-size: 13px;
+}
+
+.nlm-line-sub {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+.nlm-line-amount {
+  flex: none;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nlm-salary.is-total .nlm-line-name {
+  font-weight: 600;
+}
+
+.nlm-amount-wrap {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 2px;
+  border-bottom: 1px solid var(--nl-line2);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.nlm-amount-wrap:focus-within {
+  border-bottom-color: var(--nl-gold);
+}
+
+.nlm-amount-wrap[data-invalid] {
+  border-bottom-color: var(--nl-red);
+}
+
+.nlm-amount {
+  width: 6.5ch;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  /* 16 px or more, so a phone never zooms in. */
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+  outline: none;
+}
+
+.nlm-wordsplit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nlm-wordsplit-big {
+  color: transparent;
+  font-family: var(--nl-number-font);
+  font-size: 64px;
+  font-stretch: var(--nl-number-stretch);
+  font-weight: var(--nl-number-weight);
+  letter-spacing: -1px;
+  line-height: 1;
+  -webkit-text-stroke: 1px var(--nl-ink);
+}
+
+.nlm-wordsplit[data-state="none"] .nlm-wordsplit-big,
+.nlm-wordsplit[data-state="hidden"] .nlm-wordsplit-big {
+  color: var(--nl-ink);
+  -webkit-text-stroke: 0;
+}
+
+.nlm-wordsplit[data-state="over"] .nlm-wordsplit-big {
+  -webkit-text-stroke-color: var(--nl-red);
+}
+
+.nlm-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.nlm-word {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 300;
+  letter-spacing: -0.8px;
+}
+
+.nlm-word-amount {
+  margin-left: 4px;
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.nlm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.nlm-primary,
+.nlm-secondary {
+  min-height: 52px;
+  border: 0;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.nlm-primary {
+  flex: 1 1 140px;
+  padding: 0 20px;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  font-weight: 800;
+}
+
+.nlm-secondary {
+  padding: 0 4px;
+  background: none;
+  color: var(--nl-teal);
+  font-weight: 600;
+}
+
+.nlm-primary:disabled,
+.nlm-secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.nlm-side-rows li span {
+  font-size: 16px;
+  font-weight: 300;
+}
+
+/* ---- A wide screen: the desk panel as a second column ------------------ */
+@media (min-width: 761px) {
+  .nlm-page {
+    padding: 4px 28px 8px;
+  }
+
+  .nlm-side-title {
+    display: block;
+  }
+
+  .nlm-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 36px;
+  }
+
+  .nlm-grid.is-month {
+    grid-template-areas:
+      "big rails"
+      "cash rails"
+      "cats pace"
+      "links pace";
+  }
+
+  .nlm-grid.is-end {
+    grid-template-areas:
+      "big side"
+      "cats side"
+      "links side";
+  }
+
+  .nlm-grid.is-setup {
+    grid-template-areas: "main side";
+  }
+
+  .nlm-grid.is-setup .nlm-area-side,
+  .nlm-grid.is-end .nlm-area-side {
+    display: flex;
+    padding-left: 24px;
+    border-left: 1px solid var(--nl-line);
+  }
+}

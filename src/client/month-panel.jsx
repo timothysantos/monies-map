@@ -49,6 +49,7 @@ import { PaceLine } from "./pace-line";
 import { useRepeatingCharges, useRepeatingMonth } from "./use-repeating-charges";
 import { repeatsByPlanLine } from "./plan-repeats-model";
 import { useMoneyPrivacy } from "./money-privacy";
+import { useNewLook } from "./new-look-switch";
 import { buildMonthSignals, monthCalmLines, MONTH_TRIVIA_ROTATION } from "../domain/money-signals/month-signals";
 import { withoutPlanSignals } from "../domain/money-signals/plan-signals";
 import { monthWrapUpIsOpen } from "../domain/month-wrap-up";
@@ -69,6 +70,9 @@ const SummaryChangedSection = lazy(() => import("./spending-mix-section").then((
 // The month wrap-up (design.md "Month wrap-up") rides the same chunk: a month
 // that has ended, or the month in progress in its last days, with entries.
 const MonthWrapUpSection = lazy(() => import("./spending-mix-section").then((module) => ({ default: module.MonthWrapUpSection })));
+// The new look's Month page (design.md "New look", "Month"): fetched only
+// while Settings' "Try the new look" is on.
+const NewLookMonth = lazy(() => import("./new-look-month.jsx").then((module) => ({ default: module.NewLookMonth })));
 function PlanStudioReserve({ children = null }) {
   return (
     <div className="plan-studio-reserve" aria-hidden={children ? undefined : "true"} data-plan-studio-reserve>
@@ -105,7 +109,41 @@ function runQuietly(task, _retry) {
   return Promise.resolve().then(task).catch(() => null);
 }
 
-export function MonthPanel({ view, accounts, people, categories, onCategoryAppearanceChange, onRefresh, runBackgroundRefresh = runQuietly, isDemoEnvironment = false, cardsUsable = false, fetchRequiredQuery = undefined, rangeSummaryMonths = null }) {
+/**
+ * The Month route. With Settings' "Try the new look" on (new-look-switch.js)
+ * it is the new look's Month page and plan setup (new-look-month.jsx, its own
+ * lazy chunk, design.md "New look", "Month"); "the full plan" there shows
+ * this panel as it was for the rest of the visit. With the switch off this
+ * is the panel below, unchanged.
+ */
+export function MonthPanel(props) {
+  const newLook = useNewLook();
+  const [fullPlanKey, setFullPlanKey] = useState("");
+  const pageKey = `${props.view.id}:${props.view.monthPage.month}`;
+  if (newLook && fullPlanKey !== pageKey) {
+    const { view, people, onRefresh, runBackgroundRefresh = runQuietly, fetchRequiredQuery } = props;
+    return (
+      <Suspense fallback={null}>
+        <NewLookMonth
+          view={view}
+          people={people}
+          fetchRequiredQuery={fetchRequiredQuery}
+          runBackgroundRefresh={runBackgroundRefresh}
+          // A plan line saved from the setup: the Month page's rows catch up
+          // in the background, as after an edit in the plan tables.
+          onPlanLinesSaved={() => {
+            const options = buildMonthMutationRefreshPlan({ kind: "plan-row-edit" });
+            void runBackgroundRefresh(() => onRefresh(options), () => onRefresh(options));
+          }}
+          onOpenFullPlan={() => setFullPlanKey(pageKey)}
+        />
+      </Suspense>
+    );
+  }
+  return <ClassicMonthPanel {...props} />;
+}
+
+function ClassicMonthPanel({ view, accounts, people, categories, onCategoryAppearanceChange, onRefresh, runBackgroundRefresh = runQuietly, isDemoEnvironment = false, cardsUsable = false, fetchRequiredQuery = undefined, rangeSummaryMonths = null }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { areTotalsVisible } = useMoneyPrivacy();
