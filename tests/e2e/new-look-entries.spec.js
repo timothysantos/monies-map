@@ -430,3 +430,97 @@ test("the × beside the filters row clears the category filter, and is not there
   await expect.poll(() => urlCategories(page)).toEqual([]);
   await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
 });
+
+// The strip opens into a donut (owner decision, 2026-12-19).
+test("a tap on the bar opens the donut: every category, a slice or a name filters, close folds it", async ({ page }) => {
+  await start(page);
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await strip.locator(".nl-strip-bar").click();
+  const donut = strip.locator(".nl-donut");
+  await expect(donut).toBeVisible();
+  await expect(strip.locator(".nl-strip-bar")).toHaveCount(0);
+  await expect(donut.locator(".nl-donut-total")).toContainText("$");
+  const rows = donut.locator("[data-donut-row]");
+  const names = await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-donut-row")));
+  expect(names.length).toBeGreaterThan(7);
+  await expect(donut.locator(".nl-donut-slice.is-rest")).toHaveCount(1);
+  await expect(rows.first().locator(".nl-donut-amount")).toContainText("$");
+  // A name filters as a word does; the donut stays open.
+  await rows.nth(1).click();
+  await expect.poll(() => urlCategories(page)).toEqual([names[1]]);
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "true");
+  // A slice too (a ring's middle is not on its stroke, so dispatch the tap).
+  await page.getByRole("button", { name: "Clear the category filter" }).click();
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "false");
+  await donut.locator(`.nl-donut-slice[data-slice='${names[0]}']`).dispatchEvent("click");
+  await expect.poll(() => urlCategories(page)).toEqual([names[0]]);
+  // "close" folds it back into the strip.
+  await donut.getByRole("button", { name: "close" }).click();
+  await expect(donut).toHaveCount(0);
+  await expect(strip.locator(".nl-strip-bar")).toBeVisible();
+});
+
+test("with money hidden the donut shows shares only", async ({ page }) => {
+  await start(page, { moneyShown: false });
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await strip.locator(".nl-strip-bar").click();
+  const donut = strip.locator(".nl-donut");
+  await expect(donut).toBeVisible();
+  await expect(donut.locator(".nl-donut-total")).toHaveCount(0);
+  await expect(donut.locator(".nl-donut-amount")).toHaveCount(0);
+  await expect(donut).not.toContainText("$");
+  await expect(donut.locator(".nl-donut-share").first()).toContainText(/%/);
+});
+
+for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+  test(`the open donut fits a ${size.width}x${size.height} phone with the heavy household`, async ({ page }) => {
+    await start(page, { size, seed: seedStressHousehold });
+    await openNewLookEntries(page, `/entries?view=household&month=${STRESS.month}`);
+    await page.locator(".entries-panel-new-look-strip .nl-strip-bar").click();
+    await expect(page.locator(".nl-donut")).toBeVisible();
+    await expect(page.locator(".nl-donut [data-donut-row]").first()).toBeVisible();
+    await expectFits(page, { root: ".nl-donut" });
+    await expectFits(page);
+  });
+}
+
+// With a category filter the donut shows the selection (owner decision,
+// 2026-12-19): one "spent" on the screen, the picked total over the whole.
+test("a filtered donut shows the page's spent figure over the whole, and fades the rest", async ({ page }) => {
+  await start(page);
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await strip.locator("[data-strip-word='more']").click();
+  await expect(page.locator(".entries-totals-rows .lsd-row[data-row='filters']")).toContainText("smaller categories");
+  const spent = (await page.locator(".entries-totals-lead [data-fig]").first().innerText()).trim();
+  await strip.locator(".nl-strip-bar").click();
+  const donut = strip.locator(".nl-donut");
+  const middle = donut.locator(".nl-donut-total[data-donut-total='picked']");
+  await expect(middle.locator("strong")).toHaveText(spent);
+  await expect(middle.locator("span")).toContainText(/^of \$/);
+  // Only "everything else" is in colour; the top slices fade, as do their rows.
+  await expect(donut.locator(".nl-donut-slice.is-faded")).toHaveCount(await donut.locator(".nl-donut-slice:not(.is-rest)").count());
+  await expect(donut.locator(".nl-donut-slice.is-rest:not(.is-faded)")).toHaveCount(1);
+  await expect(donut.locator(".nl-donut-row.is-faded").first()).toBeVisible();
+  const picked = donut.locator(".nl-donut-row.is-selected");
+  expect(await picked.count()).toBe((await page.evaluate(() => new URL(location.href).searchParams.getAll("entry_category"))).length);
+  expect(Number(await picked.first().evaluate((node) => getComputedStyle(node).fontWeight))).toBeGreaterThanOrEqual(600);
+  // Cleared: the whole again, nothing faded.
+  await page.getByRole("button", { name: "Clear the category filter" }).click();
+  await expect(donut.locator(".nl-donut-total[data-donut-total='all']")).toContainText("spent");
+  await expect(donut.locator(".nl-donut-slice.is-faded")).toHaveCount(0);
+});
+
+test("with money hidden a filtered donut shows the picked share, no amounts", async ({ page }) => {
+  await start(page, { moneyShown: false });
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await strip.locator("[data-strip-word='more']").click();
+  await strip.locator(".nl-strip-bar").click();
+  const donut = strip.locator(".nl-donut");
+  await expect(donut.locator(".nl-donut-total[data-donut-total='picked'] strong")).toHaveText(/^(<1|\d+)%$/);
+  await expect(donut).not.toContainText("$");
+  await expect(donut.locator(".nl-donut-slice.is-faded").first()).toBeAttached();
+});

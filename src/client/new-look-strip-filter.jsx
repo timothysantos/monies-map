@@ -27,6 +27,7 @@ export function NewLookStripFilter({ share, categories, filter, onFilter, areTot
       share={share}
       categories={categories}
       selected={zoom ? (zoom.picked ? [zoom.picked] : []) : filter}
+      filter={filter}
       areTotalsVisible={areTotalsVisible}
       zoomFrom={zoom?.from ?? null}
       onZoom={(on) => tap(on ? { rest: true } : { back: true })}

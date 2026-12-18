@@ -269,9 +269,10 @@ test("the calm home with nothing waiting: the month and the strip, no card and n
   await expect(page.locator(".nl-rails-sentence")).toBeVisible();
   await expect(page.locator(".nl-month-block .nl-strip")).toBeVisible();
   await expect(page.locator(".nl-card, .nl-thumb, .nl-orb, .nl-verb")).toHaveCount(0);
-  // One line of words on Home: the top four, then "+N more".
+  // One line of words on Home: as many whole words as fit, at most six
+  // (owner decision, 2026-12-19), then "+N more".
   const words = page.locator(".nl-month-block .nl-strip-word");
-  expect(await words.count()).toBeLessThanOrEqual(5);
+  expect(await words.count()).toBeLessThanOrEqual(7);
   // Nothing on the calm home uses the accent with nothing waiting.
   const accentUsers = await page.evaluate(() => {
     const probe = document.createElement("span");
@@ -591,6 +592,39 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { 
     await expectFits(page);
     await word(page, "entries").click();
     await expect(page.locator(".entries-panel-new-look-strip .nl-strip")).toBeVisible({ timeout: 30_000 });
+    await expectFits(page);
+  });
+}
+
+// Home's one line shows whole words only (owner decision, 2026-12-19): as
+// many as fit, at least two, then "+N more"; none is cut short.
+for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+  test(`Home's strip never cuts a word short, and its donut fits, at ${size.width}x${size.height}`, async ({ page }) => {
+    await start(page, { size, seed: seedStressHousehold });
+    await openHome(page);
+    const words = page.locator(".nl-month-block .nl-strip-words").first();
+    await expect(words.locator(".nl-strip-word").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const report = await words.evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      return [...row.querySelectorAll(".nl-strip-word")].map((word) => {
+        const name = word.querySelector(".nl-strip-name");
+        const edge = word.getBoundingClientRect();
+        return {
+          label: name.textContent,
+          rest: word.classList.contains("is-rest"),
+          cut: name.scrollWidth > name.clientWidth + 1,
+          outside: edge.right > box.right + 1 || edge.left < box.left - 1
+        };
+      });
+    });
+    // The heavy household's names run to 45 letters: one may stand alone.
+    expect(report.filter((word) => !word.rest).length).toBeGreaterThanOrEqual(1);
+    expect(report.filter((word) => word.cut || word.outside)).toEqual([]);
+    // A tap on the bar opens the donut in place; it fits too.
+    await page.locator(".nl-month-block .nl-strip-bar").click();
+    await expect(page.locator(".nl-month-block .nl-donut [data-donut-row]").first()).toBeVisible();
+    await expectFits(page, { root: ".nl-donut" });
     await expectFits(page);
   });
 }
