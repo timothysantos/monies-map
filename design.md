@@ -4261,14 +4261,19 @@ never what it records.
   through `handleStickyScopeChange`; only a narrower scope shows after the
   name), the month title (Pick a month on Home and Month, the header's
   month picker on Entries), the ask field and the word bar ("home entries
-  splits month imports trips settings", current first, wrapping round;
+  splits month imports trips settings", always in that order, owner
+  decision 2026-12-18: every word 20 px, the current one 800 in the accent
+  with a short thick underline, the rest 300 in the soft ink, each tap
+  target 44 px or more; a page outside the bar adds its own word after
+  the seven; the bar scrolls sideways only to keep the current word in
+  view, as little as it can (`wordBarScrollLeft`);
   "trips" opens the trip on now or the latest, reading the trips list
   through its owner `loadTripEvents`, so a tap while it loads adds no
   request; the word is `aria-busy` meanwhile). The shell's today turns over
   at Singapore's midnight and is read again when the app comes back to the
   front (`msUntilNextAppDay`). A sideways swipe more than
-  24 px from the left edge moves to the next or previous page
-  (`readSwipe`); parts marked `data-no-page-swipe`, fields, dialogs and
+  24 px from the left edge moves to the next or previous page in the same
+  order (`readSwipe`, `stepPage`), stopping at home and settings (no wrap); parts marked `data-no-page-swipe`, fields, dialogs and
   sideways scrollers keep their own slides. App hides its own chrome with
   `main.shell.is-new-look`; routes and URLs are unchanged.
 - Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,
@@ -4291,6 +4296,34 @@ never what it records.
   while money is hidden), and a tap opens it again. The shell reads the
   thread store (`ask-threads.js`, statically: it has no first-screen
   import) and loads the lists and `resumeAskThread` with the Ask chunk.
+- Page insights (owner decision, 2026-12-18; DOMAIN.md "Temporary
+  Thread"): with the switch on, `<FinancialInsight>` draws nothing in the
+  page and publishes the page's check-in to `page-insights-registry.js`
+  (one page at a time, keyed by `pageInsightsKey`; a view, month or scope
+  change replaces it; leaving clears it; with money hidden only the key
+  and the count). The registry lives in the Money insights chunk and the
+  shell never imports it (a module shared with the new look's chunk would
+  become a first-screen file): each change is announced as the window
+  event `monies:page-insights` and the shell asks once with
+  `monies:page-insights-request`. The entry carries the temporary
+  thread's lazy component and the block's own parts (`threadParts`: chip,
+  openable line, quote and visit hooks), so `financial-insight-thread.jsx`
+  imports nothing from the Money insights chunk. The ask field's ✦ is
+  then its own button, "Money insights for this page", with a dot
+  (`hasNewInsights`: the page's signals and their numbers changed since
+  this device opened them; `monies.pageInsightsSeen.v1`); the rest of the
+  field opens Ask as before. It opens the Ask layer on the temporary
+  thread: the page's messages in its order and words, scrolling, with a
+  message box under them. Closing saves nothing and a swipe parks nothing;
+  a sent message goes through `startAskFromInsights` to the normal Ask
+  turn and becomes a thread of the page. Home publishes Summary's check-in
+  (Summary renders `FinancialInsight` beside `NewLookHome`), and the new
+  look's Month publishes Month's (`NewLookMonthInsights` in
+  `month-panel.jsx`), built by the same pure `buildMonthCheckIn`
+  (`month-check-in.js`) the classic panel uses, from the Month page DTO,
+  the Summary page's month row, the pace read and the lead view; the
+  classic panel's check-in and its action links
+  (`monthCheckInActionTarget`, `monthEntriesLocation`) are unchanged.
 - Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
   spend (Summary's lead: plan minus spent), drawn as a number filled with
   ink up to the share left with a 1 px outline above, in one font token

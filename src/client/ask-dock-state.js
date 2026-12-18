@@ -131,6 +131,15 @@ export function createAskDockStore({ storage = null } = {}) {
     setReady(ready) {
       if (snapshot.ready !== Boolean(ready)) set({ ready: Boolean(ready) });
     },
+    /**
+     * A question for the next conversation that mounts, sent as if typed,
+     * without opening the dock (the new look's Ask layer shows the
+     * conversation itself: a message typed in a page's insights).
+     * @param {string} question
+     */
+    askNext(question) {
+      handoffQuestion = String(question ?? "");
+    },
     /** Whether an insight or a lead's question waits for the conversation. */
     hasQuestionHandoff() {
       return Boolean(handoffInsight || handoffQuestion);

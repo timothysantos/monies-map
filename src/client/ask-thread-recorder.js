@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 
 import { askConversationKey, getAskConversationStore } from "./ask-conversation-store";
+import { getAskDockStore } from "./ask-dock-state";
 import { askThreadPageFrom, askThreadsOnDevice } from "./ask-threads";
 import { deviceStorage } from "./device-storage";
 import { newLookAskOrigin } from "./new-look-bridge";
@@ -76,4 +77,38 @@ export function resumeAskThread(id, { store = getAskConversationStore(), threads
     scrollFromBottom: 0
   }));
   return thread.page.path;
+}
+
+/**
+ * A message typed in a page's insights (the new look's temporary thread,
+ * DOMAIN.md "Temporary Thread"): the chat starts afresh with one opener
+ * line, "From this page's insights", and the message is asked as if typed
+ * when the conversation mounts, so it goes through the normal Ask turn and
+ * is recorded as a thread of the page underneath. The insights themselves
+ * are not kept in the thread: a kept line would show its amounts later even
+ * with money hidden. An unsaved card in the chat is put aside, as New chat
+ * does. Nothing is written until the person sends: closing the temporary
+ * thread never reaches here. Returns whether the message was handed over.
+ * @param {{ text: string, opener: string }} message
+ */
+export function startAskFromInsights({ text, opener }, { store = getAskConversationStore(), dock = getAskDockStore(), now = Date.now } = {}) {
+  const words = String(text ?? "").trim();
+  if (!words) return false;
+  const key = askConversationKey(CHAT_INTENT);
+  const before = store.read(key);
+  const card = before?.card;
+  const unsaved = card && card.status === "draft" && (card.touched || card.origin) ? card : before?.asideCard ?? null;
+  store.clear(key);
+  store.begin(key, () => ({
+    intent: { ...CHAT_INTENT },
+    thread: [{ id: `ask-insights-${Math.max(0, Math.floor(now())).toString(36)}`, kind: "note", text: String(opener ?? "") }],
+    card: null,
+    cardSlot: 1,
+    composerText: "",
+    pending: null,
+    ...(unsaved ? { asideCard: unsaved } : {}),
+    scrollFromBottom: 0
+  }));
+  dock.askNext(words);
+  return true;
 }

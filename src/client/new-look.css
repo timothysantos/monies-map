@@ -237,6 +237,40 @@ html[data-new-look-ask] body {
   color: var(--nl-gold);
 }
 
+/* The page's Money insights: the ✦ becomes their button when the page
+   has some, with a small dot when they changed since this device opened
+   them. The rest of the field still opens Ask. */
+.nl-ask-insights {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--nl-gold);
+  cursor: pointer;
+}
+
+.nl-ask-dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nl-gold-fill);
+  box-shadow: 0 0 0 2px var(--page);
+}
+
+.nl-ask-open.has-insights {
+  padding-left: 2px;
+}
+
 .nl-ask-placeholder {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -303,18 +337,31 @@ html[data-new-look-ask] body {
   padding: 0 3px;
   border: 0;
   background: none;
+  position: relative;
   color: var(--nl-soft);
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 300;
   letter-spacing: -0.8px;
   text-decoration: none;
   cursor: pointer;
 }
 
+/* The bar never rearranges (owner decision, 2026-12-18): every word the same
+   size, the current one bold in the accent with a short thick underline. */
 .nl-word.is-current {
   color: var(--nl-gold);
-  font-size: 24px;
   font-weight: 800;
+}
+
+.nl-word.is-current::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: 8px;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
 /* ---- Ask: the thread rises over the page -------------------------------- */
@@ -404,6 +451,103 @@ html[data-new-look-ask] body {
   min-height: 0;
   padding: 8px 16px 0;
   background: transparent;
+}
+
+/* A page's insights as a temporary thread: the messages scroll, the
+   message box stays at the bottom. */
+.nl-insights-thread {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.nl-insights-messages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 16px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.nl-insight-msg {
+  max-width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px 16px 16px 4px;
+  background: var(--card);
+  color: var(--nl-ink);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.nl-insight-msg p {
+  margin: 0;
+}
+
+.nl-insight-msg .checkin-chip + p {
+  margin-top: 6px;
+}
+
+.nl-insight-msg .checkin-action {
+  margin-top: 8px;
+}
+
+.nl-insight-msg .checkin-also ul,
+.nl-insight-msg.checkin-also ul {
+  margin: 6px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.nl-insight-more .financial-insight-toggle {
+  min-height: 44px;
+}
+
+.nl-insights-compose {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 16px 10px;
+  border-top: 1px solid var(--nl-line);
+}
+
+.nl-insights-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--nl-line2);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--nl-ink);
+  font: inherit;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+.nl-insights-send {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nl-insights-send:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* The panel's own Close belongs to the desktop dock; the round button and

@@ -406,6 +406,14 @@ export function SummaryPanel({ view, selectedMonth, categories, accounts = [], o
           fetchRequiredQuery={fetchRequiredQuery}
           areTotalsVisible={isMoneyShown}
         />
+        {/* Summary's insights, published for the shell's insights button
+            (FinancialInsight draws nothing while the new look is on). */}
+        <FinancialInsight
+          audienceName={view.id === "household" ? "" : view.label}
+          checkIn={checkIn}
+          onCheckInAction={handleCheckInAction}
+          className="financial-insight-summary"
+        />
       </Suspense>
     );
   }

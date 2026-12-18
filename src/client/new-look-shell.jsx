@@ -17,6 +17,7 @@ import {
   readSwipe,
   scopeSuffix,
   stepPage,
+  wordBarScrollLeft,
   wordBarWords
 } from "./new-look-model";
 import { loadTripEvents } from "./trip-events-api";
@@ -73,6 +74,29 @@ function threadStorage() {
 // Opening a thread needs Ask's conversation store: it comes with the Ask
 // route's chunk, which the layer loads anyway.
 const resumeThread = (id) => import("./ask-panel.jsx").then((module) => module.resumeAskThread(id)).catch(() => null);
+
+// The page's Money insights (design.md "New look", "Page insights"): the
+// page publishes them in the Money insights chunk
+// (page-insights-registry.js) and announces each change on the window; the
+// shell imports none of it (that would put a shared file in the first
+// screen) and asks once for what is already there.
+const PAGE_INSIGHTS_EVENT = "monies:page-insights";
+const PAGE_INSIGHTS_REQUEST_EVENT = "monies:page-insights-request";
+
+/** The page underneath's insights, and whether they changed since this device opened them. */
+function usePageInsights() {
+  const [entry, setEntry] = useState(/** @type {any} */ (null));
+  useEffect(() => {
+    const onInsights = (event) => setEntry(/** @type {CustomEvent} */ (event).detail ?? null);
+    window.addEventListener(PAGE_INSIGHTS_EVENT, onInsights);
+    window.dispatchEvent(new CustomEvent(PAGE_INSIGHTS_REQUEST_EVENT));
+    return () => window.removeEventListener(PAGE_INSIGHTS_EVENT, onInsights);
+  }, []);
+  // Read on every render of the shell (a small device read), so closing the
+  // layer after opening the insights takes the dot away.
+  const isNew = Boolean(entry?.isNew?.());
+  return { entry, isNew };
+}
 
 // The ask field's thread count (threads not archived) and the put-away
 // chip: this page's current thread when it was tucked away.
@@ -134,6 +158,11 @@ function useAppToday() {
   return today;
 }
 
+// The ask field's left icon (✦).
+function AskSpark() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" /></svg>;
+}
+
 /**
  * The new look's shell (design.md "New look", "Shell"): the people row and
  * the month at the top, the ask field and the word bar at the bottom, page
@@ -177,8 +206,11 @@ export function NewLookShell({
     viewId: selectedViewId
   }));
   const threads = useAskThreadsHere(pageKey);
+  const insights = usePageInsights();
   const askOpenRef = useRef(false);
   askOpenRef.current = askOpen;
+  const askViewRef = useRef(askView);
+  askViewRef.current = askView;
   const pageKeyRef = useRef(pageKey);
   pageKeyRef.current = pageKey;
 
@@ -258,6 +290,16 @@ export function NewLookShell({
     setAskOpen(thread.page.route !== "ask");
     if (target !== `${window.location.pathname}${window.location.search}`) navigate(target);
   }, [navigate]);
+  // A message typed in the page's insights: it becomes the chat (a normal
+  // Ask turn, recorded as a thread of this page); nothing before that.
+  const sendFromInsights = useCallback(async (text) => {
+    const started = await import("./ask-panel.jsx")
+      .then((module) => module.startAskFromInsights({ text, opener: copy.ask.insightsOpener }))
+      .catch(() => false);
+    if (!started) return;
+    setAskVisit((visit) => visit + 1);
+    setAskView("chat");
+  }, []);
   const reopenParked = useCallback(async () => {
     if (!threads.parked || !(await resumeThread(threads.parked.id))) return;
     setAskVisit((visit) => visit + 1);
@@ -315,13 +357,16 @@ export function NewLookShell({
       if (!start || !touch) return;
       const direction = readSwipe({ startX: start.x, startY: start.y, endX: touch.clientX, endY: touch.clientY, elapsedMs: event.timeStamp - start.at });
       start = null;
-      if (!direction) return;
+      // At either end of the bar there is no page further on: nothing moves.
+      const next = direction ? stepPage(tabRef.current, direction) : null;
+      if (!next) return;
       if (askOpenRef.current) {
-        // The thread is put away on the page it was on and waits there as a chip.
+        // The thread is put away on the page it was on and waits there as a
+        // chip. A page's insights are no thread: nothing is put away.
         setAskOpen(false);
-        askThreadsOnDevice(threadStorage()).parkThread(pageKeyRef.current);
+        if (askViewRef.current !== "insights") askThreadsOnDevice(threadStorage()).parkThread(pageKeyRef.current);
       }
-      goToPage(stepPage(tabRef.current, direction));
+      goToPage(next);
     };
     document.addEventListener("touchstart", onStart, { passive: true });
     document.addEventListener("touchend", onEnd, { passive: true });
@@ -338,6 +383,21 @@ export function NewLookShell({
   const suffix = canScope ? scopeSuffix(scope.selectedKey) : "";
   const nameHold = useHold({ onHold: () => setScopeOpen(true), disabled: !canScope });
   const words = wordBarWords(tabId);
+  // The bar keeps its order; it scrolls only to keep the current word in
+  // view, as little as it can (wordBarScrollLeft).
+  const wordsRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    const bar = wordsRef.current;
+    const currentWord = /** @type {HTMLElement | null} */ (bar?.querySelector(".nl-word.is-current") ?? null);
+    if (!bar || !currentWord) return;
+    const left = wordBarScrollLeft({
+      scrollLeft: bar.scrollLeft,
+      viewWidth: bar.clientWidth,
+      itemLeft: currentWord.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft,
+      itemWidth: currentWord.getBoundingClientRect().width
+    });
+    if (left !== bar.scrollLeft) bar.scrollLeft = left;
+  }, [tabId, askOpen]);
   const monthPicker = !onOpenMonth && renderMonthPicker ? renderMonthPicker(title) : null;
   const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden }) : "";
 
@@ -412,7 +472,16 @@ export function NewLookShell({
             <span>{copy.ask.whereYouWere}</span>
           </button>
           <div className="nl-ask-body">
-            {askView === "chat" ? renderAsk(askVisit, CHAT_INTENT) : (
+            {askView === "insights" ? (insights.entry ? (
+              <Suspense fallback={null}>
+                <insights.entry.Thread
+                  entry={insights.entry}
+                  onSend={sendFromInsights}
+                  onLeave={closeAsk}
+                  labels={{ messages: copy.ask.insightsLabel, placeholder: copy.ask.placeholder, send: copy.ask.send }}
+                />
+              </Suspense>
+            ) : null) : askView === "chat" ? renderAsk(askVisit, CHAT_INTENT) : (
               <div className="nl-threads">
                 {askView === "archived" ? (
                   <button type="button" className="nl-threads-link" onClick={() => setAskView("threads")}>‹ {copy.ask.yourThreads}</button>
@@ -437,8 +506,20 @@ export function NewLookShell({
         <div className="nl-foot">
           {askOpen ? null : (
             <div className="nl-ask-field">
-              <button ref={askFieldRef} type="button" className="nl-ask-open" aria-label={copy.ask.open} onClick={() => openAsk()}>
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" /></svg>
+              {insights.entry ? (
+                <button
+                  type="button"
+                  className="nl-ask-insights"
+                  aria-label={insights.isNew ? `${copy.ask.insights}. ${copy.ask.insightsNew}` : copy.ask.insights}
+                  data-new={insights.isNew ? "" : undefined}
+                  onClick={() => openAsk("insights")}
+                >
+                  <AskSpark />
+                  {insights.isNew ? <span className="nl-ask-dot" aria-hidden="true" /> : null}
+                </button>
+              ) : null}
+              <button ref={askFieldRef} type="button" className={`nl-ask-open${insights.entry ? " has-insights" : ""}`} aria-label={copy.ask.open} onClick={() => openAsk()}>
+                {insights.entry ? null : <AskSpark />}
                 <span className="nl-ask-placeholder">{copy.ask.placeholder}</span>
               </button>
               {chipLabel ? (
@@ -450,7 +531,7 @@ export function NewLookShell({
               </button>
             </div>
           )}
-          <nav className="nl-words" aria-label={copy.pagesLabel} data-no-page-swipe="">
+          <nav ref={wordsRef} className="nl-words" aria-label={copy.pagesLabel} data-no-page-swipe="">
             {words.map((item) => (item.page === "trips" ? (
               <button key={item.page} type="button" className={`nl-word${item.current ? " is-current" : ""}`} aria-current={item.current ? "page" : undefined} aria-busy={tripsLoading || undefined} data-word={item.page} onClick={() => goToPage("trips")}>{item.word}</button>
             ) : (

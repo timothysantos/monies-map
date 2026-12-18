@@ -3,7 +3,7 @@
 // the people row, the "everything · own only · shared only" words for the
 // existing scopes, and what the ask field shows about Ask's threads.
 
-// The word bar, in swipe order. Every word is an existing route; "trips"
+// The word bar, in its fixed order (also the swipe order). Every word is an existing route; "trips"
 // opens the trip on now (or the latest one), as no list page exists.
 export const NEW_LOOK_PAGES = Object.freeze(["home", "entries", "splits", "month", "imports", "trips", "settings"]);
 
@@ -18,8 +18,8 @@ const PAGE_OF_TAB = {
   settings: "settings"
 };
 
-// Pages reached from elsewhere (the Ask page, Help, Check my books) lead the
-// bar under their own word, the seven pages following.
+// Pages reached from elsewhere (the Ask page, Help, Check my books) show
+// their own word after the seven, so the seven never move.
 const OTHER_PAGE_WORDS = { ask: "ask", faq: "help", check: "check my books" };
 
 /** The word-bar page a tab belongs to, or null for a page outside the bar. */
@@ -28,33 +28,45 @@ export function pageOfTab(tabId) {
 }
 
 /**
- * The word bar for a tab: the current page first (large and bold), then the
- * rest in order, wrapping round, running off the edge.
+ * The word bar for a tab (owner decision, 2026-12-18): always the same order,
+ * home to settings, never rearranged; the current page is marked (bold, in
+ * the accent). A page outside the bar adds its own word at the end.
  * @returns {Array<{ page: string, word: string, current: boolean }>}
  */
 export function wordBarWords(tabId) {
   const page = pageOfTab(tabId);
-  if (!page) {
-    const word = OTHER_PAGE_WORDS[tabId] ?? "";
-    const rest = NEW_LOOK_PAGES.map((item) => ({ page: item, word: item, current: false }));
-    return word ? [{ page: tabId, word, current: true }, ...rest] : rest;
-  }
-  const start = NEW_LOOK_PAGES.indexOf(page);
-  return NEW_LOOK_PAGES.map((_, offset) => {
-    const item = NEW_LOOK_PAGES[(start + offset) % NEW_LOOK_PAGES.length];
-    return { page: item, word: item, current: offset === 0 };
-  });
+  const words = NEW_LOOK_PAGES.map((item) => ({ page: item, word: item, current: item === page }));
+  const other = page ? "" : OTHER_PAGE_WORDS[tabId] ?? "";
+  return other ? [...words, { page: tabId, word: other, current: true }] : words;
 }
 
-/** The page a sideways swipe moves to: "next" or "previous", wrapping round. */
+/**
+ * The page a sideways swipe moves to: "next" or "previous" in the bar's
+ * order, or null at either end (no wrap from settings to home or back). From
+ * a page outside the bar, next is home and previous is settings.
+ * @returns {string | null}
+ */
 export function stepPage(tabId, direction) {
   const index = NEW_LOOK_PAGES.indexOf(pageOfTab(tabId) ?? "");
   const count = NEW_LOOK_PAGES.length;
   if (index < 0) {
     return direction === "next" ? NEW_LOOK_PAGES[0] : NEW_LOOK_PAGES[count - 1];
   }
-  const step = direction === "next" ? 1 : -1;
-  return NEW_LOOK_PAGES[(index + step + count) % count];
+  return NEW_LOOK_PAGES[index + (direction === "next" ? 1 : -1)] ?? null;
+}
+
+/**
+ * Where the word bar scrolls so the current word is in view, moving as
+ * little as it can: unchanged when the word is already whole on screen,
+ * else just far enough to show it with `pad` pixels to spare.
+ * @param {{ scrollLeft: number, viewWidth: number, itemLeft: number, itemWidth: number, pad?: number }} box
+ *   itemLeft is the word's offset from the start of the bar's content.
+ */
+export function wordBarScrollLeft({ scrollLeft, viewWidth, itemLeft, itemWidth, pad = 8 }) {
+  const itemRight = itemLeft + itemWidth;
+  if (itemLeft >= scrollLeft && itemRight <= scrollLeft + viewWidth) return scrollLeft;
+  if (itemLeft < scrollLeft) return Math.max(0, itemLeft - pad);
+  return Math.max(0, itemRight + pad - viewWidth);
 }
 
 // iPhone keeps the left edge for Back, so a swipe must start further in.
