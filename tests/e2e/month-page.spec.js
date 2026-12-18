@@ -221,7 +221,7 @@ test.describe("month page", () => {
     await expect(publicTransportRow.getByText("Delete")).toHaveCount(0);
     await expect(page.locator(".month-inline-action-row")).toHaveCount(0);
 
-    await publicTransportRow.getByText("Public Transport").first().click();
+    await publicTransportRow.locator(".month-cell-item").getByText("Public Transport").click();
     const actionRow = page.locator(".month-inline-action-row").first();
     await expect(actionRow.getByRole("button", { name: "Save" })).toBeVisible();
     await expect(actionRow.getByRole("button", { name: "Cancel" })).toBeVisible();
@@ -236,7 +236,7 @@ test.describe("month page", () => {
     await expect(publicTransportRow.getByText("Delete")).toHaveCount(0);
     await expect(page.locator(".month-inline-action-row")).toHaveCount(0);
 
-    await publicTransportRow.getByText("Public Transport").first().click();
+    await publicTransportRow.locator(".month-cell-item").getByText("Public Transport").click();
     const saveActionRow = page.locator(".month-inline-action-row").first();
     const amountInput = publicTransportRow.locator(".table-edit-input-money");
     await amountInput.fill("75.00");
@@ -258,7 +258,7 @@ test.describe("month page", () => {
     expect(findBudgetRow(afterMonth, "Public Transport").plannedMinor).toBe(nextPlannedMinor);
     expectedPlannedValues.set("Public Transport", nextPlannedMinor);
 
-    await publicTransportRow.getByText("Public Transport").first().click();
+    await publicTransportRow.locator(".month-cell-item").getByText("Public Transport").click();
     const failedActionRow = page.locator(".month-inline-action-row").first();
     await publicTransportRow.locator(".table-edit-input-money").fill("80.00");
     const failedMonthPlanSave = async (route) => {
@@ -300,7 +300,7 @@ test.describe("month page", () => {
     await gotoMonthPage(page);
     const row = page.locator("tr").filter({ hasText: "Entertainment" }).first();
     await expect(row).toBeVisible();
-    await row.getByText("Entertainment").first().click();
+    await row.locator(".month-cell-item").getByText("Entertainment").click();
     await expect(page.locator(".month-inline-action-row").first().getByRole("button", { name: "Save" })).toBeVisible();
     await row.locator(".table-edit-input-money").fill((nextPlannedMinor / 100).toFixed(2));
     await page.locator(".month-inline-action-row").first().getByTestId("month-inline-save-button").click();
