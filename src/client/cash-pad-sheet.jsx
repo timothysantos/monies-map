@@ -282,6 +282,20 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
       // The category chosen on the pad shows as done among the chips.
       const chosenCategory = "categoryName" in body ? body.categoryName : "";
       if (chosenCategory) setAfter((current) => ({ ...current, category: chosenCategory }));
+      // A waiting tap keeps the bank's shop and card, and its completion
+      // takes only the amount: a category chosen on the pad is set right
+      // after through the existing category command, as a chip tap would.
+      if (asTap && padCategory && padCategory !== "Other") {
+        void updateSavedEntryCategory({ entryId: result.entry.entryId, categoryName: padCategory }).then((changed) => {
+          if (changed.ok) {
+            setAfter((current) => ({ ...current, category: padCategory }));
+            setSaved((current) => (current?.entryId === result.entry.entryId ? { ...current, categoryName: padCategory } : current));
+            onChangedRef.current(String(result.entry.date ?? today).slice(0, 7));
+          } else {
+            setError(copy.followUpFailed);
+          }
+        });
+      }
       setTap(null);
       setAskWallet(false);
       reportSent(result.entry);
@@ -698,9 +712,9 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                 {/* What it was, before Save: the shop (so search finds it)
                     and its category from the one category list. A tap
                     already knows its shop. */}
-                {!tap && !details ? (
+                {!details ? (
                   <div className="cash-pad-what">
-                    <input
+                    {tap ? null : <input
                       type="text"
                       className="cash-pad-shop"
                       aria-label={copy.shopLabel}
@@ -710,7 +724,7 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                       enterKeyHint="done"
                       autoComplete="off"
                       onChange={(event) => setShop(event.target.value)}
-                    />
+                    />}
                     <CategoryPickerHost
                       open={padPickerOpen}
                       onOpenChange={setPadPickerOpen}
