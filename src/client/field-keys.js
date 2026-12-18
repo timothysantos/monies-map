@@ -11,22 +11,37 @@
 // composer's own key and is never taken.
 
 /**
+ * A key event from React or the DOM: React keeps `isComposing` on the
+ * native event only.
+ * @typedef {{ key: string, shiftKey?: boolean, isComposing?: boolean, keyCode?: number,
+ *   nativeEvent?: { isComposing?: boolean }, preventDefault: () => void, currentTarget: any }} FieldKeyEvent
+ */
+
+/**
  * The attributes every typed amount carries: a text field (never
  * type=number, which drops a typed "12." and scrolls on a wheel), the
  * decimal pad, no autofill and its Return label. Hidden money masks any
  * field with this inputMode (public/styles.css), so keep it.
  * @param {"done" | "next" | "go"} enterKeyHint
+ * @returns {{ type: "text", inputMode: "decimal", autoComplete: "off", enterKeyHint: "done" | "next" | "go" }}
  */
 export function amountFieldProps(enterKeyHint) {
   return { type: "text", inputMode: "decimal", autoComplete: "off", enterKeyHint };
 }
 
-/** Whether a key event is a plain Return (not Shift+Return, not composing). */
+/**
+ * Whether a key event is a plain Return (not Shift+Return, not composing).
+ * @param {FieldKeyEvent} event
+ */
 export function isPlainEnter(event) {
-  return event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229;
+  const composing = event.isComposing || event.nativeEvent?.isComposing || event.keyCode === 229;
+  return event.key === "Enter" && !event.shiftKey && !composing;
 }
 
-/** Return finishes the field: it loses the focus, so the keyboard closes. */
+/**
+ * Return finishes the field: it loses the focus, so the keyboard closes.
+ * @param {FieldKeyEvent} event
+ */
 export function finishOnEnter(event) {
   if (!isPlainEnter(event)) {
     return false;
@@ -40,7 +55,7 @@ export function finishOnEnter(event) {
  * Return moves to the next enabled field matching `selector` inside the
  * nearest `scopeSelector` ancestor, in document order; on the last it
  * finishes the field.
- * @param {KeyboardEvent & { currentTarget: HTMLElement }} event
+ * @param {FieldKeyEvent} event
  * @param {{ scopeSelector: string, selector: string }} where
  */
 export function advanceOnEnter(event, { scopeSelector, selector }) {

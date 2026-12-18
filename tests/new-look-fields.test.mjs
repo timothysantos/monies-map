@@ -45,6 +45,8 @@ test("only a plain Return counts: not Shift+Return, not while an input method co
   assert.equal(isPlainEnter(keyEvent("Enter", { isComposing: true })), false);
   // Safari reports a composing Return as keyCode 229 without isComposing.
   assert.equal(isPlainEnter(keyEvent("Enter", { keyCode: 229 })), false);
+  // React keeps it on the native event.
+  assert.equal(isPlainEnter(keyEvent("Enter", { nativeEvent: { isComposing: true } })), false);
   assert.equal(isPlainEnter(keyEvent("a")), false);
 });
 
