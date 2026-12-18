@@ -1,11 +1,13 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { composeCheckIn, pickQuote, recordVisit } from "../domain/money-signals/checkin";
 import { SIGNAL_KIND_LABELS } from "../domain/money-signals/types";
 import { checkInMemoryKey, readVisitMemory, useCheckInClock, writeVisitMemory } from "./checkin-visit-memory";
 import { bindInsightLine } from "./insight-ask-event";
 import { useMoneyPrivacy } from "./money-privacy";
+import { useNewLook } from "./new-look-switch";
+import { hasNewInsights, markInsightsSeen, pageInsights, pageInsightsEntry, readSeenInsights } from "./page-insights-registry";
 import { useIsMobileLayout } from "./use-viewport";
 // The check-in's own styles ship with the route that shows it, not with
 // the first-screen stylesheet.
@@ -45,8 +47,150 @@ import { cardSubtitle, cardTitle } from "./summary-card-head";
 // (insight-ask-event.js). Only a line with a signal behind it is a button,
 // and none is while money is hidden. The folded teaser stays the fold's
 // own tap.
+//
+// With the new look on (owner decision, 2026-12-18) the insights leave the
+// page: nothing is drawn here, and the same check-in is published to the
+// page insights registry (page-insights-registry.js), which the new look's
+// shell offers from the ask field's left icon as a temporary thread
+// (financial-insight-thread.jsx).
+// The block's own words, shared with the new look's temporary thread.
+export const INSIGHTS_COPY = {
+  seeAll: "See all insights",
+  showLess: "Show less",
+  hidden: "Reveal money totals to read these insights."
+};
+
 export function FinancialInsight(props) {
+  const newLook = useNewLook();
+  if (newLook) {
+    return props.checkIn ? <PublishedInsights {...props} /> : null;
+  }
   return props.checkIn ? <FinancialInsightCheckIn {...props} /> : <FinancialInsightFrame {...props} />;
+}
+
+/**
+ * The check-in as composed for this visit: from the visit memory as the
+ * visit found it, so recording the visit never changes what is shown.
+ * Shared by the page's block and the new look's temporary thread.
+ */
+export function useComposedCheckIn(checkIn) {
+  const { memoryKey, contextKey, signals, period, triviaRotation, calmLines, clock, ready = true } = checkIn;
+  const seed = `${memoryKey}|${contextKey}`;
+  const memorySnapshot = useMemo(() => readVisitMemory(memoryKey), [memoryKey]);
+  return useMemo(() => composeCheckIn({
+    signals,
+    memory: memorySnapshot,
+    nowMs: clock.nowMs,
+    today: clock.today,
+    seed,
+    contextKey,
+    period,
+    triviaRotation,
+    calmLines,
+    ready
+  }), [calmLines, clock.nowMs, clock.today, contextKey, memorySnapshot, period, ready, seed, signals, triviaRotation]);
+}
+
+/**
+ * Records a visit to the insights (only while the numbers are visible and
+ * the page's data is complete), merged into the latest stored memory.
+ * @param {boolean} [shown] whether the insights are on screen
+ */
+export function useRecordCheckInVisit(checkIn, view, areTotalsVisible, shown = true) {
+  const { memoryKey, contextKey, signals, clock, ready = true } = checkIn;
+  useEffect(() => {
+    if (!shown || !areTotalsVisible || !ready) {
+      return;
+    }
+    const latest = readVisitMemory(memoryKey);
+    writeVisitMemory(memoryKey, recordVisit(latest, view, signals, { nowMs: clock.nowMs, today: clock.today, contextKey }));
+  }, [areTotalsVisible, clock.nowMs, clock.today, contextKey, memoryKey, ready, shown, signals, view]);
+}
+
+/**
+ * A quote only in the expanded view, never beside a bigger question,
+ * chosen by page and period. The library loads on demand, so it is never
+ * part of the first screen.
+ * @param {boolean} wanted the full list is open and money shows
+ */
+export function useCheckInQuote(wanted, quoteTopic, page, period) {
+  const [quote, setQuote] = useState(null);
+  useEffect(() => {
+    if (!wanted || !quoteTopic) {
+      setQuote(null);
+      return undefined;
+    }
+    let cancelled = false;
+    import("../domain/money-signals/quotes")
+      .then(({ QUOTES, quoteCitation }) => {
+        if (cancelled) {
+          return;
+        }
+        const picked = pickQuote(QUOTES, quoteTopic, { page, period });
+        setQuote(picked ? { id: picked.id, text: picked.text, citation: quoteCitation(picked) } : null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [wanted, page, period, quoteTopic]);
+  return quote;
+}
+
+// The temporary thread that shows them, loaded from here (not by the
+// shell) only when the person opens it.
+const InsightsThread = lazy(() => import("./financial-insight-thread.jsx").then((module) => ({ default: module.InsightsThread })));
+
+// What the thread draws with (financial-insight-thread.jsx says why it is
+// handed over, not imported).
+const threadParts = {
+  CheckInChip,
+  InsightLine,
+  useCheckInQuote,
+  useRecordCheckInVisit,
+  useMoneyPrivacy,
+  markInsightsSeen,
+  INSIGHTS_COPY,
+  SIGNAL_KIND_LABELS,
+  ChevronDown,
+  ChevronUp
+};
+
+// The new look's stand-in for the block: it draws nothing and publishes the
+// page's insights (the same check-in, its actions and the page's handlers)
+// while the page is on screen. The handlers are read when used, so a page
+// re-rendering with new ones does not republish.
+function PublishedInsights({ audienceName = "", checkIn, actions = [], onCheckInAction, isCheckInActionShown }) {
+  const { areTotalsVisible } = useMoneyPrivacy();
+  const view = useComposedCheckIn(checkIn);
+  const sourceId = useId();
+  const handlers = useRef({ actions, onCheckInAction, isCheckInActionShown });
+  handlers.current = { actions, onCheckInAction, isCheckInActionShown };
+  const actionLabels = actions.map((action) => action.label).join("\n");
+  const hasCheckInAction = Boolean(onCheckInAction);
+  useEffect(() => {
+    const insights = {
+      audienceName,
+      checkIn,
+      view,
+      actions: actionLabels ? actionLabels.split("\n").map((label) => ({
+        label,
+        onClick: () => handlers.current.actions.find((action) => action.label === label)?.onClick?.()
+      })) : [],
+      onCheckInAction: hasCheckInAction ? (action) => handlers.current.onCheckInAction?.(action) : undefined,
+      isCheckInActionShown: (action) => !handlers.current.isCheckInActionShown || handlers.current.isCheckInActionShown(action)
+    };
+    const entry = pageInsightsEntry({ checkIn, view, moneyHidden: !areTotalsVisible, insights });
+    pageInsights.publish(sourceId, {
+      ...entry,
+      Thread: InsightsThread,
+      parts: threadParts,
+      // The dot, read when the shell draws: changed since this device opened them.
+      isNew: () => hasNewInsights(entry, readSeenInsights())
+    });
+  }, [actionLabels, areTotalsVisible, audienceName, checkIn, hasCheckInAction, sourceId, view]);
+  useEffect(() => () => pageInsights.clear(sourceId), [sourceId]);
+  return null;
 }
 
 // The block folds to a teaser card (design.md, "Money insights fold"): the
@@ -105,7 +249,7 @@ function FinancialInsightFrame({ audienceName = "", className = "" }) {
       <div className="financial-insight-content">
         {areTotalsVisible
           ? <p className="financial-insight-narrative" aria-hidden="true">{"\u00a0"}</p>
-          : <p className="financial-insight-private-copy">Reveal money totals to read these insights.</p>}
+          : <p className="financial-insight-private-copy">{INSIGHTS_COPY.hidden}</p>}
       </div>
     </section>
   );
@@ -113,26 +257,12 @@ function FinancialInsightFrame({ audienceName = "", className = "" }) {
 
 function FinancialInsightCheckIn({ audienceName = "", checkIn, actions = [], onCheckInAction, isCheckInActionShown, className = "" }) {
   const { areTotalsVisible } = useMoneyPrivacy();
-  const { memoryKey, contextKey, signals, page, period, triviaRotation, calmLines, clock, alsoLabel = "Also worth knowing", ready = true } = checkIn;
-  const seed = `${memoryKey}|${contextKey}`;
+  const { contextKey, signals, page, period, alsoLabel = "Also worth knowing" } = checkIn;
   // The memory as this visit found it: the check-in is composed from it,
   // so recording the visit never changes what is on screen.
-  const memorySnapshot = useMemo(() => readVisitMemory(memoryKey), [memoryKey]);
-  const view = useMemo(() => composeCheckIn({
-    signals,
-    memory: memorySnapshot,
-    nowMs: clock.nowMs,
-    today: clock.today,
-    seed,
-    contextKey,
-    period,
-    triviaRotation,
-    calmLines,
-    ready
-  }), [calmLines, clock.nowMs, clock.today, contextKey, memorySnapshot, period, ready, seed, signals, triviaRotation]);
+  const view = useComposedCheckIn(checkIn);
   const { headline } = view;
   const [isExpanded, setIsExpanded] = useState(false);
-  const [quote, setQuote] = useState(null);
   const alsoId = useId();
   const detailsId = useId();
   const contentId = useId();
@@ -171,36 +301,9 @@ function FinancialInsightCheckIn({ audienceName = "", checkIn, actions = [], onC
 
   // Remember this visit (only while the numbers are visible and the page's
   // data is complete). Merged into the latest stored memory.
-  useEffect(() => {
-    if (!areTotalsVisible || !ready) {
-      return;
-    }
-    const latest = readVisitMemory(memoryKey);
-    writeVisitMemory(memoryKey, recordVisit(latest, view, signals, { nowMs: clock.nowMs, today: clock.today, contextKey }));
-  }, [areTotalsVisible, clock.nowMs, clock.today, contextKey, memoryKey, ready, signals, view]);
+  useRecordCheckInVisit(checkIn, view, areTotalsVisible);
 
-  // A quote only in the expanded view, never beside a bigger question,
-  // chosen by page and period. The library loads on demand, so it is never
-  // part of the first screen.
-  useEffect(() => {
-    if (!isExpanded || !view.quoteTopic || !areTotalsVisible) {
-      setQuote(null);
-      return undefined;
-    }
-    let cancelled = false;
-    import("../domain/money-signals/quotes")
-      .then(({ QUOTES, quoteCitation }) => {
-        if (cancelled) {
-          return;
-        }
-        const picked = pickQuote(QUOTES, view.quoteTopic, { page, period });
-        setQuote(picked ? { id: picked.id, text: picked.text, citation: quoteCitation(picked) } : null);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [areTotalsVisible, isExpanded, page, period, view.quoteTopic]);
+  const quote = useCheckInQuote(isExpanded && areTotalsVisible, view.quoteTopic, page, period);
 
   return (
     <section className={`financial-insight ${className}`.trim()} aria-label="Money insights" data-checkin-mode={areTotalsVisible ? view.mode : undefined}>
@@ -266,7 +369,7 @@ function FinancialInsightCheckIn({ audienceName = "", checkIn, actions = [], onC
           onClick={() => setIsExpanded((expanded) => !expanded)}
         >
           {isExpanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
-          {isExpanded ? "Show less" : "See all insights"}
+          {isExpanded ? INSIGHTS_COPY.showLess : INSIGHTS_COPY.seeAll}
         </button>
         <div id={detailsId} hidden={!isExpanded}>
           {isExpanded && actions.length ? (
@@ -279,7 +382,7 @@ function FinancialInsightCheckIn({ audienceName = "", checkIn, actions = [], onC
             </div>
           ) : null}
         </div>
-        </> : <p className="financial-insight-private-copy">Reveal money totals to read these insights.</p>}
+        </> : <p className="financial-insight-private-copy">{INSIGHTS_COPY.hidden}</p>}
       </div>
     </section>
   );
@@ -296,7 +399,7 @@ export function CheckInChip({ kind }) {
 // one item is Ask about this; a click, not a press, so holding to select the
 // text never opens it. With no signal behind it, or money hidden, it is its
 // children as plain text.
-function InsightLine({ signal, fact, think = undefined, children }) {
+export function InsightLine({ signal, fact, think = undefined, children }) {
   const ref = useRef(/** @type {HTMLButtonElement | null} */ (null));
   useEffect(() => (signal && ref.current ? bindInsightLine(ref.current, signal, { fact, think }) : undefined), [signal, fact, think]);
   if (!signal) {
