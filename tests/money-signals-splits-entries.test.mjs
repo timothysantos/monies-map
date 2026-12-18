@@ -49,7 +49,7 @@ test("split balance: owed to you, you owe, and neutral for the household, in the
     "The balance from the Japan trip: Serene owes you JP¥26,730."
   ]);
   assert.equal(owed.phrasings[0].think, "Paying back the balance (\"settling up\") while the trip is fresh keeps it easy for both of you.");
-  assert.deepEqual(owed.action, { id: "settle-group", label: "Settle group" });
+  assert.deepEqual(owed.action, { id: "settle-group", label: "Settle up" });
   assert.deepEqual(owed.sorted, { fact: "Sorted: nothing is left to pay back from the Japan trip.", think: "Neither of you owes the other anything here." });
 
   const owes = splitBalanceSignal(splits({ viewId: "person-serene", viewLabel: "Serene", group: { ...JAPAN, balanceMinor: -2_673_000 } }));

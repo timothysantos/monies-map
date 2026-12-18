@@ -373,7 +373,7 @@ test("the next settle-up includes the correction, and then it is locked", async 
   assert.equal(undone.status, 200, JSON.stringify(undone.payload));
 });
 
-test("Settle group takes the correction with the group's open records", async (t) => {
+test("Settle up takes the correction with the group's open records", async (t) => {
   const { db, api } = await openSeededDatabase(t, template);
   const { groupId, ids } = await settledFlight(api, db);
   await archive(db, ids[1]);

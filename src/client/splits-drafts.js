@@ -98,7 +98,7 @@ export function buildNewExpenseDraft({ activeGroup, categoryOptions, people, vie
   };
 }
 
-// Settle group pays off the group's balance: the one who owes pays the one
+// Settle up pays off the group's balance: the one who owes pays the one
 // owed. `groupBalanceMinor` is the viewer's (positive: owed to them); the
 // household view reads the first person's side. A payment the wrong way
 // round would double what is owed, and a payment only settles the group at

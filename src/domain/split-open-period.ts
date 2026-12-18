@@ -3,7 +3,7 @@
 // donut and the Money insights that talk about "now".
 //
 // An expense is in the open period when no settle-up has covered it: it is
-// not in a closed batch (Settle group) and not in a settlement checkpoint
+// not in a closed batch (Settle up) and not in a settlement checkpoint
 // whose status is not `reopened` or `voided`. splits-projection.ts reports
 // that as `settlementStatus` on every activity item ("settled" is covered),
 // and this module reads only that field, so there is no second rule.

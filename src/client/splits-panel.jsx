@@ -1282,7 +1282,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
   }
 
   // The page head's links (a wide screen): the bank-match review and Simplify
-  // settlement. Settle group, History and + Add expense are on the lead card;
+  // settlement. Settle up, History and + Add expense are on the lead card;
   // on a phone the head is hidden and Simplify settlement joins the lead's
   // actions instead.
   function renderSplitActions(className) {

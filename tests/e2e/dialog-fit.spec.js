@@ -132,12 +132,12 @@ const DIALOGS = [
     }
   },
   {
-    name: "Record settlement",
-    actions: ["Cancel", "Save settlement"],
+    name: "Settle up",
+    actions: ["Cancel", "Settle up"],
     async open(page) {
       await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-baby-river");
-      await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click({ timeout: 60_000 });
-      return page.getByRole("dialog", { name: "Record settlement" });
+      await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click({ timeout: 60_000 });
+      return page.getByRole("dialog", { name: "Settle up" });
     }
   },
   {

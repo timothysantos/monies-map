@@ -195,7 +195,7 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
 export function SplitSettlementDialog({ dialog, groupOptions, people, formError, settlementLock = null, isUndoingSettlementLock = false, onUndoSettlementLock, isSubmitting, isSaveDisabled = false, readOnly = false, onChange, onClose, onSave, onViewLinkedEntry, onRequestDelete }) {
   const isMobileLayout = useIsMobileLayout();
   const [content, setContent] = useState(null);
-  // On a phone the dialog is a bottom sheet (Settle group, Record
+  // On a phone the dialog is a bottom sheet (Settle up, Record
   // settlement) and swipes down to close, asking first when the draft
   // changed since it opened.
   useKeyboardInset(isMobileLayout ? content : null);

@@ -7,7 +7,7 @@
 // and `correction_reason` (its plain-words label). It runs from the person who
 // was charged too much to the person who was paid too much, for exactly the
 // share the settled period over-charged, so every balance reader that already
-// counts payments (the Splits balance, Ask, the next settle-up, Settle group)
+// counts payments (the Splits balance, Ask, the next settle-up, Settle up)
 // counts it, and every reader that adds up spending (the chip, the donut, the
 // fun facts) leaves it out because it is not an expense.
 //

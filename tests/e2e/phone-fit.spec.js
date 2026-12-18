@@ -221,9 +221,9 @@ test.describe("phone fit", () => {
     await expectFitsOnPhones(page, { typing: () => sheet.locator("input:visible, textarea:visible").first() });
   });
 
-  test("Splits: Record settlement keeps the amount being typed in sight above the keyboard", async ({ page }) => {
+  test("Splits: Settle up keeps the amount being typed in sight above the keyboard", async ({ page }) => {
     await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
-    await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click();
+    await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
     const sheet = page.getByRole("dialog");
     await expect(sheet).toContainText("Record payment for this group only");
     // The sheet's body is a form, not a list to pick from.
@@ -245,7 +245,7 @@ test.describe("phone fit", () => {
   // in-app browser toolbar, and 375 x 557 at 130% text (288 x 429 at 100%).
   // The sheet's whole body scrolls under its fixed bar, so what is typed,
   // the bar and enough of a list stay in sight.
-  test("smallest phones, keyboard up: Ask, Record settlement and the category list keep what is typed and the bar in sight", async ({ page }) => {
+  test("smallest phones, keyboard up: Ask, Settle up and the category list keep what is typed and the bar in sight", async ({ page }) => {
     const check = async (typing, options = {}) => {
       for (const phone of SMALL_PHONES) {
         await page.setViewportSize({ width: phone.width, height: phone.height });
@@ -273,7 +273,7 @@ test.describe("phone fit", () => {
     await check(() => message(page), { mustSee: [".ask-send", ".ask-question"], shot: "F11-ask" });
 
     await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
-    await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click({ timeout: 60_000 });
+    await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click({ timeout: 60_000 });
     const sheet = page.getByRole("dialog");
     await expect(sheet).toContainText("Record payment for this group only");
     await check(() => sheet.locator("input.lsd-amount-input"), { notChoosers: [".split-dialog-scroll"], shot: "F11-settlement" });

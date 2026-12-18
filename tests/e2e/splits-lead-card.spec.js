@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test("the lead names the open group, its balance in words and its spend; the primary is Settle group", async ({ page }) => {
+test("the lead names the open group, its balance in words and its spend; the primary is Settle up", async ({ page }) => {
   const data = await loadSplitsPage(page, { view: "person-tim", month });
   const group = data.splitsPage.groups.find((item) => item.id === "split-group-baby-river");
   expect(group.balanceMinor).toBeLessThan(0);
@@ -46,9 +46,9 @@ test("the lead names the open group, its balance in words and its spend; the pri
   await expect(lead.locator(".lsd-chip.is-person")).toHaveText("Joyce");
   await expect(lead.locator(".lsd-chip").filter({ hasText: "Group spend" })).toContainText(/Group spend \$[\d,.]+/);
 
-  // History and + Add expense are quiet; Settle group is the one primary, last.
+  // History and + Add expense are quiet; Settle up is the one primary, last.
   const buttons = lead.locator(".splits-lead-actions > button");
-  await expect(buttons).toHaveText(["History", "+ Add expense", "Settle group"]);
+  await expect(buttons).toHaveText(["History", "+ Add expense", "Settle up"]);
   await expect(buttons.last()).toHaveClass(/lsd-primary/);
   await expect(buttons.last()).toBeEnabled();
   await expect(lead.locator(".lsd-primary")).toHaveCount(1);
@@ -59,12 +59,12 @@ test("the lead names the open group, its balance in words and its spend; the pri
   await expect(page.locator(".splits-summary-strip")).toHaveCount(0);
 });
 
-test("a settled group says Settled up with a plain figure and Settle group is off", async ({ page }) => {
+test("a settled group says Settled up with a plain figure and Settle up is off", async ({ page }) => {
   await openGroup(page, "split-group-okaeri");
   const lead = page.locator(".splits-lead");
   await expect(lead.locator(".lsd-amount-caption")).toHaveText("Settled up");
   await expect(lead.locator(".lsd-amount")).toHaveCSS("color", INK.text);
-  await expect(lead.getByRole("button", { name: "Settle group" })).toBeDisabled();
+  await expect(lead.getByRole("button", { name: "Settle up" })).toBeDisabled();
   // Negative: nothing is owed, so no person chip says who owes whom either way.
   await expect(lead.locator(".lsd-amount-caption")).not.toContainText("owe");
 });
@@ -169,10 +169,10 @@ test("activity is flat rows: a date divider, one white group per day, hairlines,
   expect(cardBox.x + cardBox.width - (trailingBox.x + trailingBox.width)).toBeLessThanOrEqual(16);
 });
 
-test("Record settlement is a lead card with an amount in place, Detail rows and a bottom bar", async ({ page }) => {
+test("Settle up is a lead card with an amount in place, Detail rows and a bottom bar", async ({ page }) => {
   await openGroup(page, "split-group-none");
-  await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click();
-  const dialog = page.getByRole("dialog", { name: "Record settlement" });
+  await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settle up" });
   await expect(dialog).toBeVisible();
 
   const lead = dialog.locator(".lsd-card");
@@ -186,7 +186,7 @@ test("Record settlement is a lead card with an amount in place, Detail rows and 
   await expect(dialog.locator(".split-dialog-grid, .split-dialog-field")).toHaveCount(0);
 
   // A typed amount is what is saved, from the primary in the bottom bar.
-  const save = dialog.getByRole("button", { name: "Save settlement" });
+  const save = dialog.getByRole("button", { name: "Settle up" });
   await amount.fill("100");
   await expect(save).toBeEnabled();
   await expect(save).toHaveClass(/lsd-primary/);
@@ -224,10 +224,10 @@ test("Create group is a lead with the name typed in place and two Detail rows", 
 
 test("Archived batches are rows in one group that open a batch, with Back and Close", async ({ page }) => {
   await openGroup(page, "split-group-baby-river");
-  await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click();
-  const settle = page.getByRole("dialog", { name: "Record settlement" });
+  await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
+  const settle = page.getByRole("dialog", { name: "Settle up" });
   await settle.getByRole("textbox", { name: "Note" }).fill("Settled for the archive look");
-  await settle.getByRole("button", { name: "Save settlement" }).click();
+  await settle.getByRole("button", { name: "Settle up" }).click();
   await expect(settle).toHaveCount(0);
 
   await page.locator(".split-archive-trigger").click();
@@ -246,7 +246,7 @@ test("Archived batches are rows in one group that open a batch, with Back and Cl
   await expect(open).toHaveCount(0);
 });
 
-test("the simplified settlement is a lead, Detail rows and Mark paid; View included activity scrolls to the rows", async ({ page }) => {
+test("the simplified settlement is a lead, Detail rows and Settle up; View included activity scrolls to the rows", async ({ page }) => {
   await openGroup(page, "split-group-none");
   await page.setViewportSize({ width: 1280, height: 500 });
   await page.locator(".split-header-toolbar").getByRole("button", { name: "Simplify settlement" }).click();
@@ -256,7 +256,7 @@ test("the simplified settlement is a lead, Detail rows and Mark paid; View inclu
   await expect(panel.locator(".lsd-amount")).toHaveText(/\$[\d,.]+/);
   await expect(panel.locator(".lsd-subtitle")).toHaveText(/ pays /);
   await expect(panel.locator(".lsd-rows .lsd-row").first()).toHaveText(/View included activity/);
-  await expect(panel.getByRole("button", { name: "Mark paid" })).toHaveClass(/lsd-primary/);
+  await expect(panel.getByRole("button", { name: "Settle up" })).toHaveClass(/lsd-primary/);
   await expect(panel.getByRole("button", { name: "Undo simplification" })).toHaveClass(/lsd-quiet/);
   // The old "Settlement status" cream panel layout is gone; its hints stay.
   await expect(panel.locator(".split-checkpoint-completion-actions small")).toHaveText("Moves this repayment out of the active view. It remains awaiting a bank transfer match.");
@@ -282,10 +282,10 @@ test.describe("on a phone", () => {
     await expect(lead.locator('[data-row="simplify"]')).toHaveText(/Simplify settlement/);
     await expect(lead.getByRole("button", { name: "+ Add expense" })).toHaveCount(0);
     await expect(page.locator(".split-header-toolbar")).toHaveCount(0);
-    // History and Settle group share the bottom row; the card never scrolls sideways.
+    // History and Settle up share the bottom row; the card never scrolls sideways.
     const [historyBox, settleBox, leadBox] = await Promise.all([
       lead.getByRole("button", { name: "Activity history" }).boundingBox(),
-      lead.getByRole("button", { name: "Settle group" }).boundingBox(),
+      lead.getByRole("button", { name: "Settle up" }).boundingBox(),
       lead.boundingBox()
     ]);
     expect(Math.abs(historyBox.y - settleBox.y)).toBeLessThanOrEqual(12);
@@ -300,11 +300,11 @@ test.describe("on a phone", () => {
     await expect(lead.locator('[data-row="simplify"]')).toHaveCount(0);
   });
 
-  test("Record settlement is a bottom sheet with the same lead, rows and bar", async ({ page }) => {
+  test("Settle up is a bottom sheet with the same lead, rows and bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openGroup(page, "split-group-none");
-    await page.locator(".splits-lead").getByRole("button", { name: "Settle group" }).click();
-    const sheet = page.getByRole("dialog", { name: "Record settlement" });
+    await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
+    const sheet = page.getByRole("dialog", { name: "Settle up" });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator(".sheet-drag-handle")).toBeVisible();
     await expect(sheet.locator(".lsd-card .lsd-title")).toHaveText("Tim paid Joyce");
