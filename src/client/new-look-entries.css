@@ -1,0 +1,1222 @@
+/* The new look's Entries (design.md "New look", "Entries"): loaded with
+   new-look.jsx only, while Settings' "Try the new look" is on. CSS only, over
+   the same components, controls and test ids as the old look: the list, its
+   top figures, the phone's filters row, the desktop filter bar, pick several,
+   the entry sheet, add and the cash pad, the delete question, the View and
+   scope sheet and the one category list.
+   The calm style: type first (Inter Tight), light names and heavy amounts,
+   hairlines instead of cards, boxes, pills and shadows, the money tones as
+   text only, and one accent thing per sheet: the button that saves. Every
+   colour is a new-look token (new-look.css), so the colour presets and light
+   or dark keep working. */
+
+/* ---- The page: no card, no panel ----------------------------------------- */
+html[data-new-look] .entries-panel-root {
+  padding: 2px 20px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] .entries-panel-root :is(button, input, textarea, select) {
+  font-family: var(--nl-font);
+}
+
+/* The shell's people row and month title already say whose entries and
+   when: the page's own "Entries" title and "Viewing entries for …" line
+   step aside (still read by a screen reader). The search stays. */
+html[data-new-look] .entries-panel-root > .panel-head {
+  margin: 0 0 6px;
+}
+
+html[data-new-look] .entries-panel-root > .panel-head > div:first-child,
+html[data-new-look] .entries-panel-root > .panel-head > div:first-child > * {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* The search: a line to write on, not a box. */
+html[data-new-look] .entries-panel-root .entries-search-row .search-filter-control {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid var(--nl-line2);
+  border-radius: 0;
+  background: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-search-row .search-filter-control:focus-within {
+  border-bottom-color: var(--nl-gold);
+}
+
+html[data-new-look] .entries-panel-root .entries-search-top .search-filter-input {
+  min-height: 44px;
+  padding-left: 30px !important;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-size: 18px;
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .entries-search-top .search-filter-input:focus {
+  outline: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-search-top .search-filter-input::placeholder {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .entries-search-top .search-filter-control > svg {
+  left: 2px;
+  color: var(--nl-ink);
+}
+
+/* Combined / Direct / Shared on a wide screen: words, the chosen one heavy. */
+html[data-new-look] .entries-panel-root .scope-toggle .pill {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-size: 16px;
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .scope-toggle .pill.is-active {
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+/* ---- The top figures: Spent, then four quiet figures and Filters --------- */
+html[data-new-look] .entries-panel-root .entries-totals {
+  gap: 0;
+  margin: 6px 0 10px;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-lead {
+  gap: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-lead .lsd-eyebrow {
+  color: var(--nl-soft);
+  font: 600 13px/1.3 var(--nl-font);
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-lead .lsd-figure .lsd-amount {
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1.02;
+}
+
+/* Income, Difference, Transfers, Outflow: a label in light type and the
+   figure in heavy type, hairlines between, no tiles. The money tone stays
+   on the figure's text (AGENTS.md money tones), never as a fill. */
+html[data-new-look] .entries-panel-root .entries-totals-pills {
+  gap: 0;
+  border-top: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-pill {
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-pill:nth-child(odd) {
+  padding-right: 14px;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-pill:nth-child(even) {
+  padding-left: 14px;
+  border-left: 1px solid var(--nl-line);
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-pill::before {
+  display: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-label {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-pill strong {
+  color: var(--money-ink, var(--nl-ink));
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-secondary {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* Filters (and the breakdown row on a wide screen): one light hairline row. */
+html[data-new-look] .entries-panel-root .entries-totals-rows {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-rows .lsd-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-rows .lsd-row + .lsd-row {
+  border-left: 0;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-rows .lsd-row-label {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-rows .lsd-row-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-rows .lsd-row-text {
+  color: var(--nl-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html[data-new-look] .entries-panel-root .entries-totals-rows :is(.lsd-row-chevron, svg) {
+  color: var(--nl-soft);
+}
+
+/* ---- The strip on Entries -------------------------------------------------
+   The strip itself is new-look-strip.jsx's; here only its place on the page:
+   a little air above and below, nothing laid over it. */
+html[data-new-look] .entries-panel-new-look-strip {
+  position: relative;
+  z-index: 0;
+  margin: 6px 0 4px;
+}
+
+/* ---- The day and its rows -------------------------------------------------- */
+html[data-new-look] .entries-panel-root .entries-date-head {
+  padding: 18px 0 6px;
+  border-bottom: 1px solid var(--nl-line2);
+}
+
+html[data-new-look] .entries-panel-root .entries-date-head > strong {
+  color: var(--nl-ink);
+  font: 300 15px/1.2 var(--nl-font);
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .entries-panel-root .entries-date-head > strong::after {
+  display: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-date-actions {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-new-look] .entries-panel-root .entries-date-head[data-stuck]::before {
+  border-bottom-color: var(--nl-line);
+}
+
+html[data-new-look] .entries-panel-root .entries-date-group .entries-rows {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row {
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row:last-child {
+  border-bottom: 0;
+}
+
+/* A row: the shop in light type with its category and wallet under it, the
+   amount heavy at the right in its money tone (text only), the person's
+   colour edge kept (person-colour.js, .has-owner-cue), the category's
+   appearance button small at the left, the chips quiet. */
+html[data-new-look] .entries-panel-root .entry-row-main {
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main.has-owner-cue {
+  border-left-width: 3px;
+  border-radius: 0;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-category .category-icon {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-category .category-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-description > strong {
+  color: var(--nl-ink);
+  font-size: 17px;
+  font-weight: 300;
+  letter-spacing: -0.2px;
+  line-height: 1.2;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-category-label strong {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-transfer strong,
+html[data-new-look] .entries-panel-root .entry-row-transfer p,
+html[data-new-look] .entries-panel-root .entry-row-time-inline {
+  color: var(--nl-soft);
+  font-size: 13px;
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-description p {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-amount > strong {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+/* A phone: two lines a row. The shop and the amount on the first; the
+   category, the wallet and the chips quiet on the second; a note, when
+   there is one, on a third. The same elements as the old look, placed by
+   the grid (the description's parts join the row's grid). */
+@media (max-width: 760px) {
+  html[data-new-look] .entries-panel-root .entry-row-main {
+    grid-template-columns: 44px minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas:
+      "icon name name amount"
+      "icon cat acct chips"
+      "icon note note note";
+    gap: 4px 0;
+    align-items: baseline;
+    min-height: 62px;
+    padding: 9px 0 14px 3px;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-category {
+    grid-area: icon;
+    align-self: center;
+    justify-self: start;
+    padding-left: 5px;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-amount {
+    padding-left: 10px;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-description {
+    display: contents;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-description > strong {
+    grid-area: name;
+    min-width: 0;
+    -webkit-line-clamp: 2;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-category-label {
+    grid-area: cat;
+    margin: 0;
+    min-width: 0;
+    max-width: 44vw;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-category-label :is(.entry-row-category-button, strong) {
+    display: block;
+    max-width: 100%;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-category-label strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 20px;
+  }
+
+  /* The label's tap reach: its own line, 8 px up into the gap under the
+     shop and down to the row's foot, 40 px in all. */
+  html[data-new-look] .entries-panel-root .entry-row-category-label .entry-row-category-button::after {
+    inset: -8px -6px -14px;
+  }
+
+  /* The category's appearance button: a 30 px mark with a 40 px reach. */
+  html[data-new-look] .entries-panel-root .entry-row-category .category-icon {
+    position: relative;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-category .category-icon::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  /* A trip chip on the second line: a word with a 40 px reach. */
+  html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat) {
+    position: relative;
+    overflow: visible;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-pills .entry-chip-trip > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-pills :is(.entry-chip-trip, .entry-chip-repeat)::after {
+    content: "";
+    position: absolute;
+    inset: -13px -4px;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-description > p {
+    grid-area: note;
+    margin: 0;
+    font-size: 13px;
+  }
+
+  /* The wallet and time as one line of words, cut with an ellipsis. */
+  html[data-new-look] .entries-panel-root .entry-row-transfer {
+    grid-area: acct;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--nl-soft);
+    font-size: 13px;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-transfer > strong {
+    display: inline;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-transfer::before {
+    content: "\00b7";
+    margin: 0 5px;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-amount {
+    grid-area: amount;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-pills {
+    grid-area: chips;
+    justify-self: end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    padding-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-pills .entry-chip:not(.entry-status-dot) {
+    min-width: 0;
+    max-width: 10em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* A phone's figures: the label over the figure, so six figures fit. */
+  html[data-new-look] .entries-panel-root .entries-totals-pill {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals-pill strong {
+    justify-self: start;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Chips are quiet words: no border, no fill. The bank-state dot stays a
+   dot (it carries the state). */
+html[data-new-look] .entries-panel-root .entry-pills .entry-chip:not(.entry-status-dot) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+/* The bank-state mark: a small dot, not a 22 px ring. */
+html[data-new-look] .entries-panel-root .entry-pills .entry-status-dot {
+  width: 8px;
+  min-width: 8px;
+  height: 8px;
+  min-height: 8px;
+  align-self: center;
+}
+
+html[data-new-look] .entries-panel-root .entry-pills :is(.entry-chip-linked-split-base, .entry-chip-linked-split-group) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-teal);
+}
+
+html[data-new-look] .entries-panel-root .entry-pills .entry-chip-linked-split-group::before {
+  content: "\00a0·\00a0";
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .entries-panel-root .entry-pills .entry-chip-trip.is-suggestion {
+  color: var(--nl-teal);
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+/* Pick several: a picked row is marked by a heavy name and the tick, no
+   wash. */
+html[data-new-look] .entries-panel-root .entry-row-main.is-picked {
+  background: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main.is-picked .entry-row-description > strong {
+  font-weight: 800;
+}
+
+html[data-new-look] .entries-panel-root .entry-pick-tick {
+  border: 1px solid var(--nl-line2);
+  border-radius: 50%;
+  background: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .entries-panel-root .entry-pick-tick.is-picked {
+  border-color: var(--nl-teal);
+  background: none;
+  color: var(--nl-teal);
+}
+
+/* Pick day and the date refresh: plain words and a quiet mark. */
+html[data-new-look] .entries-panel-root .entries-date-head :is(button) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-weight: 600;
+}
+
+/* The bar over the foot while picking: a hairline bar on the page colour,
+   the action words plain, the chosen action the one accent. It sits above
+   the ask field and word bar, never under them. */
+html[data-new-look] .entries-pick-bar {
+  bottom: calc(var(--nl-foot-h) + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-top: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .entries-pick-bar :is(button, .lsd-quiet) {
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .entries-pick-bar .lsd-primary {
+  border-radius: 0;
+  background: var(--nl-gold-fill);
+  box-shadow: none;
+  color: var(--nl-on-fill);
+  font-weight: 800;
+}
+
+html[data-new-look] .entries-pick-bar .totals-visibility-toggle {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-pick-bar .lsd-quiet {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-weight: 600;
+}
+
+/* ---- The + : over the foot, clear of the strip and the last row ---------- */
+html[data-new-look] .entries-fab {
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nl-foot-h) + 12px + env(safe-area-inset-bottom, 0px));
+  width: 52px;
+  height: 52px;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  box-shadow: none;
+}
+
+/* The up and down shortcut (scroll-direction-fab.js) on Entries: a plain
+   mark at the left over the foot, not a round button over the strip and
+   the rows' middle. */
+html[data-new-look] body:has(.entries-panel-root) .scroll-direction-fab {
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--nl-foot-h) + 16px + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  transform: none;
+  backdrop-filter: none;
+}
+
+/* The list ends with room for the +, so the last row scrolls clear of it. */
+html[data-new-look] .entries-panel-root .entries-date-groups {
+  padding-bottom: 72px;
+}
+
+/* ---- Wide screens: the filter bar as light hairline fields --------------- */
+html[data-new-look] .entries-panel-root .entries-filter-stack,
+html[data-new-look] .entries-panel-root .entries-filter-bar {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-filter-bar {
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--nl-line);
+}
+
+html[data-new-look] :is(.entries-panel-root, .mobile-context-dialog) .entries-filter-label {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html[data-new-look] :is(.entries-panel-root .entries-filter-bar, .mobile-context-dialog) .table-edit-input {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 16px;
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .entries-filter-bar :is(.subtle-action, .entries-filter-refresh, .entries-pick-toggle) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-family: var(--nl-font);
+  font-weight: 600;
+}
+
+/* ---- Sheets: the entry, add, delete, View and scope, the category list ---
+   One language: the page colour, a light title, hairline rows, plain words
+   for the other actions and one accent button that names the action. */
+html[data-new-look] :is(.entry-mobile-sheet, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) {
+  border: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(button, input, textarea, select) {
+  font-family: var(--nl-font);
+}
+
+/* The sheet titles: large and light. */
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .entry-composer-copy strong,
+html[data-new-look] .mobile-context-dialog .mobile-context-dialog-head h2,
+html[data-new-look] .is-category-sheet .mobile-select-head h2,
+html[data-new-look] .cash-pad .cash-pad-title {
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 30px;
+  font-weight: 300;
+  letter-spacing: -1px;
+  line-height: 1.05;
+  text-transform: lowercase;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .entry-composer-copy p {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Close and the hide-money eye: plain marks, no round buttons. */
+html[data-new-look] :is(.entry-edit-card.is-inline .totals-visibility-toggle, .entry-mobile-sheet .entry-composer-close, .entry-mobile-sheet .totals-visibility-toggle--form, .is-category-sheet .mobile-select-close, .cash-pad .cash-pad-close) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet) .sheet-drag-handle-bar {
+  background: var(--nl-line2);
+}
+
+/* The entry's lead: the shop as a light title, the amount heavy in its
+   money tone, the date, wallet and owner as quiet words. */
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-card {
+  gap: 10px;
+  padding: 4px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot,
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot > .category-icon {
+  width: 40px;
+  height: 40px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot > .category-icon {
+  border: 0;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot > .category-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-title {
+  color: var(--nl-ink);
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.8px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-subtitle {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-hero .lsd-amount {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-amount-field input,
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-amount .entry-lead-amount :is(input, label) {
+  border-color: var(--nl-line2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-chips {
+  gap: 4px 16px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-chip {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-chip.is-butter {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* The detail rows: hairlines, the label light, the value in ink. */
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-rows {
+  gap: 0;
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row {
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row-label {
+  color: var(--nl-soft);
+  font-size: 15px;
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row-text {
+  color: var(--nl-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row-value.is-action .lsd-row-text {
+  color: var(--nl-teal);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-row-input {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 16px;
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .entry-split-quick-action {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* The foot of every sheet: plain words, then the one accent button. */
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) .lsd-bottom,
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) :is(.entry-edit-sheet-actions, .entry-mobile-sheet-actions),
+html[data-new-look] .entries-panel-root .entry-edit-inline-actions {
+  border: 0;
+  border-top: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(.lsd-quiet, .lsd-secondary, .subtle-cancel:not(.icon-action)) {
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .entry-delete-dialog) .lsd-quiet.is-danger,
+html[data-new-look] .entry-delete-dialog .lsd-primary.is-danger {
+  color: var(--nl-red);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(.lsd-primary, .dialog-primary):not(.is-danger) {
+  min-height: 52px;
+  border: 0;
+  border-radius: 0;
+  background: var(--nl-gold-fill);
+  box-shadow: none;
+  color: var(--nl-on-fill);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* The desktop editor's foot: plain words, delete in rose. */
+html[data-new-look] .entries-panel-root .entry-edit-inline-actions button:not(.lsd-primary, .dialog-primary, .is-danger) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-weight: 600;
+}
+
+/* Two columns of rows on a wide screen: air on each side of the rule. */
+html[data-new-look] .entries-panel-root .entry-edit-card.is-inline .lsd-rows {
+  column-gap: 28px;
+  column-rule-color: var(--nl-line);
+}
+
+/* Delete is a word in rose ink, never a filled button. */
+html[data-new-look] .entry-delete-dialog .lsd-primary.is-danger {
+  min-height: 52px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(.lsd-primary, .dialog-primary):disabled {
+  opacity: 0.45;
+}
+
+/* ---- View and scope --------------------------------------------------------- */
+html[data-new-look] .mobile-context-dialog .mobile-context-person-chip {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-size: 22px;
+  font-weight: 800;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .mobile-context-dialog .mobile-context-group-title {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+/* Whose money: words in a row, the chosen one heavy and underlined in the
+   accent, as the shell's people row. */
+html[data-new-look] .mobile-context-dialog .mobile-context-segments {
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .mobile-context-dialog .mobile-context-segment {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-size: 20px;
+  font-weight: 300;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .mobile-context-dialog .mobile-context-segment:is(.is-active, [aria-pressed="true"], [aria-checked="true"]) {
+  color: var(--nl-ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--nl-gold);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+html[data-new-look] .mobile-context-dialog .entries-filter-stack,
+html[data-new-look] .mobile-context-dialog .entries-filter-bar {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .mobile-context-dialog .entries-filter-target {
+  border-color: var(--nl-line);
+}
+
+/* ---- The one category list (category-pick-list.jsx) -----------------------
+   One list wherever a category is chosen, so it takes the calm look
+   everywhere in the new look: a line to search on, hairline rows, the
+   current one in teal ink, the best guess a quiet word. */
+html[data-new-look] .category-pick {
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .category-pick .category-pick-search {
+  padding: 0 4px 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--nl-line2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .category-pick .category-pick-search:focus-within {
+  border-color: var(--nl-gold);
+  box-shadow: none;
+}
+
+html[data-new-look] .category-pick .category-pick-search input {
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 18px;
+  font-weight: 300;
+}
+
+html[data-new-look] .category-pick .category-pick-row {
+  min-height: 48px;
+  padding: 6px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 17px;
+  font-weight: 300;
+}
+
+html[data-new-look] .category-pick .category-pick-row.is-active {
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--nl-line2);
+  text-underline-offset: 4px;
+}
+
+html[data-new-look] .category-pick .category-pick-row.is-selected {
+  background: none;
+  color: var(--nl-teal);
+  font-weight: 800;
+}
+
+html[data-new-look] .category-pick-tag {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-teal);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-new-look] .category-pick .category-pick-row-icon {
+  border: 0;
+  box-shadow: none;
+}
+
+/* ---- The cash pad (cash-pad-sheet.jsx) -------------------------------------
+   The amount big and heavy, the keys as plain figures on the page, the
+   choices as words, and Save the one accent. */
+html[data-new-look] .cash-pad {
+  border-radius: 0;
+}
+
+html[data-new-look] .cash-pad :is(.cash-pad-line, .cash-pad-change) {
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .cash-pad .cash-pad-amount-figure {
+  color: var(--nl-ink);
+  font-weight: 800;
+  letter-spacing: -2px;
+}
+
+html[data-new-look] .cash-pad .cash-pad-amount-figure.is-empty {
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad .cash-pad-shop {
+  border: 0;
+  border-bottom: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad .cash-pad-chip {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line2);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad .cash-pad-chip:is(.is-on, .is-done) {
+  border-bottom-color: var(--nl-teal);
+  color: var(--nl-teal);
+  font-weight: 800;
+}
+
+html[data-new-look] .cash-pad .cash-pad-eyebrow {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .cash-pad .cash-pad-key {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 28px;
+  font-weight: 300;
+}
+
+html[data-new-look] .cash-pad .cash-pad-secondary {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-weight: 600;
+}
+
+html[data-new-look] .cash-pad .cash-pad-save {
+  min-height: 52px;
+  border: 0;
+  border-radius: 0;
+  background: var(--nl-gold-fill);
+  box-shadow: none;
+  color: var(--nl-on-fill);
+  font-family: var(--nl-font);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+html[data-new-look] .cash-pad .cash-pad-save:disabled {
+  opacity: 0.45;
+}
+
+/* ---- A wide screen ---------------------------------------------------------- */
+@media (min-width: 761px) {
+  html[data-new-look] .entries-panel-root {
+    padding: 4px 28px 8px;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals-lead .lsd-figure .lsd-amount {
+    font-size: 52px;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals-pills {
+    align-self: end;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-main.has-owner-cue {
+    padding-left: 12px;
+  }
+}
+
+/* With the keyboard up (use-keyboard-inset.js) a sheet keeps its room for
+   the form: the title and the foot step down to one line each. */
+html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy strong {
+  font-size: 22px;
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy p {
+  display: none;
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-primary, .dialog-primary, .lsd-quiet, .subtle-cancel:not(.icon-action)) {
+  min-height: 44px;
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-bottom, .entry-edit-sheet-actions) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
