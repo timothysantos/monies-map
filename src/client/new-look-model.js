@@ -40,6 +40,11 @@ export function wordBarWords(tabId) {
   return other ? [...words, { page: tabId, word: other, current: true }] : words;
 }
 
+/** The title word for a page with no month: its own word in the bar ("settings", "help"). */
+export function pageTitleWord(tabId) {
+  return wordBarWords(tabId).find((item) => item.current)?.word ?? "";
+}
+
 /**
  * The page a sideways swipe moves to: "next" or "previous" in the bar's
  * order, or null at either end (no wrap from settings to home or back). From

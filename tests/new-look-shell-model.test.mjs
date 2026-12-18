@@ -5,6 +5,7 @@ import {
   NEW_LOOK_PAGES,
   SCOPE_CHOICES,
   pageOfTab,
+  pageTitleWord,
   peopleRow,
   monthTitleWords,
   msUntilNextAppDay,
@@ -204,4 +205,14 @@ test("Escape in Ask's layer closes a sheet over it first: only the layer open is
   assert.equal(overlayAboveAskLayer(doc([layer, { id: "sheet" }]), layer), true, "a sheet opened from Ask");
   assert.equal(overlayAboveAskLayer(doc([{ id: "menu" }]), null), true);
   assert.equal(overlayAboveAskLayer(null, layer), false);
+});
+
+// A page with no month is titled by its own word, never the bar's first.
+test("a page with no month is titled by its own word", () => {
+  assert.equal(pageTitleWord("settings"), "settings");
+  assert.equal(pageTitleWord("imports"), "imports");
+  assert.equal(pageTitleWord("faq"), "help");
+  assert.equal(pageTitleWord("ask"), "ask");
+  assert.equal(pageTitleWord("check"), "check my books");
+  assert.equal(pageTitleWord("nowhere"), "");
 });

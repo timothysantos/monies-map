@@ -17,6 +17,7 @@ import {
   readSwipe,
   scopeSuffix,
   stepPage,
+  pageTitleWord,
   wordBarScrollLeft,
   wordBarWords
 } from "./new-look-model";
@@ -253,7 +254,7 @@ export function NewLookShell({
   }, [goToPage, onEntryMutation, onSplitMutation]);
 
   const currentPage = pageOfTab(tabId) ?? tabId;
-  const title = titleMonth ? monthTitleWords(titleMonth, today) : (wordBarWords(tabId)[0]?.word ?? "");
+  const title = titleMonth ? monthTitleWords(titleMonth, today) : pageTitleWord(tabId);
   const closeAsk = useCallback(() => setAskOpen(false), []);
   // The page underneath the layer, for a thread started in it to keep
   // (ask-thread-recorder.js). Set as the layer opens and again if the page
