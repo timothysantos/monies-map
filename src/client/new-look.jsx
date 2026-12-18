@@ -6,3 +6,4 @@ export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";
 export { NewLookStrip } from "./new-look-strip";
 import "./new-look.css";
+import "./new-look-entries.css";
