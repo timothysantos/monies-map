@@ -3,7 +3,7 @@ import "./donut-bubbles.css";
 import { useMemo, useState } from "react";
 
 import { spendingMixCopy as copy } from "./copy/spending-mix-copy";
-import { BUBBLE, EDGES, MORE_KEY, RING, buildDonutBubbles, sectorPath } from "./donut-bubbles-model";
+import { BUBBLE, EDGES, MORE_KEY, RING, buildDonutBubbles, sectorPath, shareText } from "./donut-bubbles-model";
 import { money } from "./formatters";
 import { useMoneyPrivacy } from "./money-privacy";
 import { paletteColour } from "./palette-colour";
@@ -72,7 +72,7 @@ export default function SpendingMixBubbles({ chartData, shareTotalMinor = 0, sli
   const selected = selectedMore ? null : items.get(selectedKey) ?? biggest;
   if (!selected && !selectedMore) return null;
 
-  const percentOf = (valueMinor) => `${Math.round((valueMinor / (shareTotal || 1)) * 100)}%`;
+  const percentOf = (valueMinor) => shareText(valueMinor / (shareTotal || 1));
   const summary = selectedMore
     ? { name: copy.moreName(more.count ?? 0), valueMinor: more.valueMinor ?? 0, colour: MORE_COLOUR, item: null }
     : { name: selected.label, valueMinor: selected.valueMinor, colour: selected.color, item: selected };
@@ -206,7 +206,7 @@ export default function SpendingMixBubbles({ chartData, shareTotalMinor = 0, sli
                   fontWeight={isSelected ? 700 : 600}
                   style={{ fill: ink }}
                 >
-                  {`${bubble.percent}%`}
+                  {bubble.percentText}
                 </text>
               </g>
             );

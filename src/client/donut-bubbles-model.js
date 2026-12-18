@@ -19,6 +19,16 @@ const FULL = 0.9999;
 
 export const MORE_KEY = "__more__";
 
+/**
+ * A share as a bubble and the pill say it: whole percent, and "<1%" for a
+ * slice too small to round to 1 (a bubble never says "0%" of a real slice).
+ * @param {number} fraction
+ */
+export function shareText(fraction) {
+  if (fraction > 0 && fraction < 0.005) return "<1%";
+  return `${Math.round(fraction * 100)}%`;
+}
+
 /** A point on a circle around the ring's centre; `fraction` is a turn from 12 o'clock, clockwise. */
 export function pointOnRing(fraction, radius) {
   const angle = fraction * TAU;
@@ -118,7 +128,7 @@ export function buildDonutBubbles(slices, { shareTotalMinor = 0, maxBubbles = MA
     const valueMinor = live.filter((slice) => !biggest.includes(slice.key)).reduce((sum, slice) => sum + slice.valueMinor, 0);
     entries.push({ kind: "more", key: MORE_KEY, count: rest.length, valueMinor, share: valueMinor / shareTotal, angle: (first + last) / 2, keys: rest.map((arc) => arc.key) });
   }
-  const angles = spreadAngles(entries.map((entry) => entry.angle), entries.map((entry) => `${Math.round(entry.share * 100)}%`.length));
+  const angles = spreadAngles(entries.map((entry) => entry.angle), entries.map((entry) => shareText(entry.share).length));
   const bubbles = entries.map((entry, index) => {
     const point = pointOnRing(angles[index], BUBBLE.orbit);
     return {
@@ -128,7 +138,8 @@ export function buildDonutBubbles(slices, { shareTotalMinor = 0, maxBubbles = MA
       y: Math.round(point.y * 10) / 10,
       // Labels go on the outer side: left bubbles label left, right bubbles right.
       side: point.x >= RING.cx ? "right" : "left",
-      percent: Math.round(entry.share * 100)
+      percent: Math.round(entry.share * 100),
+      percentText: shareText(entry.share)
     };
   });
   const more = bubbles.find((bubble) => bubble.kind === "more") ?? null;

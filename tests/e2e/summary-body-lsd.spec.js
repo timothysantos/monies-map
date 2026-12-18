@@ -19,8 +19,10 @@ const RANGE = { summaryStart: "2025-06", summaryEnd: "2025-10" };
 // A link that targets one month opens Intent vs Outcome's full month cards.
 const SUMMARY_URL = `/summary?view=${VIEW}&month=2025-10&summary_start=${RANGE.summaryStart}&summary_end=${RANGE.summaryEnd}#month-2025-10`;
 const { defaultBrowserType: _browser, ...iPhone13 } = devices["iPhone 13"];
-// The list's first rows: five on a desktop, three on a phone.
-const topCount = (page) => (page.viewportSize().width < 761 ? 3 : 5);
+// The list's first rows: five everywhere, one for each bubble around the
+// donut, so every slice a bubble points at is named (2026-12-18; a phone
+// listed three before).
+const topCount = () => 5;
 
 const moneyFormatter = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" });
 const money = (minor) => moneyFormatter.format(minor / 100);

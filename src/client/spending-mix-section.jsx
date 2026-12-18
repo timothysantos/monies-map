@@ -17,13 +17,13 @@ import {
   toggleHiddenDonutItemIds
 } from "./donut-visibility";
 import { getCategory, getCategoryTheme } from "./category-utils";
+import { MAX_BUBBLES } from "./donut-bubbles-model";
 import { paletteColour } from "./palette-colour";
 import { rowMotionProps } from "./row-motion";
 import { money } from "./formatters";
 import { PrivateMoney, useMoneyPrivacy } from "./money-privacy";
 import { buildSpendChangeNote } from "./spend-change-model";
 import { EmptyState } from "./ui-states";
-import { useIsMobileLayout } from "./use-viewport";
 import { CardHead, cardTitle } from "./summary-card-head";
 
 // Spending Mix: spending by category as a donut, its slices labelled with
@@ -31,8 +31,11 @@ import { CardHead, cardTitle } from "./summary-card-head";
 // cannot carry its name is left out), and a lean ranked list of the
 // categories (design.md, "Summary body"): one line per category, a small
 // colour dot (it edits the category), the name, amount and share, and an
-// arrow that opens the category's figure menu. Desktop shows the top five,
-// a phone the top three; "Show all N" lists the rest. "Hide list" folds the
+// arrow that opens the category's figure menu. It shows the top five on a
+// phone too, one row for each bubble around the donut (MAX_BUBBLES), so every
+// slice a bubble points at is named right under it (2026-12-18: a phone
+// listed three and left two bubbles as only an icon and a share); "Show all
+// N" lists the rest. "Hide list" folds the
 // list away and the donut takes the whole card, like a poster, with every
 // label that fits; the choice is remembered on the device.
 //
@@ -91,8 +94,7 @@ export function SpendingMixSection({
   const changeNote = useMemo(() => buildSpendChangeNote(spendChange, { hidden: !areTotalsVisible }), [spendChange, areTotalsVisible]);
   const [hiddenCategoryIds, setHiddenCategoryIds] = useState(() => new Set());
   const [listShown, setListShown] = useState(readListShown);
-  const isMobileLayout = useIsMobileLayout();
-  const topCount = isMobileLayout ? 3 : 5;
+  const topCount = MAX_BUBBLES;
   const visibleDonutData = useMemo(
     () => getVisibleDonutData(donutData, hiddenCategoryIds),
     [donutData, hiddenCategoryIds]

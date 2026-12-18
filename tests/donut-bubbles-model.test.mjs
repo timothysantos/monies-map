@@ -111,3 +111,19 @@ test("a large slice's sector is flagged large-arc; a small one is not", () => {
   assert.match(sectorPath(0, 0.6), /A100 100 0 1 1/);
   assert.match(sectorPath(0, 0.1), /A100 100 0 0 1/);
 });
+
+// A slice too small to round to 1% says "<1%", never "0%" (2026-12-18: a
+// heavy household's bubble pointed at a sliver labelled 0%).
+test("a sliver's bubble says <1%, a real share its whole percent", async () => {
+  const { shareText } = await import("../src/client/donut-bubbles-model.js");
+  assert.equal(shareText(0.004), "<1%");
+  assert.equal(shareText(0.005), "1%");
+  assert.equal(shareText(0.384), "38%");
+  assert.equal(shareText(0), "0%");
+  const { bubbles } = buildDonutBubbles([
+    { key: "food", label: "Food", valueMinor: 99_300 },
+    { key: "pets", label: "Pets", valueMinor: 600 },
+    { key: "kids", label: "Kids", valueMinor: 100 }
+  ]);
+  assert.deepEqual(bubbles.map((bubble) => bubble.percentText), ["99%", "1%", "<1%"]);
+});
