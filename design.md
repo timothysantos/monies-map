@@ -4407,15 +4407,22 @@ never what it records.
     "change the plan"; a month whose plan exists from its income rows
     opens on the month (owner call, 2026-12-18). 1 of 3, what
     the month can spend: the options from `fundingOptions` as chips
-    (salaries with each person's amount, day and "same as last 3 months",
+    (for a plan from its income rows, first and chosen, "what it is now"
+    with its amount, which Next keeps without saving;
+    salaries with each person's amount, day and "same as last 3 months",
     a bonus shown apart and not counted; what usually comes in; last
     month, or "after your first month"; type an amount), the amount large
     in the number font, Next saves `POST /api/month-plan/funding` (nothing
     when the same basis and amount are saved; 409 reads again so the new
     amount shows, with the server's words; 503 and other refusals show the
-    server's plain message; nothing moves on). 2 of 3, set aside first:
+    server's plain message; nothing moves on). With money hidden step 1
+    saves nothing the person cannot see (`fundingStepAction`): a choice
+    that would save is off, and so is Next when it would, with "Show money
+    totals to change what {month} can spend."; keeping what is there still
+    moves on. 2 of 3, set aside first:
     `WordSplit` (the hollow number is left to spend, each word grows with
-    the square root of its share, a long name held smaller) and the
+    the square root of its share, a long name held smaller; with money
+    hidden every word is one size) and the
     bills, saving and investing lines. 3 of 3, split the rest: left to
     split and each everyday category with its usual, "fill with usual"
     (held, not saved). Next and Done save only changed lines in one
@@ -4437,7 +4444,10 @@ never what it records.
     16 px or more and centre themselves on focus, clear of the foot.
   - the month end (`MonthEndScreen`, an ended month with `monthEnd`):
     "you kept" (mint) or "you went over" (rose) against left to spend
-    plus the bills, each category under or over its line.
+    plus the bills, each category under or over its line; where the month
+    went lists the most spent first, or A to Z with money hidden. With
+    money hidden the big number's words and its figure menu never say
+    "over" (`bigWord`).
   From 761 px it is two columns (the mocks' desk panel): the month puts
   "how it's going" (rails and pace) on the right; the setup's steps show
   what happens next, the salaries for comparison, what the categories
@@ -4522,8 +4532,10 @@ never what it records.
   calls `useNewLookImportsStyles()`, which with the switch on waits (React
   `use`, the nearest Suspense) until the stylesheet is in, so no frame draws
   in the old look; the statement check, which Settings mounts, loads it in
-  an effect instead so Settings never waits; a failed load is forgotten and
-  the page keeps the old look. Its sheets carry `nl-imports-sheet`. The calm
+  an effect instead so Settings never waits; a failed load (offline, a
+  missing chunk) is kept for the visit as an answer `use` reads without
+  waiting, so the page draws once in the old look instead of waiting on a
+  new try each render, and turning the switch on again tries again. Its sheets carry `nl-imports-sheet`. The calm
   look on them: the shell names the page, so the panel's heading is kept
   only for screen readers; cards, boxes, tinted banners and pills become
   the page, sections and rows on hairlines, chips and blockers as words in
