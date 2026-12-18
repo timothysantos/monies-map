@@ -674,15 +674,9 @@ html[data-new-look] .entries-panel-root .entries-filter-bar {
   border-bottom: 1px solid var(--nl-line);
 }
 
-html[data-new-look] :is(.entries-panel-root, .mobile-context-dialog) .entries-filter-label {
-  color: var(--nl-soft);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: lowercase;
-}
-
-html[data-new-look] :is(.entries-panel-root .entries-filter-bar, .mobile-context-dialog) .table-edit-input {
+/* Labels and the View and scope fields: new-look-fields.css. The wide
+   filter bar keeps its fields a size down, a row of tools. */
+html[data-new-look] .entries-panel-root .entries-filter-bar .table-edit-input {
   min-height: 44px;
   border: 0;
   border-bottom: 1px solid var(--nl-line2);
@@ -792,20 +786,7 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-su
   font-weight: 300;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-hero .lsd-amount {
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -1.2px;
-}
-
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-amount-field input,
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-amount .entry-lead-amount :is(input, label) {
-  border-color: var(--nl-line2);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  font-family: var(--nl-font);
-}
+/* The amount being typed: new-look-fields.css (one amount look). */
 
 html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-chips {
   gap: 4px 16px;
@@ -971,13 +952,7 @@ html[data-new-look] .mobile-context-dialog .mobile-context-person-chip {
   text-transform: lowercase;
 }
 
-html[data-new-look] .mobile-context-dialog .mobile-context-group-title {
-  color: var(--nl-soft);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: lowercase;
-}
+/* The group titles are labels: new-look-fields.css. */
 
 /* Whose money: words in a row, the chosen one heavy and underlined in the
    accent, as the shell's people row. */

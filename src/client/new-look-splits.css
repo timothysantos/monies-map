@@ -673,37 +673,7 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-su
   font-weight: 300;
 }
 
-html[data-new-look] .split-expense-card-dialog .lsd-amount,
-html[data-new-look] .split-expense-card-dialog .lsd-amount-input,
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount,
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-input {
-  font-family: var(--nl-font);
-  font-size: 34px;
-  font-weight: 900;
-  letter-spacing: -1.5px;
-}
-
-html[data-new-look] .split-expense-card-dialog .lsd-amount-field,
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-field {
-  border: 0;
-  border-bottom: 2px solid var(--nl-line2);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-html[data-new-look] .split-expense-card-dialog .lsd-amount-field:focus-within,
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-field:focus-within {
-  border-bottom-color: var(--nl-gold);
-}
-
-html[data-new-look] .split-expense-card-dialog .lsd-amount-input,
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-input {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-}
+/* The amount being typed: new-look-fields.css (one amount look). */
 
 /* Chips are words: the tappable ones in the link colour. */
 html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-chips,

@@ -301,11 +301,7 @@ html[data-new-look] :is(.settings-page, .settings-account-dialog, .login-registr
   outline: none;
 }
 
-/* On/off switches in a section, in the new look's ink. */
-html[data-new-look] .settings-page .settings-switch[aria-checked="true"],
-html[data-new-look] .settings-page .ask-switch[aria-checked="true"] {
-  background: var(--nl-ink);
-}
+/* On/off switches are words: new-look-fields.css. */
 
 /* ---- Colours: modes as one segmented row, presets as rows --------------- */
 html[data-new-look] .settings-colour-modes {
@@ -873,13 +869,6 @@ html[data-new-look] .ask-page .ask-share-copy label {
   font-weight: 600;
 }
 
-html[data-new-look] .ask-page .ask-switch {
-  border-radius: 15px;
-}
-
-html[data-new-look] .ask-page .ask-switch[aria-checked="true"] {
-  background: var(--nl-ink);
-}
 
 /* ---- To do: reminders as calm cards ------------------------------------- */
 html[data-new-look] .reminder-card {
