@@ -444,7 +444,13 @@ Details and the reasons are in `docs/code-spec.md` and
   behind. A pace is never a safe-to-spend figure, an account balance, a
   savings target or a View entries figure, and its words never reassure
   ("safe", "can afford", "you'll be fine"). Subscriptions and bills'
-  Coming up may total its next 30 days under the same rule.
+  Coming up may total its next 30 days under the same rule. One deliberate
+  owner exception (2026-12-18; DOMAIN.md "Month Spend Plan"): the month
+  plan's `per day` (what is left of the plan divided by the days left,
+  today included, never below 0) and its days left are shown. They are plan
+  arithmetic over the person's own plan and recorded spending, not a pace
+  and not a forecast: no rate, no "if this keeps up", no words that
+  reassure, and the pace keeps its own range beside them.
 - Besides the pace, the one look ahead Money insights may make is the
   `scheduled check` (DOMAIN.md): a bank account's latest recorded balance (a statement no
   older than 40 days, plus what is recorded since) against payments that
