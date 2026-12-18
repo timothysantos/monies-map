@@ -354,7 +354,7 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
    the grid (the description's parts join the row's grid). */
 @media (max-width: 760px) {
   html[data-new-look] .entries-panel-root .entry-row-main {
-    grid-template-columns: 44px minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+    grid-template-columns: 44px fit-content(38%) minmax(0, 1fr) fit-content(42%);
     grid-template-areas:
       "icon name name amount"
       "icon cat acct chips"
@@ -406,11 +406,19 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
   }
 
   /* The label's tap reach: its own line, 8 px up into the gap under the
-     shop and down to the row's foot, 40 px in all. */
-  /* Its reach stops where the appearance button's starts (8 px apart), so
+     shop and down to the row's foot, 42 px in all. It is the button's own
+     box (padding, cancelled by a negative margin so nothing moves), not a
+     pseudo-element, so a row at the foot's edge keeps its whole reach in
+     view. It stops where the appearance button's starts (8 px apart), so
      neither covers the other's. */
+  html[data-new-look] .entries-panel-root .entry-row-category-label .entry-row-category-button {
+    box-sizing: content-box;
+    padding: 8px 6px 14px 4px;
+    margin: -8px -6px -14px -4px;
+  }
+
   html[data-new-look] .entries-panel-root .entry-row-category-label .entry-row-category-button::after {
-    inset: -8px -6px -14px -4px;
+    display: none;
   }
 
   /* The category's appearance button: a 30 px mark with a 40 px reach. */
@@ -424,10 +432,25 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
     inset: -6px -4px -6px -6px;
   }
 
-  /* A trip chip on the second line: a word with a 40 px reach. */
+  /* A trip chip on the second line: a word whose reach (its ::before,
+     entries-route.css) runs 13 px up and down, kept inside the row's width
+     so the row never scrolls sideways. The chip row itself clips nothing. */
   html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat) {
     position: relative;
+    display: inline-flex;
+    flex: 0 1 auto;
+    min-width: 0;
     overflow: visible;
+  }
+
+  html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat)::before {
+    inset: -13px 0;
+  }
+
+  /* The repeat mark is only a glyph: its own box is 40 px across. */
+  html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip.entry-chip-repeat {
+    flex: none;
+    padding: 0 14px;
   }
 
   html[data-new-look] .entries-panel-root .entry-pills .entry-chip-trip > span {
@@ -435,12 +458,6 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-pills :is(.entry-chip-trip, .entry-chip-repeat)::after {
-    content: "";
-    position: absolute;
-    inset: -13px -4px;
   }
 
   html[data-new-look] .entries-panel-root .entry-row-description > p {
@@ -476,13 +493,15 @@ html[data-new-look] .entries-panel-root .entry-row-amount > strong {
 
   html[data-new-look] .entries-panel-root .entry-pills {
     grid-area: chips;
-    justify-self: end;
+    /* The chips fill their column and shrink inside it (each chip cuts
+       its own words with an ellipsis), so nothing here clips a chip's
+       tap reach. */
+    justify-self: stretch;
+    justify-content: flex-end;
     gap: 8px;
     min-width: 0;
     max-width: 100%;
     padding-left: 8px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   html[data-new-look] .entries-panel-root .entry-pills .entry-chip:not(.entry-status-dot) {
