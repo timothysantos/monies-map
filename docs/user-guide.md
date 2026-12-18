@@ -113,7 +113,7 @@ The view is kept in the address, so a bookmarked page reopens the same way.
 
 In a person view, the scope buttons narrow what counts:
 
-- **Direct ownership**: the person's own entries that are not on Splits.
+- **Direct**: the person's own entries that are not on Splits.
 - **Shared**: only their share of expenses that are on Splits.
 - **Direct + Shared** (the default): both together. This is their real
   spending.

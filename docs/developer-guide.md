@@ -3138,7 +3138,7 @@ entries rather than waiting on a stale monthly snapshot row.
 
 ## How do person views count shared rows?
 
-At the household level, `Direct ownership` is not very meaningful as a primary
+At the household level, `Direct` is not very meaningful as a primary
 planning lens. The household monthly view should focus on:
 
 - `Combined`: both people's direct plans plus shared plans, merged into one
@@ -3154,7 +3154,7 @@ A person view's actual spend is that person's own spend. Summary months, the
 Summary cards and charts, and the Month `Actual spend` card count the
 person's own entries at their full amount plus their share of each entry that
 is on splits; the other person's own entries are left out. The scope pills
-narrow it: `Direct ownership` counts only the person's entries that are not
+narrow it: `Direct` counts only the person's entries that are not
 on splits, `Shared` only their split shares, and `Direct + Shared` both. For
 example, if Tim pays $100.00 for groceries and $80.00 for a dinner split 25%
 Tim / 75% Joyce, and Joyce pays $30.00 for shopping, Tim's Direct + Shared

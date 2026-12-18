@@ -100,7 +100,7 @@ test.describe("desktop", () => {
 
       // The viewer and the scope switch sit beside the title, whole.
       const scope = page.getByRole("group", { name: "Scope" });
-      await expect(scope.getByRole("button")).toHaveText(["Direct", "Shared", "Both"]);
+      await expect(scope.getByRole("button")).toHaveText(["Direct", "Shared", "Direct + Shared"]);
       const scopeBox = await box(scope);
       expect(scopeBox.x).toBeGreaterThan(title.right);
       expect(scopeBox.y).toBeLessThan(title.bottom);

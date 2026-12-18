@@ -53,7 +53,7 @@ test.describe("summary workflow", () => {
     const actualSpend = page.locator(".summary-lead-spent");
     const direct = scope.getByRole("button", { name: "Direct", exact: true });
     const shared = scope.getByRole("button", { name: "Shared", exact: true });
-    const both = scope.getByRole("button", { name: "Both", exact: true });
+    const both = scope.getByRole("button", { name: "Direct + Shared", exact: true });
     await expect(scope).toBeVisible();
     await expect(scope.getByRole("button")).toHaveCount(3);
     await expect(shared).toHaveAttribute("aria-pressed", "true");
@@ -105,7 +105,7 @@ test.describe("summary workflow", () => {
         () => page.getByRole("group", { name: "Scope" })
       );
       const scope = page.getByRole("group", { name: "Scope" });
-      await expect(scope.getByRole("button", { name: "Both", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(scope.getByRole("button", { name: "Direct + Shared", exact: true })).toHaveAttribute("aria-pressed", "true");
       // The lead shows once the range's cards arrive; measure the header with it.
       await expect(page.locator(".summary-lead .summary-lead-spent")).toBeVisible();
       const switchBox = await scope.boundingBox();
@@ -190,7 +190,7 @@ test.describe("summary workflow", () => {
     await expect(scopeSection.getByRole("button", { name: "Shared", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.locator(".mobile-context-lead")).toContainText("Joyce's share of split expenses.");
 
-    await scopeSection.getByRole("button", { name: "Direct ownership", exact: true }).click();
+    await scopeSection.getByRole("button", { name: "Direct", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/scope=direct(&|$)/);
     await expect(actualSpend).toHaveText(money(actualSpendMinor(directPage)));
@@ -199,7 +199,7 @@ test.describe("summary workflow", () => {
     await expect(page.locator(".financial-insight-summary .checkin-fact")).toHaveText(SUMMARY_CALM);
 
     await trigger.click();
-    await expect(scopeSection.getByRole("button", { name: "Direct ownership", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(scopeSection.getByRole("button", { name: "Direct", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.locator(".mobile-context-lead")).toContainText("Joyce's entries that are not part of a split.");
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(dialog).toHaveCount(0);

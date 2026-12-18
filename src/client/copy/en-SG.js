@@ -227,11 +227,12 @@ export const messages = {
     },
     totalSpend: "Total spend",
     scope: "Scope",
-    // The desktop scope switch under the Summary title.
+    // The desktop scope switch under the Summary title: the same words as
+    // every other scope control (views.scopeShortLabel).
     scopeSwitchLabel: {
       direct: "Direct",
       shared: "Shared",
-      direct_plus_shared: "Both"
+      direct_plus_shared: "Direct + Shared"
     },
     table: {
       metric: "Metric",

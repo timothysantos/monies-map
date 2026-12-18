@@ -124,7 +124,7 @@ test("a scope the route does not know counts as Direct + Shared, and the househo
   const unknownScopePage = { ...monthPageFor("person-joyce", "direct_plus_shared"), selectedScope: "everything" };
   assert.equal(selectMonthInsightEntries(unknownScopePage, "person-joyce").length, 4);
   assert.deepEqual(buildPersonScopes("household"), [{ key: "direct_plus_shared", label: "Combined" }]);
-  assert.deepEqual(buildPersonScopes("person-joyce").map((scope) => scope.label), ["Direct ownership", "Shared", "Direct + Shared"]);
+  assert.deepEqual(buildPersonScopes("person-joyce").map((scope) => scope.label), ["Direct", "Shared", "Direct + Shared"]);
 });
 
 test("a person's Month check-in never calls a share of someone else's entry a purchase or payment", async () => {

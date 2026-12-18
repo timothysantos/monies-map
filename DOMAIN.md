@@ -2795,7 +2795,7 @@ Rules (`src/domain/transfer-purpose.ts`, `readEntryForPerson`):
   by the amount and is never income. A category may show $0 when the
   contribution is more than that month's spending there; totals are not
   clamped.
-- Both readings are direct money (Direct ownership and Direct + Shared,
+- Both readings are direct money (Direct and Direct + Shared,
   never Shared). For each category and month the people's views add up to
   the household's to the cent; the stored person month totals follow.
 - A purpose counts only on a transfer out with an owner, to another person,
@@ -3742,7 +3742,7 @@ Person month total and person views:
   plan actuals and category chart, and in the Summary and Month Money
   check-ins (`filterEntriesForView`, `person-view-scope.ts`). The view's
   scope narrows it:
-  `Direct ownership` (`direct`) keeps entries not linked to a split,
+  `Direct` (`direct`) keeps entries not linked to a split,
   `Shared` (`shared`) keeps split shares, `Direct + Shared`
   (`direct_plus_shared`) keeps both. Direct plus Shared always adds up to
   Direct + Shared, and a person's Direct + Shared actual spend equals their

@@ -15,7 +15,9 @@ export function buildPersonScopes(selectedPersonId: string): Array<{ key: Person
   return selectedPersonId === "household"
     ? [{ key: "direct_plus_shared", label: "Combined" }]
     : [
-        { key: "direct", label: "Direct ownership" },
+        // One set of scope words on every screen (DOMAIN.md "Month
+        // Snapshot", person views): Direct, Shared, Direct + Shared.
+        { key: "direct", label: "Direct" },
         { key: "shared", label: "Shared" },
         { key: "direct_plus_shared", label: "Direct + Shared" }
       ];

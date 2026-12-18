@@ -1062,7 +1062,7 @@ test.describe("month page", () => {
     await gotoMonthPage(page);
     const scopeToggle = page.locator(".desktop-scope-toggle");
     await expect(scopeToggle.getByRole("button", { name: "Direct + Shared" })).toHaveAttribute("aria-pressed", "true");
-    await expect(scopeToggle.getByRole("button", { name: "Direct ownership" })).toHaveAttribute("aria-pressed", "false");
+    await expect(scopeToggle.getByRole("button", { name: "Direct", exact: true })).toHaveAttribute("aria-pressed", "false");
 
     const row = page.locator("tr").filter({ hasText: "Savings" }).first();
     await row.getByRole("button", { name: "Link entries" }).click();

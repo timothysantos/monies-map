@@ -209,7 +209,7 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     await expect(view.getByRole("button")).toHaveText(["Household", "Tim", "Joyce"]);
     await expect(view.getByRole("button", { name: "Tim" })).toHaveAttribute("aria-pressed", "true");
     await expect(view.getByRole("button", { name: "Joyce" })).toHaveAttribute("aria-pressed", "false");
-    await expect(scope.getByRole("button")).toHaveText(["Direct ownership", "Shared", "Direct + Shared"]);
+    await expect(scope.getByRole("button")).toHaveText(["Direct", "Shared", "Direct + Shared"]);
     await expect(scope.getByRole("button", { name: "Direct + Shared" })).toHaveAttribute("aria-pressed", "true");
 
     // Detail: the filters as quiet rows, one group of 44 px rows.
@@ -322,7 +322,7 @@ test.describe("phone chrome in the Lead · Support · Detail hierarchy", { tag: 
     // Summary's scope uses its own param.
     await openUsable(page, `/summary?view=person-tim&month=${MONTH}&scope=direct_plus_shared`);
     await page.locator(".mobile-context-trigger").click();
-    await sheet.getByRole("button", { name: "Direct ownership", exact: true }).click();
+    await sheet.getByRole("button", { name: "Direct", exact: true }).click();
     await expect(sheet).toHaveCount(0);
     await expect.poll(() => params(page)).toEqual({ view: "person-tim", month: MONTH, scope: "direct" });
   });
