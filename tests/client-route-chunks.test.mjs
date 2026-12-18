@@ -12,8 +12,15 @@ test("the app shell keeps Entries-only filter controls out of its initial module
   assert.doesNotMatch(appSource, /from "\.\/entries-filter-stack/);
   // The sheet stays outside the first-screen module. Its filter controls
   // load in that same chunk so a contextual tap can focus synchronously,
-  // without a second lazy hop. The built budget is checked separately.
-  assert.match(appSource, /lazy\(\(\) => import\("\.\/mobile-context-sheet\.jsx"\)/);
+  // without a second lazy hop. The built budget is checked separately. It
+  // is a dynamic import in the overlays' loader (loaded with the overlays on
+  // a phone, so its first open does not wait; loaded-module.js), never a
+  // static import of App's.
+  assert.match(appSource, /const MobileContextSheet = mobileContextSheet\.Lazy;/);
+  assert.doesNotMatch(appSource, /from "\.\/mobile-context-sheet/);
+  const loaderSource = await readFile(new URL("../src/client/shell-overlays-loader.js", import.meta.url), "utf8");
+  assert.match(loaderSource, /moduleLoader\(\(\) => import\("\.\/mobile-context-sheet\.jsx"\)\)/);
+  assert.doesNotMatch(loaderSource, /from "\.\/mobile-context-sheet/);
   const sheetSource = await readFile(new URL("../src/client/mobile-context-sheet.jsx", import.meta.url), "utf8");
   assert.match(sheetSource, /from "\.\/entries-filter-stack\.jsx"/);
   assert.doesNotMatch(sheetSource, /lazy\(\(\) => import\("\.\/entries-filter-stack/);

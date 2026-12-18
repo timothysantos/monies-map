@@ -55,7 +55,7 @@ import { askConversationPresence } from "./ask-conversation-presence";
 import { useRemindersCue } from "./reminders-cue";
 import { AskDock, openAskDock } from "./ask-dock";
 import { PeriodMonthPicker } from "./app-shell-period-pickers";
-import { useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
+import { mobileContextSheet, useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
 import { slugify } from "./category-utils";
 import { formatMonthLabel } from "./formatters";
 import { TotalsVisibilityToggle, useMoneyPrivacy } from "./money-privacy";
@@ -128,7 +128,8 @@ import { isNewLook, useNewLook } from "./new-look-switch";
 
 const AskPanel = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskPanel })));
 const EntriesPanel = lazy(() => loadRouteModule("entries").then((module) => ({ default: module.EntriesPanel })));
-const MobileContextSheet = lazy(() => import("./mobile-context-sheet.jsx"));
+// Loaded with the shell's overlays on a phone, so View and scope opens at once.
+const MobileContextSheet = mobileContextSheet.Lazy;
 const CheckPanel = lazy(() => loadRouteModule("check").then((module) => ({ default: module.CheckPanel })));
 const TripPanel = lazy(() => loadRouteModule("trip").then((module) => ({ default: module.TripPanel })));
 const FaqPanel = lazy(() => loadRouteModule("faq").then((module) => ({ default: module.FaqPanel })));
