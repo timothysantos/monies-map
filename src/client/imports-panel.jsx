@@ -31,6 +31,7 @@ import { buildImportWorkflowModel } from "./import-workflow-model";
 import { buildImportBlockers } from "./import-blockers-model";
 import { buildImportCommitRequest } from "./import-commit-request";
 import { checkReadyFile, saveReadyFiles, useReadyFileChecks } from "./import-ready-files";
+import { readPdfStatementForIntake, tagIntakeItem } from "./import-pdf-intake";
 import { splitReadyFiles } from "./import-ready-files-model";
 import { ImportReadyFilesSection } from "./import-ready-files-section";
 import { unmaskedMoney } from "./formatters";
@@ -77,12 +78,9 @@ import { buildRecoveryImportRow, buildStatementRecovery } from "./import-stateme
 import { moniesClient } from "./monies-client-service";
 import { LockedStatementDialog } from "./locked-statement-dialog";
 import {
-  LockedStatementError,
   LockedStatementSkipped,
-  attachPdfUnlocker,
   createBatchPasswordKeeper,
-  createPdfUnlocker,
-  detachPdfUnlocker
+  createPdfUnlocker
 } from "./pdf-unlock";
 import { AccountDialog } from "./account-dialog";
 import { inferStatementAccountKind, inferStatementInstitution } from "./statement-account-hints";
@@ -1054,12 +1052,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         if (waitingFile) {
           item.waitingFile = waitingFile;
         }
-        if (parsedImport.locked) {
-          item.locked = true;
-        }
-        if (parsedImport.readByAi) {
-          item.readByAi = true;
-        }
+        tagIntakeItem(item, parsedImport);
         existingFingerprints.add(item.fingerprint);
         nextItems.push(item);
       }
@@ -1132,27 +1125,35 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     }
 
     if (fileKind === "pdf") {
-      // A locked PDF asks for its password in the first read, before any text
-      // reading, OCR or AI step; the password is forgotten when the read ends.
-      // The read only consults the unlocker for a locked file, so that marks
-      // it: a locked file always waits for the person (never "looks right").
-      let isLocked = false;
-      const lockedUnlocker = createLockedStatementUnlocker(file);
-      const unlocker = {
-        ...lockedUnlocker,
-        remembered: () => {
-          isLocked = true;
-          return lockedUnlocker.remembered();
+      // A locked or AI-read file is tagged (import-pdf-intake.js) and never
+      // looks right.
+      const trackOcrProgress = createOcrProgressTracker();
+      return readPdfStatementForIntake({
+        file,
+        unlocker: createLockedStatementUnlocker(file),
+        readers: {
+          extractText: (pdf) => importService.extractPdfText(pdf),
+          parse: (text) => parseStatementText(text, file.name),
+          isTextEmpty: (text) => Boolean(importService.isExtractedPdfTextEmpty?.(text)),
+          extractOcrText: (pdf, onProgress) => importService.extractPdfOcrText(pdf, onProgress),
+          parseImageStatement: (input) => importService.parseImageStatement(input),
+          aiFallback: (text, error) => tryAiStatementTextFallback(text, file.name, error),
+          finish: (parsed) => ({ ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }),
+          onStatus: (step, event) => {
+            if (step === "ocrProgress") {
+              const reading = trackOcrProgress(event);
+              setUploadStatus({
+                tone: "active",
+                message: importMessages.uploadOcrProgress({ fileName: file.name, ...reading }),
+                progress: reading.fraction
+              });
+              return;
+            }
+            const message = { extracting: importMessages.uploadExtracting, parsing: importMessages.uploadParsing, ocr: importMessages.uploadOcr }[step];
+            setUploadStatus({ tone: "active", message: message(file.name) });
+          }
         }
-      };
-      attachPdfUnlocker(file, unlocker);
-      try {
-        const read = await parsePdfStatementFile(file);
-        return isLocked ? { ...read, locked: true } : read;
-      } finally {
-        detachPdfUnlocker(file);
-        unlocker.release();
-      }
+      });
     }
 
     if (fileKind === "xls") {
@@ -1201,51 +1202,6 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       csvText: nextText,
       fileName: file.name
     };
-  }
-
-  async function parsePdfStatementFile(file) {
-    setUploadStatus({ tone: "active", message: importMessages.uploadExtracting(file.name) });
-    const text = await importService.extractPdfText(file);
-    setUploadStatus({ tone: "active", message: importMessages.uploadParsing(file.name) });
-    let parsed;
-    try {
-      parsed = parseStatementText(text, file.name);
-    } catch (error) {
-      if (!importService.isExtractedPdfTextEmpty?.(text)) {
-        parsed = await tryAiStatementTextFallback(text, file.name, error);
-        return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf", readByAi: true };
-      }
-      setUploadStatus({ tone: "active", message: importMessages.uploadOcr(file.name) });
-      const trackOcrProgress = createOcrProgressTracker();
-      const onOcrProgress = (event) => {
-        const reading = trackOcrProgress(event);
-        setUploadStatus({
-          tone: "active",
-          message: importMessages.uploadOcrProgress({ fileName: file.name, ...reading }),
-          progress: reading.fraction
-        });
-      };
-      const ocrText = await importService.extractPdfOcrText(file, onOcrProgress);
-      setUploadStatus({ tone: "active", message: importMessages.uploadParsing(file.name) });
-      try {
-        parsed = await importService.parseImageStatement({
-          file,
-          firstPass: ocrText,
-          parse: (text) => parseStatementText(text, file.name),
-          onProgress: onOcrProgress
-        });
-      } catch (error) {
-        // A locked file is never read without its password and never goes to
-        // the AI fallback.
-        if (error instanceof LockedStatementError) {
-          throw error;
-        }
-        // The optional AI fallback only ever sees the first pass's text.
-        parsed = await tryAiStatementTextFallback(ocrText, file.name, error);
-        return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf", readByAi: true };
-      }
-    }
-    return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf" };
   }
 
   // The unlocker of one locked file's read: its question goes through the
@@ -2749,12 +2705,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         inbox: safeImportsPage.importInbox,
         existingFingerprints: new Set(intakeQueue.map((queued) => queued.fingerprint))
       });
-      if (source.locked) {
-        item.locked = true;
-      }
-      if (source.readByAi) {
-        item.readByAi = true;
-      }
+      tagIntakeItem(item, source);
       setIntakeQueue((current) => skipIntakeItem([...current, item], item.id));
     }
     void handleLoadIntakeItem(nextItem);
