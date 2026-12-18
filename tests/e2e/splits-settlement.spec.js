@@ -10,14 +10,14 @@ test("recording a settlement closes the open batch and archives it", async ({ pa
   await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
 
   const archiveTrigger = page.locator(".split-archive-trigger");
-  await expect(page.getByRole("button", { name: "Settle up" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Settle up", exact: true })).toBeVisible({ timeout: 60_000 });
   // An empty archive is not shown until a batch is settled.
   await expect(archiveTrigger).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Simplify settlement" })).toBeVisible();
 
   await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Record payment for this group only");
+  await expect(dialog).toContainText("Settle up this group only");
   await expect(dialog).toContainText("Simplify settlement remains optional");
   await expect(dialog).toContainText("open groups in the same currency");
   await dialog.getByLabel("Note").fill(note);

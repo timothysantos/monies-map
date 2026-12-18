@@ -217,7 +217,7 @@ Group currency and Purchase source rows), Split activity history and Archived
 batches (`splits-list-sheets.css`: a head, one rounded group of rows, Close in
 the bottom bar), the simplified settlement (`splits-checkpoint-panel.jsx`: lead
 with who pays whom, Detail rows for View included activity, the matched
-transfers and the transfer to match, Settle up as the one primary) and the
+transfers and the transfer to match, Mark settled up as the one primary) and the
 bank-match review (`splits-matches.jsx`: a lead, then a white card per candidate
 with the two records as rows and the confidence as a chip). The old Edit linked
 entry dialog (`splits-linked-entry-dialog.jsx`) is never rendered and was left
@@ -228,7 +228,7 @@ group card. It uses the splits color contract, stays compact and
 newest-first, labels archived actions clearly, and places Restore beside a
 recoverable record without exposing destructive controls in the history list.
 
-Simplified settlement uses two distinct user facts: `Settle up` records the
+Simplified settlement uses two distinct user facts: `Mark settled up` records the
 people's confirmation and collapses the checkpoint into a follow-up queue;
 `Match bank transfer` records the independent ledger evidence. The queue is
 collapsed by default, retains the included-record manifest, supports `Undo

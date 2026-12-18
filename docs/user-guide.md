@@ -3494,7 +3494,7 @@ settlement** works out one amount to pay for all of them.
    …", then "Settled up on …" once paid); **View included activity** opens it.
 3. When the bank transfer appears, choose it in **Match a transfer…** and
    select **Match transfer**.
-4. Already paid, but the transfer is not in the app yet? Select **Settle up**.
+4. Already paid, but the transfer is not in the app yet? Select **Mark settled up**.
    It moves to **Settled, awaiting bank match**; open that later and select
    **Match bank transfer**.
 
@@ -4337,9 +4337,10 @@ Entries from other bank lines, and entries you had before, show no time.
   move to Archived batches.
 - **Simplification** or **simplified settlement**: one combined amount for
   several open groups in the same currency.
-- **Settle up**: pay back what a group owes, or (on a simplified settlement)
-  say it was paid before its bank transfer appears. A group that is paid up
-  reads **Settled up**.
+- **Settle up**: pay back what a group owes. A group that is paid up reads
+  **Settled up**.
+- **Mark settled up**: say a simplified settlement was paid before its bank
+  transfer appears.
 - **Import**: bringing in a bank file. Each import is kept as a batch you can
   roll back.
 - **Statement**: the bank's official monthly PDF.

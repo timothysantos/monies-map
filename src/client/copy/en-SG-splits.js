@@ -29,6 +29,8 @@ export const splitsMessages = {
   addExpense: messages.shell.addSplitsExpense,
   // One verb family for paying back on Splits (2026-12-18): Settle up, Settled up.
   settleUp: "Settle up",
+  // A simplified settlement paid before its bank transfer shows (it said "Mark paid").
+  markSettledUp: "Mark settled up",
   settledUp: "Settled up",
   noGroups: "No split groups yet.",
   noGroupsDetail: "A group keeps the costs you share, like a trip or a home.",

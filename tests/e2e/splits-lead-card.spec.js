@@ -246,7 +246,7 @@ test("Archived batches are rows in one group that open a batch, with Back and Cl
   await expect(open).toHaveCount(0);
 });
 
-test("the simplified settlement is a lead, Detail rows and Settle up; View included activity scrolls to the rows", async ({ page }) => {
+test("the simplified settlement is a lead, Detail rows and Mark settled up; View included activity scrolls to the rows", async ({ page }) => {
   await openGroup(page, "split-group-none");
   await page.setViewportSize({ width: 1280, height: 500 });
   await page.locator(".split-header-toolbar").getByRole("button", { name: "Simplify settlement" }).click();
@@ -256,7 +256,7 @@ test("the simplified settlement is a lead, Detail rows and Settle up; View inclu
   await expect(panel.locator(".lsd-amount")).toHaveText(/\$[\d,.]+/);
   await expect(panel.locator(".lsd-subtitle")).toHaveText(/ pays /);
   await expect(panel.locator(".lsd-rows .lsd-row").first()).toHaveText(/View included activity/);
-  await expect(panel.getByRole("button", { name: "Settle up" })).toHaveClass(/lsd-primary/);
+  await expect(panel.getByRole("button", { name: "Mark settled up" })).toHaveClass(/lsd-primary/);
   await expect(panel.getByRole("button", { name: "Undo simplification" })).toHaveClass(/lsd-quiet/);
   // The old "Settlement status" cream panel layout is gone; its hints stay.
   await expect(panel.locator(".split-checkpoint-completion-actions small")).toHaveText("Moves this repayment out of the active view. It remains awaiting a bank transfer match.");

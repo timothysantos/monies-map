@@ -1,7 +1,7 @@
 /* The open simplified settlement on the Splits orange (design.md, "Lead ·
    Support · Detail"): a white lead, a rounded group of Detail rows (view the
    included activity, the matched transfers, the transfer to match) and a
-   white bottom bar with Settle up. Imported by splits-checkpoint-panel.jsx,
+   white bottom bar with Mark settled up. Imported by splits-checkpoint-panel.jsx,
    so it ships with the lazy Splits route. These rules replace the old
    cream panel's (public/styles.css) and load after them. */
 .panel-splits .split-checkpoint-panel {
@@ -122,7 +122,7 @@
   text-align: left;
 }
 
-/* Settle up, the one primary, in a white bar; Undo simplification beside it. */
+/* Mark settled up, the one primary, in a white bar; Undo simplification beside it. */
 .panel-splits .split-checkpoint-panel .split-checkpoint-completion-actions {
   display: grid;
   gap: 4px;
