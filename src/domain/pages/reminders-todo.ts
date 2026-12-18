@@ -65,6 +65,27 @@ export const ROUTINE_BANK_ENTRIES_SQL = `
     )
 `;
 
+/**
+ * The scheduled check's shortfall on each bank account (account-routines.ts),
+ * from the accounts' statements and their entries over the routine window
+ * (ROUTINE_BANK_ENTRIES_SQL). To do and the month plan's cash timing line
+ * (pages/month-spend-plan.ts) both read it here.
+ */
+export function scheduledShortfalls(accounts: ReminderAccount[], bankRows: RoutineEntryRow[], today: string) {
+  const routines = buildAccountRoutineFacts({
+    accounts: accounts.map((account) => ({
+      id: account.id,
+      name: account.name,
+      kind: account.kind,
+      ownerPersonId: account.ownerPersonId,
+      checkpointHistory: account.checkpoints.map((checkpoint) => ({ ...checkpoint, computedBalanceMinor: 0, deltaMinor: 0 }))
+    })),
+    transactions: bankRows,
+    today
+  });
+  return [...routines].flatMap(([accountId, facts]) => (facts.upcomingShortfall ? [{ accountId, shortfall: facts.upcomingShortfall }] : []));
+}
+
 export type TodoFacts = Pick<ReminderInputs, "upcomingShortfalls" | "ledgerFindings" | "clearTransferPairs" | "waitingFiles" | "splitLinkIds" | "categorySuggestionIds"> & {
   // A To do read failed (not a missing additive table): what it would have
   // raised is missing, so the list may not say "Nothing needs you".
@@ -200,18 +221,7 @@ export async function loadTodoFacts(
   ).map((suggestion) => suggestion.id);
 
   // The scheduled check, per bank account, from the statements already read.
-  const routines = buildAccountRoutineFacts({
-    accounts: accounts.map((account) => ({
-      id: account.id,
-      name: account.name,
-      kind: account.kind,
-      ownerPersonId: account.ownerPersonId,
-      checkpointHistory: account.checkpoints.map((checkpoint) => ({ ...checkpoint, computedBalanceMinor: 0, deltaMinor: 0 }))
-    })),
-    transactions: bankRows as unknown as RoutineEntryRow[],
-    today
-  });
-  const upcomingShortfalls = [...routines].flatMap(([accountId, facts]) => (facts.upcomingShortfall ? [{ accountId, shortfall: facts.upcomingShortfall }] : []));
+  const upcomingShortfalls = scheduledShortfalls(accounts, bankRows as unknown as RoutineEntryRow[], today);
 
   return {
     upcomingShortfalls,

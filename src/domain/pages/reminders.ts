@@ -120,7 +120,7 @@ export const CARD_PAYMENTS_SQL = `
 // Active-or-not accounts with their statement checkpoints, without the
 // all-time balance work the wallet pills do: a reminder reads only what each
 // statement says.
-async function loadReminderAccounts(db: D1Database): Promise<ReminderAccount[]> {
+export async function loadReminderAccounts(db: D1Database): Promise<ReminderAccount[]> {
   const [accounts, checkpoints] = await Promise.all([
     db.prepare(REMINDER_ACCOUNTS_SQL).bind(DEFAULT_HOUSEHOLD_ID).all<{
       id: string; account_name: string; account_kind: string; currency: string;

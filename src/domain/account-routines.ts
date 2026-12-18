@@ -35,7 +35,7 @@ export const SCHEDULED_LOOKAHEAD_DAYS = 31;
 const DAY_DRIFT = 5;
 // Only income of at least this much counts as a regular credit (salary,
 // not interest).
-const REGULAR_CREDIT_MIN_MINOR = 50_000;
+export const REGULAR_CREDIT_MIN_MINOR = 50_000;
 const OWN_TRANSFER_MIN_MINOR = 5_000;
 
 export interface RoutineAccount {
@@ -102,7 +102,7 @@ export function payeeName(description: string) {
 // The first word that names the payer, for matching the same income across
 // accounts whose banks word it differently ("IBG GIRO SALA ENCOUNTERS..."
 // and "GIRO - SALARY SALA ENCOUNTERS...").
-function payerWord(description: string) {
+export function payerWord(description: string) {
   return words(description).find((word) => word.length >= 4 && !isCodeWord(word) && !RAIL_WORDS.has(word)) ?? "";
 }
 

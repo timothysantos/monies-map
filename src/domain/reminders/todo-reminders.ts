@@ -18,16 +18,25 @@ import { accountInView, type ReminderInputs } from "./facts";
 
 const keyOf = (ids: string[]) => hashFacts([...ids].sort());
 
-// The scheduled check, as Money insights says it: one card, for the active
-// bank account in this view with the largest gap. Keyed like the insight
-// (account and first short day), so "Since you last looked" can leave it out.
-export function scheduledCheckReminders(input: Pick<ReminderInputs, "viewId" | "accounts" | "upcomingShortfalls">): ScheduledCheckReminderDto[] {
+// The one shortfall the scheduled check speaks about for a view: the active
+// bank account in the view with the largest gap (name breaks a tie). To do
+// and the month plan's cash timing line (month-spend-plan.ts) both pick it
+// here, so they never name different accounts.
+export function pickScheduledShortfall(input: Pick<ReminderInputs, "viewId" | "accounts" | "upcomingShortfalls">) {
   const accounts = new Map(input.accounts.map((account) => [account.id, account]));
   const [pick] = (input.upcomingShortfalls ?? [])
     .map((item) => ({ ...item, account: accounts.get(item.accountId) }))
     .filter((item) => item.account && item.account.kind === "bank" && accountInView(item.account, input.viewId) && item.shortfall.payments.length && item.shortfall.shortMinor > 0)
     .sort((left, right) => right.shortfall.shortMinor - left.shortfall.shortMinor || left.account!.name.localeCompare(right.account!.name));
-  if (!pick?.account) {
+  return pick?.account ? { accountId: pick.accountId, account: pick.account, shortfall: pick.shortfall } : null;
+}
+
+// The scheduled check, as Money insights says it: one card, for the active
+// bank account in this view with the largest gap. Keyed like the insight
+// (account and first short day), so "Since you last looked" can leave it out.
+export function scheduledCheckReminders(input: Pick<ReminderInputs, "viewId" | "accounts" | "upcomingShortfalls">): ScheduledCheckReminderDto[] {
+  const pick = pickScheduledShortfall(input);
+  if (!pick) {
     return [];
   }
   const { shortfall } = pick;
