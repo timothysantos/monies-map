@@ -4406,6 +4406,40 @@ never what it records.
   no money rail, the name bars not filled at all (nothing shows a category
   at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
+- Settings, Help and Ask (phase 4, `new-look-settings.css`, loaded by
+  `new-look-settings-styles.js` from Settings, Help, Ask, the thread lists,
+  Pick a month and the login sheet only while the switch is on; every rule
+  is under `html[data-new-look]`, checked by
+  `tests/new-look-settings.test.mjs`): the same pages, controls, routes and
+  saves restyled, nothing added. Settings' groups are soft lowercase labels
+  over hairline rows (name light, status soft, a status that needs a look a
+  word in its tone, never a pill); an open section's body sits on the page
+  with no box, and its cards, panels and boxed rows become hairline blocks;
+  Reconcile, Ignore and the like are teal words, the one button that saves
+  fills with the accent. Colours: the mode is one segmented row (the chosen
+  part in ink), the presets are rows with their dots, the chosen one in
+  accent with a tick; every preset in light and dark re-colours it, since
+  only tokens are used. Settings' sheets (person, account, category, rule,
+  reconcile, login) get a light title, hairline rows and the one accent
+  button. The page's own heading ("Settings", "FAQ") stays for screen
+  readers and is not drawn: the shell's title names the page. From 761 px
+  an open section shows in the right column beside the rows, held in sight
+  while they scroll (the groups and sections are `display: contents` so
+  the rows and the body share one grid; the body's height is capped so it
+  never stretches the rows), and opening one closes the others
+  (`nextSettingsSectionsOpen` with `single`). Help: the two tabs as one
+  segmented row, the contents as hairline rows, the guide in light Inter
+  Tight. Ask: what the person wrote in ink with the page colour on it,
+  Ask's words with a teal rule, cards on a hairline (soft tag, light title,
+  heavy amount in its money tone), the card's yes filled with the accent
+  and its other actions (Undo, Discard, Later) as words, the question and
+  quick chips as teal words, the message box a line with Send as the
+  accent; on a phone it keeps its own lowercase title (it covers the
+  shell's top) and reaches the foot of the screen. To do's reminders,
+  Done for you and the thread lists are hairline rows. Pick a month lists
+  the months as rows (name light, amount heavy in its tone, the chosen one
+  marked with an accent edge; the spend bars and legend are not drawn).
+  Money hidden: no tone, as before. `tests/e2e/new-look-settings.spec.js`.
 
 ## Transfer purpose row ("What is this for?")
 

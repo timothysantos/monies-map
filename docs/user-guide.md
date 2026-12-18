@@ -332,6 +332,9 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   asks you to check it.
 - **A month that has ended**: what you kept (or how far over you went),
   and each category under or over its plan.
+- **Settings, Help and Ask**: the same pages and buttons in the new
+  look's plainer style. On a computer, Settings opens a section in the
+  column beside the list, one section at a time.
 
 # The screens
 
