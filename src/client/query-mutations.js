@@ -12,6 +12,11 @@ async function cancelAndRemove(queryClient, queryKey) {
   queryClient.removeQueries({ queryKey });
 }
 
+// The new look's month plan reads (new-look-plan-data.js) follow every change
+// that moves a month's figures: marked stale here, read again by the page.
+// No cancel and no refetch: a read on its way finishes, and the page decides.
+const markMonthPlanReadsStale = (queryClient) => queryClient.invalidateQueries({ queryKey: ["new-look-month-plan"], refetchType: "none" });
+
 export async function invalidateAppShellQueries(queryClient, params = {}) {
   await cancelAndInvalidate(queryClient, queryKeys.appShell(params));
 }
@@ -48,7 +53,7 @@ export async function invalidateMonthQueries(queryClient, {
   summaryRange,
   viewId
 }) {
-  const tasks = [cancelAndInvalidate(queryClient, queryKeys.monthPage({ viewId, month, scope }))];
+  const tasks = [cancelAndInvalidate(queryClient, queryKeys.monthPage({ viewId, month, scope })), markMonthPlanReadsStale(queryClient)];
 
   if (entriesParams) {
     tasks.push(cancelAndInvalidate(queryClient, queryKeys.entriesPage(entriesParams)));
@@ -79,7 +84,7 @@ export async function invalidateEntriesMutationQueries(queryClient, {
   viewId,
   summaryRange
 }) {
-  const tasks = [];
+  const tasks = [markMonthPlanReadsStale(queryClient)];
 
   if (entriesParams) {
     tasks.push(cancelAndInvalidate(queryClient, queryKeys.entriesPage(entriesParams)));
@@ -115,7 +120,7 @@ export async function invalidateImportMutationQueries(queryClient, {
   summaryRange,
   viewId
 }) {
-  const tasks = [cancelAndInvalidate(queryClient, queryKeys.importsPage())];
+  const tasks = [cancelAndInvalidate(queryClient, queryKeys.importsPage()), markMonthPlanReadsStale(queryClient)];
 
   // A rollback can unlink a split from a removed entry or move a linked
   // split with its restored entry, in any month or view.

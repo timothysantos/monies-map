@@ -39,7 +39,8 @@
 .nlm-area-big { grid-area: big; min-width: 0; }
 .nlm-area-rails { grid-area: rails; min-width: 0; }
 .nlm-area-cash { grid-area: cash; min-width: 0; }
-.nlm-area-cats { grid-area: cats; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.nlm-area-cats { grid-area: cats; min-width: 0; display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 16px; }
+.nlm-area-cats:focus { outline: none; }
 .nlm-area-pace { grid-area: pace; min-width: 0; }
 .nlm-area-pace:empty { display: none; }
 .nlm-area-links { grid-area: links; min-width: 0; }
