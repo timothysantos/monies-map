@@ -141,6 +141,10 @@ export function assessReadyFile({ item, prepared, preview, accounts }) {
   add(Boolean(blockers.commitQuestion), `asks:${blockers.commitQuestion?.kind}`);
   add(!READY_COMMIT_KINDS.has(model.commitKind), `commit:${model.commitKind}`);
   add(model.isInvestmentStatement, "investment_statement");
+  // A statement with an investment section saves what that account was
+  // worth, which the person reads in its review: never unseen, even beside
+  // a bank section that matches.
+  add(Boolean(preview.investmentValues?.length) || statementCheckpoints.some((checkpoint) => checkpoint.investmentValue), "investment_value");
 
   // A statement: every card matched its printed balance, chained to the
   // statement before it, with nothing the check would suggest changing.
@@ -246,4 +250,19 @@ function isEveryCardMatched(model) {
 
 function isJointAccount(account) {
   return !account || Boolean(account.isJoint) || !account.ownerLabel || account.ownerLabel === "Shared";
+}
+
+/**
+ * Whether a failed commit may still have been saved: the request never got
+ * an answer (a network error or a timeout), or the answer was not the app's
+ * own refusal (a platform error page). A refusal the server words itself is
+ * its all-or-nothing batch failing, so nothing was saved.
+ *
+ * @param {unknown} error
+ */
+export function isCommitOutcomeUnknown(error) {
+  if (!(error instanceof Error)) {
+    return true;
+  }
+  return error.name === "TypeError" || error.name === "AbortError" || error.name === "TimeoutError" || error.name === "ImportRequestError";
 }

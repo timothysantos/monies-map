@@ -402,25 +402,46 @@ Lever 3 (DOMAIN.md "Ready File"), so a burst of statements needs one tap.
   keeps only the answer (`{ isReady, reasons }`), never the preview. A file
   that cannot be ready on its own facts (locked, a plain CSV, an uncertain
   account) is never sent. The browser already read every file at intake, one
-  at a time; nothing new is read.
+  at a time; nothing new is read. A check with no answer in 45 seconds
+  (`READY_CHECK_TIMEOUT_MS`) marks its file as needing a look and the next
+  starts. Every answer is dropped and checked again after a commit (the
+  ledger and maybe a remembered account changed), after Save all, and when
+  the accounts change (`resetKey`). A PDF read tags its queue item `locked`
+  (it needed its password) or `readByAi` (`import-pdf-intake.js`); either
+  keeps it from being ready.
 - view: `ImportReadyFilesSection` lists the ready files above the queue,
   which then lists only the rest under "N files to look at one by one"
-  ("Clear" there clears only those). Each ready file keeps Review, which
-  opens it like any queued file. Shown in Bring files only.
-- Save all (`handleSaveReadyFiles`, `saveReadyFiles`): for each ready file in
+  ("Clear" there clears only those, keeps the file in review, and resets
+  the folder's name and left-out notes). Each ready file keeps Review and
+  Remove, as in the queue. Shown in Bring files only.
+- Save all (`handleSaveReadyFiles`, `saveReadyFiles`; a ref ignores a
+  second tap): while it runs, its files are left out of
+  `findNextIntakeItem` and the import bar, and `handleLoadIntakeItem`
+  refuses them, so no review can start from a preview made before the run
+  saved the file. For each ready file in
   review order, check it again (an earlier save can change what a later
   file matches), commit it with `buildImportCommitRequest` (the same request
   the commit button builds, so the same audit event, waiting-file delete
   and account memory, all in one batch per file), then
   `POST /api/ask/done/fill-import`. It stops at the first file no longer
   ready or whose commit fails: the card says "Saved 2 of 5. {file} was not
-  saved: {why}. It and 2 other files are still waiting." Saved files become
-  done chips and visit records; the last one's Done card (with its
-  rollback) shows; one refresh and one "Check my books" read follow, as
-  after a commit. Every file left is checked again.
-- driven in `tests/e2e/import-ready-files.spec.js` (Save all, a failure
-  mid-batch, the phone fit check) and `tests/import-ready-files.test.mjs`
-  (the rule and its negatives, Save all's stop).
+  saved: {why}. It and 2 other files are still waiting.", with the error
+  diagnostics link and the Recent imports error a failed commit shows. A
+  commit with no answer (`isCommitOutcomeUnknown`: a network error, a
+  timeout, a platform error page) says it may or may not have been saved
+  and to check Recent imports. Saved files become done chips and visit
+  records; the last one's Done card (with its rollback) shows; then the
+  commit's own follow-up: one refresh, the split clean-up card and month,
+  the "File imported" line with the earlier imports (and, for one file,
+  its fill-in line with Undo all; with several, each is in Ask's Done for
+  you), and one "Check my books" read. Every file left is checked again.
+- driven in `tests/e2e/import-ready-files.spec.js` (Save all and its lock,
+  a failure mid-batch, a save with no answer, Save all's request equal to
+  the Commit button's, Remove, the phone fit check),
+  `tests/import-ready-files.test.mjs` (the rule and its negatives, Save
+  all's stop, the timeout, the next-file lock) and
+  `tests/import-ready-files-tags.test.mjs` (locked and AI-read PDFs through
+  the real read).
 
 ## Locked Statements
 

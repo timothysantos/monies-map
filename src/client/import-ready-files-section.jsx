@@ -24,6 +24,7 @@ export function ImportReadyFilesSection({
   notes = [],
   onSaveAll,
   onOpen,
+  onRemove,
   onChangeAccount
 }) {
   const isSaving = saveState?.status === "saving";
@@ -72,6 +73,9 @@ export function ImportReadyFilesSection({
                       </button>
                     )}
                   </ImportAskFirst>
+                  <button type="button" className="subtle-action" onClick={() => onRemove(item)} disabled={isSaving}>
+                    {importMessages.intakeRemove}
+                  </button>
                 </div>
               </li>
             ))}
@@ -87,7 +91,15 @@ export function ImportReadyFilesSection({
         </>
       ) : null}
       {stopped ? (
-        <p className="import-ready-stopped" role="alert">{importMessages.readyStopped(stopped)}</p>
+        <p className="import-ready-stopped" role="alert">
+          {importMessages.readyStopped(stopped)}
+          {stopped.diagnosticHref ? (
+            <>
+              {" "}
+              <a href={stopped.diagnosticHref} className="inline-link">{importMessages.openErrorDiagnostics}</a>
+            </>
+          ) : null}
+        </p>
       ) : null}
     </section>
   );

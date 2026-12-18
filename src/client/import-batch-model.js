@@ -51,9 +51,10 @@ export function buildImportBatchFiles({ committedFiles, currentFile, queue, acti
  *
  * @param {object[]} queue the intake queue items
  * @param {string | null} activeItemId the queue item in review, if any
+ * @param {Set<string>} [excludedIds] files that must not open now (a Save all run's files)
  */
-export function findNextIntakeItem(queue, activeItemId) {
-  return orderIntakeQueue(queue).find((item) => !item.duplicate && item.id !== activeItemId);
+export function findNextIntakeItem(queue, activeItemId, excludedIds = new Set()) {
+  return orderIntakeQueue(queue).find((item) => !item.duplicate && item.id !== activeItemId && !excludedIds.has(item.id));
 }
 
 /**

@@ -1139,14 +1139,20 @@ Rules (`assessReadyFile`, `src/client/import-ready-files-model.js`):
   already confirmed statement, a row left out by hand, a transfer other than
   a clear card-payment pair; an earlier import over the same days (on an
   activity export); look-alike rows; a row on a joint account or with no
-  owner; a statement saved before or an investment statement's value
-- when unsure, not ready: a failed preview is not ready
+  owner; a statement saved before, or any investment value (also beside a
+  bank section that matches)
+- when unsure, not ready: a failed preview, or one with no answer in 45
+  seconds, is not ready. The answers are dropped and checked again after
+  any commit, Save all, and a change to the household's accounts
 - Save all saves each ready file in review order through the review's own
   commit request (`buildImportCommitRequest`) and then its fill-in request,
   checking it again first; the first file not ready any more, or whose save
   fails, stops the run. Files saved before it stay saved, it and the rest
-  stay in the queue, and the card says which. Each file is its own import,
-  undone on its own in Recent imports
+  stay in the queue, and the card says which. A save with no answer (a
+  network error, a timeout, a platform error page) is reported as "may or
+  may not have been saved", never as not saved. While a run goes its files
+  cannot be opened, opened next after a commit or removed. Each file is its
+  own import, undone on its own in Recent imports
 - nothing is saved without the person's tap
 
 ### Statement Schedule
