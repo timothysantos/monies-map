@@ -209,6 +209,11 @@ export function SpendingMixList({ label, items, topCount, renderRow, className =
 
 // A category's share of all spending, to one decimal ("38.8%"): the list's
 // and the slice labels' wording.
+// A share as the ranked list says it, "38.4%"; a slice the donut's bubble
+// calls "<1%" (under half a percent, donut-bubbles-model.js shareText) says
+// "<1%" here too, so the two agree and a sliver never reads "0.0%".
 export function mixShareText(valueMinor, totalMinor) {
-  return `${(totalMinor ? (valueMinor / totalMinor) * 100 : 0).toFixed(1)}%`;
+  const percent = totalMinor ? (valueMinor / totalMinor) * 100 : 0;
+  if (percent > 0 && percent < 0.5) return "<1%";
+  return `${percent.toFixed(1)}%`;
 }
