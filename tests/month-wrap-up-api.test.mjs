@@ -200,7 +200,12 @@ test("a shared expense left in Other keeps the month open in a Direct-scope pers
   const direct = await wrapUp(api, TIM, lastMonth, "direct");
   assert.ok(direct.done.left.includes("other"), "the Month page in Direct scope: not done");
   assert.equal(direct.done.done, false);
-  assert.ok(direct.other.ids.includes(shared), "the row names the shared entry");
+  // The row's figure stays in the page's scope (it must equal what View
+  // entries lists there); it says how many the rule counts with Direct + Shared.
+  assert.ok(!direct.other.ids.includes(shared), "the Direct figure has no shared entry");
+  assert.ok(direct.other.allScopesCount >= 1, "the row says the rule counts it");
+  const plus = await wrapUp(api, TIM, lastMonth, "direct_plus_shared");
+  assert.ok(plus.other.ids.includes(shared) && plus.other.allScopesCount === undefined, "Direct + Shared lists it, with nothing extra to say");
   const { reminders } = (await api(`/api/reminders?view=${TIM}`)).payload;
   const card = reminders.find((reminder) => reminder.kind === "month_close" && reminder.month === lastMonth);
   assert.ok(card && !card.allDone && card.checks.some((check) => check.id === "other"), "To do: not done, Other left");

@@ -183,3 +183,22 @@ test("a statement not out from the bank yet is named, with nothing to do; usuall
   assert.deepEqual([byId.statements.done, byId.statements.value, byId.statements.action], [false, "Not out from the bank yet: UOB One Card", null]);
   assert.deepEqual([byId.splits.done, byId.splits.value, byId.splits.lines.map((line) => line.text), byId.splits.action?.label], [true, "Nothing to settle", ["1 entry you usually share, not on Splits yet"], "Open Splits"]);
 });
+
+test("in another scope the figure stays the page's, and a line says what the done rule counts with Direct + Shared", () => {
+  const card = buildMonthWrapUpView({
+    answer: readMonthWrapUp({ wrapUp: {
+      ...DONE.wrapUp,
+      other: { ids: [], amountMinor: 0, allScopesCount: 1 },
+      estimates: { ids: ["e10"], amountMinor: 3_210, allScopesCount: 2 },
+      done: { ended: true, left: ["other", "estimates"], done: false }
+    } }),
+    planSections: [],
+    monthNote: "x",
+    hidden: false
+  });
+  const byId = Object.fromEntries(card.rows.map((row) => [row.id, row]));
+  // Nothing in Other in this scope: no figure and no action, only the line.
+  assert.deepEqual([byId.other.done, byId.other.value, byId.other.figure, byId.other.action, byId.other.lines.map((line) => line.text)], [false, "", null, null, ["1 entry with Direct + Shared"]]);
+  // One estimate here, two with Direct + Shared: the figure opens this scope's one.
+  assert.deepEqual([byId.estimates.value, byId.estimates.figure.amountMinor, byId.estimates.action.ids, byId.estimates.lines.map((line) => line.text)], ["1 not confirmed by the bank yet", 3_210, ["e10"], ["2 with Direct + Shared"]]);
+});
