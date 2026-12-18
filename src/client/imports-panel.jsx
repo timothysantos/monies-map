@@ -30,9 +30,9 @@ import { buildImportAccountCreationRefreshPlan } from "./import-refresh-plan";
 import { buildImportWorkflowModel } from "./import-workflow-model";
 import { buildImportBlockers } from "./import-blockers-model";
 import { buildImportCommitRequest } from "./import-commit-request";
-import { checkReadyFile, saveReadyFiles, useReadyFileChecks } from "./import-ready-files";
+import { READY_CHECK_TIMEOUT_MS, checkReadyFile, saveReadyFiles, useReadyFileChecks, withTimeout } from "./import-ready-files";
 import { readPdfStatementForIntake, tagIntakeItem } from "./import-pdf-intake";
-import { splitReadyFiles } from "./import-ready-files-model";
+import { isCommitOutcomeUnknown, splitReadyFiles } from "./import-ready-files-model";
 import { ImportReadyFilesSection } from "./import-ready-files-section";
 import { unmaskedMoney } from "./formatters";
 import { useMoneyPrivacy } from "./money-privacy";
@@ -335,6 +335,11 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // "Save all" for the files that look right: null, saving (which file),
   // or stopped (what was saved and the file that was not).
   const [readySaveState, setReadySaveState] = useState(null);
+  // The files of the Save all run going now (none between runs), and the
+  // run's own guard against a second tap.
+  const [savingReadyIds, setSavingReadyIds] = useState(() => new Set());
+  const savingReadyIdsRef = useRef(new Set());
+  const saveAllRunningRef = useRef(false);
   const accountMemoryRequestRef = useRef(null);
   const currentAccountResolutionsRef = useRef([]);
   const [isAccountJumpPending, setIsAccountJumpPending] = useState(false);
@@ -727,6 +732,10 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // Opening a file of the batch keeps the last commit's summary (and its
   // rollback) above the new review.
   async function handleLoadIntakeItem(item) {
+    // A file Save all is saving opens once the run is over, if it is still waiting.
+    if (savingReadyIdsRef.current.has(item.id)) {
+      return;
+    }
     setActiveIntakeItemId(item.id);
     setDefaultAccountName(item.parsed?.checkpoints?.[0]?.accountName ?? item.parsed?.rows?.[0]?.accountName ?? defaultAccountName);
     if (item.parsed) {
@@ -1626,6 +1635,9 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       })
     });
     const committedIntakeItemId = activeIntakeItemId;
+    // The ledger and maybe a remembered account changed: the answers for
+    // the files that wait are out of date.
+    readyFileChecks.recheck();
     // What was remembered is what the next file of the same kind gets.
     if (accountMemoryWrites.length) {
       setAccountMemory((current) => ({
@@ -1732,31 +1744,54 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // saved, it and the rest stay in the queue.
   async function handleSaveReadyFiles() {
     const items = readySplit.ready;
-    if (!items.length || readySaveState?.status === "saving") {
+    // A second tap while a run is starting or going does nothing.
+    if (!items.length || saveAllRunningRef.current) {
       return;
     }
+    saveAllRunningRef.current = true;
+    // While the run goes, its files can be neither opened by the review nor
+    // opened next after a commit (findNextIntakeItem): a review of one would
+    // start from a preview made before the run saved it.
+    const runIds = new Set(items.map((item) => item.id));
+    savingReadyIdsRef.current = runIds;
+    setSavingReadyIds(runIds);
     setReadySaveState({ status: "saving", index: 0, total: items.length });
     setIsRecentImportsRefreshing(true);
-    const outcome = await saveReadyFiles({
-      items,
-      recheck: runReadyFileCheck,
-      commit: (request) => commitImportBatch(request),
-      afterCommit: (_checked, commitResult) => requestImportFillIns(commitResult.importId),
-      onProgress: ({ index, total }) => setReadySaveState({ status: "saving", index, total })
-    });
-    recordReadyFileSaves(outcome.saved);
-    setReadySaveState(outcome.stopped
+    let outcome;
+    try {
+      outcome = await saveReadyFiles({
+        items,
+        recheck: (item) => withTimeout(runReadyFileCheck(item), READY_CHECK_TIMEOUT_MS, null),
+        commit: (request) => commitImportBatch(request),
+        afterCommit: (_checked, commitResult) => requestImportFillIns(commitResult.importId),
+        onProgress: ({ index, total }) => setReadySaveState({ status: "saving", index, total })
+      });
+    } finally {
+      saveAllRunningRef.current = false;
+    }
+    const splitCleanupCommitKey = recordReadyFileSaves(outcome.saved);
+    // The saved files leave the queue in the same render as the run's lock.
+    savingReadyIdsRef.current = new Set();
+    setSavingReadyIds(new Set());
+    const stopped = outcome.stopped;
+    const failure = stopped?.reason === "failed" ? buildImportPreviewError(stopped.error, importMessages.commitFailed) : null;
+    setReadySaveState(stopped
       ? {
         status: "stopped",
         savedCount: outcome.saved.length,
         total: items.length,
-        itemId: outcome.stopped.item.id,
-        fileName: outcome.stopped.item.fileName,
-        reason: outcome.stopped.reason,
-        message: outcome.stopped.message,
+        itemId: stopped.item.id,
+        fileName: stopped.item.fileName,
+        reason: stopped.reason === "failed" && isCommitOutcomeUnknown(stopped.error) ? "unknown" : stopped.reason,
+        message: failure?.message,
+        diagnosticHref: failure?.diagnosticHref,
         leftCount: outcome.untouched.length
       }
       : null);
+    if (failure) {
+      // As a failed commit: the error, with its diagnostics, under Recent imports.
+      setRecentImportStatus({ tone: "error", message: failure.message, diagnosticHref: failure.diagnosticHref, diagnosticId: failure.diagnosticId });
+    }
     // Earlier months are saved now: what waits is checked again.
     readyFileChecks.recheck();
     const lastSaved = outcome.saved.at(-1);
@@ -1764,16 +1799,30 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       setIsRecentImportsRefreshing(false);
       return;
     }
-    const hasFillIns = outcome.saved.some((entry) => entry.afterCommit);
+    const fillInsByFile = outcome.saved.map((entry) => entry.afterCommit).filter(Boolean);
+    const lastImportId = lastSaved.commitResult.importId;
+    const savedMonths = outcome.saved.flatMap((entry) => entry.checked.commit.rowsToCommit.map((row) => row.date?.slice(0, 7))).filter(Boolean).sort();
+    // The same steps as after a commit (handleCommit).
     await runBackgroundRefresh(() => refreshRecentImportsUntilVisible({
-      committedImportId: lastSaved.commitResult.importId,
+      committedImportId: lastImportId,
       refreshOptions: {
         broadcast: true,
         invalidateImports: true,
-        ...(hasFillIns ? { invalidateEntries: true, invalidateMonth: true, invalidateSummary: true, invalidateSplits: true } : {})
+        ...(fillInsByFile.length ? { invalidateEntries: true, invalidateMonth: true, invalidateSummary: true, invalidateSplits: true } : {})
       }
     }).then((latestPage) => {
       setPostImportSplitMatchCount(Number(latestPage?.importsPage?.pendingSplitMatchCount ?? 0));
+      setPostImportSplitMatchMonth(savedMonths.at(-1) ?? "");
+      dispatchSplitCleanup({ type: "commitRefreshed", commitKey: splitCleanupCommitKey });
+      const committedBatch = latestPage?.importsPage?.recentImports?.find((item) => item.id === lastImportId);
+      setRecentImportStatus((current) => (current?.tone === "error" ? current : {
+        tone: "success",
+        message: importMessages.recentCommitSuccess(lastSaved.item.fileName, committedBatch?.accountNames ?? []),
+        earlierImports: buildEarlierImportLines(latestPage?.importsPage?.recentImports ?? [], lastImportId),
+        // One file's fill-in line, with its Undo all, as after its commit;
+        // with several, each is in Ask's Done for you.
+        habitFillIns: outcome.saved.length === 1 ? fillInsByFile[0] : null
+      }));
       return true;
     }));
     setIsRecentImportsRefreshing(false);
@@ -1789,12 +1838,22 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       });
   }
 
+  // Clear on the files to look at one by one: they leave the queue (sent
+  // files keep waiting for the next visit), the files that look right and
+  // the file in review stay, so its commit still deletes its waiting file.
+  function handleClearFilesToLookAt() {
+    setIntakeQueue((current) => current.filter((item) => readyIds.has(item.id) || item.id === activeIntakeItemId));
+    setIntakeFolderName("");
+    setIntakeLeftOut([]);
+    setIsIntakeFolderCut(false);
+  }
+
   // What each saved file leaves behind, as a commit does: its done chip and
   // visit record, the account it was remembered for, and its place in the
   // queue gone. The last one's summary (with its rollback) shows as Done.
   function recordReadyFileSaves(saved) {
     if (!saved.length) {
-      return;
+      return 0;
     }
     const savedIds = new Set(saved.map((entry) => entry.item.id));
     const memoryWrites = saved.flatMap((entry) => entry.checked.commit.accountMemoryWrites);
@@ -1834,7 +1893,8 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     ]);
     setIntakeQueue((current) => current.filter((item) => !savedIds.has(item.id)));
     splitCleanupCommitCountRef.current += 1;
-    dispatchSplitCleanup({ type: "commitSaved", commitKey: splitCleanupCommitCountRef.current });
+    const splitCleanupCommitKey = splitCleanupCommitCountRef.current;
+    dispatchSplitCleanup({ type: "commitSaved", commitKey: splitCleanupCommitKey });
     const last = saved.at(-1);
     const { preview: lastPreview, prepared: lastPrepared, commit: lastCommit } = last.checked;
     const lastReconciliations = lastPreview.statementReconciliations ?? [];
@@ -1854,6 +1914,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
       isStatement: isLastStatement,
       removedEntryCount: 0
     }));
+    return splitCleanupCommitKey;
   }
 
   async function handleExplainMismatch() {
@@ -2750,7 +2811,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // With files queued, or Bring files opened again over a file in review,
   // the drop zone is one slim line so the queue starts on the first screen.
   const isDropZoneSlim = intakeQueue.length > 0 || (canCollapseBringFiles && isBringFilesOpen);
-  const nextIntakeItem = findNextIntakeItem(intakeQueue, activeIntakeItemId);
+  const nextIntakeItem = findNextIntakeItem(intakeQueue, activeIntakeItemId, savingReadyIds);
   // A batch is in progress while a file is queued, in review, or just
   // committed; the import bar then sticks to the top (desktop and tablet).
   const isBatchInProgress = Boolean(preview || lastCommitSummary || activeIntakeItemId) || intakeQueue.length > 0;
@@ -2773,7 +2834,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   const previewAccountNames = [...new Set(previewRows.map((row) => row.accountName).filter(Boolean))];
   const singlePreviewAccountName = previewAccountNames.length === 1 ? previewAccountNames[0] : undefined;
   const importBatch = isBatchInProgress
-    ? buildImportBatchFiles({ committedFiles: committedBatchFiles, currentFile: currentBatchFile, queue: intakeQueue, activeItemId: activeIntakeItemId, skippedFiles: skippedLockedFiles })
+    ? buildImportBatchFiles({ committedFiles: committedBatchFiles, currentFile: currentBatchFile, queue: savingReadyIds.size ? intakeQueue.filter((item) => !savingReadyIds.has(item.id)) : intakeQueue, activeItemId: activeIntakeItemId, skippedFiles: skippedLockedFiles })
     : { files: [], index: 0, total: 0 };
   // Friction fix 2: after the last file of a visit with two or more saved,
   // one card for the visit instead of the last file's Done card.
@@ -2801,7 +2862,9 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   const readyFileChecks = useReadyFileChecks({
     queue: orderedIntakeQueue,
     check: runReadyFileCheck,
-    isEnabled: readySaveState?.status !== "saving"
+    isEnabled: readySaveState?.status !== "saving",
+    // An account added, renamed or archived changes what a file matches.
+    resetKey: accounts.map((account) => [account.id, account.name, account.ownerLabel, account.isJoint, account.isActive].join(":")).join("|")
   });
   const readySplit = splitReadyFiles(
     orderedIntakeQueue.filter((item) => item.id !== activeIntakeItemId),
@@ -3028,6 +3091,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
             hasUnsavedReviewWork={hasUnsavedReviewWork}
             onSaveAll={() => void handleSaveReadyFiles()}
             onOpen={(item) => void handleLoadIntakeItem(item)}
+            onRemove={(item) => void handleRemoveIntakeItem(item.id)}
             accountResolutions={accountMemory ? queueAccountResolutions : undefined}
             accounts={accounts}
             onChangeAccount={(item) => void handleChangeIntakeAccount(item)}
@@ -3045,7 +3109,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
             hasUnsavedReviewWork={hasUnsavedReviewWork}
             onLoadItem={handleLoadIntakeItem}
             onRemoveItem={handleRemoveIntakeItem}
-            onClear={readyIds.size ? () => setIntakeQueue((current) => current.filter((item) => readyIds.has(item.id))) : handleClearIntakeQueue}
+            onClear={readyIds.size ? handleClearFilesToLookAt : handleClearIntakeQueue}
             onChooseFiles={() => fileInputRef.current?.click()}
             folderName={intakeFolderName}
             leftOut={intakeLeftOut}

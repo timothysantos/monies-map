@@ -808,6 +808,14 @@ button.import-upload-status.is-waiting {
   background: rgb(var(--paper-rgb) / 0.8);
 }
 
+.import-ready-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .import-ready-actions .subtle-action {
   min-height: 44px;
   padding: 0 10px;
@@ -849,6 +857,10 @@ button.import-upload-status.is-waiting {
 @media (max-width: 620px) {
   .import-ready-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .import-ready-actions {
+    justify-content: flex-start;
   }
 
   .import-ready-foot .import-commit-button {
