@@ -120,3 +120,33 @@ export function monthTitleWords(month, today) {
   if (!year || !name) return "";
   return String(today ?? "").slice(0, 4) === String(year) ? name : `${name} ${year}`;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long until the next calendar day starts in the household's time zone
+ * (Singapore's), so the shell's "today" turns over at midnight. A second
+ * past midnight, so the read lands on the new day.
+ * @param {Date} now
+ * @param {string} timeZone
+ */
+export function msUntilNextAppDay(now, timeZone) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).formatToParts(now).map((part) => [part.type, Number(part.value)]));
+  const intoDay = ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000 + now.getMilliseconds();
+  return Math.max(1000, DAY_MS - intoDay + 1000);
+}
+
+// What sits over Ask's layer and takes Escape before it: one of Ask's
+// sheets, a dialog, a menu or a picker opened from inside it.
+const OVER_LAYER = "[role='dialog'], [role='alertdialog'], [role='menu'], [data-radix-popper-content-wrapper]";
+
+/**
+ * Whether something other than the layer itself is open over it.
+ * @param {{ querySelectorAll?: (selector: string) => Iterable<Element> } | null | undefined} doc
+ * @param {Element | null} layer
+ */
+export function overlayAboveAskLayer(doc, layer) {
+  return [...(doc?.querySelectorAll?.(OVER_LAYER) ?? [])].some((node) => node !== layer);
+}

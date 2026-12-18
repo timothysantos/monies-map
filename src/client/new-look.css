@@ -1007,3 +1007,13 @@ html[data-new-look-ask] body {
   font-weight: 800;
   cursor: pointer;
 }
+
+/* The layer takes focus as it opens; the dialog itself draws no ring. */
+.nl-ask-layer:focus {
+  outline: none;
+}
+
+/* The trips word while the trips list loads: tapping again adds nothing. */
+.nl-word[aria-busy="true"] {
+  opacity: 0.55;
+}

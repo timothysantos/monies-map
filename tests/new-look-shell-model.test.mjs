@@ -7,6 +7,8 @@ import {
   pageOfTab,
   peopleRow,
   monthTitleWords,
+  msUntilNextAppDay,
+  overlayAboveAskLayer,
   readSwipe,
   scopeSuffix,
   stepPage,
@@ -131,4 +133,23 @@ test("the page title is the month's name, with its year outside this year", () =
   assert.equal(monthTitleWords("2025-12", "2026-12-18"), "December 2025");
   assert.equal(monthTitleWords("2026-13", "2026-12-18"), "", "not a month");
   assert.equal(monthTitleWords(null, "2026-12-18"), "");
+});
+
+test("the shell's today turns over at Singapore's midnight, not the device's", () => {
+  // 23:59:00 in Singapore is 15:59:00 UTC: a minute (and the second's margin) to go.
+  assert.equal(msUntilNextAppDay(new Date("2026-12-18T15:59:00.000Z"), "Asia/Singapore"), 61_000);
+  // Just past midnight there: a whole day less that moment, plus the margin.
+  assert.equal(msUntilNextAppDay(new Date("2026-12-18T16:00:00.500Z"), "Asia/Singapore"), 24 * 3_600_000 - 500 + 1000);
+  // Noon UTC is 20:00 in Singapore, whatever the device's own zone.
+  assert.equal(msUntilNextAppDay(new Date("2026-12-18T12:00:00.000Z"), "Asia/Singapore"), 4 * 3_600_000 + 1000);
+  assert.ok(msUntilNextAppDay(new Date("2026-12-18T15:59:59.999Z"), "Asia/Singapore") >= 1000, "never a timer of nothing");
+});
+
+test("Escape in Ask's layer closes a sheet over it first: only the layer open is nothing over it", () => {
+  const layer = { id: "layer" };
+  const doc = (nodes) => ({ querySelectorAll: () => nodes });
+  assert.equal(overlayAboveAskLayer(doc([layer]), layer), false, "the layer alone");
+  assert.equal(overlayAboveAskLayer(doc([layer, { id: "sheet" }]), layer), true, "a sheet opened from Ask");
+  assert.equal(overlayAboveAskLayer(doc([{ id: "menu" }]), null), true);
+  assert.equal(overlayAboveAskLayer(null, layer), false);
 });

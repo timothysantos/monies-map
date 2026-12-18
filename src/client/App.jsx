@@ -237,7 +237,7 @@ function getInactivePersonViewLabel(name) {
 export function App() {
   // Plain text currency labels use the shared formatter, so the shell also
   // observes privacy changes and redraws the active route without resetting it.
-  useMoneyPrivacy();
+  const { areTotalsVisible } = useMoneyPrivacy();
   // App-level shell state and caches live here; everything below derives the
   // active route from that data instead of maintaining a second store.
   const queryClient = useQueryClient();
@@ -3379,6 +3379,7 @@ export function App() {
         renderAsk={(visit, intent) => renderAskDockConversation({ layout: "popup", canExpand: false, intent, visit })}
         onEntryMutation={onAskDockEntryMutation}
         onSplitMutation={onAskDockSplitMutation}
+        moneyHidden={!areTotalsVisible}
       />
     </Suspense>
   ) : null;

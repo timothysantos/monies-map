@@ -1,11 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { askThreadPageFrom, resumeAskThread } from "./ask-thread-recorder";
-import { askThreadChipLabel, askThreadPageKey, getAskThreads } from "./ask-threads";
-import { todayInAppTimeZone } from "./app-dates";
-import { useMoneyPrivacy } from "./money-privacy";
+import { APP_TIME_ZONE, todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { setNewLookActions, setNewLookAskOrigin } from "./new-look-bridge";
 import { useHold } from "./new-look-hold";
@@ -14,19 +12,22 @@ import {
   pageOfTab,
   peopleRow,
   monthTitleWords,
+  msUntilNextAppDay,
+  overlayAboveAskLayer,
   readSwipe,
   scopeSuffix,
   stepPage,
   wordBarWords
 } from "./new-look-model";
-import { loadRouteModule } from "./route-modules";
+import { loadTripEvents } from "./trip-events-api";
+import { askThreadChipLabel, askThreadPageFrom, askThreadPageKey, askThreadsOnDevice } from "./ask-threads";
 import "./new-look.css";
 
 const copy = newLookCopy;
 // The thread lists come with the Ask route's chunk, which the layer loads
 // anyway (DOMAIN.md "Ask Thread").
-const AskThreadsList = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskThreadsList })));
-const AskArchivedThreads = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskArchivedThreads })));
+const AskThreadsList = lazy(() => import("./ask-panel.jsx").then((module) => ({ default: module.AskThreadsList })));
+const AskArchivedThreads = lazy(() => import("./ask-panel.jsx").then((module) => ({ default: module.AskArchivedThreads })));
 // The shell's tab and path for each word-bar page (App's routeTabs).
 const PAGE_TARGETS = {
   home: { id: "summary", path: "/summary" },
@@ -57,10 +58,26 @@ function ensureFont() {
   }
 }
 
+// This device's storage for the Ask threads store, with the same guard as
+// deviceStorage() (a refused store means threads live in memory). Not
+// imported from device-storage.js: that would split the small module out of
+// the first screen's files (npm run check:bundle counts them).
+function threadStorage() {
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Opening a thread needs Ask's conversation store: it comes with the Ask
+// route's chunk, which the layer loads anyway.
+const resumeThread = (id) => import("./ask-panel.jsx").then((module) => module.resumeAskThread(id)).catch(() => null);
+
 // The ask field's thread count (threads not archived) and the put-away
 // chip: this page's current thread when it was tucked away.
 function useAskThreadsHere(pageKey) {
-  const threads = getAskThreads();
+  const threads = askThreadsOnDevice(threadStorage());
   const version = useSyncExternalStore(threads.subscribe, threads.getVersion, threads.getVersion);
   return useMemo(() => {
     const count = threads.listThreads().reduce((total, group) => total + group.threads.length, 0);
@@ -75,8 +92,9 @@ function useAskThreadsHere(pageKey) {
 // or a part that takes its own slide is not a page swipe.
 function swipeBlocked(target) {
   if (!(target instanceof Element)) return true;
-  if (target.closest("[data-no-page-swipe], input, textarea, select, [contenteditable='true'], [role='dialog'], [role='slider']")) return true;
-  if (document.querySelector("[role='dialog'][data-state='open'], [aria-modal='true']")) return true;
+  // Ask's layer is a dialog too, but a swipe on it tucks the thread away.
+  if (target.closest("[data-no-page-swipe], input, textarea, select, [contenteditable='true'], [role='dialog']:not(.nl-ask-layer), [role='slider']")) return true;
+  if (document.querySelector("[role='dialog'][data-state='open'], [aria-modal='true']:not(.nl-ask-layer)")) return true;
   for (let node = target; node && node !== document.body; node = node.parentElement) {
     const style = window.getComputedStyle(node);
     if ((style.overflowX === "auto" || style.overflowX === "scroll") && node.scrollWidth > node.clientWidth + 1) return true;
@@ -90,6 +108,30 @@ function pickTrip(tripEvents, today) {
   const onNow = trips.find((trip) => trip.startDate && trip.startDate <= today && (!trip.endDate || trip.endDate >= today));
   if (onNow) return onNow;
   return [...trips].sort((left, right) => String(right.startDate ?? "").localeCompare(String(left.startDate ?? "")))[0] ?? null;
+}
+
+// The household's today, turning over at midnight and checked again when
+// the app comes back to the front (a phone left open overnight).
+function useAppToday() {
+  const [today, setToday] = useState(todayInAppTimeZone);
+  useEffect(() => {
+    let timer = 0;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      setToday(todayInAppTimeZone());
+      timer = window.setTimeout(refresh, msUntilNextAppDay(new Date(), APP_TIME_ZONE));
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    timer = window.setTimeout(refresh, msUntilNextAppDay(new Date(), APP_TIME_ZONE));
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  return today;
 }
 
 /**
@@ -112,9 +154,15 @@ export function NewLookShell({
   getNavIntentProps,
   renderAsk,
   onEntryMutation,
-  onSplitMutation
+  onSplitMutation,
+  moneyHidden = false
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const today = useAppToday();
+  // The trips word waits for the trips list once, however often it is tapped.
+  const [tripsLoading, setTripsLoading] = useState(false);
+  const tripsPendingRef = useRef(false);
   const [scopeOpen, setScopeOpen] = useState(false);
   const location = useLocation();
   const [askOpen, setAskOpen] = useState(false);
@@ -122,7 +170,6 @@ export function NewLookShell({
   const [askView, setAskView] = useState("chat");
   // A new visit remounts the conversation, so a resumed thread is read afresh.
   const [askVisit, setAskVisit] = useState(1);
-  const { areTotalsVisible } = useMoneyPrivacy();
   const pageKey = askThreadPageKey(askThreadPageFrom({
     pathname: location.pathname,
     search: location.search,
@@ -149,23 +196,30 @@ export function NewLookShell({
   }, [askOpen]);
   const goToPage = useCallback((page) => {
     if (page === "trips") {
-      // The trips list the Entries picker reads (GET /api/trip-events).
-      void fetch("/api/trip-events", { cache: "no-store" }).then((response) => response.json()).then((answer) => {
+      // The trips list the Entries picker reads, through its one owner
+      // (loadTripEvents): kept data answers at once, a request in flight is
+      // joined, and taps while it loads add nothing.
+      if (tripsPendingRef.current) return;
+      tripsPendingRef.current = true;
+      setTripsLoading(true);
+      void loadTripEvents(queryClient).then((answer) => {
         const trip = pickTrip(answer?.tripEvents, todayInAppTimeZone());
         navigate(trip ? buildTabTarget({ id: "trip", path: `/trips/${encodeURIComponent(trip.id)}` }) : buildTabTarget(PAGE_TARGETS.entries));
-      }).catch(() => navigate(buildTabTarget(PAGE_TARGETS.entries)));
+      }).catch(() => navigate(buildTabTarget(PAGE_TARGETS.entries))).finally(() => {
+        tripsPendingRef.current = false;
+        setTripsLoading(false);
+      });
       return;
     }
     const target = PAGE_TARGETS[page];
     if (target) navigate(buildTabTarget(target));
-  }, [buildTabTarget, navigate]);
+  }, [buildTabTarget, navigate, queryClient]);
 
   useEffect(() => {
     setNewLookActions({ goToPage, onEntryMutation, onSplitMutation });
     return () => setNewLookActions({});
   }, [goToPage, onEntryMutation, onSplitMutation]);
 
-  const [today] = useState(todayInAppTimeZone);
   const currentPage = pageOfTab(tabId) ?? tabId;
   const title = titleMonth ? monthTitleWords(titleMonth, today) : (wordBarWords(tabId)[0]?.word ?? "");
   const closeAsk = useCallback(() => setAskOpen(false), []);
@@ -196,26 +250,52 @@ export function NewLookShell({
   }, [recordAskOrigin]);
   // A thread from the list: it becomes the conversation, and the layer opens
   // over the page it started on (the Ask page shows it itself).
-  const openThread = useCallback((thread) => {
-    const target = resumeAskThread(thread.id);
+  const openThread = useCallback(async (thread) => {
+    const target = await resumeThread(thread.id);
     if (!target) return;
     setAskVisit((visit) => visit + 1);
     setAskView("chat");
     setAskOpen(thread.page.route !== "ask");
-    if (target !== `${location.pathname}${location.search}`) navigate(target);
-  }, [location.pathname, location.search, navigate]);
-  const reopenParked = useCallback(() => {
-    if (!threads.parked || !resumeAskThread(threads.parked.id)) return;
+    if (target !== `${window.location.pathname}${window.location.search}`) navigate(target);
+  }, [navigate]);
+  const reopenParked = useCallback(async () => {
+    if (!threads.parked || !(await resumeThread(threads.parked.id))) return;
     setAskVisit((visit) => visit + 1);
     openAsk();
   }, [openAsk, threads.parked]);
+  // The layer is a modal dialog: focus goes into it, the page behind is
+  // inert, and closing gives focus back to the ask field. The word bar stays
+  // live below it (it is how the layer goes to another page).
+  const layerRef = useRef(/** @type {HTMLElement | null} */ (null));
+  const headerRef = useRef(/** @type {HTMLElement | null} */ (null));
+  const askFieldRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (!askOpen) {
+      if (wasOpenRef.current) askFieldRef.current?.focus({ preventScroll: true });
+      wasOpenRef.current = false;
+      return undefined;
+    }
+    wasOpenRef.current = true;
+    const page = headerRef.current?.closest("main") ?? null;
+    page?.setAttribute("inert", "");
+    const layer = layerRef.current;
+    if (layer && !layer.contains(document.activeElement)) layer.focus({ preventScroll: true });
+    return () => {
+      page?.removeAttribute("inert");
+    };
+  }, [askOpen]);
+  // Escape closes a sheet, menu or picker open inside Ask first (it handles
+  // its own Escape), and only then the layer. Read before anyone else sees
+  // the key, while that sheet is still on screen.
   useEffect(() => {
     if (!askOpen) return undefined;
     const onKey = (event) => {
-      if (event.key === "Escape") setAskOpen(false);
+      if (event.key !== "Escape" || overlayAboveAskLayer(document, layerRef.current)) return;
+      setAskOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [askOpen]);
 
   // Sideways is where: the next or previous page. While Ask is open the
@@ -239,7 +319,7 @@ export function NewLookShell({
       if (askOpenRef.current) {
         // The thread is put away on the page it was on and waits there as a chip.
         setAskOpen(false);
-        getAskThreads().parkThread(pageKeyRef.current);
+        askThreadsOnDevice(threadStorage()).parkThread(pageKeyRef.current);
       }
       goToPage(stepPage(tabRef.current, direction));
     };
@@ -259,11 +339,11 @@ export function NewLookShell({
   const nameHold = useHold({ onHold: () => setScopeOpen(true), disabled: !canScope });
   const words = wordBarWords(tabId);
   const monthPicker = !onOpenMonth && renderMonthPicker ? renderMonthPicker(title) : null;
-  const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden: !areTotalsVisible }) : "";
+  const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden }) : "";
 
   return (
     <>
-      <header className="nl-top" data-no-page-swipe="">
+      <header ref={headerRef} className="nl-top" data-no-page-swipe="">
         <div className="nl-people" role="group" aria-label={copy.peopleLabel}>
           {row.map((item) => (item.current ? (
             <button
@@ -326,7 +406,7 @@ export function NewLookShell({
         </div>
       </header>
       {askOpen ? createPortal(
-        <section className="nl-ask-layer" aria-label={copy.ask.layerLabel}>
+        <section ref={layerRef} className="nl-ask-layer" role="dialog" aria-modal="true" aria-label={copy.ask.layerLabel} tabIndex={-1}>
           <button type="button" className="nl-where" onClick={closeAsk}>
             <strong>{currentPage} · {title}</strong>
             <span>{copy.ask.whereYouWere}</span>
@@ -357,7 +437,7 @@ export function NewLookShell({
         <div className="nl-foot">
           {askOpen ? null : (
             <div className="nl-ask-field">
-              <button type="button" className="nl-ask-open" aria-label={copy.ask.open} onClick={() => openAsk()}>
+              <button ref={askFieldRef} type="button" className="nl-ask-open" aria-label={copy.ask.open} onClick={() => openAsk()}>
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" /></svg>
                 <span className="nl-ask-placeholder">{copy.ask.placeholder}</span>
               </button>
@@ -372,7 +452,7 @@ export function NewLookShell({
           )}
           <nav className="nl-words" aria-label={copy.pagesLabel} data-no-page-swipe="">
             {words.map((item) => (item.page === "trips" ? (
-              <button key={item.page} type="button" className={`nl-word${item.current ? " is-current" : ""}`} aria-current={item.current ? "page" : undefined} data-word={item.page} onClick={() => goToPage("trips")}>{item.word}</button>
+              <button key={item.page} type="button" className={`nl-word${item.current ? " is-current" : ""}`} aria-current={item.current ? "page" : undefined} aria-busy={tripsLoading || undefined} data-word={item.page} onClick={() => goToPage("trips")}>{item.word}</button>
             ) : (
               <Link
                 key={item.page}
