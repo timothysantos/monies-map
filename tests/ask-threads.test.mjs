@@ -17,7 +17,8 @@ import {
   parseStoredThreads,
   readAskThreadPage
 } from "../src/client/ask-threads.js";
-import { askThreadPageFrom } from "../src/client/ask-thread-recorder.js";
+import { askThreadPageFrom, askThreadPageNow, resumeAskThread } from "../src/client/ask-thread-recorder.js";
+import { createAskConversationStore } from "../src/client/ask-conversation-store.js";
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -316,6 +317,18 @@ test("the page a conversation is on comes from the URL, month and view", () => {
   assert.equal(askThreadPageFrom({ pathname: "/entries", month: "not a month", viewId: "x" }).month, "");
 });
 
+test("in the new look's Ask layer a thread belongs to the page underneath, not to Ask", () => {
+  const here = { pathname: "/entries", search: "?month=2026-05", month: "2026-12", viewId: "household" };
+  const origin = { pathname: "/splits", search: "?view=person-tim", tabId: "splits", month: "2026-05", viewId: "person-tim", openedAt: "2026-12-18T00:00:00.000Z" };
+  assert.deepEqual(askThreadPageNow(here, origin), {
+    route: "splits", month: "2026-05", viewId: "person-tim", path: "/splits?view=person-tim"
+  });
+  // With no layer open (the Ask page, or the new look off) Ask's own place is kept.
+  assert.deepEqual(askThreadPageNow({ pathname: "/ask", search: "?month=2026-05", month: "2026-05", viewId: "household" }, null), {
+    route: "ask", month: "2026-05", viewId: "household", path: "/ask?month=2026-05"
+  });
+});
+
 test("an auto-archive found while listing tells listeners after the read, not during it", async () => {
   const time = clock(T0);
   const threads = createAskThreads({ storage: memoryStorage(), now: time.now });
@@ -327,4 +340,27 @@ test("an auto-archive found while listing tells listeners after the read, not du
   assert.equal(heard, 0);
   await flush();
   assert.equal(heard, 1);
+});
+
+test("opening a thread makes it the chat; one that already is the chat keeps a reply that came after", () => {
+  const threads = createAskThreads({ storage: memoryStorage(), now: clock(T0).now });
+  const store = createAskConversationStore();
+  const bills = threads.record({ page: ENTRIES, items: items("bills") });
+  const food = threads.record({ page: SPLITS, items: items("food") });
+  const key = "chat|||";
+
+  assert.equal(resumeAskThread(bills, { store, threads }), ENTRIES.path);
+  assert.equal(store.read(key).threadId, bills);
+  assert.deepEqual(store.read(key).thread.map((item) => item.text), ["bills", "Here it is."]);
+
+  // A reply lands in the conversation after the layer closed; opening the same thread keeps it.
+  store.update(key, (current) => ({ ...current, thread: [...current.thread, { id: "late", kind: "note", text: "A late reply." }] }));
+  assert.equal(resumeAskThread(bills, { store, threads }), ENTRIES.path);
+  assert.equal(store.read(key).thread.at(-1).text, "A late reply.");
+
+  // Another thread replaces the chat with its own messages.
+  assert.equal(resumeAskThread(food, { store, threads }), SPLITS.path);
+  assert.equal(store.read(key).threadId, food);
+  assert.deepEqual(store.read(key).thread.map((item) => item.text), ["food", "Here it is."]);
+  assert.equal(resumeAskThread("thr-gone", { store, threads }), null, "a thread that is gone opens nothing");
 });

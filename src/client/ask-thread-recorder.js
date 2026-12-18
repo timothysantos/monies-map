@@ -7,6 +7,7 @@ import { useEffect } from "react";
 
 import { askConversationKey, getAskConversationStore } from "./ask-conversation-store";
 import { getAskThreads } from "./ask-threads";
+import { newLookAskOrigin } from "./new-look-bridge";
 import { isNewLook } from "./new-look-switch";
 
 const CHAT_INTENT = Object.freeze({ mode: "chat", from: "", savedEntryId: "", splitGroupId: "" });
@@ -29,6 +30,20 @@ export function askThreadPageFrom({ pathname, search = "", month = "", viewId = 
 }
 
 /**
+ * The page a new thread is tied to. In the new look's Ask layer it is the
+ * page underneath, as the shell recorded it when the layer opened
+ * (newLookAskOrigin), so a thread started over Entries belongs to Entries
+ * with the month and view the shell showed; elsewhere (the Ask page) it is
+ * where Ask itself is.
+ * @param {{ pathname: string, search?: string, month?: string, viewId?: string }} here
+ */
+export function askThreadPageNow(here, origin = newLookAskOrigin()) {
+  return askThreadPageFrom(origin
+    ? { pathname: origin.pathname, search: origin.search, month: origin.month, viewId: origin.viewId }
+    : here);
+}
+
+/**
  * Records the chat as its thread whenever its messages change. The thread's
  * id rides on the conversation, so New chat (a new conversation) starts a
  * new thread on its first message.
@@ -38,7 +53,7 @@ export function useAskThreadRecorder({ enabled, conversation, updateConversation
   const threadId = conversation.threadId ?? "";
   useEffect(() => {
     if (!enabled || !isNewLook()) return;
-    const id = getAskThreads().record({ threadId, page: askThreadPageFrom({ pathname, search, month, viewId }), items: thread });
+    const id = getAskThreads().record({ threadId, page: askThreadPageNow({ pathname, search, month, viewId }), items: thread });
     if (id && id !== threadId) updateConversation((current) => ({ ...current, threadId: id }));
     // The page is read when the thread starts; moving later does not move it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,6 +70,9 @@ export function resumeAskThread(id, { store = getAskConversationStore(), threads
   const thread = threads.openThread(id);
   if (!thread) return null;
   const key = askConversationKey(CHAT_INTENT);
+  // Already the chat (a thread put away and opened again): kept as it is,
+  // with any reply that landed after the layer closed.
+  if (store.read(key)?.threadId === thread.id) return thread.page.path;
   store.clear(key);
   store.begin(key, () => ({
     intent: { ...CHAT_INTENT },
