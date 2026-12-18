@@ -4406,6 +4406,33 @@ never what it records.
   no money rail, the name bars not filled at all (nothing shows a category
   at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
+- Splits and trips (`new-look-splits.css`, CSS only, loaded with
+  `new-look.jsx` and scoped under `html[data-new-look]`, so the switch off
+  leaves both pages exactly as they were): the same Splits route, trip
+  page and sheets in the calm style, every control, test id and route
+  kept. Splits sits on the page colour, not the Splits orange; groups are a
+  row of words (the open one heavy, underlined in the Splits orange, its
+  balance small under it); the old head's "Splits" and "Viewing splits for
+  …" step aside because the shell names the page and the person (the
+  refresh line stays). The balance is one heavy figure, its money tone as
+  text only (mint owed to you, rose you owe), under the group's name in
+  light type; Settle up is the one fill, in the Splits orange (never
+  behind a money tone), and History, Simplify settlement, + Add expense,
+  Things to check, Usually shared's add and the settled sections are plain
+  words or hairline rows. The activity is days with a heavy rule and
+  hairline rows (name light left, the viewer's words and amount right).
+  Splits' own sheets and dialogs (a split, Settle up, a group, History,
+  Archived, Usually shared, the linked entry; not the shared pickers) have
+  a light title, hairline rows, plain-word chips and buttons and one
+  accent save; a sheet's rows keep 48 px. The trip page: the trip's name
+  light and large, Spent the one heavy figure, each card a section under a
+  hairline, the day and payer bars thin rails (ink, a payer's in their
+  person colour), the spending mix's rows hairlines. Trips & events and
+  the trip editor (a label over a line per field, the icon choice plain
+  glyphs underlined) take the new look's own accent, not the Splits
+  orange. Money hidden: no tone anywhere and no "you owe" words (the
+  existing privacy rules). A wide screen keeps Splits' own layout in the
+  shell's column (the open row edits in place there, as before).
 
 ## Transfer purpose row ("What is this for?")
 
