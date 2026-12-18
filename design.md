@@ -4406,6 +4406,32 @@ never what it records.
   no money rail, the name bars not filled at all (nothing shows a category
   at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
+- Entries (phase 4, `new-look-entries.css`, loaded with `new-look.jsx`;
+  CSS only, over the same components, controls and test ids). The shell's
+  people row and month say who and when, so the page's "Entries" title and
+  "Viewing entries for ..." line are visually hidden (a screen reader
+  still has the heading); the search is a line to write on. Spent is one
+  heavy figure; Income, Difference, Transfers and Outflow are light labels
+  with heavy figures on hairlines (label over figure on a phone), their
+  money tone as text only and their menus (`data-fig`) kept; Filters is
+  one light hairline row. Days are light type over a rule; rows are
+  hairline-separated with no rounded group: on a phone two lines (the
+  shop light and the amount heavy in its money tone; the category, the
+  wallet and the chips quiet under them, a note on a third), the
+  category's appearance button a 30 px mark with a 40 px reach, the
+  category label's reach 40 px, the person's colour edge kept. The + is
+  the accent, over the foot at the right; the list ends with room for it,
+  so the last row scrolls clear, and the up/down shortcut is a plain mark
+  at the left. Pick several marks a row by a heavy name and the tick, its
+  bar sits on the ask field. The entry sheet (and the desktop editor in
+  place), the delete question, View and scope, the cash pad and the one
+  category list (everywhere it opens in the new look) share the sheet
+  language: page colour, a light lowercase title, hairline rows, chips and
+  segments as words (the chosen one heavy), plain words for Close, Cancel
+  and Reset, Delete in rose ink, and one accent button that saves. With
+  the keyboard up the entry sheet's title and foot step down to one line.
+  A wide screen keeps the editor in place in the list (the shell's 760 px
+  column leaves no room for a second one).
 
 ## Transfer purpose row ("What is this for?")
 
