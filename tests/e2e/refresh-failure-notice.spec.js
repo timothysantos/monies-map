@@ -35,7 +35,7 @@ test("a failed refresh after a month save keeps the saved value and offers a ret
 
   const row = page.locator("tr").filter({ hasText: "Entertainment" }).first();
   await expect(row).toBeVisible();
-  await row.getByText("Entertainment").first().click();
+  await row.locator(".month-cell-item").getByText("Entertainment").click();
   await row.locator(".table-edit-input-money").fill("123.45");
 
   let failRefresh = true;
