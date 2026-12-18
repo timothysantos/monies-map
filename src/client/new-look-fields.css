@@ -186,11 +186,23 @@ html[data-new-look] .lsd-hero > :is(.lsd-amount.is-editable, .lsd-amount-column:
 }
 
 html[data-new-look] :is(.lsd-amount.is-editable, .lsd-amount > .ask-card-amount) {
+  max-width: 100%;
   font-family: var(--nl-font);
-  font-size: var(--nl-amount-size);
+  /* A step down on the narrowest phones, so a long figure keeps its line. */
+  font-size: min(var(--nl-amount-size), 16vw);
   font-weight: var(--nl-amount-weight);
   letter-spacing: -0.045em;
   line-height: 1;
+}
+
+/* Each box between the figure and the sheet may shrink, so a long figure
+   scrolls inside its field instead of running past the sheet. */
+html[data-new-look] .lsd-hero,
+html[data-new-look] .lsd-hero > .lsd-amount.is-editable,
+html[data-new-look] .lsd-amount.is-editable :is(.entry-lead-amount, .lsd-amount-field),
+html[data-new-look] .lsd-amount > .ask-card-amount > :is(.ask-card-amount-field, .ask-card-amount-tap) {
+  max-width: 100%;
+  min-width: 0;
 }
 
 html[data-new-look] .lsd-amount.is-editable:has(> input) {
@@ -214,6 +226,7 @@ html[data-new-look] :is(.lsd-amount-field, .ask-card-amount-field, .lsd-amount.i
 }
 
 html[data-new-look] :is(.lsd-amount-input, .lsd-amount > input, .ask-card-amount-input, .month-plan-lead-input) {
+  max-width: 100%;
   min-height: 0;
   padding: 0;
   border: 0;

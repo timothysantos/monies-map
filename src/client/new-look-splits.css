@@ -1048,31 +1048,7 @@ html[data-new-look] .trip-edit-sheet .trip-form {
   gap: 16px;
 }
 
-html[data-new-look] .trip-edit-sheet .trip-form-label {
-  color: var(--nl-soft);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: lowercase;
-}
-
-html[data-new-look] .trip-edit-sheet .trip-form-input {
-  min-height: 44px;
-  padding: 5px 0 6px;
-  border: 0;
-  border-bottom: 2px solid var(--nl-line2);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--nl-ink);
-  font-size: 20px;
-  font-weight: 300;
-}
-
-html[data-new-look] .trip-edit-sheet .trip-form-input:focus-visible {
-  border-bottom-color: var(--nl-gold);
-  outline: none;
-}
-
+/* Its labels and fields: new-look-fields.css. */
 html[data-new-look] .trip-edit-sheet .trip-form-icons {
   gap: 4px;
 }
