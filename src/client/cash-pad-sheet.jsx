@@ -280,7 +280,8 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
     if (result.kind === "saved") {
       setSaved(result.entry);
       // The category chosen on the pad shows as done among the chips.
-      if (body.categoryName) setAfter((current) => ({ ...current, category: body.categoryName }));
+      const chosenCategory = "categoryName" in body ? body.categoryName : "";
+      if (chosenCategory) setAfter((current) => ({ ...current, category: chosenCategory }));
       setTap(null);
       setAskWallet(false);
       reportSent(result.entry);
