@@ -128,7 +128,7 @@ test.describe("desktop", () => {
     await expect(page.locator(".trip-row-note")).toHaveCount(1);
     // The day still opens in place.
     await flights.locator(".trip-row-main").click();
-    await expect(flights.locator(".trip-entry-name")).toHaveText("SINGAPORE AIRLINES");
+    await expect(flights.locator(".trip-entry-name")).toHaveText("Flights to Seoul for two");
   });
 
   test("Trips & events' arrow opens the page; hidden money hides every amount; a gone trip says so", async ({ page }) => {

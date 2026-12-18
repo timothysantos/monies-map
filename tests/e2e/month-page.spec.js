@@ -1034,7 +1034,7 @@ test.describe("month page", () => {
     await actionRow.getByRole("button", { name: "Cancel" }).click();
     await expect(actionRow).toHaveCount(0);
 
-    const incomeToggle = page.getByRole("button", { name: /^Income Planned income sources/ });
+    const incomeToggle = page.getByRole("button", { name: /^Income Money you expect to come in/ });
     if (await incomeToggle.getAttribute("aria-expanded") !== "true") {
       await incomeToggle.click();
     }

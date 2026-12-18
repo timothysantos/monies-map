@@ -24,11 +24,13 @@ test("Settings rows sit under five plain headings, in order, and the rows to che
   const groups = page.locator("[data-settings-group]");
   await expect(groups.first()).toBeVisible({ timeout: 60_000 });
   await expect(groups.locator(".settings-group-title")).toHaveText(GROUPS.map(([title]) => title));
+  // Ask and AI shows only where AI alerts are set up, and Demo state only on
+  // the demo site; every other row is always there, in this order.
+  const OPTIONAL = new Set(["Ask and AI", "Demo state"]);
   for (const [title, rows] of GROUPS) {
-    const group = page.getByRole("region", { name: title, exact: true });
-    const titles = group.locator(".settings-section-title");
-    // The demo site's own row ("Demo state") closes the last group.
-    const expected = title === "Ask and the app" && (await titles.count()) > rows.length ? [...rows, "Demo state"] : rows;
+    const titles = page.getByRole("region", { name: title, exact: true }).locator(".settings-section-title");
+    const shown = await titles.allTextContents();
+    const expected = [...rows, ...(title === "Ask and the app" ? ["Demo state"] : [])].filter((row) => !OPTIONAL.has(row) || shown.includes(row));
     await expect(titles).toHaveText(expected);
   }
   // Every row is in a group: none is left in a list of its own.

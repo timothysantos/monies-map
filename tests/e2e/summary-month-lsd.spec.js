@@ -380,7 +380,7 @@ test.describe("desktop", () => {
     await expect(differingRow.locator(".month-category-cell > span")).toHaveText(differing.categoryName);
     await expect(page.locator(".month-plan-section .panel-subhead p", { hasText: "Bills and payments that go out on a set day." })).toBeVisible();
     await expect(page.locator(".month-plan-section .panel-subhead p", { hasText: "Spending you keep under an amount, like groceries." })).toBeVisible();
-    await expect(page.locator(".month-plan-section")).not.toContainText(/Intentional commitments|merchant-by-merchant|before expenses are allocated/);
+    await expect(page.locator("#month-plan")).not.toContainText(/Intentional commitments|merchant-by-merchant|before expenses are allocated/);
   });
 
   test("plan tables: the Household line is plain ink and each person's plan opens from it", async ({ page }) => {
