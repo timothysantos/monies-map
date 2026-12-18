@@ -4,12 +4,32 @@
 // categoryShareByMonth, Entries' expense breakdown); nothing is fetched.
 // Pure, so the grouping and the share words are tested on their own.
 
-// More than this many categories: the biggest six, then "everything else".
+// More than this many categories: the biggest six, then "+N more".
 export const STRIP_TOP = 6;
 const STRIP_MAX_PLAIN = STRIP_TOP + 1;
 // Even a tiny category keeps a sliver a finger can find.
 const MIN_SEGMENT_SHARE = 1 / 60;
 export const REST_KEY = "everything-else";
+
+// The words under the bar (owner change, 2026-12-18): each category's name
+// in its colour, sized and weighted by its share on a square-root scale, so
+// the biggest reads loudest and a sliver still reads.
+export const WORD_SIZE = { min: 15, max: 28 };
+export const WORD_WEIGHT = { min: 300, max: 800 };
+
+/** A word's size (px) and weight for its value against the biggest shown. */
+export function stripWordStyle(valueMinor, biggestMinor) {
+  const scale = biggestMinor > 0 && valueMinor > 0 ? Math.sqrt(Math.min(1, valueMinor / biggestMinor)) : 0;
+  return {
+    size: Math.round(WORD_SIZE.min + (WORD_SIZE.max - WORD_SIZE.min) * scale),
+    weight: Math.round((WORD_WEIGHT.min + (WORD_WEIGHT.max - WORD_WEIGHT.min) * scale) / 100) * 100
+  };
+}
+
+/** The small number after a word: "32", "<1" under 1%, "" for nothing. */
+export function stripShareNumber(valueMinor, totalMinor) {
+  return stripShareText(valueMinor, totalMinor).replace("%", "");
+}
 
 /** "<1%" for a sliver, else the whole percent; "" when there is nothing. */
 export function stripShareText(valueMinor, totalMinor) {
@@ -45,12 +65,13 @@ export function buildStrip(share, { zoom = false } = {}) {
   const shown = zoom && grouped
     ? tail
     : grouped
-      ? [...head, { key: REST_KEY, label: "everything else", categoryName: "", categoryId: undefined, valueMinor: tail.reduce((sum, item) => sum + item.valueMinor, 0), entryCount: 0, count: tail.length, isRest: true }]
+      ? [...head, { key: REST_KEY, label: `+${tail.length} more`, categoryName: "", categoryId: undefined, valueMinor: tail.reduce((sum, item) => sum + item.valueMinor, 0), entryCount: 0, count: tail.length, isRest: true }]
       : head;
   const shownTotal = shown.reduce((sum, item) => sum + item.valueMinor, 0);
   const floor = shownTotal * MIN_SEGMENT_SHARE;
   const weights = shown.map((item) => Math.max(item.valueMinor, floor));
   const weightTotal = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  const biggest = Math.max(0, ...shown.filter((item) => !item.isRest).map((item) => item.valueMinor));
   return {
     totalMinor,
     shownTotalMinor: shownTotal,
@@ -62,7 +83,10 @@ export function buildStrip(share, { zoom = false } = {}) {
       isRest: Boolean(item.isRest),
       // The segment's width as a share of the bar.
       width: weights[index] / weightTotal,
-      share: stripShareText(item.valueMinor, totalMinor)
+      share: stripShareText(item.valueMinor, totalMinor),
+      shareNumber: stripShareNumber(item.valueMinor, totalMinor),
+      // "+N more" is a plain light word; a category's word follows its share.
+      word: item.isRest ? { size: WORD_SIZE.min, weight: WORD_WEIGHT.min } : stripWordStyle(item.valueMinor, biggest)
     }))
   };
 }

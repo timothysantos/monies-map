@@ -7,6 +7,8 @@ import { useHold } from "./new-look-hold";
 const copy = newLookCopy.strip;
 const moneyFormat = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" });
 const money = (minor) => moneyFormat.format(minor / 100);
+// The magnifier shows this many segments around the one under the thumb.
+const BAND_SIZE = 5;
 
 // A category's colour as the colour preset shows it (palette-colour.js),
 // read from the category list. Written here rather than imported: a module
@@ -16,15 +18,17 @@ function categoryColour(categories, name) {
   const hex = (categories ?? []).find((category) => category.name === name)?.colorHex;
   return typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) ? `var(--cat-${hex.slice(1).toLowerCase()}, ${hex})` : "var(--muted)";
 }
-// The magnifier shows this many segments around the one under the thumb.
-const BAND_SIZE = 5;
 
 /**
- * The strip (design.md "New look", "The strip"): one thin bar in category
- * colours with name pills and shares under it. A tap on a colour or a name
- * shows only that category (`onPick`); "everything else" zooms into the
- * rest with an "all › everything else" trail; a hold magnifies the bar with
- * a readout of the category under the thumb, and letting go picks it.
+ * The strip (design.md "New look", "The strip"; owner change 2026-12-18):
+ * one thin bar in category colours, and under it the category names
+ * themselves as plain words in their colours, sized and weighted by share,
+ * each followed by its small share number ("bills 32", "<1"). A tap on a
+ * word (or a colour) shows only that category (`onPick`): on Entries the
+ * word goes heavy and the rest fade to grey, a second tap clears it. More
+ * than seven: the top six and "+N more", which zooms the bar and the words
+ * into the rest with "all ›" to go back. A hold on the bar magnifies it
+ * with a readout of the category under the thumb; letting go picks it.
  * Shares stay when money is hidden; amounts do not.
  * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean }} props
  */
@@ -34,13 +38,6 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
   const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const scrubRef = useRef(/** @type {number | null} */ (null));
   const strip = useMemo(() => buildStrip(share, { zoom }), [share, zoom]);
-  const colourOf = useMemo(() => {
-    const colours = new Map();
-    for (const item of [...buildStrip(share).segments, ...buildStrip(share, { zoom: true }).segments]) {
-      if (!item.isRest) colours.set(item.key, categoryColour(categories, item.categoryName));
-    }
-    return colours;
-  }, [categories, share]);
 
   const fractionAt = (clientX) => {
     const box = barRef.current?.getBoundingClientRect();
@@ -79,24 +76,21 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
   const band = scrub === null ? [] : strip.segments.slice(bandStart, bandStart + BAND_SIZE);
   const isSelected = (segment) => !segment.isRest && selected.includes(segment.categoryName);
   const anySelected = strip.segments.some(isSelected);
-  const swatch = (segment) => (segment.isRest ? undefined : colourOf.get(segment.key));
+  const faded = (segment) => anySelected && !isSelected(segment);
+  const colour = (segment) => (segment.isRest ? undefined : categoryColour(categories, segment.categoryName));
 
   return (
     <section className="nl-strip" aria-label={label} data-no-page-swipe="">
       {strip.zoomed ? (
         <div className="nl-strip-trail">
-          <button type="button" className="nl-link" onClick={() => setZoom(false)}>{copy.trailAll}</button>
-          <span aria-hidden="true"> › </span>
-          <span>{copy.trailRest}</span>
+          <button type="button" className="nl-link" data-strip-back="" onClick={() => setZoom(false)}>{copy.trailAll} ›</button>
+          <span>{copy.zoomedTop(strip.segments.length, amount(strip.shownTotalMinor))}</span>
         </div>
       ) : null}
-      <div className="nl-strip-top">
-        <span>{strip.zoomed ? copy.zoomedTop(strip.segments.length, amount(strip.shownTotalMinor)) : copy.spent(amount(strip.totalMinor))}</span>
-      </div>
       {scrubbed ? (
         <div className="nl-strip-magnifier" role="status">
           <div className="nl-strip-readout">
-            <strong>{scrubbed.isRest ? copy.everythingElse(scrubbed.count) : scrubbed.label}</strong>
+            <strong>{scrubbed.label}</strong>
             <span>{areTotalsVisible ? `${money(scrubbed.valueMinor)} · ${scrubbed.share}` : scrubbed.share}</span>
           </div>
           <div className="nl-strip-band" aria-hidden="true">
@@ -104,17 +98,17 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
               <span
                 key={segment.key}
                 className={`nl-strip-band-part${bandStart + offset === scrub ? " is-under" : ""}${segment.isRest ? " is-rest" : ""}`}
-                style={{ flexGrow: Math.max(segment.width, 0.08), background: swatch(segment) }}
+                style={{ flexGrow: Math.max(segment.width, 0.08), background: colour(segment) }}
               >
-                {segment.isRest ? copy.trailRest : segment.label}
+                {segment.label}
               </span>
             ))}
           </div>
           <p className="nl-strip-holding">{copy.holding}</p>
         </div>
       ) : null}
-      {/* The bar is for a finger (tap a colour, hold to magnify); the
-          pills under it are the buttons a keyboard and a screen reader use. */}
+      {/* The bar is for a finger (tap a colour, hold to magnify); the words
+          under it are the buttons a keyboard and a screen reader use. */}
       <div
         ref={barRef}
         className="nl-strip-bar"
@@ -125,25 +119,30 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
         {strip.segments.map((segment, index) => (
           <span
             key={segment.key}
-            className={`nl-strip-part${segment.isRest ? " is-rest" : ""}${anySelected && !isSelected(segment) ? " is-dimmed" : ""}${scrub === index ? " is-under" : ""}`}
-            style={{ flexGrow: segment.width, background: swatch(segment) }}
-            data-strip-part={segment.isRest ? "everything else" : segment.label}
+            className={`nl-strip-part${segment.isRest ? " is-rest" : ""}${faded(segment) ? " is-faded" : ""}${scrub === index ? " is-under" : ""}`}
+            style={{ flexGrow: segment.width, background: faded(segment) ? undefined : colour(segment) }}
+            data-strip-part={segment.label}
           />
         ))}
       </div>
-      <div className="nl-strip-pills">
+      <div className="nl-strip-words">
         {strip.segments.map((segment) => (
           <button
             key={segment.key}
             type="button"
-            className={`nl-strip-pill${isSelected(segment) ? " is-selected" : ""}${anySelected && !isSelected(segment) ? " is-dimmed" : ""}`}
+            className={`nl-strip-word${segment.isRest ? " is-rest" : ""}${isSelected(segment) ? " is-selected" : ""}${faded(segment) ? " is-faded" : ""}`}
+            style={/** @type {import("react").CSSProperties} */ ({
+              "--nl-word-size": `${segment.word.size}px`,
+              "--nl-word-weight": isSelected(segment) ? 900 : segment.word.weight,
+              color: faded(segment) ? undefined : colour(segment)
+            })}
             aria-pressed={segment.isRest ? undefined : isSelected(segment)}
-            data-strip-pill={segment.isRest ? "everything else" : segment.label}
+            aria-label={segment.isRest ? copy.more(segment.count) : `${segment.label}, ${segment.share}`}
+            data-strip-word={segment.isRest ? "more" : segment.label}
             onClick={() => pick(segment)}
           >
-            <span className={`nl-strip-dot${segment.isRest ? " is-rest" : ""}`} style={{ background: swatch(segment) }} aria-hidden="true" />
-            <span className="nl-strip-name">{segment.isRest ? copy.everythingElse(segment.count) : segment.label}</span>
-            <b>{segment.share}</b>
+            <span className="nl-strip-name">{segment.label}</span>
+            {segment.isRest ? null : <span className="nl-strip-share">{segment.shareNumber}</span>}
           </button>
         ))}
       </div>

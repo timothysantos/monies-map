@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { buildMonthGauge, daysInMonth } from "../src/client/new-look-month-model.js";
-import { STRIP_TOP, buildStrip, segmentIndexAt, stripShareText } from "../src/client/new-look-strip-model.js";
+import { STRIP_TOP, WORD_SIZE, WORD_WEIGHT, buildStrip, segmentIndexAt, stripShareNumber, stripShareText, stripWordStyle } from "../src/client/new-look-strip-model.js";
 
 test("left to spend is the plan minus what was spent, with an amount a day and the days left", () => {
   // 17 Dec: 15 days left counting today. $4,400 plan, $3,160 spent.
@@ -76,14 +76,15 @@ test("seven categories or fewer show as they are, biggest first", () => {
   assert.ok(Math.abs(widths - 1) < 1e-9, "the segments fill the bar");
 });
 
-test("more than seven: the top six, then everything else with its count, and the zoom shows the rest", () => {
+test("more than seven: the top six, then +N more, and the zoom shows the rest", () => {
   const many = share([["A", 50_000], ["B", 40_000], ["C", 30_000], ["D", 20_000], ["E", 10_000], ["F", 9_000], ["G", 800], ["H", 700], ["I", 100]]);
   const strip = buildStrip(many);
   assert.equal(strip.grouped, true);
   assert.equal(strip.segments.length, STRIP_TOP + 1);
   const rest = strip.segments.at(-1);
   assert.equal(rest.isRest, true);
-  assert.equal(rest.label, "everything else");
+  assert.equal(rest.label, "+3 more");
+  assert.deepEqual(rest.word, { size: WORD_SIZE.min, weight: WORD_WEIGHT.min }, "a light word");
   assert.equal(rest.count, 3);
   assert.equal(rest.valueMinor, 1_600);
   const zoomed = buildStrip(many, { zoom: true });
@@ -118,4 +119,15 @@ test("the magnifier reads the segment under the thumb", () => {
   assert.equal(segmentIndexAt(segments, 1.4), 2, "past the end is the last one");
   assert.equal(segmentIndexAt(segments, -1), 0);
   assert.equal(segmentIndexAt([], 0.5), -1);
+});
+
+test("each word is sized and weighted by its share on a square-root scale, with its share number", () => {
+  assert.deepEqual(stripWordStyle(100, 100), { size: 28, weight: 800 }, "the biggest reads loudest");
+  assert.deepEqual(stripWordStyle(25, 100), { size: 22, weight: 600 }, "a quarter of the biggest: half way (square root)");
+  assert.deepEqual(stripWordStyle(0, 100), { size: 15, weight: 300 });
+  assert.deepEqual(stripWordStyle(5, 0), { size: 15, weight: 300 }, "nothing to compare with");
+  assert.deepEqual(stripWordStyle(200, 100), { size: 28, weight: 800 }, "never past the biggest");
+  const strip = buildStrip(share([["Bills", 32_000], ["Food", 8_000], ["Fun", 60_000], ["Tiny", 1]]));
+  assert.deepEqual(strip.segments.map((item) => [item.label, item.shareNumber, item.word.size]), [["Fun", "60", 28], ["Bills", "32", 24], ["Food", "8", 20], ["Tiny", "<1", 15]]);
+  assert.equal(stripShareNumber(0, 100), "");
 });
