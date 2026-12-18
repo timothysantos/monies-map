@@ -192,9 +192,13 @@ test("with money hidden the month keeps its shape and loses every amount, tone a
   assert.equal(view.sentence, null);
   assert.equal(view.billsOverMinor, null);
   assert.equal(view.pace, null);
+  // The big number's words and its figure menu's title never say "over".
+  assert.equal(view.bigWord, "left");
+  assert.equal(buildMonthView(over, { moneyShown: true }).bigWord, "over");
   const end = buildMonthEnd(december({ clock: { ...december().clock, stage: "past" }, monthEnd: { keptMinor: 0, overMinor: 5_000, categories: [] } }), { moneyShown: false });
   assert.equal(end.tone, "hidden");
   assert.equal(end.level, 0);
+  assert.equal(end.bigWord, "kept");
 });
 
 test("a month that ended opens on what was kept, each category under or over its line", () => {
@@ -213,7 +217,7 @@ test("a month that ended opens on what was kept, each category under or over its
     ["Food & Drinks", false, 10_000, 0, 40_000]
   ]);
   const overEnd = buildMonthEnd(december({ clock: ended.clock, monthEnd: { keptMinor: 0, overMinor: 12_345, categories: [] } }), { moneyShown: true });
-  assert.deepEqual([overEnd.over, overEnd.bigMinor, overEnd.tone], [true, 12_400, "over"]);
+  assert.deepEqual([overEnd.over, overEnd.bigMinor, overEnd.tone, overEnd.bigWord], [true, 12_400, "over", "over"]);
   // Ended with nothing to measure: no month end to show.
   assert.equal(openingScreen(december({ clock: ended.clock, funding: null, rails: null, monthEnd: null })), "none");
   assert.equal(buildMonthEnd(december(), { moneyShown: true }), null);

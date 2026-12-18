@@ -155,6 +155,9 @@ export function buildMonthView(plan, { moneyShown }) {
     spentMinor: rails.spentMinor,
     // The big number: what is left, or how far over.
     bigMinor: over ? ceilDollars(-rails.leftMinor) : floorDollars(rails.leftMinor),
+    // The big number's words (and its figure menu's title): "over" only
+    // with money shown, so hidden money never says which side it is on.
+    bigWord: moneyShown && over ? "over" : "left",
     tone: !moneyShown ? "hidden" : over ? "over" : "left",
     // How full the number is drawn: the share left (all of it when over, in
     // the rose tone; none when money is hidden).
@@ -197,6 +200,7 @@ export function buildMonthEnd(plan, { moneyShown }) {
   return {
     over,
     bigMinor: over ? ceilDollars(end.overMinor) : floorDollars(end.keptMinor),
+    bigWord: moneyShown && over ? "over" : "kept",
     keptMinor: end.keptMinor,
     overMinor: end.overMinor,
     planMinor,

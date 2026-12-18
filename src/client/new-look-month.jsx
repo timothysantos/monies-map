@@ -141,16 +141,17 @@ function MonthScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
     rightSub: !moneyShown ? "" : line.over ? words.overOf(exact(line.plannedMinor)) : words.leftOf(exact(line.plannedMinor)),
     figure: planFigure(line.name)
   }));
+  const bigWord = view.bigWord === "over" ? words.overPlan : words.leftToSpend;
   return (
     <div className="nlm-grid is-month">
       <div className="nlm-area-big">
         <FillNumber
-          top={moneyShown && view.over ? words.overPlan : words.leftToSpend}
+          top={bigWord}
           text={money(view.bigMinor)}
           level={view.level}
           tone={view.tone}
           sub={sub}
-          figure={planFigure(view.over ? words.overPlan : words.leftToSpend)}
+          figure={planFigure(bigWord)}
         />
       </div>
       <div className="nlm-area-rails">
@@ -209,16 +210,17 @@ function MonthEndScreen({ plan, moneyShown, onChangePlan, onOpenFullPlan }) {
     figure: planFigure(line.name)
   }));
   const spent = [...end.categories].filter((line) => line.spentMinor > 0).sort((left, right) => right.spentMinor - left.spentMinor);
+  const bigWord = end.bigWord === "over" ? words.over : words.kept;
   return (
     <div className="nlm-grid is-end">
       <div className="nlm-area-big">
         <FillNumber
-          top={moneyShown && end.over ? words.over : words.kept}
+          top={bigWord}
           text={money(end.bigMinor)}
           level={end.level}
           tone={end.tone}
           sub={moneyShown ? words.sub(money(end.planMinor)) : ""}
-          figure={planFigure(moneyShown && end.over ? words.over : words.kept)}
+          figure={planFigure(bigWord)}
         />
       </div>
       <div className="nlm-area-cats" id="month-plan" tabIndex={-1}>
