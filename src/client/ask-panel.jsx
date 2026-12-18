@@ -143,6 +143,9 @@ export { default as AskDockPanel } from "./ask-dock-panel";
 export { AskArchivedThreads, AskThreadsList } from "./ask-threads-list";
 export { askThreadChipLabel, askThreadPageKey } from "./ask-threads";
 export { askThreadPageFrom, getAskThreads, resumeAskThread, startAskFromInsights } from "./ask-thread-recorder";
+// The new look's Ask layer rests on the phone keyboard with it
+// (new-look-shell.jsx): it comes with Ask's files, not the shell's.
+export { attachKeyboardInset } from "./use-keyboard-inset";
 
 // The Ask page (design.md "Ask page"; docs/flows/ask-flow.md). One page,
 // three ways in:

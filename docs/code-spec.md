@@ -482,7 +482,9 @@ not presence:
   text or a control cut off with no scroll to reach it, a squeezed column,
   two controls overlapping, a control covered by a fixed bar or sheet part
   that no scroll moves clear, a phone target a finger reaches across less
-  than 40 px, a chooser (a list in a sheet, dialog, menu or listbox)
+  than 40 px (a reach cut short by a bar the content scrolls under or the
+  edge of the box it scrolls in does not count: the target is part way out
+  of view), a chooser (a list in a sheet, dialog, menu or listbox)
   showing fewer than 2.5 of its rows, any other scroll box squashed under
   48 px, a phone text box with text under 16px (iPhone zooms the page in
   on focus and stays zoomed, cutting off the next sheet and turning off

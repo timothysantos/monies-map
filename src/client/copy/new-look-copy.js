@@ -13,8 +13,12 @@ export const newLookCopy = {
     open: "Ask about this page",
     threads: (count) => (count === 1 ? "1 thread" : `${count} threads`),
     reopen: (words) => `Back to "${words}"`,
-    back: "Back to the page",
-    whereYouWere: "where you were · tap to go back",
+    // The layer's way back (owner report 2026-12-19): a row naming the page
+    // under it, the round button's name, and a page with no word of its own.
+    close: "Close Ask",
+    backTo: (word) => `Back to ${word}`,
+    backToWords: (word) => `back to ${word}`,
+    thePage: "the page",
     // The thread lists in the layer (ask-threads-copy.js names the rest).
     archived: "Archived",
     yourThreads: "Your conversations",

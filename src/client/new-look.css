@@ -31,7 +31,9 @@ html[data-new-look] {
   --nl-number-font: "Barlow Condensed", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   --nl-number-stretch: normal;
   --nl-number-weight: 300;
-  /* The ask field and the word bar together. */
+  /* The ask field and the word bar together, without the home bar's safe
+     area: the shell measures it and sets it on <html> (this is the first
+     frame's value). */
   --nl-foot-h: 122px;
   --nl-words-h: 58px;
   /* The component system (design.md "New Look", components; the owner's
@@ -57,6 +59,14 @@ html[data-new-look] {
   --nl-field-line: 1.5px solid var(--nl-line2);
   --nl-field-focus: 2px solid var(--nl-gold-fill);
   --nl-open-ms: 120ms;        /* sheets open no slower than this */
+  /* The shelf above the foot that a page's floating actions sit on. */
+  --nl-shelf-h: 72px;
+  /* A stuck day header's height (entries-route.css, splits-activity-list.css). */
+  --nl-stuck-head-h: 52px;
+  /* Add expense's widest (its receipt and its word), so the group bar
+     beside it on the shelf never runs under it. */
+  --nl-add-expense-w: 136px;
+  --nl-shelf-bottom: calc(var(--nl-foot-h) + env(safe-area-inset-bottom, 0px));
 }
 
 html[data-new-look] body {
@@ -71,14 +81,95 @@ html[data-new-look] .shell.is-new-look .summary-month-selector {
   display: none;
 }
 
+/* ---- Foot and edges (design.md "New look", "Foot and edges") -----------
+   One mechanism for every page: the page starts below the status bar and
+   scrolls under an opaque band there; its end clears the foot (and the
+   shelf, when it shows); a page's own floating actions (Entries' +,
+   Splits' add expense and group bar) sit on the shelf, an opaque band just
+   above the foot, so no row is ever drawn under them and none is left
+   under them at the end. Floats are children of <body>, so the shelf
+   reads them with a child :has(), not a search of the page. */
 html[data-new-look] .shell.is-new-look {
   max-width: 760px;
-  padding-top: 0;
+  padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: calc(var(--nl-foot-h) + 28px + env(safe-area-inset-bottom, 0px));
 }
 
+html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .shell.is-new-look {
+  padding-bottom: calc(var(--nl-foot-h) + var(--nl-shelf-h) + 16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Picking rows on Entries: the page ends above the picked rows' bar,
+   whose height it publishes (entries-pick-bar.jsx; it wraps on a narrow
+   phone). */
+html[data-new-look] body:has(> .entries-pick-bar) .shell.is-new-look {
+  padding-bottom: calc(var(--nl-foot-h) + var(--nl-pick-bar-h, var(--nl-shelf-h)) + 16px + env(safe-area-inset-bottom, 0px));
+}
+
+.nl-status-band {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 80;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--page);
+}
+
+.nl-shelf {
+  position: fixed;
+  right: 0;
+  bottom: var(--nl-shelf-bottom);
+  left: 0;
+  z-index: 69;
+  display: none;
+  height: var(--nl-shelf-h);
+  background: var(--page);
+}
+
+html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .nl-shelf {
+  display: block;
+}
+
+/* Ask's layer covers the page: its floats, the scroll shortcut and the
+   shelf step aside, and with the keyboard up the word bar does too (it is
+   under the keyboard; the layer rests on the keyboard). */
+html[data-new-look-ask] :is(.nl-shelf, .entries-fab, .splits-group-bar, .scroll-direction-fab),
+html[data-new-look-ask] body[data-ask-keyboard] .nl-foot {
+  display: none;
+}
+
+/* On the shelf, centred in it, over it and clear of the screen's sides. */
 html[data-new-look] .entries-fab {
-  bottom: calc(var(--nl-foot-h) + 16px + env(safe-area-inset-bottom, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 52px) / 2);
+  z-index: 71;
+}
+
+html[data-new-look] .entries-fab.splits-fab {
+  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 58px) / 2);
+}
+
+@media (max-width: 760px) {
+  html[data-new-look] .entries-fab.splits-fab {
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 44px) / 2);
+    width: auto;
+    max-width: var(--nl-add-expense-w);
+    height: 44px;
+  }
+}
+
+html[data-new-look] .splits-group-bar {
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 56px) / 2);
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 71;
+}
+
+/* Beside add expense, which keeps its whole word. */
+html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
+  right: calc(var(--nl-add-expense-w) + 20px + env(safe-area-inset-right, 0px));
 }
 
 /* The up and down shortcut (scroll-direction-fab.js, public/styles.css):
@@ -99,7 +190,8 @@ html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
 
 /* Page flags (page-flags.js), not a :has() that searches the whole page. */
 html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar)) :is(.scroll-direction-fab, #nl-outrank) {
-  top: calc(12px + env(safe-area-inset-top, 0px));
+  /* Below a stuck day header (Splits, Entries), never on it. */
+  top: calc(var(--nl-stuck-head-h) + 8px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
   bottom: auto;
   left: auto;
@@ -428,50 +520,98 @@ html[data-new-look-ask] body {
 .nl-ask-layer {
   --ask-dock-gutter: 16px;
   position: fixed;
-  inset: 0 0 calc(var(--nl-words-h) + 16px + env(safe-area-inset-bottom, 0px)) 0;
+  inset: 0;
+  /* Above the word bar, or on the phone keyboard while it is up. */
+  bottom: max(calc(var(--nl-words-h) + 16px + env(safe-area-inset-bottom, 0px)), var(--keyboard-inset, 0px));
   z-index: 69;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   column-gap: 10px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 0;
+  padding: env(safe-area-inset-top, 0px) 16px 0;
   background: var(--page);
   animation: nl-rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.nl-where {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 58px;
-  padding: 8px 14px;
-  border: 2px dashed var(--nl-line2);
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--nl-ink);
-  text-align: left;
-  cursor: pointer;
-}
-
-.nl-where strong {
-  font-size: 18px;
-  font-weight: 800;
-  text-transform: lowercase;
-}
-
-.nl-where span {
-  color: var(--nl-soft);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.nl-where {
+.nl-ask-grab {
   grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: 64px;
+  height: 18px;
+  touch-action: none;
+}
+
+/* The grabber's bar: a hint that a pull down closes the layer. */
+.nl-ask-grab::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: 3px;
+  background: var(--nl-line2);
+}
+
+/* The way back: one row naming the page under the layer (owner report,
+   2026-12-19), the whole row the target. */
+/* With the keyboard up the layer is the visible part of the screen, which
+   Safari may have scrolled down to the field (use-keyboard-inset.js): its
+   way back at the top and the message box at the bottom both stay seen. */
+.nl-ask-layer[data-keyboard] {
+  top: auto;
+  bottom: var(--keyboard-inset, 0px);
+  height: var(--keyboard-visible-height, auto);
+}
+
+/* As on the Ask page, the title and context step aside while typing, so a
+   small phone keeps the latest reply above the message box. */
+.nl-ask-layer[data-keyboard] .nl-ask-body .ask-page > .ask-head {
+  display: none;
+}
+
+.nl-where {
+  grid-row: 2;
   grid-column: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: lowercase;
+  white-space: nowrap;
+  cursor: pointer;
+  align-items: center;
+  touch-action: pan-x;
+}
+
+.nl-where-back {
+  font-size: 26px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.nl-where-words {
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+.nl-where-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
 }
 
 .nl-flip {
-  grid-row: 1;
+  grid-row: 2;
   grid-column: 2;
   display: grid;
   place-items: center;
@@ -486,7 +626,7 @@ html[data-new-look-ask] body {
 }
 
 .nl-ask-body {
-  grid-row: 2;
+  grid-row: 3;
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;

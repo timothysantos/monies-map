@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -7,14 +7,15 @@ import { APP_TIME_ZONE, todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { setNewLookActions, setNewLookAskOrigin } from "./new-look-bridge";
 import { useHold } from "./new-look-hold";
+import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 import {
   SCOPE_CHOICES,
-  pageOfTab,
   peopleRow,
   monthTitleWords,
   msUntilNextAppDay,
   overlayAboveAskLayer,
   readSwipe,
+  isPullDown,
   scopeSuffix,
   stepPage,
   pageTitleWord,
@@ -253,7 +254,6 @@ export function NewLookShell({
     return () => setNewLookActions({});
   }, [goToPage, onEntryMutation, onSplitMutation]);
 
-  const currentPage = pageOfTab(tabId) ?? tabId;
   const title = titleMonth ? monthTitleWords(titleMonth, today) : pageTitleWord(tabId);
   const closeAsk = useCallback(() => setAskOpen(false), []);
   // The page underneath the layer, for a thread started in it to keep
@@ -328,6 +328,32 @@ export function NewLookShell({
       page?.removeAttribute("inert");
     };
   }, [askOpen]);
+  // With the phone keyboard up the layer rests on it (--keyboard-inset,
+  // new-look.css), so its way back stays in sight above and the message box
+  // below. The helper comes with Ask's chunk, which the layer loads anyway.
+  useEffect(() => {
+    if (!askOpen) return undefined;
+    let detach = () => {};
+    let gone = false;
+    import("./ask-panel.jsx").then(({ attachKeyboardInset }) => {
+      if (gone) return;
+      // The word bar steps aside while typing, as on the Ask page.
+      let release = null;
+      const onKeyboard = (up) => {
+        release?.();
+        release = up ? holdPageFlag(PAGE_FLAG.askKeyboard) : null;
+      };
+      const detachInset = attachKeyboardInset(layerRef.current, window, { scrollFocused: false, onKeyboard });
+      detach = () => {
+        detachInset();
+        release?.();
+      };
+    }).catch(() => {});
+    return () => {
+      gone = true;
+      detach();
+    };
+  }, [askOpen]);
   // Escape closes a sheet, menu or picker open inside Ask first (it handles
   // its own Escape), and only then the layer. Read before anyone else sees
   // the key, while that sheet is still on screen.
@@ -399,6 +425,43 @@ export function NewLookShell({
     });
     if (left !== bar.scrollLeft) bar.scrollLeft = left;
   }, [tabId, askOpen]);
+  // The foot's height (the ask field and the word bar, without the home
+  // bar's safe area) for every rule that keeps something clear of it
+  // (--nl-foot-h, new-look.css "Foot and edges"): measured, so a larger
+  // text size, the Ask page's foot without the field or a wrapped chip
+  // never leave a page's last row under it.
+  const footRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useLayoutEffect(() => {
+    const foot = footRef.current;
+    if (!foot) return undefined;
+    const root = document.documentElement;
+    const publish = () => {
+      const height = foot.getBoundingClientRect().height - (parseFloat(getComputedStyle(foot).paddingBottom) || 0);
+      // Hidden (the Ask page's keyboard): the rules keep the last height.
+      if (height > 0) root.style.setProperty("--nl-foot-h", `${Math.ceil(height)}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
+    observer?.observe(foot);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--nl-foot-h");
+    };
+  }, []);
+  // A pull down on the layer's top (its grabber and back row) closes it.
+  const pullRef = useRef(/** @type {{ x: number, y: number } | null} */ (null));
+  const onPullStart = useCallback((event) => {
+    const touch = event.touches[0];
+    pullRef.current = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null;
+  }, []);
+  const onPullEnd = useCallback((event) => {
+    const start = pullRef.current;
+    const touch = event.changedTouches[0];
+    pullRef.current = null;
+    if (start && touch && isPullDown({ startX: start.x, startY: start.y, endX: touch.clientX, endY: touch.clientY })) setAskOpen(false);
+  }, []);
+  // The layer's way back names the page under it, as the word bar does.
+  const backWord = pageTitleWord(tabId) || copy.ask.thePage;
   const monthPicker = !onOpenMonth && renderMonthPicker ? renderMonthPicker(title) : null;
   const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden }) : "";
 
@@ -468,9 +531,11 @@ export function NewLookShell({
       </header>
       {askOpen ? createPortal(
         <section ref={layerRef} className="nl-ask-layer" role="dialog" aria-modal="true" aria-label={copy.ask.layerLabel} tabIndex={-1}>
-          <button type="button" className="nl-where" onClick={closeAsk}>
-            <strong>{currentPage} · {title}</strong>
-            <span>{copy.ask.whereYouWere}</span>
+          <div className="nl-ask-grab" aria-hidden="true" onTouchStart={onPullStart} onTouchEnd={onPullEnd} />
+          <button type="button" className="nl-where" aria-label={copy.ask.backTo(backWord)} onClick={closeAsk} onTouchStart={onPullStart} onTouchEnd={onPullEnd}>
+            <span className="nl-where-back" aria-hidden="true">‹</span>
+            <span className="nl-where-words">{copy.ask.backToWords(backWord)}</span>
+            {title && title !== backWord ? <span className="nl-where-title">{title}</span> : null}
           </button>
           <div className="nl-ask-body">
             {askView === "insights" ? (insights.entry ? (
@@ -496,7 +561,7 @@ export function NewLookShell({
               </div>
             )}
           </div>
-          <button type="button" className="nl-flip" aria-label={copy.ask.back} onClick={closeAsk}>
+          <button type="button" className="nl-flip" aria-label={copy.ask.close} onClick={closeAsk}>
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11l8-7 8 7v9H4z" /></svg>
           </button>
         </section>,
@@ -505,7 +570,7 @@ export function NewLookShell({
       {/* The Ask page is Ask: its own message box stands in for the ask
           field, above the word bar, which stays the way to every page. */}
       {createPortal(
-        <div className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined}>
+        <div ref={footRef} className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined}>
           {askOpen || tabId === "ask" ? null : (
             <div className="nl-ask-field">
               {insights.entry ? (
@@ -553,6 +618,11 @@ export function NewLookShell({
         </div>,
         document.body
       )}
+      {/* Opaque bands, no controls (new-look.css "Foot and edges"): the page
+          scrolls under the status bar's band, and under the shelf a page's
+          own floating actions sit on above the foot. */}
+      {createPortal(<div className="nl-band nl-status-band" aria-hidden="true" />, document.body)}
+      {createPortal(<div className="nl-band nl-shelf" aria-hidden="true" />, document.body)}
     </>
   );
 }

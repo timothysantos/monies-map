@@ -436,7 +436,7 @@ test("Ask rises over the page as a dialog and goes back; a sideways swipe puts t
   const layer = page.getByRole("dialog", { name: "Ask" });
   await expect(layer).toBeVisible();
   await expect(layer).toHaveAttribute("aria-modal", "true");
-  await expect(layer.locator(".nl-where")).toContainText("entries · May");
+  await expect(layer.getByRole("button", { name: "Back to entries" })).toContainText("back to entries");
   await expect(page.locator(".nl-ask-field")).toHaveCount(0);
   // Focus is in the layer and the page behind is inert.
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest(".nl-ask-layer")))).toBe(true);
@@ -468,6 +468,48 @@ test("Ask rises over the page as a dialog and goes back; a sideways swipe puts t
   await expect(layer).toBeVisible();
   await expect(layer.locator(".ask-thread")).toContainText("how much on groceries in May");
   await expect.poll(async () => (await storedThreads(page))[0].parked).toBe(false);
+});
+
+test("the layer's top is a way back: the back row and a pull down close it, and focus returns to the ask field", async ({ page }) => {
+  await start(page);
+  await open(page, `/entries?month=${MONTH}`);
+  const layer = page.getByRole("dialog", { name: "Ask" });
+  const field = page.locator(".nl-ask-open");
+  await field.click();
+  // One row names the page underneath; the whole row is the target.
+  const back = layer.getByRole("button", { name: "Back to entries" });
+  await expect(back).toBeVisible();
+  await expect(back).toContainText("‹back to entries");
+  const box = await back.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThan(200);
+  // The round button stays, named for what it does.
+  await expect(layer.getByRole("button", { name: "Close Ask" })).toBeVisible();
+  await expect(layer.locator(".nl-ask-grab")).toBeVisible();
+  await back.click();
+  await expect(layer).toHaveCount(0);
+  await expect(field).toBeFocused();
+
+  // A pull down on the grabber closes it; a short one or one sideways does not.
+  const pull = async (dx, dy) => {
+    const grab = await layer.locator(".nl-ask-grab").boundingBox();
+    await swipe(page, { x: grab.x + grab.width / 2, y: grab.y + grab.height / 2, dx, dy });
+  };
+  await field.click();
+  await expect(layer).toBeVisible();
+  await pull(0, 40);
+  await expect(layer).toBeVisible();
+  await pull(4, 120);
+  await expect(layer).toHaveCount(0);
+  await expect(field).toBeFocused();
+
+  // On Home the row names home.
+  await word(page, "home").click();
+  await expect.poll(() => path(page)).toBe("/summary");
+  await page.locator(".nl-ask-open").click();
+  await expect(layer.getByRole("button", { name: "Back to home" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(layer).toHaveCount(0);
 });
 
 test("the clock opens the thread lists in the layer; a thread opened goes back to its page with the layer open", async ({ page }) => {

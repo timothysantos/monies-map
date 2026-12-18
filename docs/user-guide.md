@@ -281,9 +281,11 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   ("household tim joyce"). Tap a name to switch. Hold the bold name (or tap
   it) to choose what to count: everything, own only or shared only. Under
   it is the month; on Home and Month, tap it to pick another month.
-- **At the bottom**: "ask about this…" opens Ask over the page, with the
-  page you came from as a card at the top. Tap that card, or the round
-  button, to go back. Under the field, the pages are words, always in the
+- **At the bottom**: "ask about this…" opens Ask over the page. At its top,
+  "‹ back to entries" (or whichever page you came from) takes you back;
+  so does the round button, or pulling the top down. The + on Entries,
+  and "add expense" and the group on Splits, sit on their own strip just
+  above the field, so they never cover what you are reading. Under the field, the pages are words, always in the
   same order: home, entries, splits, month, imports, trips, settings. The
   page you are on is bold and underlined. Tap a word, or swipe sideways on
   the page (not from the very left edge), to move to the next or previous

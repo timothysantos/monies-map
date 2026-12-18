@@ -13,7 +13,9 @@ import { expect } from "@playwright/test";
 // - a control or text is covered by something else (a fixed bar, a sheet
 //   part) and no scroll can move it clear;
 // - a finger reaches less than 40 px across or down a control on a phone
-//   (walking out from its centre, so a larger hit area counts);
+//   (walking out from its centre, so a larger hit area counts; a walk cut
+//   short by a bar the content scrolls under, or by the edge of the box it
+//   scrolls in, is not counted: the control is part way out of view);
 // - a chooser (a list in a sheet, dialog, menu or listbox) shows fewer than
 //   2.5 of its rows, or any other scroll box is squashed under 48 px;
 // - an element named in `mustSee` (the focused field, Send, the latest
@@ -403,6 +405,22 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
       while (steps < 40 && lands(element, cx + dx * (steps + 1), cy + dy * (steps + 1))) steps += 1;
       return steps;
     };
+    // Where a walk stopped at a fixed or sticky bar the content scrolls out
+    // from under (the foot, the shelf, a stuck day header), or at the edge
+    // of the box the control scrolls in, the control is part way out of
+    // view, as when half scrolled out: it is measured in full view.
+    const stopsAtScroll = (element, x, y) => {
+      const own = pinnedLayer(element);
+      const hit = document.elementFromPoint(Math.min(Math.max(x, 0), width - 1), Math.min(Math.max(y, visibleTop), visibleBottom - 1));
+      const bar = hit ? pinnedLayer(hit) : null;
+      if (bar && bar !== own && !bar.contains(element) && !element.contains(bar)) return true;
+      for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+        if (!scrollsY(node)) continue;
+        const scroller = node.getBoundingClientRect();
+        return y <= scroller.top || y >= scroller.bottom;
+      }
+      return false;
+    };
     for (const { element, box: seenBox } of boxes) {
       if (element.matches('input[type="checkbox"], input[type="radio"]') && element.closest("label")) continue;
       // Half scrolled out of its box: measured when it is in full view.
@@ -415,8 +433,13 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
       const cx = box.left + box.width / 2;
       const cy = box.top + box.height / 2;
       if (!lands(element, cx, cy)) continue;
-      const across = reach(element, cx, cy, -1, 0) + reach(element, cx, cy, 1, 0) + 1;
-      const down = reach(element, cx, cy, 0, -1) + reach(element, cx, cy, 0, 1) + 1;
+      const left = reach(element, cx, cy, -1, 0);
+      const right = reach(element, cx, cy, 1, 0);
+      const up = reach(element, cx, cy, 0, -1);
+      const below = reach(element, cx, cy, 0, 1);
+      const across = left + right + 1;
+      const down = up + below + 1;
+      if (down < minTarget - 1 && (stopsAtScroll(element, cx, cy - up - 1) || stopsAtScroll(element, cx, cy + below + 1))) continue;
       if (across < minTarget - 1 || down < minTarget - 1) {
         report(element, `small target: ${describe(element)} reaches ${across}x${down}`);
       }

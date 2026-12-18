@@ -641,10 +641,8 @@ html[data-new-look] .entries-pick-bar .lsd-quiet {
   font-weight: 600;
 }
 
-/* ---- The + : over the foot, clear of the strip and the last row ---------- */
+/* ---- The + : on the shelf above the foot (where: new-look.css) ----------- */
 html[data-new-look] .entries-fab {
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--nl-foot-h) + 12px + env(safe-area-inset-bottom, 0px));
   width: 52px;
   height: 52px;
   background: var(--nl-gold-fill);
@@ -660,11 +658,6 @@ html[data-new-look] body[data-entries-page] .scroll-direction-fab {
   box-shadow: none;
   color: var(--nl-ink);
   backdrop-filter: none;
-}
-
-/* The list ends with room for the +, so the last row scrolls clear of it. */
-html[data-new-look] .entries-panel-root .entries-date-groups {
-  padding-bottom: 72px;
 }
 
 /* ---- Wide screens: the filter bar as light hairline fields --------------- */
