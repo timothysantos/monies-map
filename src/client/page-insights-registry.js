@@ -11,8 +11,8 @@
 //
 // Which insights this device has already opened is remembered per page key
 // (`monies.pageInsightsSeen.v1` through deviceStorage(), a short hash of
-// the lines, never the words or an amount), so the icon can show a dot
-// when they changed. With money hidden nothing is published but the page
+// the page's signals, never their words or an amount), so the icon can
+// show a dot when they changed. With money hidden nothing is published but the page
 // key and how many insights there are: no line, no amount, no tone.
 //
 // Lives in the Money insights chunk (only financial-insight.jsx imports
@@ -57,15 +57,11 @@ export function pageInsightsKey(checkIn) {
   return `${checkIn?.memoryKey ?? ""}|${checkIn?.contextKey ?? ""}`;
 }
 
-// The words a composed check-in shows, in the page's order.
-function shownWords(view) {
-  if (!view) return [];
-  return [
-    view.headline ? [view.headline.kind ?? "", view.headline.fact ?? "", view.headline.think ?? ""].join("~") : "",
-    ...(view.also ?? []).map((line) => `${line.kind ?? ""}~${line.fact ?? ""}`),
-    view.fun ? view.fun.text ?? "" : "",
-    view.longView ? `${view.longView.fact ?? ""}~${view.longView.think ?? ""}` : ""
-  ];
+// What a signal is, for "changed": its identity, kind and the number that
+// decides whether it moved. Not the composed words: those rotate from visit
+// to visit (rests, the year's trivia), which is no change.
+function signalMark(signal) {
+  return `${signal?.key ?? ""}~${signal?.kind ?? ""}~${signal?.numbers?.primaryMinor ?? ""}`;
 }
 
 // A short hash (FNV-1a, 32 bits): enough to tell "changed" on one device,
@@ -79,10 +75,14 @@ function hash(text) {
   return value.toString(36);
 }
 
-/** The fingerprint of what a composed check-in shows ("" for nothing). */
-export function insightsFingerprint(view) {
-  const words = shownWords(view);
-  return words.some(Boolean) ? hash(words.join("\n")) : "";
+/**
+ * The fingerprint of a page's insights: their signals, in any order ("" for
+ * none, as a calm line is no news).
+ * @param {Array<{ key: string, kind?: string, numbers?: { primaryMinor?: number } }> | null | undefined} signals
+ */
+export function insightsFingerprint(signals) {
+  const marks = (Array.isArray(signals) ? signals : []).map(signalMark).sort();
+  return marks.length ? hash(marks.join("\n")) : "";
 }
 
 /**
@@ -95,7 +95,7 @@ export function pageInsightsEntry({ checkIn, view, moneyHidden, insights = undef
   const count = view ? 1 + (view.also?.length ?? 0) : 0;
   const base = { pageKey: pageInsightsKey(checkIn), page: String(checkIn?.page ?? ""), count };
   if (moneyHidden) return { ...base, hidden: true, fingerprint: "" };
-  return { ...base, hidden: false, fingerprint: insightsFingerprint(view), insights };
+  return { ...base, hidden: false, fingerprint: insightsFingerprint(checkIn?.signals), insights };
 }
 
 /**

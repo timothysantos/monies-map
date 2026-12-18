@@ -40,7 +40,11 @@ function blockedStorage() {
   return { getItem: fail, setItem: fail, removeItem: fail };
 }
 
-const MAY = { memoryKey: "entries:household", contextKey: "2026-05|direct_plus_shared", page: "entries" };
+const SIGNALS = [
+  { key: "groceries-up", kind: "worth_a_look", numbers: { primaryMinor: 41_230 } },
+  { key: "dining-under", kind: "good_news", numbers: { primaryMinor: 3_500 } }
+];
+const MAY = { memoryKey: "entries:household", contextKey: "2026-05|direct_plus_shared", page: "entries", signals: SIGNALS };
 const JUNE = { ...MAY, contextKey: "2026-06|direct_plus_shared" };
 const TIM = { ...MAY, memoryKey: "entries:person-tim" };
 
@@ -64,7 +68,7 @@ test("a page's insights are known by its page, view and what they are about", ()
     page: "entries",
     count: 2,
     hidden: false,
-    fingerprint: insightsFingerprint(view()),
+    fingerprint: insightsFingerprint(SIGNALS),
     insights: undefined
   });
   assert.deepEqual(entry.insights, { marker: 1 });
@@ -108,14 +112,18 @@ test("with money hidden only the page key and the count are published: no line, 
   assert.equal(hasNewInsights(entry, {}), false, "no dot while money is hidden");
 });
 
-test("the fingerprint changes with what the page shows and holds none of its words", () => {
-  const print = insightsFingerprint(view());
+test("the fingerprint follows the page's signals and their numbers, not the rotating words, and keeps none of them", () => {
+  const print = insightsFingerprint(SIGNALS);
   assert.match(print, /^[a-z0-9]{1,8}$/);
-  assert.equal(insightsFingerprint(view()), print, "the same insights, the same fingerprint");
-  assert.notEqual(insightsFingerprint(view("Groceries came to $500.")), print);
-  assert.notEqual(insightsFingerprint({ ...view(), fun: { key: "f2", text: "Another fun fact." } }), print);
+  assert.equal(insightsFingerprint([...SIGNALS].reverse()), print, "the same signals in another order: no change");
+  // The words a visit composes rotate (rests, the year's trivia): no change.
+  const may = pageInsightsEntry({ checkIn: MAY, view: view(), moneyHidden: false });
+  assert.equal(pageInsightsEntry({ checkIn: MAY, view: view("Another phrasing of the same fact."), moneyHidden: false }).fingerprint, may.fingerprint);
+  assert.notEqual(insightsFingerprint([{ ...SIGNALS[0], numbers: { primaryMinor: 50_000 } }, SIGNALS[1]]), print, "a number moved");
+  assert.notEqual(insightsFingerprint([...SIGNALS, { key: "new-one", kind: "heads_up", numbers: { primaryMinor: 1 } }]), print, "a new signal");
+  assert.notEqual(insightsFingerprint([SIGNALS[0]]), print, "one went");
+  assert.equal(insightsFingerprint([]), "", "a calm page is no news");
   assert.equal(insightsFingerprint(null), "");
-  assert.equal(insightsFingerprint({ headline: null, also: [] }), "");
 });
 
 test("the dot shows until this device opens a page's insights, and again when they change", () => {
@@ -124,7 +132,7 @@ test("the dot shows until this device opens a page's insights, and again when th
   assert.equal(hasNewInsights(may, readSeenInsights(storage)), true, "never opened here");
   markInsightsSeen(may.pageKey, may.fingerprint, storage);
   assert.equal(hasNewInsights(may, readSeenInsights(storage)), false, "opened as they are");
-  const changed = pageInsightsEntry({ checkIn: MAY, view: view("Groceries came to $500."), moneyHidden: false });
+  const changed = pageInsightsEntry({ checkIn: { ...MAY, signals: [{ ...SIGNALS[0], numbers: { primaryMinor: 50_000 } }, SIGNALS[1]] }, view: view("Groceries came to $500."), moneyHidden: false });
   assert.equal(hasNewInsights(changed, readSeenInsights(storage)), true, "changed since");
   const june = pageInsightsEntry({ checkIn: JUNE, view: view(), moneyHidden: false });
   assert.equal(hasNewInsights(june, readSeenInsights(storage)), true, "each page key on its own");
