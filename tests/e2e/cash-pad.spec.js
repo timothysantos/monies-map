@@ -1,6 +1,8 @@
 import { devices, expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, loadEntriesPage, openJustPaid, postJson, reseedDemo } from "./helpers";
+import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check.js";
+import { STRESS, seedStressHousehold } from "./fit-stress-fixture.js";
 
 // The cash pad (design.md "Cash pad"; docs/flows/cash-entry-flow.md): from
 // the Entries + button, Just paid opens a number pad already set to Tim's cash
@@ -107,6 +109,33 @@ test.describe("Cash pad on a phone", () => {
     await expect.poll(() => entryOf(page, entry.entryId)).toBeNull();
     // The pad is ready for the next one.
     await expect(pad.locator(".cash-pad-amount")).toHaveText("Rp0");
+  });
+
+  test("the shop and category go on before Save, so search finds the payment; Shared sits apart from the categories", async ({ page }) => {
+    await setUpTrip(page);
+    await withTestRate(page);
+    const pad = await openPad(page);
+    await press(pad, ["3", "5", "000"]);
+    await pad.getByRole("textbox", { name: "Shop" }).fill("Warung Made");
+    await pad.locator(".cash-pad-what .cash-pad-category").click();
+    const list = page.locator(".is-picker-sheet");
+    await expect(list).toBeVisible();
+    await list.getByText("Food & Drinks", { exact: true }).first().click();
+    await expect(pad.locator(".cash-pad-what .cash-pad-category")).toHaveText("Food & Drinks");
+    const saved = page.waitForResponse((response) => response.url().includes("/api/cash-entries/create") && response.ok());
+    await pad.getByRole("button", { name: "Save", exact: true }).click();
+    const { entry } = await (await saved).json();
+    expect(entry).toMatchObject({ description: "Warung Made", categoryName: "Food & Drinks" });
+    await expect(pad.locator(".cash-pad-saved-line")).toHaveText("Saved: Warung Made, Rp 35,000");
+    // Entries' search finds it by its shop.
+    await expect.poll(async () => (await entryOf(page, entry.entryId))?.description).toBe("Warung Made");
+    // Shared is its own row, never among the category chips.
+    await expect(pad.locator("[data-cash-share]").getByRole("button", { name: "Shared" })).toBeVisible();
+    await expect(pad.locator(".cash-pad-saved > .cash-pad-chips").first().getByRole("button", { name: "Shared" })).toHaveCount(0);
+    // A blank shop still saves with the pad's own name, as before.
+    await pad.getByRole("button", { name: "Add another" }).click();
+    await expect(pad.getByRole("textbox", { name: "Shop" })).toHaveValue("");
+    await expect(pad.locator(".cash-pad-what .cash-pad-category")).toHaveText("Category");
   });
 
   test("Again fills a recent payment; with money hidden the chips show names only", async ({ page }) => {
@@ -239,4 +268,30 @@ test.describe("Cash pad on a wide screen", () => {
     await expect(pad.locator(".cash-pad-saved-line")).toHaveText("Saved: Cash, $7.00");
     await expect(pad.getByRole("button", { name: "Undo" })).toBeVisible();
   });
+});
+
+// Phone fit check (docs/code-spec.md "Phone fit check") for the pad with its
+// shop and category, on the heavy household, with the keyboard up for the
+// shop box.
+test.describe("the pad with its shop and category fits a phone", () => {
+  for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+    test(`at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await fakeKeyboard(page);
+      await seedStressHousehold(page);
+      await page.addInitScript(() => window.localStorage.setItem("monies-map:money-totals-visible", "true"));
+      await gotoPageAfterApi(page, `/entries?view=${TIM}&month=${today().slice(0, 7)}`, "/api/entries-page", () => page.locator(".entries-fab:not(.splits-fab)"));
+      const pad = await openJustPaid(page);
+      await press(pad, ["1", "2", "3", "4", "5"]);
+      await pad.getByRole("textbox", { name: "Shop" }).fill(STRESS.longShop);
+      await pad.locator(".cash-pad-what .cash-pad-category").click();
+      await page.locator(".is-picker-sheet").getByText("Kids' enrichment classes and weekend tuition", { exact: true }).first().click();
+      await expect(pad.locator(".cash-pad-what .cash-pad-category")).toHaveText("Kids' enrichment classes and weekend tuition");
+      await expectFits(page, { root: ".cash-pad" });
+      await pad.getByRole("textbox", { name: "Shop" }).focus();
+      await setKeyboard(page, Math.round(size.height * 0.42));
+      await expectFits(page, { root: ".cash-pad" });
+      await setKeyboard(page, 0);
+    });
+  }
 });

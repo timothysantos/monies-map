@@ -790,7 +790,11 @@ Amount first (17 Nov 2026; `new-entry-pad.js`, each part a switch in
   opens the change panel (Paid with: Cash then the person's cards; Cash
   from (only for cash); currency; day; who paid, as chips); the amount,
   large, with the currency's sign; a chosen tap's or Again chip's line under
-  it; "Apple Pay missed the amount" with one chip per waiting tap ("Periplus
+  it; (2026-12-18) the shop box ("Shop or what it was (optional)", an Again
+  chip's name as its placeholder) with a **Category** chip beside it that
+  opens the one category list, both optional, hidden while a tap is chosen
+  (the tap knows its shop), so a payment saves with a name search finds;
+  "Apple Pay missed the amount" with one chip per waiting tap ("Periplus
   Bali, 14:02", no figure); the Again chips (hidden while a tap is chosen);
   then, anchored at the bottom under the
   thumb, a 3x4 pad (keys at least 56 px, 60 px on a normal phone) and a

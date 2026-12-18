@@ -1516,7 +1516,10 @@ was later, when you sit down.
 where your thumb is:
 
 1. Type what you paid, for example 3, 5, 000 for 35,000 rupiah.
-2. Tap **Save**.
+2. If you like, type the shop in the box under the amount and tap
+   **Category** to pick one. Both are optional, but with a shop the payment
+   is easy to find later in a search.
+3. Tap **Save**.
 
 That is the whole entry. Everything else is already chosen and shown in
 one line at the top, for example "Tim's cash · IDR · Today · Tim": how you

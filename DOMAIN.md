@@ -1700,7 +1700,10 @@ Rules:
 
 A payment logged at the till with only its amount, on the quick pad (the
 cash pad, labelled **Just paid**) or by the Log cash Shortcut, and described
-later in a few words (owner brief, 2026-11-17, "amount now, words later").
+later in a few words (owner brief, 2026-11-17, "amount now, words later"). Since
+2026-12-18 the pad also offers an optional shop and category before Save
+(one box and the one category list), so a payment can be named at the till
+and found by search; an empty shop still saves the pad's own name.
 It is a Cash Entry paid in cash or by one of the person's own cards.
 
 Canonical terms:

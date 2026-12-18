@@ -151,6 +151,24 @@ test("the Save body: the pad's amount, and an Again chip's name, category and no
   });
 });
 
+test("the shop and category typed and chosen before Save go with the payment, over an Again chip's", () => {
+  const base = { requestId: "r", personId: "p", padText: "12.50", currency: "SGD", date: "2026-12-18", accountId: "acct-cash" };
+  assert.deepEqual(buildCashBody({ ...base, description: "  Koufu  ", categoryName: "Food & Drinks" }), {
+    requestId: "r", personId: "p", amountMinor: 1250, currency: "SGD", date: "2026-12-18", accountId: "acct-cash",
+    description: "Koufu", categoryName: "Food & Drinks"
+  });
+  // What the person typed wins over an Again chip's name and category.
+  const again = { description: "Coffee", categoryName: "Groceries" };
+  assert.deepEqual([buildCashBody({ ...base, again, description: "Kopi", categoryName: "Food & Drinks" }).description, buildCashBody({ ...base, again, description: "Kopi", categoryName: "Food & Drinks" }).categoryName], ["Kopi", "Food & Drinks"]);
+  // Blank words keep the Again chip's (or none: the pad's own name on the server).
+  assert.equal(buildCashBody({ ...base, again, description: "   " }).description, "Coffee");
+  assert.equal("description" in buildCashBody({ ...base, description: "   " }), false);
+  // Other is no category: never sent.
+  assert.equal("categoryName" in buildCashBody({ ...base, categoryName: "Other" }), false);
+  // A waiting tap knows its shop: the typed words do not ride along.
+  assert.equal("description" in buildCashBody({ ...base, tapId: "tap-1", description: "Kopi" }), false);
+});
+
 test("the quiet line names the wallet, currency, day and person, or asks for a wallet", () => {
   assert.deepEqual(describeCashLine({ walletName: "Tim's cash", currency: "IDR", date: "2026-11-17", today: "2026-11-17", personName: "Tim" }), ["Tim's cash", "IDR", "Today", "Tim"]);
   assert.deepEqual(describeCashLine({ walletName: null, currency: "SGD", date: "2026-11-16", today: "2026-11-17", personName: "Joyce" }), ["Choose a wallet", "SGD", "Yesterday", "Joyce"]);

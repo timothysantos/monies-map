@@ -29,6 +29,7 @@ import { addSavedEntryToSplits, rememberCashWallet, requestSplitSuggestion, undo
 import { CategoryPickerHost } from "./category-picker-host";
 import { useMoneyPrivacy } from "./money-privacy";
 import { useKeyboardInset } from "./use-keyboard-inset";
+import { ENTRY_DESCRIPTION_MAX } from "./input-limits";
 import { todayInAppTimeZone } from "./app-dates";
 import { QuickPadWords } from "./quick-pad-words";
 import "./cash-pad.css";
@@ -150,6 +151,11 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
   // person picked when Save asked; { wallet, state: "offer" | "busy" | "done" }.
   const [remember, setRemember] = useState(/** @type {any} */ (null));
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Before Save: the shop and the category, both optional (an empty shop
+  // saves the pad's own name, as before).
+  const [shop, setShop] = useState("");
+  const [padCategory, setPadCategory] = useState("");
+  const [padPickerOpen, setPadPickerOpen] = useState(false);
   const [waiting, setWaiting] = useState(() => readCashQueue());
   // The list of payments that need a few words (Ask's reminder opens it).
   const [listOpen, setListOpen] = useState(startWith === "words");
@@ -230,6 +236,8 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
     setSaved(null);
     setAfter(EMPTY_AFTER);
     setRemember(null);
+    setShop("");
+    setPadCategory("");
     requestIdRef.current = newCashRequestId();
   }, []);
 
@@ -255,14 +263,16 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
       again: asTap ? null : again,
       cardId: card?.id ?? "",
       tapId: asTap?.id ?? "",
-      newPayment: answer === "new"
+      newPayment: answer === "new",
+      description: shop,
+      categoryName: padCategory
     });
     if (!body) return;
     setSaving(true);
     setError("");
     setMessage("");
     setOffer(null);
-    const label = { description: asTap?.merchant || again?.description || CASH_DEFAULT_DESCRIPTION, amountMinor: body.amountMinor, currency: activeCurrency };
+    const label = { description: asTap?.merchant || shop.trim() || again?.description || CASH_DEFAULT_DESCRIPTION, amountMinor: body.amountMinor, currency: activeCurrency };
     const result = await sendCashEntry(body);
     setSaving(false);
     writeStored(PERSON_KEY, personId);
@@ -644,12 +654,15 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                     description={isPadDefaultDescription(saved.description) ? "" : saved.description}
                     onChoose={(name) => changeCategory(name)}
                   />
-                  {people.length > 1 ? (
-                    after.shared
-                      ? <span className="cash-pad-chip is-done"><Check size={14}/>{copy.sharedDone}</span>
-                      : <button type="button" className="cash-pad-chip" disabled={after.busy} onClick={() => void share()}>{copy.shared}</button>
-                  ) : null}
                 </div>
+                {/* Shared is not a category: its own row under them. */}
+                {people.length > 1 ? (
+                  <div className="cash-pad-chips cash-pad-share" data-cash-share>
+                    {after.shared
+                      ? <span className="cash-pad-chip is-done"><Check size={14}/>{copy.sharedDone}</span>
+                      : <button type="button" className="cash-pad-chip" disabled={after.busy} onClick={() => void share()}>{copy.shared}</button>}
+                  </div>
+                ) : null}
                 {remember ? (
                   remember.state === "done" ? (
                     <p className="cash-pad-remember" role="status" data-remember-cash="done">
@@ -679,6 +692,38 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                   <span className={`cash-pad-amount-figure${padText ? "" : " is-empty"}${amountText.length > 12 ? " is-longer" : amountText.length > 9 ? " is-long" : ""}`}>{amountText}</span>
                 </output>
                 {tap ? <p className="cash-pad-again-chosen">{copy.taps.chosen(tap.merchant, tap.accountName)}</p> : null}
+                {/* What it was, before Save: the shop (so search finds it)
+                    and its category from the one category list. A tap
+                    already knows its shop. */}
+                {!tap && !details ? (
+                  <div className="cash-pad-what">
+                    <input
+                      type="text"
+                      className="cash-pad-shop"
+                      aria-label={copy.shopLabel}
+                      placeholder={again?.description || copy.shopPlaceholder}
+                      value={shop}
+                      maxLength={ENTRY_DESCRIPTION_MAX}
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      onChange={(event) => setShop(event.target.value)}
+                    />
+                    <CategoryPickerHost
+                      open={padPickerOpen}
+                      onOpenChange={setPadPickerOpen}
+                      anchor={(
+                        <button type="button" className={`cash-pad-chip cash-pad-category${padCategory ? " is-on" : ""}`} aria-label={`${copy.chooseCategory}: ${padCategory || again?.categoryName || ""}`.replace(/: $/, "")} onClick={() => setPadPickerOpen(true)}>
+                          {padCategory || copy.chooseCategory}
+                        </button>
+                      )}
+                      title={copy.categoryTitle}
+                      options={pickerOptions}
+                      value={padCategory}
+                      description={shop}
+                      onChoose={(name) => { setPadCategory(name); }}
+                    />
+                  </div>
+                ) : null}
                 {again && !tap ? <p className="cash-pad-again-chosen">{again.description}{again.categoryName ? ` · ${again.categoryName}` : ""}</p> : null}
                 {offer ? (
                   <div className="cash-pad-offer" role="alert">
