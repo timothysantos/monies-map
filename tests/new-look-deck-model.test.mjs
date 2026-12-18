@@ -13,6 +13,7 @@ import {
   foldDeck,
   groupDeck,
   isDeckFolded,
+  isFoldSwipe,
   readFold
 } from "../src/client/new-look-deck-model.js";
 
@@ -182,4 +183,14 @@ test("the deck holds at most thirty decisions and no decision twice", () => {
   assert.equal(items[0].date >= items.at(-1).date, true, "newest first");
   const [group] = groupDeck(items);
   assert.equal(group.count, DECK_MAX);
+});
+
+test("only a pull down on the card's handle, with the page at its top, folds the deck", () => {
+  const pull = (overrides) => isFoldSwipe({ onHandle: true, scrollY: 0, startX: 200, startY: 500, endX: 210, endY: 600, ...overrides });
+  assert.equal(pull({}), true);
+  assert.equal(pull({ onHandle: false }), false, "a drag on the card's words is a scroll");
+  assert.equal(pull({ scrollY: 240 }), false, "the page was scrolled: an ordinary scroll back up");
+  assert.equal(pull({ endY: 560 }), false, "60px or less is a tap or a wobble");
+  assert.equal(pull({ endX: 330 }), false, "mostly sideways");
+  assert.equal(pull({ endY: 400 }), false, "up is not a fold");
 });

@@ -263,6 +263,21 @@ export function canActOnCard(card, viewerId) {
 
 // ---- The fold: the deck as one line, on this device ----------------------
 
+// A finger moved down this far on the card's handle folds the deck.
+export const FOLD_SWIPE_PX = 60;
+
+/**
+ * Whether a finger's move folds the deck: it started on the card's handle,
+ * the page was already at its top (so it is not a scroll), and it went down
+ * more than 60px, mostly down. Anything else is a scroll or a tap.
+ * @param {{ onHandle: boolean, scrollY: number, startX: number, startY: number, endX: number, endY: number }} move
+ */
+export function isFoldSwipe({ onHandle, scrollY, startX, startY, endX, endY }) {
+  if (!onHandle || !(scrollY <= 1)) return false;
+  const dy = endY - startY;
+  return dy > FOLD_SWIPE_PX && dy > 1.5 * Math.abs(endX - startX);
+}
+
 export const DECK_FOLD_STORAGE_KEY = "monies-map:new-look-fold.v1";
 
 /** The day after a "YYYY-MM-DD" day. */
