@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, loadSplitsPage, postJson, reseedDemo } from "./helpers";
+import { toggleMoneyTotals } from "./helpers.js";
 
 // Every Splits figure for a group describes ONE set: the open period, the
 // expenses no settle-up has covered. The lead chip, the entry count, the
@@ -214,7 +215,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 800 }], ["phone",
       const { groupId } = await createSettledGroup(page, Date.now());
       await openGroup(page, groupId, "person-tim");
       await page.locator(".splits-lead [data-chip='group-spend']").click();
-      await page.getByRole("button", { name: "Hide money totals" }).first().click();
+      await toggleMoneyTotals(page);
       const panel = page.locator(".split-donut-panel");
       await panel.getByText("Whole group").click();
       await expect(panel.locator(".donut-center > span")).toHaveText("Since last settle-up");
@@ -226,7 +227,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 800 }], ["phone",
       const { groupId } = await createSettledGroup(page, Date.now());
       await openGroup(page, groupId, "person-tim");
       await page.locator(".splits-lead [data-chip='group-spend']").click();
-      await page.getByRole("button", { name: "Hide money totals" }).first().click();
+      await toggleMoneyTotals(page);
       const panel = page.locator(".split-donut-panel");
       await expect(panel.locator(".donut-center > span")).toHaveText("Your share since last settle-up");
       await expect(panel.locator(".donut-center strong")).toHaveText("••••");

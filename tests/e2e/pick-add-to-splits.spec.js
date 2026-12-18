@@ -92,7 +92,7 @@ test.describe("desktop", () => {
     await postJson(page, "/api/splits/expenses/from-entry", { entryId: ids.delta, splitGroupId: null });
     await openEntries(page, stamp, `Alpha ${stamp}`);
 
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-14"]`).click();
     await page.locator(`[data-pick-day="${MONTH}-13"]`).click();
     await page.locator(`[data-pick-day="${MONTH}-12"]`).click();
@@ -141,7 +141,7 @@ test.describe("desktop", () => {
     const ids = [];
     for (let index = 0; index < 11; index += 1) ids.push(await makeEntry(page, `Dozen ${String(index).padStart(2, "0")} ${stamp}`, "20", 500 + index));
     await openEntries(page, stamp, `Dozen 00 ${stamp}`);
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-20"]`).click();
     await expect(bar(page)).toContainText("11 picked");
 
@@ -170,7 +170,7 @@ test.describe("desktop", () => {
     const stamp = `px${Date.now()}`;
     await seedMixedPayers(page, stamp);
     await openEntries(page, stamp, `Tims ${stamp}`);
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-06"]`).click();
     await expect(bar(page)).toContainText("2 picked");
     await addToSplits(bar(page)).click();
@@ -186,7 +186,7 @@ test.describe("desktop", () => {
     await makeEntry(page, `Pay ${stamp}`, "09", 3_000, { entryType: "income", categoryName: "Other - Income" });
     await postJson(page, "/api/splits/expenses/from-entry", { entryId: onSplits, splitGroupId: null });
     await openEntries(page, stamp, `Shared ${stamp}`);
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-09"]`).click();
     await addToSplits(bar(page)).click();
     await expect(bar(page).getByRole("alert")).toHaveText("Nothing to add: these are already on Splits, or they are income or transfers.");
@@ -199,7 +199,7 @@ test.describe("desktop", () => {
     const first = await makeEntry(page, `First ${stamp}`, "08", 700);
     const second = await makeEntry(page, `Second ${stamp}`, "08", 800);
     await openEntries(page, stamp, `First ${stamp}`);
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-08"]`).click();
     await addToSplits(bar(page)).click();
     // Another device adds the first row while the choice is open.
@@ -221,7 +221,7 @@ test.describe("desktop", () => {
     }
     await openEntries(page, stamp, `Bulk 000 ${stamp}`);
     await expect(page.locator(".entry-row")).toHaveCount(201);
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-20"]`).click();
     await expect(bar(page)).toContainText("201 picked");
     await addToSplits(bar(page)).click();

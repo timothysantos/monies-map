@@ -234,7 +234,7 @@ test.describe("desktop Ask", () => {
     const month = await trackedMonth(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await openUsable(page, `/entries?view=person-tim&month=${month}`);
-    const search = page.getByRole("searchbox").or(page.getByPlaceholder(/Merchant/)).first();
+    const search = page.getByRole("searchbox").or(page.getByPlaceholder(/Shop, note or amount|Merchant/)).first();
     await search.click();
     await page.keyboard.type("a/b", { delay: 100 });
     await expect(search).toHaveValue("a/b");

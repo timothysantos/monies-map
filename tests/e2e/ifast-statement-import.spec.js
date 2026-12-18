@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { loadEntriesPage, postJson, reseedDemo } from "./helpers.js";
+import { loadEntriesPage, postJson, reseedDemo, toggleMoneyTotals } from "./helpers.js";
 
 const GIRO = "IBG GIRO COLL P0000194 IFAST FINANCIAL PL- P0000194";
 // Set to a folder to also save the before/after screenshots (docs/audits/ifast-import).
@@ -111,7 +111,7 @@ for (const device of [{ label: "desktop", width: 1280, height: 800 }, { label: "
     await shot(page, `after-summary-${device.label}`);
 
     // Hidden money: no figure and no words that carry it.
-    await page.getByRole("button", { name: "Hide money totals" }).click();
+    await toggleMoneyTotals(page);
     const hiddenRow = page.locator(".summary-wallet-row").filter({ hasText: "Alex iFAST" });
     await expect(hiddenRow).toBeVisible({ timeout: 60_000 });
     await expect(hiddenRow.locator(".summary-wallet-health")).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, loadSplitsPage, postJson, reseedDemo } from "./helpers";
+import { toggleMoneyTotals } from "./helpers.js";
 
 // The Splits page no longer sends what a settlement covered: each settled
 // section arrives as its heading's numbers, and its rows load when it is
@@ -198,7 +199,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 800 }], ["phone",
     test("hidden money hides the section's total before and after its rows load", async ({ page }) => {
       const settled = await createSettledGroup(page, Date.now());
       await openGroup(page, settled.groupId);
-      await page.getByRole("button", { name: "Hide money totals" }).first().click();
+      await toggleMoneyTotals(page);
       await expect(settledToggle(page)).toHaveText(/^Settled up on 20 May( 2026)? · 4 entries · ••••$/);
       await settledToggle(page).click();
       await expect(settledSection(page).locator(".split-activity-card")).toHaveCount(4);

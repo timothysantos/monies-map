@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, loadSplitsPage, postJson, reseedDemo } from "./helpers";
+import { toggleMoneyTotals } from "./helpers.js";
 
 // The Splits activity list shows only what is still open. The records a
 // settle-up covered (a settlement checkpoint that is not reopened or voided)
@@ -148,7 +149,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 800 }], ["phone",
       const settled = await createSettledGroup(page, Date.now());
       await openGroup(page, settled.groupId);
       await expect(settledToggle(page)).toHaveText(HEADING);
-      await page.getByRole("button", { name: "Hide money totals" }).first().click();
+      await toggleMoneyTotals(page);
       await expect(settledToggle(page)).toHaveText(/^Settled up on 20 May( 2026)? · 4 entries · ••••$/);
       await expect(settledToggle(page)).not.toContainText("$");
     });

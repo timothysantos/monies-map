@@ -409,3 +409,19 @@ export async function pickCategory(page, trigger, name) {
   await expect(categoryList(page)).toBeVisible();
   await categoryOption(page, name).click();
 }
+
+// Hides (or shows) money totals the way the person would on this screen: the
+// header eye on a wide screen, the last row of the ••• menu on a phone, where
+// the eye moved in Dec 2026. The menu stays open on its new state, so close it.
+export async function toggleMoneyTotals(page, name = "Hide money totals") {
+  const header = page.getByRole("button", { name }).first();
+  if (await header.isVisible()) {
+    await header.click();
+    return;
+  }
+  await page.getByRole("button", { name: "More pages" }).first().click();
+  const popover = page.locator(".tab-overflow-popover");
+  await popover.getByRole("button", { name }).click();
+  await page.keyboard.press("Escape");
+  await popover.waitFor({ state: "hidden" }).catch(() => {});
+}

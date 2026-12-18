@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { gotoPageAfterApi, loadSplitsPage, postJson, reseedDemo } from "./helpers";
+import { toggleMoneyTotals } from "./helpers.js";
 
 // The lead card's spend chip describes the open period only: the group's
 // expenses no settle-up has covered. A settled group says "Spent since last
@@ -106,7 +107,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 800 }], ["phone",
     test("hidden money hides the open-period figure and keeps the label", async ({ page }) => {
       const { groupId } = await createSettledGroup(page, Date.now());
       await openGroup(page, groupId);
-      await page.getByRole("button", { name: "Hide money totals" }).first().click();
+      await toggleMoneyTotals(page);
       const lead = page.locator(".splits-lead");
       await expect(lead.locator(".splits-lead-spend")).toHaveText("••••");
       await expect(lead).toContainText("Spent since last settle-up");
