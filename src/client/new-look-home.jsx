@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { useHomeDeck } from "./new-look-deck";
 import { cardWhoseLine } from "./new-look-deck-model";
-import { buildMonthGauge, monthGaugeWords } from "./new-look-month-model";
+import { buildMonthGauge, monthGaugeWords, msUntilNextAppDay } from "./new-look-month-model";
 import { NewLookStrip } from "./new-look-strip";
 
 const copy = newLookCopy;
@@ -16,6 +16,38 @@ const toneClass = (tone) => `money-${tone}`;
 
 const wholeDollars = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
 const withCents = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" });
+
+// Today in the app's time zone, kept current: it turns over at midnight and
+// is read again when the app comes back to the front (a phone left on Home
+// overnight shows the new day's figures, days left and fold).
+function useAppToday() {
+  const [today, setToday] = useState(todayInAppTimeZone);
+  useEffect(() => {
+    let timer = 0;
+    const refresh = () => setToday(todayInAppTimeZone());
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        refresh();
+        schedule();
+      }, msUntilNextAppDay(Date.now()));
+    };
+    const onShow = () => {
+      if (document.visibilityState !== "visible") return;
+      refresh();
+      schedule();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+    };
+  }, []);
+  return today;
+}
 
 /**
  * The new look's Home, the calm home (owner decision, 2026-12-18; design.md
@@ -30,7 +62,7 @@ const withCents = new Intl.NumberFormat("en-SG", { style: "currency", currency: 
 export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, categories, enabled, fetchRequiredQuery, areTotalsVisible }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [today] = useState(todayInAppTimeZone);
+  const today = useAppToday();
   const gauge = useMemo(() => buildMonthGauge({ plannedMinor, spentMinor, month, today }), [month, plannedMinor, spentMinor, today]);
   const deck = useHomeDeck({ month, today, enabled, fetchRequiredQuery });
   const { card, state, remaining, done } = deck;

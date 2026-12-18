@@ -75,3 +75,13 @@ export function monthGaugeWords(gauge, { moneyShown }) {
     sub: gauge.hasPlan && gauge.perDayMinor !== null ? "perDay" : daysOnly
   };
 }
+
+// Singapore keeps UTC+8 all year (no daylight saving), the app's time zone.
+const APP_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How long until the app's next day starts (a little after midnight). */
+export function msUntilNextAppDay(nowMs) {
+  const intoDay = ((nowMs + APP_OFFSET_MS) % DAY_MS + DAY_MS) % DAY_MS;
+  return DAY_MS - intoDay + 1_000;
+}

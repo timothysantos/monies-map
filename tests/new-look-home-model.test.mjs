@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildMonthGauge, daysInMonth, monthGaugeWords } from "../src/client/new-look-month-model.js";
+import { buildMonthGauge, daysInMonth, monthGaugeWords, msUntilNextAppDay } from "../src/client/new-look-month-model.js";
 import { STRIP_TOP, WORD_SIZE, WORD_WEIGHT, buildStrip, segmentIndexAt, stripShareNumber, stripShareText, stripWordStyle } from "../src/client/new-look-strip-model.js";
 
 test("left to spend is the plan minus what was spent, with an amount a day and the days left", () => {
@@ -152,4 +152,11 @@ test("both strips read the same set: spending, without money moved to Savings or
   const share = [{ label: "Savings", valueMinor: 500 }, { label: "Food", valueMinor: 100 }, { label: "investments", valueMinor: 300 }, { categoryName: "Bills", label: "Bills", valueMinor: 50 }];
   assert.deepEqual(spendingCategoryShare(share).map((item) => item.label), ["Food", "Bills"]);
   assert.deepEqual(spendingCategoryShare(null), []);
+});
+
+test("Home's day turns over at Singapore midnight", () => {
+  // 23:59:00 in Singapore is 15:59:00 UTC.
+  assert.equal(msUntilNextAppDay(Date.UTC(2026, 11, 18, 15, 59, 0)), 61_000);
+  // Just after midnight: nearly a whole day to wait.
+  assert.equal(msUntilNextAppDay(Date.UTC(2026, 11, 18, 16, 0, 0)), 24 * 60 * 60 * 1000 + 1_000);
 });
