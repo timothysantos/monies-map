@@ -1569,3 +1569,75 @@ html[data-money-privacy="hidden"] .ask-card-amount-sign {
 .ask-done-group-lines .ask-done-item:first-child {
   border-top: 1px solid var(--card-border);
 }
+
+/* Ask threads (ask-threads-list.jsx): plain rows on the card, grouped by day. */
+.ask-threads {
+  display: grid;
+  gap: 12px;
+}
+
+.ask-threads-heading {
+  margin: 0 0 4px;
+  color: var(--eyebrow);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ask-threads-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-thread-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ask-thread-open {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-thread-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-thread-meta,
+.ask-threads-empty {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ask-thread-action {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.ask-thread-open:focus-visible,
+.ask-thread-action:focus-visible {
+  outline: 2px solid rgb(var(--accent-strong-rgb) / 0.6);
+  outline-offset: 2px;
+}

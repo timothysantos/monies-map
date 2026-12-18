@@ -63,7 +63,8 @@ import { moneyWithCurrency } from "./formatters";
 import { AskBriefCard } from "./ask-brief-card";
 import { RemindersBlock } from "./reminders-block";
 import { AskClaudeCreditNotice } from "./claude-credit-notice";
-import { getAskConversationStore } from "./ask-conversation-store";
+import { askConversationKey, getAskConversationStore } from "./ask-conversation-store";
+import { useAskThreadRecorder } from "./ask-thread-recorder";
 import { getAskDockStore } from "./ask-dock-state";
 import { planAskBack, readAskOrigin, rememberAskOrigin } from "./ask-origin";
 import { applyFilterOption, readFilterRequest } from "./ask-filter-reader";
@@ -137,6 +138,10 @@ export { flushCashQueue } from "./cash-queue";
 
 // The desktop dock around this conversation loads in this chunk (ask-dock.jsx).
 export { default as AskDockPanel } from "./ask-dock-panel";
+// Ask threads for the new-look shell (ask-threads.js), in the Ask chunk only.
+export { AskArchivedThreads, AskThreadsList } from "./ask-threads-list";
+export { getAskThreads, askThreadChipLabel, askThreadPageKey } from "./ask-threads";
+export { askThreadPageFrom, resumeAskThread } from "./ask-thread-recorder";
 
 // The Ask page (design.md "Ask page"; docs/flows/ask-flow.md). One page,
 // three ways in:
@@ -176,9 +181,7 @@ export function AskPanel(props) {
   return <AskConversation key={`${conversationKey}|${chatRound}`} {...props} intent={intent} conversationKey={conversationKey} onNewChat={startNewChat} asideCard={chatRound ? asideCard : null} />;
 }
 
-export function askConversationKey(intent) {
-  return `${intent.mode}|${intent.from}|${intent.savedEntryId}|${intent.splitGroupId}`;
-}
+export { askConversationKey };
 
 export function readAskIntent(searchParams) {
   const mode = searchParams.get("mode");
@@ -310,6 +313,17 @@ function AskConversation({
   const cardSlot = conversation.cardSlot;
   const pending = conversation.pending;
   const updateConversation = useCallback((updater) => store.update(conversationKey, updater), [conversationKey, store]);
+  // With the new look, a chat is also kept as an Ask thread on this device,
+  // tied to the page it started on (ask-threads.js).
+  useAskThreadRecorder({
+    enabled: intent.mode === "chat" && !isShortcut,
+    conversation,
+    updateConversation,
+    pathname: location.pathname,
+    search: location.search,
+    month: selectedMonth,
+    viewId: view.id
+  });
   const setCard = useCallback((value) => updateConversation((current) => ({
     ...current,
     card: typeof value === "function" ? value(current.card) : value
