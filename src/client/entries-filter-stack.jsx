@@ -18,6 +18,9 @@ export function EntriesFilterStack({
   hideToggle = false,
   hideRefresh = false,
   hideActions = false,
+  // The search field sits at the top of the Entries page (always in view,
+  // design.md "Entries search"), so the bar and the phone sheet leave it out.
+  hideSearch = false,
   initialTarget = "",
   onToggleMobileFilters,
   onChangeFilter,
@@ -69,14 +72,16 @@ export function EntriesFilterStack({
             <RefreshCw size={18} />
           </button>
         ) : null}
-        <SearchFilterInput
-          label={messages.common.search}
-          value={entryFilters.search}
-          placeholder={entriesMessages.searchPlaceholder}
-          suggestions={searchSuggestions}
-          listId="entries-search-suggestions"
-          onChange={(value) => onChangeSearch?.(value) ?? onChangeFilter("search", value)}
-        />
+        {!hideSearch ? (
+          <SearchFilterInput
+            label={messages.common.search}
+            value={entryFilters.search}
+            placeholder={entriesMessages.searchPlaceholder}
+            suggestions={searchSuggestions}
+            listId="entries-search-suggestions"
+            onChange={(value) => onChangeSearch?.(value) ?? onChangeFilter("search", value)}
+          />
+        ) : null}
         <div className="entries-filter-target" data-filter-target="wallet">
           <FilterMultiSelect
             label={entriesMessages.wallet}

@@ -31,7 +31,7 @@ export const entriesMessages = {
   dayTo: "To",
   allWallets: "All wallets",
   allCategories: "All categories",
-  searchPlaceholder: "Merchant, note, wallet, amount...",
+  searchPlaceholder: "Shop, note or amount",
   filter: "Filter",
   filtered: "Filtered",
   allPeople: "All people",

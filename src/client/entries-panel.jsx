@@ -35,7 +35,7 @@ import { EntriesDateGroups } from "./entries-list";
 import { describeTopShares, EntriesBreakdownPanel, EntriesTotals, useEntriesBreakdownShown } from "./entries-overview";
 import { buildEntriesIslandContext } from "./entries-island-context";
 import { buildEntriesTotalsModel, describeEntryFilters } from "./entries-totals-model";
-import { EntriesFilterStack } from "./entries-filter-stack";
+import { EntriesFilterStack, SearchFilterInput } from "./entries-filter-stack";
 import { EntryMobileSheet, EntrySplitGroupPickerFooter } from "./entry-mobile-sheet";
 import { useAskOriginSheet, useAskReturn } from "./use-ask-origin";
 import { applyCheckInAction, isCheckInActionApplied } from "./check-in-action";
@@ -1585,6 +1585,7 @@ export function EntriesPanel({
     wallets,
     entryCategoryOptions,
     searchSuggestions: entrySearchSuggestions,
+    hideSearch: true,
     hideToggle: useMobileEntrySheet,
     hideRefresh: useMobileEntrySheet,
     onToggleMobileFilters: toggleMobileFilters,
@@ -1661,6 +1662,21 @@ export function EntriesPanel({
               </button>
           ))}
         </div>
+      </div>
+
+      {/* The one search, always in view (design.md "Entries search"): at the
+          top of the page on a phone and a desktop, above the totals and
+          filters, so finding an entry never starts with a scroll or a sheet. */}
+      <div className="entries-search-row">
+        <SearchFilterInput
+          className="entries-search-top"
+          label={messages.common.search}
+          value={entryFilters.search}
+          placeholder={entriesMessages.searchPlaceholder}
+          suggestions={entrySearchSuggestions}
+          listId="entries-search-suggestions"
+          onChange={updateEntrySearch}
+        />
       </div>
 
       {!showAskChip && (entryFilters.figure || entriesPage.monthPage.rangeStartMonth || entryFilters.dayFrom) ? (

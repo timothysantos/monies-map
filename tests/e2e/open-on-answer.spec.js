@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { expectFits } from "./fit-check.js";
+import { expectFits, fakeKeyboard, setKeyboard } from "./fit-check.js";
 import { seedStressHousehold, STRESS } from "./fit-stress-fixture.js";
 import { postJson, reseedDemo } from "./helpers";
 
@@ -104,6 +104,50 @@ test.describe("Summary names the categories over plan under its lead", () => {
       await expect(line).toContainText("Kids' enrichment classes and weekend tuition");
       await line.scrollIntoViewIfNeeded();
       await expectFits(page);
+    }
+  });
+});
+
+test.describe("Entries keeps its one search in view", () => {
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    test(`at ${size.width} px the search is above the totals, on screen without a scroll, and the only one`, async ({ page }) => {
+      await reseedDemo(page);
+      await page.setViewportSize(size);
+      await page.goto(`/entries?view=household&month=${MAY}`);
+      await expect(page.locator(".entry-row").first()).toBeVisible({ timeout: 30_000 });
+      const search = page.locator(".entries-search-row").getByRole("combobox", { name: "Search" });
+      await expect(search).toBeInViewport();
+      const [searchBox, totalsBox] = [await search.boundingBox(), await page.locator(".entries-totals").boundingBox()];
+      expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(totalsBox.y);
+      expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(size.height);
+      // One search on the page: the filter bar has none of its own.
+      await expect(page.getByRole("combobox", { name: "Search" })).toHaveCount(1);
+      await expect(page.locator(".entries-filter-bar .search-filter-input")).toHaveCount(0);
+      await expect(search).toHaveAttribute("placeholder", "Shop, note or amount");
+      await search.fill("iCloud");
+      await expect(page).toHaveURL(/entry_search=iCloud/);
+      await expect(page.locator(".entry-row").first()).toContainText("iCloud");
+    });
+  }
+
+  test("the search fits a phone with the heavy household, with the keyboard up", async ({ page }) => {
+    await seedStressHousehold(page);
+    await fakeKeyboard(page);
+    // The entry rows' day refresh and category buttons were small targets
+    // before the search moved (found on a 390x844 screen, where rows show
+    // under the top); they are left to their own fix, not this check.
+    const ignore = [".entries-date-refresh-button", ".entry-row-category-button"];
+    for (const size of PHONES) {
+      await page.setViewportSize(size);
+      await page.goto("/entries?view=household");
+      const search = page.locator(".entries-search-row").getByRole("combobox", { name: "Search" });
+      await expect(search).toBeVisible({ timeout: 30_000 });
+      await expectFits(page, { ignore });
+      await search.focus();
+      await setKeyboard(page, Math.round(size.height * 0.42));
+      await search.fill(STRESS.longShop);
+      await expectFits(page, { ignore, mustSee: [".entries-search-row .search-filter-input"] });
+      await setKeyboard(page, 0);
     }
   });
 });

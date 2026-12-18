@@ -14,6 +14,9 @@ import { gotoPageAfterApi, reseedDemo } from "./helpers";
 // Note the search placeholder was already longer than its box from 1,100 px
 // before From and To (it needs about 246 px of text, the box showed 142), so
 // the placeholder is checked for fit only below 1,100 px, where it fit.
+// Since 2026-12-18 the search is the full-width row at the top of Entries
+// ("every screen opens on its answer"), above the bar: it is measured there,
+// and its placeholder now fits at every width.
 const MIN_WIDTHS = {
   961: { search: 689, control: 162 },
   1024: { search: 752, control: 178 },
@@ -29,7 +32,7 @@ async function measure(page) {
     const bar = document.querySelector(".entries-filter-bar");
     const width = (selector) => bar.querySelector(selector)?.getBoundingClientRect().width ?? 0;
     const ctx = document.createElement("canvas").getContext("2d");
-    const search = bar.querySelector(".search-filter-input");
+    const search = document.querySelector(".entries-search-row .search-filter-input");
     const style = getComputedStyle(search);
     ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     const room = search.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -39,7 +42,7 @@ async function measure(page) {
     }));
     const days = bar.querySelector('[data-filter-target="days"]');
     return {
-      search: width(".search-filter-input"),
+      search: search.getBoundingClientRect().width,
       wallet: width('[data-filter-target="wallet"] button'),
       category: width('[data-filter-target="category"] button'),
       type: width('[data-filter-target="type"] select, [data-filter-target="type"] button'),
@@ -79,13 +82,13 @@ test.describe("Entries filter bar on a desktop", () => {
       for (const name of ["wallet", "category", "type", "trip"]) {
         expect(m[name], `${name} is narrower than before From and To`).toBeGreaterThanOrEqual(min.control);
       }
-      if (width < 1100) expect(m.placeholderNeeds, "search placeholder is cut").toBeLessThanOrEqual(m.room);
+      expect(m.placeholderNeeds, "search placeholder is cut").toBeLessThanOrEqual(m.room);
       expect(m.labels.length).toBeGreaterThan(2);
       // At exactly 1,100 px "All trips & events" (132 px box) was already
       // cut before From and To; every other width read whole.
       const cut = m.labels.filter((label) => label.cut && !(width === 1100 && label.text === "All trips & events"));
       expect(cut, "a filter label is cut").toEqual([]);
-      // The dates sit under the search, never beside it taking its room.
+      // The search sits above the bar; the dates are the bar's last row.
       expect(m.daysTop).toBeGreaterThan(m.searchTop + 20);
       expect(m.daysRight).toBeLessThanOrEqual(m.barRight);
       expect(m.scrollsSideways).toBe(false);

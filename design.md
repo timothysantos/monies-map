@@ -1759,9 +1759,13 @@ Where it is used:
   to the month's whole list (`EntriesFigureChip`). A Summary range lists all
   its months (`entry_from`, `entry_to`; the page asks
   `/api/entries-page?from=`); the money check-in still reads the page's own
-  month. The wide
-  filter bar stacks the Search label over its field and, from 961 to 1,099
-  px, puts the search on its own row.
+  month. Entries search (owner decision, 2026-12-18, "every screen opens
+  on its answer"): the one search is a full-width row at the top of the
+  page, above the lead, on a phone and a desktop (`.entries-search-row`,
+  the Splits search's look: 46 px, its label for screen readers, ✕ beside
+  the words rather than over the field, placeholder "Shop, note or
+  amount"). The filter bar and the phone's View and scope sheet no longer
+  carry one (`hideSearch`).
 - Entries list rows and day headers (`entries-list.jsx`, `entries-route.css`).
   The hierarchy is spacing, not weight: the category is a quiet line above
   the merchant (regular weight; a bolder merchant was declined), the wallet a

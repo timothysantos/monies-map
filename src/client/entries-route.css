@@ -1757,3 +1757,60 @@ body[data-entry-inline-editor] > .entries-ask-chip {
   line-height: 1.15;
   white-space: normal;
 }
+
+/* The one search at the top of Entries (entries-panel.jsx, design.md
+   "Entries search"): the Splits search's look, full width, its label for
+   screen readers only (the field says "Search"). */
+.entries-search-row {
+  margin: 4px 0 12px;
+}
+
+.entries-search-row .entries-filter-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.entries-search-row .search-filter {
+  display: block;
+  min-width: 0;
+}
+
+.entries-search-row .search-filter-control {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgb(var(--paper-rgb) / 0.92);
+}
+
+.entries-search-row .search-filter-input {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+.entries-search-row .search-filter-input::placeholder {
+  color: var(--muted);
+}
+
+.entries-search-row .search-filter-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 8px !important;
+}
+
+/* Clear sits beside the words, not over the field, so the two never share
+   a tap area. */
+.entries-search-row .search-filter-clear {
+  position: static;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}

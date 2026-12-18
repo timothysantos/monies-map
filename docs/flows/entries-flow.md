@@ -35,7 +35,7 @@ answers):
   (the last day must be in `month`, `readEntriesDayRange`), as do Reset,
   the chip's ✕ and a trip view; setting it drops `entry_from`/`entry_to`
   and `entry_trip`. On a wide screen the two fields wrap onto a row of their
-  own under the search; the older filters keep the widths they had before
+  own under the other filters; the older filters keep the widths they had before
   them (`tests/e2e/entries-filter-bar-fit.spec.js`). At most 24 months long. The lead's eyebrow and the chip
   at the top of the list say the days ("Spent · 9 to 15 Nov"; the year
   only when the days are not all this year);
@@ -398,8 +398,16 @@ Watch area:
   the grid form; the update endpoint refuses it (see the zero-amount entry
   above), so the card keeps the draft and shows the reason.
 
-A filter-summary tap opens its relevant control: search receives focus in the
-tap's synchronous commit; category/account/type opens its existing picker.
+The one search (`entry_search`) is the full-width row at the top of the
+page, above the totals, on a phone and a desktop (owner decision,
+2026-12-18, "every screen opens on its answer"; `.entries-search-row`,
+`SearchFilterInput`); the filter bar and the phone's View and scope sheet
+leave it out (`hideSearch`), so there is never a second search
+(`tests/e2e/open-on-answer.spec.js`).
+
+A filter-summary tap opens its relevant control: a summary of the search
+alone opens the sheet's filters with no keyboard (the search is on the
+page); category/account/type opens its existing picker.
 A summary of more than two filters opens the general filter area. The intent
 is fixed until the sheet closes, so typing or clearing inside it never opens
 another picker. The person chip always opens the plain View and scope sheet.

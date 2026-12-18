@@ -806,7 +806,11 @@ and the month's name opens **Pick a month**.
 
 ### What you see
 
-- **Spent this month** at the top, in a large card: what you spent. Beside
+- **Search** at the very top, on a phone and a computer: type a shop, a
+  note, a wallet or an amount to show only the entries that match. It is
+  always there when the page opens, so you never scroll or open anything
+  to search. The **✕** in it clears the words.
+- **Spent this month** under it, in a large card: what you spent. Beside
   it (under it on a phone) are four small boxes: **Income**, **Difference**,
   **Transfers** and **Outflow** (Spent plus Transfers). Income and a surplus
   are tinted green and a shortfall rose; the rest stay plain. In a person
@@ -820,7 +824,7 @@ and the month's name opens **Pick a month**.
   **Filters** (it says **All entries**, or how many filters are on) opens
   **View and scope**, where the filters are.
 - **Money insights**.
-- **Filters** (on a wide screen): refresh, Search, By wallet, By category, By
+- **Filters** (on a wide screen): refresh, By wallet, By category, By
   type, **From** and **To**, and **Reset filters**. Whose entries you see
   follows the view at the top left.
 - **Days**: entries grouped by date, newest first, with each day's net at

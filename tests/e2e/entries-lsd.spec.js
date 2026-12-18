@@ -184,7 +184,8 @@ test.describe("Entries totals: the lead and four pills", () => {
   test("at 1024 px the search keeps room to read what is typed and Reset filters is one line", async ({ page }) => {
     await setUp(page, { width: 1024, height: 800 });
     await openEntries(page);
-    const field = page.locator(".entries-filter-bar .search-filter-input");
+    // The search is the full-width row at the top of Entries (2026-12-18).
+    const field = page.locator(".entries-search-row .search-filter-input");
     const room = await field.evaluate((input) => {
       const style = getComputedStyle(input);
       return input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -194,9 +195,10 @@ test.describe("Entries totals: the lead and four pills", () => {
     expect(reset.height).toBeLessThan(44);
     const bar = await box(page.locator(".entries-filter-bar"));
     expect(bar.right).toBeLessThanOrEqual(1024);
-    // Three rows here (entries-filter-bar-fit.spec.js has the width proof):
-    // the search on its own row, then the wallet, category, type and trip
-    // filters, then From and To on a row of their own (3956e35a).
+    // Two rows here (entries-filter-bar-fit.spec.js has the width proof):
+    // the wallet, category, type and trip filters, then From and To on a row
+    // of their own (3956e35a). The search is above the bar since 2026-12-18.
+    const searchBottom = await field.evaluate((input) => input.getBoundingClientRect().bottom);
     const rowTops = await page.locator(".entries-filter-bar").evaluate((barEl) => {
       const top = (selector) => barEl.querySelector(selector)?.getBoundingClientRect().top ?? null;
       return {
@@ -208,12 +210,12 @@ test.describe("Entries totals: the lead and four pills", () => {
         days: top('[data-filter-target="days"]')
       };
     });
-    expect(rowTops.wallet).toBeGreaterThan(rowTops.search + 20);
+    expect(rowTops.search).toBeNull();
+    expect(rowTops.wallet).toBeGreaterThan(searchBottom);
     expect(Math.abs(rowTops.category - rowTops.wallet)).toBeLessThan(2);
     expect(Math.abs(rowTops.type - rowTops.wallet)).toBeLessThan(2);
     expect(rowTops.days).toBeGreaterThan(rowTops.wallet + 20);
-    // Three rows stay a bar, not a wrapped pile (a fourth row would be about
-    // 60 px more).
+    // Two rows stay a bar, not a wrapped pile.
     expect(bar.height).toBeLessThan(260);
   });
 });
@@ -238,11 +240,13 @@ test.describe("Entries totals on a phone", () => {
     await rows.getByRole("button", { name: /^Filters/ }).click();
     const sheet = page.getByRole("dialog", { name: "View and scope" });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByLabel("Search")).toBeVisible();
-    // A filter shows in the row once it is set.
-    await sheet.getByLabel("Search").fill("grab");
+    // The one search is on the page, above the totals (2026-12-18): the
+    // sheet has none of its own.
+    await expect(sheet.getByLabel("Search")).toHaveCount(0);
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(sheet).toHaveCount(0);
+    // A filter shows in the row once it is set.
+    await page.locator(".entries-search-row").getByLabel("Search").fill("grab");
     await expect(rows.locator("[data-row='filters'] .lsd-row-value")).toHaveText("1 filter on");
   });
 
