@@ -1,5 +1,5 @@
 import { newLookMonthCopy } from "./copy/new-look-month-copy";
-import { wordSize } from "./new-look-plan-model";
+import { moneyWords, wordSize } from "./new-look-plan-model";
 
 // The new look's Month blocks (the owner's mocks: fillnum, rails, typebars,
 // wordsplit), drawn in the calm style Home uses: one big number in ink,
@@ -7,11 +7,9 @@ import { wordSize } from "./new-look-plan-model";
 // figures come in already worked out (new-look-plan-model.js).
 
 const copy = newLookMonthCopy;
-const wholeDollars = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
-
-/** Whole dollars, or dots with the money hidden. */
-export function moneyText(minor, moneyShown) {
-  return moneyShown ? wholeDollars.format(Math.round(minor) / 100) : "••••";
+/** Whole dollars (or with `exact` the cents it has), or dots with the money hidden. */
+export function moneyText(minor, moneyShown, { exact = false } = {}) {
+  return moneyWords(minor, { shown: moneyShown, exact });
 }
 
 // A plan figure (design.md "Openable figures"; money-figures.ts names no
@@ -67,7 +65,7 @@ export function MonthRails({ view, moneyShown }) {
       </div>
       {moneyShown ? (
         <div className="nl-rail is-money" data-over={view.moneyOver || undefined}>
-          <div className="nl-rail-head"><span>{words.moneyRail}</span><span>{words.moneyRailRight(moneyText(view.spentMinor, true))}</span></div>
+          <div className="nl-rail-head"><span>{words.moneyRail}</span><span>{words.moneyRailRight(moneyText(view.spentMinor, true, { exact: true }))}</span></div>
           <div className="nl-rail-track"><span className="nl-rail-fill" style={{ width: `${Math.min(100, view.moneyPercent)}%` }} /><span className="nl-rail-tick" style={{ left: `${view.monthPercent}%` }} /></div>
         </div>
       ) : null}

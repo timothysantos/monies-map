@@ -43,7 +43,49 @@ export const hasSavedFunding = (plan) => Boolean(plan?.funding) && plan.funding.
 export function openingScreen(plan) {
   if (!plan) return null;
   if (plan.clock.stage === "past") return plan.monthEnd ? "end" : "none";
-  return hasSavedFunding(plan) ? "month" : "setup";
+  // A plan that exists already (from its income rows) opens on the month
+  // (owner call, 2026-12-18); "change the plan" reaches step 1.
+  return plan.funding ? "month" : "setup";
+}
+
+/**
+ * What the page draws for its read: an error only when the first read
+ * failed; once a plan is on screen a failed refresh keeps it (the shell's
+ * refresh notice offers the retry).
+ */
+export function planReadState({ plan, failed }) {
+  if (plan) return "ready";
+  return failed ? "error" : "loading";
+}
+
+// A plan read older than this is read again when the page is shown again.
+export const PLAN_STALE_MS = 30_000;
+
+/**
+ * Why the plan should be read again, or null: none yet (`first`), the
+ * Month page under it was read afresh since (`page`: an entry, import,
+ * split, Ask save or plan change cleared it, and the plan follows it), it
+ * was invalidated, or it is older than PLAN_STALE_MS.
+ */
+export function rereadReason({ hasPlan, invalidated, updatedAt, now, pageSeen, staleMs = PLAN_STALE_MS }) {
+  if (!hasPlan) return "first";
+  if (!pageSeen) return "page";
+  if (invalidated) return "invalidated";
+  if (now - updatedAt > staleMs) return "stale";
+  return null;
+}
+
+const wholeDollarsFormat = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const centsFormat = new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * An amount as words: whole dollars, or with `exact` the cents when it has
+ * any ("$12.60", never "$13"); dots with money hidden.
+ */
+export function moneyWords(minor, { shown, exact = false }) {
+  if (!shown) return "••••";
+  const value = Math.round(minor);
+  return exact && value % 100 !== 0 ? centsFormat.format(value / 100) : wholeDollarsFormat.format(value / 100);
 }
 
 // "Floor to whole dollars" so "left" never offers more than is left;
@@ -57,6 +99,10 @@ function railsSentence(points) {
   if (points < -IN_STEP_POINTS) return { verdict: "behind", points: -points };
   return { verdict: "in_step", points: Math.abs(points) };
 }
+
+// With money hidden a bar is not filled and nothing is over: neither shows
+// how near or past its plan a category is.
+const hiddenBar = (bar, moneyShown) => (moneyShown ? bar : { ...bar, fill: 0, over: false });
 
 function categoryBar(line) {
   const planned = num(line.plannedMinor);
@@ -82,6 +128,7 @@ function categoryBar(line) {
  * @param {any} plan @param {{ moneyShown: boolean }} options
  */
 export function buildMonthView(plan, { moneyShown }) {
+  const bar = (line) => hiddenBar(categoryBar(line), moneyShown);
   const rails = plan.rails;
   const stage = plan.clock.stage;
   if (!rails) {
@@ -124,7 +171,7 @@ export function buildMonthView(plan, { moneyShown }) {
     // no month gone yet).
     sentence: moneyShown && stage === "current" ? railsSentence(rails.moneyVsMonth?.differencePoints) : null,
     cash,
-    categories: plan.categories.map(categoryBar),
+    categories: plan.categories.map(bar),
     otherCategories: plan.otherCategories.filter((line) => num(line.spentMinor) > 0).map((line) => ({ name: String(line.name ?? ""), spentMinor: num(line.spentMinor) })),
     // Bills that cost more than planned: their overage is part of what was spent.
     billsOverMinor: moneyShown && plan.billsOverMinor > 0 ? plan.billsOverMinor : null,
@@ -157,12 +204,12 @@ export function buildMonthEnd(plan, { moneyShown }) {
     level: moneyShown ? 1 : 0,
     categories: (Array.isArray(end.categories) ? end.categories : []).map((line) => {
       const source = plannedByName.get(String(line.name));
-      return {
+      return hiddenBar({
         ...categoryBar(source ?? { name: line.name, plannedMinor: 0, spentMinor: 0, overMinor: line.overMinor }),
         underMinor: num(line.underMinor),
         overMinor: num(line.overMinor),
         over: num(line.overMinor) > 0
-      };
+      }, moneyShown);
     })
   };
 }
@@ -209,11 +256,15 @@ export function buildFundingChoices(plan) {
   };
 }
 
+// A plain amount: digits, or thousands in groups of three after commas,
+// with at most two decimals ("4,400", "4400.5"; never "1,0,0" or "4.400").
+const TYPED_AMOUNT = /^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/;
+
 /** "$4,400", "4400.50", "4,400" → minor units; null when it is not an amount. */
 export function parseTypedAmount(text) {
-  const cleaned = String(text ?? "").replace(/[\s$,]/g, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  const minor = Math.round(Number(cleaned) * 100);
+  const trimmed = String(text ?? "").trim().replace(/^\$\s*/, "");
+  if (!TYPED_AMOUNT.test(trimmed)) return null;
+  const minor = Math.round(Number(trimmed.replace(/,/g, "")) * 100);
   return Number.isSafeInteger(minor) && minor >= 0 && minor <= MAX_TYPED_MINOR ? minor : null;
 }
 
@@ -267,14 +318,21 @@ function viewRowsById(planSections) {
   return byId;
 }
 
-function sourceOf(row, shownMinor) {
+// A shared row (two people's split) is shown in a person's view at that
+// person's share; the view row's sourcePlannedMinor is that share too
+// (normalizePlanRowForView), so it is known by its ownership and splits.
+const isSharedRow = (row) => row.ownershipType === "shared" || (Array.isArray(row.splits) && row.splits.length > 1);
+
+function sourceOf(row, shownMinor, viewId) {
   if (!row) return { editable: false, reason: "many" };
   const ids = row.sourceRowIds?.length ? row.sourceRowIds : [row.id];
   if (ids.length !== 1 || row.isDraft) return { editable: false, reason: "many" };
-  const storedMinor = row.sourcePlannedMinor ?? row.plannedMinor;
-  // Shown at a share of what is stored: saving the share would change the whole.
-  if (storedMinor !== shownMinor) return { editable: false, reason: "shared" };
-  return { editable: true, rowId: ids[0], expectedMinor: storedMinor };
+  // In a person's view a shared line changes in the full plan, where its
+  // split is shown.
+  if (viewId !== "household" && isSharedRow(row)) return { editable: false, reason: "shared" };
+  // What the stored row holds, from the Month page's rows (read afresh after
+  // a save, sooner than the plan read): a line changed since refuses (409).
+  return { editable: true, rowId: ids[0], expectedMinor: row.sourcePlannedMinor ?? row.plannedMinor ?? shownMinor };
 }
 
 /**
@@ -293,13 +351,17 @@ export function buildPlanLines({ plan, planSections, viewId, scope }) {
     categoryName: String(row.categoryName ?? ""),
     dueDate: row.dueDate ?? null,
     savedMinor: num(row.plannedMinor),
-    ...sourceOf(rows.get(row.id), num(row.plannedMinor))
+    ...sourceOf(rows.get(row.id), num(row.plannedMinor), viewId)
   }));
   const canAdd = viewId !== "household" && scope !== "shared";
   const categories = [
     ...plan.categories.map((line) => {
       const ids = Array.isArray(line.rowIds) ? line.rowIds : [];
-      const source = ids.length === 1 ? sourceOf(rows.get(ids[0]), num(line.plannedMinor)) : { editable: false, reason: "many" };
+      // The household view's category lines stay read only (owner call,
+      // 2026-12-18): each person splits their own.
+      const source = viewId === "household"
+        ? { editable: false, reason: "household" }
+        : ids.length === 1 ? sourceOf(rows.get(ids[0]), num(line.plannedMinor), viewId) : { editable: false, reason: "many" };
       return { key: `line:${line.name}`, name: String(line.name), usualMinor: num(line.usualMinor), savedMinor: num(line.plannedMinor), isNew: false, ...source };
     }),
     ...plan.otherCategories.filter((line) => num(line.usualMinor) > 0).map((line) => ({
@@ -333,6 +395,21 @@ export function splitTotals(plan, lines, held) {
   const leftToSpendMinor = num(plan.leftToSpendMinor);
   const givenMinor = lines.reduce((total, line) => total + heldMinor(line, held), 0);
   return { leftToSpendMinor, givenMinor, leftToSplitMinor: leftToSpendMinor - givenMinor };
+}
+
+/**
+ * The lines with what was just saved on this visit (`saved`: key → amount),
+ * until the plan is read again: an existing line holds its saved amount as
+ * what it holds now, and a line just added stays read only, so Back then
+ * Next sends nothing again (no false "changed since you looked").
+ */
+export function withSavedLines(lines, saved) {
+  return lines.map((line) => {
+    if (saved[line.key] === undefined || !line.editable) return line;
+    if (line.isNew) return { ...line, savedMinor: saved[line.key], editable: false, reason: "added" };
+    if (line.savedMinor === saved[line.key]) return line;
+    return { ...line, savedMinor: saved[line.key], expectedMinor: saved[line.key] };
+  });
 }
 
 /** "Fill with usual": each line that can change takes its usual (held, not saved). */

@@ -12,7 +12,8 @@ import {
   fillWithUsual,
   fundingRequest,
   fundingUnchanged,
-  parseTypedAmount
+  parseTypedAmount,
+  withSavedLines
 } from "./new-look-plan-model";
 
 const copy = newLookMonthCopy;
@@ -32,17 +33,22 @@ const dollarsText = (minor) => (minor % 100 === 0 ? String(minor / 100) : (minor
  * has Back (step 1's goes back to the month when there is one to show);
  * nothing is saved without the person's Next or Done.
  */
-export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyShown, reload, runBackgroundRefresh, onPlanLinesSaved, canLeave, onLeave, onDone }) {
+export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyShown, refresh, onPlanLinesSaved, canLeave, onLeave, onDone }) {
   const [step, setStep] = useState(1);
   const choices = useMemo(() => buildFundingChoices(plan), [plan]);
   const [basis, setBasis] = useState(choices.selected);
   const [typedText, setTypedText] = useState(choices.typedMinor !== null && choices.selected === "typed" ? dollarsText(choices.typedMinor) : "");
   // What step 1 saved on this visit, until the plan is read again.
-  const [savedFundingMinor, setSavedFundingMinor] = useState(/** @type {number | null} */ (null));
+  const [savedFunding, setSavedFunding] = useState(/** @type {{ basis: string, amountMinor: number } | null} */ (null));
+  // The lines saved on this visit (key → amount), until the plan is read again.
+  const [savedLines, setSavedLines] = useState(/** @type {Record<string, number>} */ ({}));
   const [texts, setTexts] = useState(/** @type {Record<string, string>} */ ({}));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const lines = useMemo(() => buildPlanLines({ plan, planSections, viewId, scope }), [plan, planSections, viewId, scope]);
+  const lines = useMemo(() => {
+    const read = buildPlanLines({ plan, planSections, viewId, scope });
+    return { aside: withSavedLines(read.aside, savedLines), categories: withSavedLines(read.categories, savedLines) };
+  }, [plan, planSections, viewId, scope, savedLines]);
   const money = (minor) => moneyText(minor, moneyShown);
 
   // The amounts held on the page: typed text that reads as an amount.
@@ -54,14 +60,13 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
     if (minor === null) invalid.add(key);
     else held[key] = minor;
   }
-  const fundingPlan = savedFundingMinor !== null && plan.funding?.amountMinor !== savedFundingMinor
-    ? { ...plan, funding: { source: basis, amountMinor: savedFundingMinor } }
+  const fundingPlan = savedFunding && plan.funding?.amountMinor !== savedFunding.amountMinor
+    ? { ...plan, funding: { source: savedFunding.basis, amountMinor: savedFunding.amountMinor } }
     : plan;
   const aside = asideTotals(fundingPlan, lines.aside, held);
   const givenMinor = lines.categories.reduce((sum, line) => sum + (held[line.key] ?? line.savedMinor), 0);
   const leftToSplitMinor = aside.leftToSpendMinor - givenMinor;
 
-  const refreshPlan = () => runBackgroundRefresh(() => reload(), () => reload());
   const move = (next) => {
     setMessage("");
     setStep(next);
@@ -73,7 +78,8 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
       setMessage(words.typedInvalid);
       return;
     }
-    if (fundingUnchanged(plan, basis, amountMinor)) {
+    const sameAsSaved = savedFunding?.basis === basis && savedFunding.amountMinor === amountMinor;
+    if (sameAsSaved || fundingUnchanged(plan, basis, amountMinor)) {
       move(2);
       return;
     }
@@ -82,15 +88,15 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
     const outcome = await saveFunding(fundingRequest(plan, basis, amountMinor));
     setBusy(false);
     if (outcome.kind === "saved") {
-      setSavedFundingMinor(amountMinor);
+      setSavedFunding({ basis, amountMinor });
       move(2);
-      void refreshPlan();
+      void refresh();
       return;
     }
     if (outcome.kind === "changed") {
       // What the option stands for changed: read again so its new amount shows.
       setMessage(outcome.message || copy.errors.changed);
-      await reload().catch(() => {});
+      await refresh();
       return;
     }
     setMessage(outcome.message || (outcome.kind === "unavailable" ? copy.errors.unavailable : copy.errors.failed));
@@ -112,15 +118,20 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
     setBusy(false);
     if (outcome.kind === "saved") {
       // The saved lines are what the page holds now; the reads catch up.
+      const saved = {};
+      for (const line of stepLines) {
+        if (line.editable && held[line.key] !== undefined && held[line.key] !== line.savedMinor) saved[line.key] = held[line.key];
+      }
+      setSavedLines((current) => ({ ...current, ...saved }));
       onPlanLinesSaved?.();
-      void refreshPlan();
+      void refresh();
       after();
       return;
     }
     if (outcome.kind === "changed") {
       setMessage(copy.errors.changed);
       onPlanLinesSaved?.();
-      await reload().catch(() => {});
+      await refresh();
       return;
     }
     setMessage(outcome.message || (outcome.kind === "unavailable" ? copy.errors.unavailable : copy.errors.failed));
@@ -265,8 +276,8 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
       name: line.name,
       // The usual against what the category is given: over (rose) when it
       // is given less than it usually takes.
-      fill: given > 0 ? Math.min(1, line.usualMinor / given) : line.usualMinor > 0 ? 1 : 0,
-      over: line.usualMinor > given,
+      fill: !moneyShown ? 0 : given > 0 ? Math.min(1, line.usualMinor / given) : line.usualMinor > 0 ? 1 : 0,
+      over: moneyShown && line.usualMinor > given,
       right: line.usualMinor > 0 ? money(line.usualMinor) : words.noUsual,
       rightSub: moneyShown ? words.givenOf(money(given)) : ""
     };
@@ -374,7 +385,7 @@ function CategoryWords({ lines, held, leftMinor, totalMinor, money, moneyShown }
 }
 
 function AmountLine({ line, name, sub, text, invalid, moneyShown, money, onChange }) {
-  const reason = line.editable ? "" : line.reason === "shared" ? words.readOnlyShared : line.reason === "new" ? words.noNewHere : words.readOnlyMany;
+  const reason = line.editable ? "" : ({ shared: words.readOnlyShared, new: words.noNewHere, household: words.readOnlyHousehold, added: words.justAdded }[line.reason] ?? words.readOnlyMany);
   return (
     <li className="nlm-line" data-line={name} data-line-new={line.isNew || undefined} data-line-editable={line.editable || undefined}>
       <span className="nlm-line-text">
