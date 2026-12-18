@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { nextSettingsSectionsOpen } from "../src/client/settings-workflow.js";
-import { loadNewLookSettingsStyles } from "../src/client/new-look-switch.js";
+import { loadNewLookSettingsStyles, retryNewLookSettingsStyles } from "../src/client/new-look-switch.js";
 
 // Settings, Help and Ask in the new look (design.md "New look", "Settings,
 // Help and Ask").
@@ -24,15 +24,17 @@ test("on the new look's wide screen opening one closes the others, and closing t
   assert.deepEqual(nextSettingsSectionsOpen(current, "colours", { single: true }), { people: true, accounts: false, colours: false });
 });
 
-test("the styles load once, and a failed load is tried again", async () => {
+test("the styles load once, and a failed load is kept for the visit until a retry", async () => {
   let calls = 0;
   const failing = () => { calls += 1; return Promise.reject(new Error("offline")); };
-  await loadNewLookSettingsStyles(failing);
-  await loadNewLookSettingsStyles(failing);
-  assert.equal(calls, 2);
+  assert.equal(await loadNewLookSettingsStyles(failing), null);
+  // Negative: asking again (each render) does not start another load.
+  assert.equal(await loadNewLookSettingsStyles(failing), null);
+  assert.equal(calls, 1);
+  retryNewLookSettingsStyles();
   const ok = () => { calls += 1; return Promise.resolve({}); };
   await Promise.all([loadNewLookSettingsStyles(ok), loadNewLookSettingsStyles(ok)]);
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
 });
 
 // Splits a selector list at its top-level commas (not those inside :is()).

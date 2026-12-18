@@ -208,6 +208,11 @@ export function loadNewLookSettingsStyles(load) {
   return settingsStyles.load(load);
 }
 
+/** Forgets a failed Settings styles load, so the next ask tries again. */
+export function retryNewLookSettingsStyles() {
+  settingsStyles.retryAfterFailure();
+}
+
 /** Starts the Settings group's styles as the page draws, while the new look is on. */
 export function useNewLookSettingsStyles() {
   const on = useNewLook();
