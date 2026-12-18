@@ -388,6 +388,26 @@ export async function buildRepeatingChargesDto(
   };
 }
 
+// "If this keeps up" alone (pace-facts.ts, unchanged), for the month plan's
+// read (pages/month-spend-plan.ts): the same reads and rules as Summary's
+// card, without the card's own lists.
+export async function buildPaceForView(
+  db: D1Database,
+  selectedViewId: string,
+  selectedScope: PersonScope,
+  today: string
+): Promise<PaceDto> {
+  const { rows, result, accountLatestDate, accountNames, income } = await readRepeating(db, selectedViewId, selectedScope, today, loadRepeatingChoices, true);
+  return buildPaceDto({
+    today,
+    rows,
+    result,
+    accountLatestDate,
+    accountNames,
+    income: (income?.results ?? []).map((row) => ({ description: row.description, date: row.date, amountMinor: row.amount_minor, categoryName: row.category_name }))
+  });
+}
+
 export interface RepeatingMonthDto {
   viewId: string;
   scope: PersonScope;

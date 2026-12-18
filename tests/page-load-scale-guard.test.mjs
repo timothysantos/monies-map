@@ -92,7 +92,17 @@ const PAGES = [
   // Miles and cashback (2026-11): the credit card entries of the last four
   // months by date, in one step with the rules and the people.
   { name: "card-rewards household", path: "/api/card-rewards?view=household", maxStatements: 8, maxRowsRead: 20_000, maxRowBytes: 450_000, maxResponseBytes: 12_000 },
-  { name: "card-rewards rules", path: "/api/card-rewards/rules", maxStatements: 8, maxRowsRead: 20_000, maxRowBytes: 450_000, maxResponseBytes: 12_000 }
+  { name: "card-rewards rules", path: "/api/card-rewards/rules", maxStatements: 8, maxRowsRead: 20_000, maxRowBytes: 450_000, maxResponseBytes: 12_000 },
+  // The calendar month plan (2026-12-18, DOMAIN.md "Month Spend Plan"): the
+  // view's entries of 5 months (the salary history and the usual months),
+  // the month's plan and income rows and its funding, and for the month in
+  // progress the pace's repeating charges read and the scheduled check's
+  // bank entries, all in one step. Measured 12 round trips, 14,407 rows and
+  // 2.2 MB of rows for a past month; 20 (21 for a person), 44,536 rows and
+  // 1.1 MB for the month in progress; ~1 kB response, 50-250 ms node CPU.
+  { name: "month-spend-plan past", path: "/api/month-plan/spend?view=household&month=2026-08&scope=direct_plus_shared", maxStatements: 16, maxRowsRead: 30_000, maxRowBytes: 4_400_000, maxResponseBytes: 20_000 },
+  { name: "month-spend-plan current", path: "/api/month-plan/spend?view=household&scope=direct_plus_shared", maxStatements: 26, maxRowsRead: 90_000, maxRowBytes: 3_500_000, maxResponseBytes: 20_000 },
+  { name: "month-spend-plan current person", path: "/api/month-plan/spend?view=person-tim&scope=direct_plus_shared", maxStatements: 26, maxRowsRead: 90_000, maxRowBytes: 3_500_000, maxResponseBytes: 20_000 }
 ];
 // A handler that does a per-row JS loop or per-import query shows up as node
 // CPU long before it shows up in production; this is a catastrophe bound.
@@ -207,6 +217,12 @@ const PAGE_CHAINS = [
   { name: "import preview statement", path: "/api/imports/preview", body: previewBody(parseUobTwoCardStatement()), maxStatements: 10, maxWaves: 1, maxRowsRead: 120_000 },
   { name: "settings-page", path: "/api/settings-page", maxStatements: 21, maxWaves: 2, maxRowsRead: 250_000 },
   { name: "month-wrap-up person", path: "/api/month-wrap-up?view=person-tim&scope=direct_plus_shared&month=2026-08", maxStatements: MAX_WRAP_STATEMENTS, maxWaves: 5, maxRowsRead: MAX_WRAP_ROWS },
+  // The calendar month plan: every read in one step (12 round trips and
+  // 14,407 rows for a past month; 20 or 21 and ~52,000 rows for the month in
+  // progress, with the pace and the scheduled check), pinned at one step.
+  { name: "month-spend-plan past", path: "/api/month-plan/spend?view=person-tim&month=2026-08&scope=direct_plus_shared", maxStatements: 14, maxWaves: 1, maxRowsRead: 30_000 },
+  { name: "month-spend-plan current", path: "/api/month-plan/spend?view=household&month=2026-10&scope=direct_plus_shared", maxStatements: 24, maxWaves: 1, maxRowsRead: 80_000 },
+  { name: "month-spend-plan current person", path: "/api/month-plan/spend?view=person-tim&month=2026-10&scope=direct_plus_shared", maxStatements: 24, maxWaves: 1, maxRowsRead: 80_000 },
   { name: "ask turn", path: "/api/ask/turn", body: { text: "what did I spend on food", viewId: "household", scope: "direct_plus_shared", month: "2026-08", page: "ask" }, maxStatements: 16, maxWaves: 3, maxRowsRead: 5_000 }
 ];
 

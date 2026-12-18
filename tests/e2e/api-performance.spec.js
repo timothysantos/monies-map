@@ -17,7 +17,8 @@ const PAGE_APIS = [
   ["Settings page", "/api/settings-page?view=household"],
   ["Ledger check-up", "/api/ledger-checkup?view=household"],
   ["Reminders", "/api/reminders?view=household"],
-  ["Month wrap-up", "/api/month-wrap-up?view=household&month=2025-10"]
+  ["Month wrap-up", "/api/month-wrap-up?view=household&month=2025-10"],
+  ["Month spend plan", "/api/month-plan/spend?view=household&month=2026-05&scope=direct_plus_shared"]
 ];
 
 function readServerTiming(header) {
@@ -88,7 +89,12 @@ const PAYLOAD_APIS = [
   // Month page is usable, never on the first screen. Ids of the few entries
   // left to look at, statement names and Splits balances; the plan and the
   // note are on the Month page already and are not sent again.
-  ["month-wrap-up", "/api/month-wrap-up?view=household&month=2025-10"]
+  ["month-wrap-up", "/api/month-wrap-up?view=household&month=2025-10"],
+  // The calendar month plan (DOMAIN.md "Month Spend Plan"): read by the plan
+  // screen only, never on the first screen. Figures, the set-aside lines and
+  // the category lines; never entries (tests/page-load-scale-guard.test.mjs
+  // bounds a busy household at 20 kB).
+  ["month-spend-plan", "/api/month-plan/spend?view=household&month=2026-05&scope=direct_plus_shared"]
 ];
 
 // The Splits page once a settlement covered part of a group: the covered

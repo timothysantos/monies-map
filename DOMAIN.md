@@ -891,6 +891,10 @@ Important distinctions:
   target or a View entries figure; its words never reassure. It is a figure
   (`data-fig="pace"`) whose menu says how it is worked out and offers Ask
   about this, never View entries.
+- The month plan's `per day` and `days left` (see "Month Spend Plan") are
+  the one owner exception (2026-12-18): shown beside the pace, never part
+  of it. They divide what is left of the person's own plan by the days
+  left; plan arithmetic, not a forecast, and never worded as safe to spend.
 - Subscriptions and bills' Coming up may total its next 30 days under the
   same rule ("About $500 to $540 by 10 Dec, if they come as usual").
 
@@ -3625,6 +3629,116 @@ Plan Studio v2 (owner decision, 2026-10-15; docs/audits/plan-studio.md "v2"):
   does not move, and the line goes away because the amount is worked out
   from totals, not labels (actual income less planned money in). Never a
   forecast; absent when nothing arrived beyond the plan or money is hidden
+
+### Month Spend Plan
+
+The plan as one calendar month (owner decisions, 2026-12-18;
+`src/domain/month-spend-plan.ts`, read by `GET /api/month-plan/spend`,
+`src/domain/pages/month-spend-plan.ts`). A plan runs from the 1st to the
+last day of the month, in the household's day (Asia/Singapore). There is no
+payday anchor: paydays can be anything, and money that came in during a
+month funds the NEXT month ("December spends what came in during
+November"), so a month never starts short because pay came late.
+
+Canonical terms:
+- `funding` (what the month can spend): the amount the plan starts from,
+  with its `funding basis`, chosen in the plan's first step and stored per
+  month and view (`month_plan_funding`, additive):
+  - `salaries`: each person's salary that came in during last month
+    (`detected salary`, below), added up;
+  - `usual`: what usually comes in, the average income of the last 3
+    complete months: only months recorded from their first day (an entry
+    before it began) with entries count, `months` names them, and with
+    none there is no usual option;
+  - `last_month`: last month's income, offered only once last month has
+    ended and was recorded from its first day (an entry before it began);
+  - `typed`: an amount the person typed.
+  The scope the amount was worked out in is stored with it; read in
+  another scope, a saved basis shows as typed at its saved amount (the
+  amounts differ by scope). A month with no funding chosen reads its planned income rows instead
+  (source `plan_income`, the plan as it was before this step); with neither
+  it has no plan to measure (no rails, no kept).
+- `detected salary`: per person, from that person's own direct income
+  that is not a payback, in payments of at least $500 (smaller ones, such
+  as expense claims, are never salary), from one payer (matched across
+  banks by its word, `payerWord`): payments in the `Salary` category, or
+  the `regular income` the account routines recognise (a payment with one
+  within 5% in the month before or after). Money from inside the household
+  is never a salary: a transfer linked to another of its accounts, or money
+  naming one of its people ("PAYNOW TRANSFER FROM TIM"), so the household
+  view never counts pay twice. A payer with nothing in the latest two
+  complete months up to the funding month has stopped paying (a job
+  change) and drops out. A month's salary from a payer is its payments
+  within 5% of the payer's usual amount, as many as it usually pays in a
+  month (pay twice a month is added up); anything else from that payer
+  that month is `extra` (a bonus, a 13th month). It says the day it
+  arrived and whether it `matched the last 3 months` (within 1% in each of
+  the 3 months before). `arrived`, `due` (the month that funds the plan is
+  still going and the usual day has not passed), `missing` (it did not
+  come) or `none` (no salary in the last 4 months). Only what arrived is
+  added up.
+- `set aside`: what comes out first: bills and dated payments (planned
+  items), saving (the `Savings` line) and investing (rows in the
+  Investments category), as the money jobs classify plan rows.
+- `left to spend`: funding less set aside. It is the plan the month's
+  everyday spending is measured against.
+- `left to split`: left to spend less what the everyday categories got
+  (budget lines); below zero when the categories got more than there is.
+- `usual` (a category's): its average spending over the same complete
+  months as what usually comes in (paybacks lower it; Investments and
+  Savings are moved money, not spending), leaving out the entries shaped
+  like this month's dated bills (the bill's category, within 10% of its
+  plan, within 7 days of its due day).
+- `bill paid`: a bill is paid by its linked entries, or with none linked
+  by the one entry of the month that matches it (its category, within 10%
+  of its plan, within 7 days of its due day; bills in date order, an entry
+  pays one bill). Until then it reads `not_paid_yet`. Ordinary spending in
+  a bill's category never pays it (a $250 dinner on the 10th is not the
+  $200 anniversary dinner due on the 28th) and stays everyday spending.
+  `covered` is what was paid up to the plan; what it cost over the plan is
+  the bill's `over`, added up as `billsOverMinor`.
+- `everyday spent`: the spend money job's spending less what the bills
+  covered. The category lines, the other categories and `billsOverMinor`
+  add up to it; a category line with no bill entry in it spends what the
+  Month page's line for that category does.
+- `left` (during the month): left to spend less everyday spent; below zero
+  when over plan. `share left` is left over left to spend between 0 and 1.
+- `days left`: the days of the month still to come, today included (31 on
+  the 1st of December, 1 on the 31st, 0 once it ended). `days gone` are the
+  days before today.
+- `per day`: left (never below 0) divided by the days left, rounded down to
+  the cent; a future month divides its whole left to spend by its days; none
+  once the month ended. Owner exception to "a pace is never a safe-to-spend
+  figure" (see "Pace"): it is plan arithmetic over the person's own plan,
+  not a forecast, and its words never reassure.
+- `money vs month`: the share of the month gone (days gone over the days in
+  the month) against the share of left to spend already spent, and their
+  difference in points (above 0: the money is going faster than the month).
+- `kept` (month end): left to spend plus the bills set aside, less
+  everything spent (everyday and bills): what was kept when positive, what
+  went over otherwise, with each category under or over its line. A bill
+  that never came stays kept.
+- `cash timing`: the scheduled check's shortfall (see "Account Routine"),
+  for the month in progress, in this view, due this month: the account, its
+  balance, the payments, the first short day and the amount short. The same
+  pick as To do (`pickScheduledShortfall`); no rule of its own.
+- The month in progress also carries the pace ("If this keeps up",
+  `pace-facts.ts`) unchanged.
+
+Saving: the plan's lines save through the existing plan commands
+(`/api/month-plan/save`, `/api/month-plan/apply-changes`). Only the funding
+is new: `POST /api/month-plan/funding` (`{ month, viewId, basis,
+amountMinor, scope? }`, `saveMonthPlanFunding`), one `db.batch()` with a
+`month_plan_funding_set` audit event. A basis other than `typed` must carry
+the amount the server works out now in the saved scope, else 409 and
+nothing is written; while the database lacks the funding table it answers
+503 with a plain message. A
+month can be read and funded up to next month. The funding is not part of a
+month's stored totals, so it writes no month refresh marker.
+
+Storage:
+- `month_plan_funding` (household, year, month, view, basis, amount);
+  additive: a missing table reads as no funding chosen.
 
 ### Monthly Note
 

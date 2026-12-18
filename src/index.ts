@@ -157,6 +157,7 @@ import { handleTripEventsRoute, isTripEventsPath } from "./server/trip-events-ro
 import { handleRetiredCategoriesRoute, RETIRED_MOVE_PATH } from "./server/retired-categories-route";
 import { handleCashEntryRoute, handleShortcutCashRoute, isCashEntryPath, SHORTCUT_CASH_PATH } from "./server/cash-entry-route";
 import { handleUsuallySharedRoute, isUsuallySharedPath } from "./server/usually-shared-route";
+import { handleMonthSpendPlanRoute, isMonthSpendPlanPath } from "./server/month-spend-plan-route";
 import { followSplitGroupTripEvent } from "./domain/app-repository-trip-events";
 import { isCrossSiteWrite } from "./server/cross-site-guard";
 import { readJsonObject, RequestBodyTooLargeError, SMALL_JSON_MAX_BYTES } from "./server/limited-body";
@@ -754,6 +755,12 @@ export default {
         return json({ ok: false, error: "The Ask turn route only answers POST." }, 405, { Allow: "POST" });
       }
       return handleAskTurn(request, env);
+    }
+
+    // The calendar month plan's read and its funding step
+    // (src/server/month-spend-plan-route.ts; DOMAIN.md "Month Spend Plan").
+    if (isMonthSpendPlanPath(url.pathname)) {
+      return handleMonthSpendPlanRoute(request, url, env, (label, build) => apiPageResponse(label, request, url, build, timing));
     }
 
     // Usually shared (src/server/usually-shared-route.ts).

@@ -146,6 +146,15 @@ Rules that keep it so:
 - Summary reads its year of entries with `figuresOnly`: no description,
   note, labels or names it never shows (~4 MB fewer bytes from D1 on the
   production copy).
+- The calendar month plan (`GET /api/month-plan/spend`, DOMAIN.md "Month
+  Spend Plan", 2026-12-18) is its own read-only route, so the Month page
+  response is unchanged: one step of reads (the page context, the month's
+  plan and income rows, its funding, the view's entries of 5 months in one
+  range read, and for the month in progress the pace's repeating charges
+  read and the scheduled check's bank entries). Measured on the 10k
+  household: 12 round trips and ~14k rows for a past month, 20 to 21 round
+  trips and ~45k to 52k rows for the month in progress, ~1 kB answered.
+  Pinned at one step in `tests/page-load-scale-guard.test.mjs`.
 
 - Cold-path code (`ensureDemoSchema`, the seeders, `ensureAppData`) reads once
   and writes only what is missing, in one `db.batch()`. Never a statement per

@@ -54,6 +54,74 @@ entry ids (`planRepeatsFigureMinor`); it never changes a planned amount.
 `repeatsWords` words it "All of this repeats" when it equals the row's
 planned amount (as shown) to the cent, else "$48 of this repeats".
 
+## Month spend plan (2026-12-18, data layer only)
+
+The calendar month plan (DOMAIN.md "Month Spend Plan") has its own
+read-only route, `GET /api/month-plan/spend?view=&month=&scope=`
+(`src/server/month-spend-plan-route.ts`,
+`src/domain/pages/month-spend-plan.ts`, rules in
+`src/domain/month-spend-plan.ts`); the Month page response is unchanged.
+The month defaults to this one in the household's day, and can be at most
+next month (400 otherwise). The UI that reads it is being built separately;
+nothing on the client reads it yet.
+
+What it answers:
+
+- `clock`: the stage (`past`, `current`, `future`), days in the month,
+  days gone, days left (today included) and the share of the month gone.
+- `funding` (the chosen basis and amount, or `plan_income` from the
+  month's income rows, or null) and `fundingOptions`: `fundedBy` (last
+  month), `salaries` (each person's detected salary: status, amount, day,
+  matched the last 3 months, extra, payers), `usual` (the last 3 complete
+  months' average income) and `lastMonth`.
+- `setAside` (bills, saving, investing and their rows, each bill paid or
+  not paid yet, with what covered it and what it cost over its plan),
+  `billsOverMinor` (the bills' overage, so the lines add up to spent), `leftToSpendMinor`, `leftToSplitMinor`, `categories` (each
+  everyday line's plan, spent, left, over and usual), `otherCategories`
+  (spending or a usual with no line) and `usualMonths`.
+- `rails` (null with no funding and no income rows): plan, spent, left,
+  share left, days left, `perDayMinor` and `moneyVsMonth` (days gone share,
+  spent share, difference in points).
+- `monthEnd` (an ended month only): kept or over, each category under or
+  over.
+- `pace` (the month in progress only, `pace-facts.ts` unchanged) and
+  `cashTiming` (the scheduled check's shortfall due this month in the view,
+  or null).
+
+Example (household, 18 December, typed funding of $10,000):
+
+```json
+{
+  "viewId": "household", "scope": "direct_plus_shared", "today": "2026-12-18", "month": "2026-12",
+  "clock": { "month": "2026-12", "stage": "current", "daysInMonth": 31, "daysGone": 17, "daysLeft": 14, "daysGoneShare": 0.5484 },
+  "funding": { "source": "typed", "amountMinor": 1000000 },
+  "setAside": { "billsMinor": 200000, "savingMinor": 150000, "investingMinor": 50000, "totalMinor": 400000,
+    "rows": [{ "id": "rent", "label": "Rent", "categoryName": "Housing", "job": "bill", "plannedMinor": 200000, "dueDate": "2026-12-01", "coveredMinor": 200000, "status": "paid", "overMinor": 0 }] },
+  "leftToSpendMinor": 600000, "leftToSplitMinor": 500000,
+  "categories": [{ "name": "Groceries", "rowIds": ["groceries"], "plannedMinor": 60000, "spentMinor": 30000, "leftMinor": 30000, "overMinor": 0, "usualMinor": 55000 }],
+  "otherCategories": [{ "name": "Transport", "spentMinor": 20000, "usualMinor": 18000 }],
+  "billsOverMinor": 0,
+  "rails": { "planMinor": 600000, "spentMinor": 100000, "leftMinor": 500000, "shareLeft": 0.8333, "daysInMonth": 31, "daysLeft": 14,
+    "perDayMinor": 35714, "moneyVsMonth": { "daysGoneShare": 0.5484, "spentShare": 0.1667, "differencePoints": -38 } },
+  "monthEnd": null,
+  "fundingOptions": { "fundedBy": "2026-11",
+    "salaries": { "fundedBy": "2026-11", "amountMinor": 1000000, "people": [
+      { "personId": "person-tim", "name": "Tim", "status": "arrived", "amountMinor": 600000, "date": "2026-11-25", "matchedLastThree": true, "extraMinor": 0, "payers": ["Harbourline Logistics"] }] },
+    "usual": { "amountMinor": 1010000, "months": ["2026-09", "2026-10", "2026-11"] },
+    "lastMonth": { "amountMinor": 1000000, "month": "2026-11" } },
+  "usualMonths": ["2026-09", "2026-10", "2026-11"],
+  "pace": { "month": "2026-12", "range": { "...": "pace-facts.ts" } },
+  "cashTiming": null
+}
+```
+
+What the month can spend is saved with `POST /api/month-plan/funding`
+(`{ month, viewId, basis, amountMinor, scope? }`): one batch with its audit
+event, the scope stored with it; a basis other than `typed` must carry the
+amount the read offered in that scope (409 when the entries changed since);
+503 with a plain message while the database lacks the funding table. The plan's lines keep saving through
+`/api/month-plan/save` and `/api/month-plan/apply-changes`.
+
 ## Route Flow
 
 Route entry:
