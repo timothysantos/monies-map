@@ -35,7 +35,9 @@ async function openSettings(page, view = "household", { styled = true } = {}) {
   if (styled) await stylesReady(page);
 }
 
-const toggle = (page, name) => page.locator(".settings-section-toggle", { has: page.locator(".settings-section-title", { hasText: new RegExp(`^${name}$`) }) });
+// A section's row in the page's own groups (not the new look's rows to
+// other pages above them).
+const toggle = (page, name) => page.locator(".settings-group .settings-section-toggle", { has: page.locator(".settings-section-title", { hasText: new RegExp(`^${name}$`) }) });
 
 /** The look of one element, read where it is drawn. */
 const look = (locator) => locator.evaluate((element) => {
@@ -122,7 +124,7 @@ test("Settings in the new look: hairline rows in light type, the shell's title i
   }
 
   // Every section still opens and closes, in the same order.
-  const titles = await page.locator(".settings-section-title").allTextContents();
+  const titles = await page.locator(".settings-group .settings-section-title").allTextContents();
   expect(titles.length).toBeGreaterThan(10);
   for (const title of titles) {
     const button = toggle(page, title);
