@@ -4344,7 +4344,7 @@ never what it records.
 - Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
   spend (Summary's lead: plan minus spent), drawn as a number filled with
   ink up to the share left with a 1 px outline above, in one font token
-  (`--nl-number-font`: Inter Tight 200 for now, about 118 px on a 390 phone,
+  (`--nl-number-font`: Barlow Condensed Light, self-hosted in `public/fonts/` under the SIL OFL, about 118 px on a 390 phone,
   stepping down for a long amount; the owner's Barlow Condensed Light
   waits for its self-hosted file to be approved), "about $X a day for N days" (`new-look-month-model.js`),
   hairline rails with one day marker and one sentence, and the strip on

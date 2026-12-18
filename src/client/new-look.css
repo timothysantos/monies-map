@@ -3,6 +3,15 @@
    each colour preset and light or dark keeps working: the mocks' gold is
    the accent, teal the sky ink, red and green the money tones' rose and
    mint inks, ink and soft the text and muted text, panel the card. */
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-300-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 html[data-new-look] {
   --nl-ink: var(--text);
   --nl-soft: var(--muted);
@@ -17,12 +26,11 @@ html[data-new-look] {
   --nl-panel: var(--card);
   --nl-font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Home's big number: one token to swap the face. The owner chose Barlow
-     Condensed Light (2026-12-18); until its self-hosted file is approved and
-     added (public/fonts/, with an @font-face here) it is Inter Tight 200,
-     already loaded with the new look. */
-  --nl-number-font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+     Condensed Light (2026-12-18), self-hosted from public/fonts/ (SIL OFL,
+     barlow-condensed-OFL.txt) and requested only with the new look on. */
+  --nl-number-font: "Barlow Condensed", "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   --nl-number-stretch: normal;
-  --nl-number-weight: 200;
+  --nl-number-weight: 300;
   /* The ask field and the word bar together. */
   --nl-foot-h: 122px;
   --nl-words-h: 58px;
