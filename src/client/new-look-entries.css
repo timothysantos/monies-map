@@ -654,7 +654,7 @@ html[data-new-look] .entries-fab {
 
 /* The up and down shortcut (scroll-direction-fab.js) on Entries: a plain
    mark, not a round button over the rows (where it sits: new-look.css). */
-html[data-new-look] body:has(.entries-panel-root) .scroll-direction-fab {
+html[data-new-look] body[data-entries-page] .scroll-direction-fab {
   border: 0;
   background: var(--page);
   box-shadow: none;

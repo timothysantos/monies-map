@@ -35,6 +35,7 @@ import { splitShareCopy } from "./copy/split-share-copy";
 import { EntriesDateGroups } from "./entries-list";
 import { describeTopShares, EntriesBreakdownPanel, EntriesTotals, useEntriesBreakdownShown } from "./entries-overview";
 import { useNewLook } from "./new-look-switch";
+import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 import { spendingCategoryShare } from "../domain/money-jobs";
 import { buildEntriesIslandContext } from "./entries-island-context";
 import { buildEntriesTotalsModel, describeEntryFilters } from "./entries-totals-model";
@@ -1673,7 +1674,7 @@ export function EntriesPanel({
   }, [onMobileFilterStateChange]);
 
   return (
-    <article className={`panel entries-panel-root${showAskChip && useMobileEntrySheet ? " has-ask-chip" : ""}`}>
+    <article ref={newLook ? pageFlagRef(PAGE_FLAG.entriesPage) : undefined} className={`panel entries-panel-root${showAskChip && useMobileEntrySheet ? " has-ask-chip" : ""}`}>
       <div className="panel-head">
         <div>
           <h2>{messages.tabs.entries}</h2>

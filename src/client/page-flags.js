@@ -22,7 +22,15 @@ export const PAGE_FLAG = Object.freeze({
   // The island's context line on its own row (a non-default scope stays
   // visible), so the round buttons above it lift by that row.
   islandStacked: "island-stacked",
-  splitsPanel: "splits-panel"
+  splitsPanel: "splits-panel",
+  // The new look (new-look*.css reads these; the old look reads none).
+  // Entries is on screen: its up and down shortcut is a plain mark.
+  entriesPage: "entries-page",
+  // The Ask page has the phone keyboard up: the shell's word bar steps aside.
+  askKeyboard: "ask-keyboard",
+  // A page's own action bar sits over the foot (Imports' commit bar while a
+  // batch is open, Home's cards): the up and down shortcut moves to the top.
+  pageActionBar: "page-action-bar"
 });
 
 const KNOWN_FLAGS = new Set(Object.values(PAGE_FLAG));

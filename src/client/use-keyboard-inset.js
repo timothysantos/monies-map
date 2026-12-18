@@ -80,16 +80,18 @@ function fixedBoxHeight(doc) {
  * out of sight.
  * @param {HTMLElement | null} element
  * @param {any} [win]
- * @param {{ scrollFocused?: boolean }} [options]
+ * `onKeyboard` hears each change of the keyboard being up, and false on detach.
+ * @param {{ scrollFocused?: boolean, onKeyboard?: (up: boolean) => void }} [options]
  * @returns {() => void}
  */
-export function attachKeyboardInset(element, win = typeof window === "undefined" ? null : window, { scrollFocused = true } = {}) {
+export function attachKeyboardInset(element, win = typeof window === "undefined" ? null : window, { scrollFocused = true, onKeyboard } = {}) {
   const viewport = win?.visualViewport ?? null;
   if (!element || !viewport) {
     return () => {};
   }
   let lastInset = -1;
   let lastVisible = -1;
+  let lastKeyboard = false;
   let frame = 0;
   const update = () => {
     frame = 0;
@@ -111,6 +113,10 @@ export function attachKeyboardInset(element, win = typeof window === "undefined"
       element.style.removeProperty("--keyboard-visible-height");
     }
     element.toggleAttribute?.("data-keyboard", keyboard);
+    if (keyboard !== lastKeyboard) {
+      lastKeyboard = keyboard;
+      onKeyboard?.(keyboard);
+    }
     const focused = win.document.activeElement;
     if (scrollFocused && keyboard && focused instanceof win.HTMLElement && element.contains(focused)) {
       focused.scrollIntoView({ block: "nearest" });
@@ -133,6 +139,10 @@ export function attachKeyboardInset(element, win = typeof window === "undefined"
     element.style.removeProperty("--keyboard-inset");
     element.style.removeProperty("--keyboard-visible-height");
     element.toggleAttribute?.("data-keyboard", false);
+    if (lastKeyboard) {
+      lastKeyboard = false;
+      onKeyboard?.(false);
+    }
   };
 }
 

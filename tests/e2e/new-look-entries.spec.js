@@ -157,6 +157,11 @@ for (const size of [PHONE, { width: 320, height: 568 }]) {
     await openNewLookEntries(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expectShortcutClear(page);
+    // On Entries (its page flag) the shortcut is a plain mark at the bottom left.
+    await expect(page.locator("body")).toHaveAttribute("data-entries-page", "");
+    const fab = page.locator(".scroll-direction-fab");
+    expect(await fab.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe("0px");
+    expect(await fab.evaluate((element) => element.getBoundingClientRect().top > window.innerHeight / 2), "the shortcut sits low").toBe(true);
   });
 }
 

@@ -1,6 +1,6 @@
 // First, so these rules load before the stylesheets the modules below import.
 import "./imports-route.css";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useHashTarget } from "./use-hash-target";
 
@@ -49,6 +49,8 @@ import { ImportFileCard } from "./import-file-card";
 import { buildStatementTitle, ImportPreviewReview } from "./import-preview-review";
 import { ImportPreviewRowsTable } from "./import-preview-rows-table";
 import { ImportCommitBar } from "./import-commit-bar";
+import { useNewLook } from "./new-look-switch";
+import { holdPageFlag, PAGE_FLAG } from "./page-flags";
 import { ImportDoneCard, ImportStepper } from "./import-stages";
 import { ImportBatchBar, ImportProgressSheet, useImportStickyBar } from "./import-batch-bar";
 import {
@@ -2818,6 +2820,10 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   // A batch is in progress while a file is queued, in review, or just
   // committed; the import bar then sticks to the top (desktop and tablet).
   const isBatchInProgress = Boolean(preview || lastCommitSummary || activeIntakeItemId) || intakeQueue.length > 0;
+  // The new look moves the up and down shortcut clear of the commit bar
+  // while a batch is open (new-look.css), in the same commit as the bar.
+  const newLook = useNewLook();
+  useLayoutEffect(() => (newLook && isBatchInProgress ? holdPageFlag(PAGE_FLAG.pageActionBar) : undefined), [newLook, isBatchInProgress]);
   const activeIntakeItem = activeIntakeItemId ? intakeQueue.find((item) => item.id === activeIntakeItemId) : undefined;
   const currentBatchFile = activeIntakeItem
     ? { id: activeIntakeItem.id, label: describeIntakeItemLabel(activeIntakeItem), title: activeIntakeItem.fileName }

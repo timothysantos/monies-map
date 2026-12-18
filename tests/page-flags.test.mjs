@@ -88,8 +88,13 @@ test("a flag ref holds the flag while its element is attached and fills the elem
 
 // Every body flag the stylesheet reads is one the client sets, and the other
 // way round, so a renamed flag cannot silently stop a rule from applying.
-test("the stylesheet reads exactly the page flags the client sets", () => {
-  const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
+test("the stylesheets read exactly the page flags the client sets", () => {
+  const clientDir = new URL("../src/client/", import.meta.url);
+  const css = [
+    readFileSync(new URL("../public/styles.css", import.meta.url), "utf8"),
+    // The new look's sheets read their own flags (entries-page and the rest).
+    ...readdirSync(clientDir).filter((name) => /^new-look.*\.css$/.test(name)).map((name) => readFileSync(new URL(name, clientDir), "utf8"))
+  ].join("\n");
   const read = new Set([...css.matchAll(/body\[data-([a-z-]+)\]/g)].map((match) => match[1]));
   assert.deepEqual([...read].sort(), Object.values(PAGE_FLAG).sort());
 });

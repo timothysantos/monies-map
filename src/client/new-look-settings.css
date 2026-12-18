@@ -605,7 +605,7 @@ html[data-new-look] .ask-page .ask-head > h2 {
     bottom: max(calc(var(--nl-words-h) + 16px + env(safe-area-inset-bottom, 0px)), var(--keyboard-inset, 0px));
   }
 
-  html[data-new-look] body:has(.ask-page[data-keyboard]) .nl-foot[data-ask-page] {
+  html[data-new-look] body[data-ask-keyboard] .nl-foot[data-ask-page] {
     display: none;
   }
 }

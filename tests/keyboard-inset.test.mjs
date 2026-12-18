@@ -197,6 +197,37 @@ test("an attached sheet follows the keyboard: lifted while it shows, the focused
   assert.equal(listenerCount(), 0);
 });
 
+test("onKeyboard hears the keyboard come up and go, once each, and goes quiet on detach", () => {
+  const { win, viewport, fire, runFrames } = fakeWindow();
+  const page = fakeElement(win);
+  const heard = [];
+  const detach = attachKeyboardInset(page, win, { scrollFocused: false, onKeyboard: (up) => heard.push(up) });
+  // Negative: attaching with the keyboard down says nothing.
+  assert.deepEqual(heard, []);
+  viewport.height = 328;
+  fire("resize");
+  runFrames();
+  // Safari scrolling while it stays up is not a new change.
+  viewport.offsetTop = 40;
+  fire("scroll");
+  runFrames();
+  assert.deepEqual(heard, [true]);
+  // Detached with the keyboard up: it hears it go, so a held flag is released.
+  detach();
+  assert.deepEqual(heard, [true, false]);
+  const second = [];
+  const again = attachKeyboardInset(fakeElement(win), win, { scrollFocused: false, onKeyboard: (up) => second.push(up) });
+  viewport.height = 328;
+  viewport.offsetTop = 0;
+  fire("resize");
+  runFrames();
+  viewport.height = 664;
+  fire("resize");
+  runFrames();
+  again();
+  assert.deepEqual(second, [true, false]);
+});
+
 test("a focused field outside the sheet, a pinch zoom or no visual viewport never moves anything", () => {
   const { win, viewport, fire, runFrames } = fakeWindow();
   const sheet = fakeElement(win);

@@ -74,7 +74,8 @@ html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
   transform: none;
 }
 
-html[data-new-look] body:has(.import-panel.has-sticky-bar, .import-commit-bar[data-sticky], .nl-thumb, > .splits-group-bar) :is(.scroll-direction-fab, #nl-outrank) {
+/* Page flags (page-flags.js), not a :has() that searches the whole page. */
+html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar)) :is(.scroll-direction-fab, #nl-outrank) {
   top: calc(12px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
   bottom: auto;

@@ -393,7 +393,13 @@ for (const size of PHONES) {
     await page.locator(".ask-input").focus();
     await setKeyboard(page, Math.round(size.height * 0.42));
     await expectFits(page, { mustSee: [":focus"] });
+    // With the keyboard up the word bar steps aside (the page flag), and
+    // comes back when it goes.
+    await expect(page.locator(".nl-foot[data-ask-page]")).toBeHidden();
+    await expect(page.locator("body")).toHaveAttribute("data-ask-keyboard", "");
     await setKeyboard(page, 0);
+    await expect(page.locator(".nl-foot[data-ask-page]")).toBeVisible();
+    await expect(page.locator("body")).not.toHaveAttribute("data-ask-keyboard", "");
     await page.locator(".ask-input").blur();
     // The word bar still leads away from Ask.
     await page.locator(".nl-words [data-word='entries']").click();

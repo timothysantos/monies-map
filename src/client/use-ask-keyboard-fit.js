@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { holdPageFlag, PAGE_FLAG } from "./page-flags";
 import { attachKeyboardInset } from "./use-keyboard-inset";
 
 /**
@@ -13,11 +14,27 @@ import { attachKeyboardInset } from "./use-keyboard-inset";
  * @param {{ current: HTMLElement | null }} pageRef
  * @param {{ current: HTMLElement | null }} threadRef
  * @param {boolean} enabled false in the desktop dock
+ * @param {{ flagKeyboard?: boolean }} [options] flagKeyboard: hold the
+ *   `ask-keyboard` page flag while the keyboard is up (the new look's word
+ *   bar steps aside, new-look-settings.css)
  */
-export function useAskKeyboardFit(pageRef, threadRef, enabled) {
+export function useAskKeyboardFit(pageRef, threadRef, enabled, { flagKeyboard = false } = {}) {
   useEffect(() => {
     if (!enabled) return undefined;
-    const detach = attachKeyboardInset(pageRef.current, undefined, { scrollFocused: false });
+    /** @type {null | (() => void)} */
+    let releaseFlag = null;
+    const onKeyboard = flagKeyboard
+      ? (/** @type {boolean} */ up) => {
+        releaseFlag?.();
+        releaseFlag = up ? holdPageFlag(PAGE_FLAG.askKeyboard) : null;
+      }
+      : undefined;
+    const detachInset = attachKeyboardInset(pageRef.current, undefined, { scrollFocused: false, onKeyboard });
+    const detach = () => {
+      detachInset();
+      releaseFlag?.();
+      releaseFlag = null;
+    };
     const thread = threadRef.current;
     if (!thread || typeof ResizeObserver === "undefined") return detach;
     let lastHeight = thread.clientHeight;
@@ -43,5 +60,5 @@ export function useAskKeyboardFit(pageRef, threadRef, enabled) {
       observer.disconnect();
       detach();
     };
-  }, [pageRef, threadRef, enabled]);
+  }, [pageRef, threadRef, enabled, flagKeyboard]);
 }

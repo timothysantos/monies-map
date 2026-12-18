@@ -183,8 +183,11 @@ test.describe("Imports in the new look", () => {
       };
       await expect.poll(clear, { timeout: 5_000 }).toBe(true);
       await expectFits(page, { root: ".import-batch-bar" });
-      // The up and down shortcut never sits on the commit bar.
+      // The up and down shortcut never sits on the commit bar: with the
+      // batch open the page flag puts it at the top.
+      await expect(page.locator("body")).toHaveAttribute("data-page-action-bar", "");
       await expectShortcutClear(page);
+      expect(await page.locator(".scroll-direction-fab").evaluate((element) => element.getBoundingClientRect().top < window.innerHeight / 2), "the shortcut sits at the top").toBe(true);
     }
     await page.setViewportSize(PHONE);
     await shot(page, "imports-review");

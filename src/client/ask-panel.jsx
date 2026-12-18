@@ -132,7 +132,7 @@ import { savedWhat } from "./cash-pad-model";
 import { cashPadCopy } from "./copy/cash-pad-copy";
 import { canCardWait, waitingItemForCard } from "./ask-waiting";
 import { AskWaitingList } from "./ask-waiting-list";
-import { useNewLookSettingsStyles } from "./new-look-switch";
+import { useNewLook, useNewLookSettingsStyles } from "./new-look-switch";
 
 // Waiting cash payments are sent from App.jsx through this chunk.
 export { flushCashQueue } from "./cash-queue";
@@ -2528,7 +2528,9 @@ function AskConversation({
   // beside it; the docked panel, a fixture beside the page, closes only
   // when focus is inside it. Focus then goes back to the Ask field.
   const articleRef = useRef(/** @type {HTMLElement | null} */ (null));
-  useAskKeyboardFit(articleRef, threadBoxRef, !inDock);
+  // The new look's word bar steps aside with the keyboard up (page flag).
+  const newLook = useNewLook();
+  useAskKeyboardFit(articleRef, threadBoxRef, !inDock, { flagKeyboard: newLook });
   useEffect(() => {
     if (!inDock) return undefined;
     const onKeyDown = (event) => {

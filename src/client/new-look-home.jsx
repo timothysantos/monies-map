@@ -7,6 +7,7 @@ import { useHomeDeck } from "./new-look-deck";
 import { cardWhoseLine } from "./new-look-deck-model";
 import { buildMonthGauge, monthGaugeWords, msUntilNextAppDay } from "./new-look-month-model";
 import { NewLookStrip } from "./new-look-strip";
+import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 
 const copy = newLookCopy;
 // The money tones' text classes (money-tone-class.js, "text" strength),
@@ -89,7 +90,7 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
         <NewLookStrip share={categoryShare} categories={categories} onPick={pickCategory} areTotalsVisible={areTotalsVisible} compact />
       </div>
       {state === "idle" && !done ? null : (
-        <div className="nl-thumb" data-no-page-swipe="">
+        <div className="nl-thumb" data-no-page-swipe="" ref={pageFlagRef(PAGE_FLAG.pageActionBar)}>
           {done ? (
             <p className={`nl-done${done.error ? " is-error" : ""}`} role="status" data-done-error={done.error ? "" : undefined}>
               <span>{done.text}</span>
