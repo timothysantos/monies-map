@@ -261,11 +261,12 @@ test.describe("Splits group strip on a phone", { tag: "@webkit" }, () => {
     await expect(bar).toContainText("Non-group expenses");
     const position = await bar.evaluate((element) => getComputedStyle(element).position);
     expect(position).toBe("fixed");
-    // The Splits receipt button and the eye stay where they are.
+    // Add expense stays where it is, in the person bar's row above the
+    // group bar, never over it.
     await expect(page.locator(".splits-fab")).toBeVisible();
     const barBox = await box(bar);
     const fabBox = await box(page.locator(".splits-fab"));
-    expect(barBox.x + barBox.width).toBeLessThanOrEqual(fabBox.x);
+    expect(fabBox.y + fabBox.height).toBeLessThanOrEqual(barBox.y);
 
     await bar.click();
     await expect(page.getByRole("dialog", { name: "All groups" })).toBeVisible();

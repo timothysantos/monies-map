@@ -215,7 +215,7 @@ test.describe("Month plan-row sheet on a phone", { tag: "@webkit" }, () => {
     await page.reload();
     const bucket = await bucketWithEntries(page);
     await openMonth(page);
-    await expect(page.getByRole("button", { name: "Show money totals" }).first()).toBeAttached();
+    await expect(page.locator("html")).toHaveAttribute("data-money-privacy", "hidden");
     const sheet = await openRowSheet(page, bucket.label, "Edit monthly budget");
     const lead = sheet.locator(".lsd-card");
     const planned = sheet.getByRole("textbox", { name: "Planned" });
