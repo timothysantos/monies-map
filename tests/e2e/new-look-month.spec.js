@@ -129,6 +129,36 @@ test("the month in progress: left to spend, about a day for the days left, the r
   await expect(page.locator("[data-figure-menu='plan']")).toContainText("Groceries");
 });
 
+// Three complete months of everyday spending before this one, so the pace
+// (DOMAIN.md "Pace") has its history.
+async function seedEverydayHistory(page) {
+  for (const offset of [-3, -2, -1]) {
+    const month = addMonths(THIS_MONTH, offset);
+    for (const day of ["04", "11", "18", "25"]) {
+      await postJson(page, "/api/entries/create", { date: `${month}-${day}`, description: `KOPI CORNER ${month}-${day}`, accountName: "UOB One", categoryName: "Food & Drinks", amountMinor: 9_000, entryType: "expense", ownershipType: "direct", ownerName: "Tim" });
+    }
+  }
+  // Recorded up to today, so the account is not behind its statements.
+  await postJson(page, "/api/entries/create", { date: TODAY, description: "KOPI CORNER TODAY", accountName: "UOB One", categoryName: "Food & Drinks", amountMinor: 900, entryType: "expense", ownershipType: "direct", ownerName: "Tim" });
+}
+
+// The new look's Month reports itself ready the way the classic panel does,
+// so the work that waits for a usable page runs: the pace read, and with it
+// Month's "If this keeps up" lines in the insights behind the ask field.
+test("the month reports itself ready, and its insights carry the pace when it is not quiet", async ({ page }) => {
+  await start(page, { seed: async (current) => { await reseedDemo(current); await seedSalaries(current); await seedEverydayHistory(current); await seedPlan(current); await seedFunding(current); } });
+  await openMonth(page);
+  await expect.poll(() => page.evaluate(() => window.__MONIES_MAP_ROUTE_WORK__?.usable ?? false), { timeout: 30_000 }).toBe(true);
+  const answer = await (await page.request.get("/api/repeating-charges?view=household")).json();
+  test.skip(!answer.pace?.range, `the pace is quiet today (${answer.pace?.quiet ?? "no range"})`);
+  await page.getByRole("button", { name: /^Money insights for this page/ }).click();
+  const messages = page.getByRole("dialog", { name: "Ask" }).locator(".nl-insights-messages");
+  await expect(messages.locator(".nl-insight-msg").first()).toBeVisible();
+  const more = messages.getByRole("button", { name: "See all insights" });
+  if (await more.count()) await more.click();
+  await expect(messages).toContainText("If this keeps up");
+});
+
 test("with money hidden the month shows the days, no amounts, no tone and no sentence", async ({ page }) => {
   await start(page, { moneyShown: false, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
   await openMonth(page);

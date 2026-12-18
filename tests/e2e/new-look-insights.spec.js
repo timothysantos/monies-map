@@ -148,9 +148,8 @@ test("Home and Month: the new look's pages have Summary's and Month's insights b
   // The insights opened were Summary's (its page key), and nothing was kept.
   await expect.poll(() => seenPages(page)).toEqual([expect.stringMatching(/^summary:household\|/)]);
 
-  // The new look's Month reports no route work (it is not the Month panel),
-  // so it is opened without waiting for "usable".
-  await page.goto(`/month?view=household&month=${MONTH}&scope=direct_plus_shared`, { waitUntil: "domcontentloaded" });
+  // The new look's Month reports itself ready, as the Month panel does.
+  await open(page, `/month?view=household&month=${MONTH}&scope=direct_plus_shared`);
   await expect(page.locator(".nlm-page[data-month-screen]")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".financial-insight")).toHaveCount(0);
   await expect(insightsButton(page)).toBeVisible({ timeout: 30_000 });

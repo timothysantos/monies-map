@@ -142,10 +142,22 @@ export function MonthPanel(props) {
         {/* Month's insights, published for the shell's insights button
             (FinancialInsight draws nothing while the new look is on). */}
         <NewLookMonthInsights view={view} cardsUsable={props.cardsUsable} fetchRequiredQuery={fetchRequiredQuery} />
+        <NewLookMonthReady />
       </Suspense>
     );
   }
   return <ClassicMonthPanel {...props} />;
+}
+
+/**
+ * The new look's Month reports itself ready as the classic panel does (a
+ * route with no report is never usable, so the work that waits for a usable
+ * page, the pace read among it, would never run). Inside the Suspense with
+ * the page, it reports once the new look's Month has drawn.
+ */
+function NewLookMonthReady() {
+  useRouteWorkReport();
+  return null;
 }
 
 /**
