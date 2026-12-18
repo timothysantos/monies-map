@@ -123,13 +123,17 @@ export function buildSplitsPage(
     }
   }
 
+  // The household's balance reads from the first person's side (positive:
+  // the second owes the first), as Summary's Splits tile does, so a settle-up
+  // either way moves it the right way and splitBalanceWords can name both.
+  const balanceSide = viewId === "household" ? getOrderedPersonIds(personNameById)[0] : viewId;
   for (const expense of openExpenses) {
     const groupId = expense.groupId ?? "split-group-none";
     const current = groupMap.get(groupId);
     if (!current) {
       continue;
     }
-    current.balanceMinor += splitExpenseBalanceForView(expense, viewId);
+    current.balanceMinor += splitExpenseBalanceForView(expense, balanceSide);
     current.entryCount += 1;
   }
 
@@ -139,7 +143,7 @@ export function buildSplitsPage(
     if (!current) {
       continue;
     }
-    current.balanceMinor -= splitSettlementBalanceForView(settlement, viewId);
+    current.balanceMinor -= splitSettlementBalanceForView(settlement, balanceSide);
     current.entryCount += 1;
   }
 
@@ -314,15 +318,14 @@ function formatSplitBalanceSummary(balanceMinor: number, currency: string, viewI
 
 /**
  * Who owes whom, without the amount: "Serene owes you", "You owe Serene",
- * "Net balance" (the household has no direction). The Splits page's group
- * balance and Summary's Splits tile both read it, so the wording is one.
+ * and for the household (or no view) both names, "Serene owes Ethan", read
+ * from the first person's side (2026-12-18; it said "Net balance"). The
+ * Splits page's group balance and Summary's Splits tile both read it, so the
+ * wording is one.
  */
 export function splitBalanceWords(balanceMinor: number, viewId: string, personNameById: Record<string, string>) {
   if (balanceMinor === 0) {
     return "Settled up";
-  }
-  if (viewId === "household") {
-    return "Net balance";
   }
 
   const [primaryPersonId, partnerPersonId] = getOrderedPersonIds(personNameById);

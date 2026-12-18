@@ -65,3 +65,28 @@ test("a group that was never used is left out, and with no split at all the fiel
   const { payload } = await app.api(`${SUMMARY}&view=household`);
   assert.equal("splitBalances" in payload.summaryPage, false);
 });
+
+test("the household's Splits balance names both people and a settle-up either way moves it the right way", async (t) => {
+  const app = await openSeededDatabase(t, template);
+  const { db } = app;
+  const group = "split-group-owes-words";
+  await db.batch([
+    db.prepare("INSERT INTO split_groups (id, household_id, group_name, currency) VALUES (?, 'household-1', 'Owes words', 'SGD')").bind(group),
+    // Tim paid $100 shared half each: Joyce owes Tim $50.
+    db.prepare("INSERT INTO split_expenses (id, household_id, split_group_id, expense_date, description, payer_person_id, total_amount_minor, currency) VALUES ('owes-exp', 'household-1', ?, '2026-08-02', 'Dinner', 'person-tim', 10000, 'SGD')").bind(group),
+    db.prepare("INSERT INTO split_expense_shares (id, split_expense_id, person_id, ratio_basis_points, amount_minor, created_at) VALUES ('owes-s1', 'owes-exp', 'person-tim', 5000, 5000, '2026-08-02 10:00:00'), ('owes-s2', 'owes-exp', 'person-joyce', 5000, 5000, '2026-08-02 10:00:01')")
+  ]);
+  const read = async (view) => (await readBoth(app, view)).balances.find((balance) => balance.id === group);
+  const before = await read("household");
+  assert.deepEqual([before.balanceMinor, before.owes, before.between], [5000, "Joyce owes Tim", true]);
+  assert.equal((await read("person-joyce")).owes, "You owe Tim");
+
+  // Tim pays Joyce $20 (the first person paying): the household balance goes
+  // UP to $70, as Tim's own view does; it used to go down whichever way.
+  await db.prepare("INSERT INTO split_settlements (id, household_id, split_group_id, from_person_id, to_person_id, settlement_date, amount_minor, currency, payment_method) VALUES ('owes-settle', 'household-1', ?, 'person-tim', 'person-joyce', '2026-08-03', 2000, 'SGD', 'cash')").bind(group).run();
+  const after = await read("household");
+  assert.equal(after.balanceMinor, (await read("person-tim")).balanceMinor);
+  assert.deepEqual([after.balanceMinor, after.owes], [7000, "Joyce owes Tim"]);
+  // A person's balance is theirs: no `between`.
+  assert.equal("between" in (await read("person-tim")), false);
+});

@@ -1450,6 +1450,9 @@ export interface SummarySplitBalanceDto {
   currency: string;
   balanceMinor: number;
   owes: string;
+  // The household's balance: the words name both people ("Joyce owes Tim")
+  // and no side is the viewer's, so it has no money tone.
+  between?: true;
 }
 
 // The month wrap-up (DOMAIN.md "Month Wrap-up"; GET /api/month-wrap-up): the
