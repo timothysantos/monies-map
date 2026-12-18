@@ -286,8 +286,14 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   button, to go back. Under the field, the pages are words: the page you
   are on is first and bold. Tap a word, or swipe sideways on the page (not
   from the very left edge), to move to the next or previous page. Swiping
-  while Ask is open tucks the conversation into the field as a small
-  "↩" chip; tap the chip to carry on.
+  while Ask is open puts the conversation away: when you come back to that
+  page, it waits in the field as a small "↩" chip with its first words;
+  tap the chip to carry on.
+- **Your conversations**: each conversation is kept on this phone with the
+  page it started on. The clock beside the ask field shows how many there
+  are; tap it to see them by Today, This week and Earlier. Tap one to go
+  back to its page with it open. **Archived** holds the ones you put away
+  and any you have not opened for 7 days; nothing there is deleted.
 - **Home**: what is left to spend this month, about how much a day for the
   days left, the month against the money (two thin lines and one sentence),
   and where it went: a thin coloured bar with the category names under it,

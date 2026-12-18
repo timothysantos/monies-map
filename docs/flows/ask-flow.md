@@ -806,8 +806,7 @@ person left still lands in it.
 ### Threads
 
 Behind the new look (owner decision, 2026-12-18; DOMAIN.md "Ask Thread";
-`isNewLook()` in `src/client/new-look-switch.js`, a stub until the shell
-branch lands). With it off nothing here happens and nothing is kept beyond
+`isNewLook()` in `src/client/new-look-switch.js`). With it off nothing here happens and nothing is kept beyond
 the tab.
 
 - A chat becomes a thread on its first message from the person
@@ -828,8 +827,17 @@ the tab.
 - A thread not opened for 7 days is archived on the next read (exactly 7
   days archives; a moment less does not). Shown again, written to or opened,
   it counts as opened. Archiving never deletes.
-- `parkThread(pageKey)` puts the page's current thread away when the person
-  moves on; `askThreadChipLabel` gives the chip "↩ <first words>".
+- In the new look's Ask layer a new thread belongs to the page underneath
+  (`askThreadPageNow` reads `newLookAskOrigin`), so a chat started over
+  Entries is an Entries thread; on the Ask page it is an Ask thread.
+- The shell's ask field counts the threads not archived; its clock opens
+  the lists in the layer, and opening one goes to its page with the layer
+  open. A thread that already is the chat is kept as it is when opened
+  again (a reply that landed after the layer closed stays).
+- `parkThread(pageKey)` puts the page's current thread away when a
+  sideways swipe takes the person on; that page's ask field shows
+  `askThreadChipLabel`'s chip "↩ <first words>" until the thread is opened
+  again. A reply recorded meanwhile keeps it put away.
 - With money hidden titles and chips cover every number.
 - Storage blocked or full: threads live in memory for the page's life.
 

@@ -4429,8 +4429,10 @@ Canonical terms:
 
 Code and storage:
 - `src/client/ask-threads.js` (`listThreads`, `listArchived`, `openThread`,
-  `currentThreadFor`, `parkThread`, `archive`, `unarchive`, `record`),
-  `src/client/ask-thread-recorder.js` (records the chat, `resumeAskThread`),
+  `currentThreadFor`, `parkThread`, `archive`, `unarchive`, `record`;
+  `askThreadsOnDevice`, the one store Ask and the new look's shell share),
+  `src/client/ask-thread-recorder.js` (`getAskThreads`, records the chat,
+  `resumeAskThread`),
   `src/client/ask-threads-list.jsx` (the two lists, Ask chunk only)
 - this device only: localStorage `monies.askThreads.v1`, never the server
   and never sent anywhere (`docs/audits/ask-threads.md`)

@@ -4263,18 +4263,35 @@ never what it records.
   name), the month title (Pick a month on Home and Month, the header's
   month picker on Entries), the ask field and the word bar ("home entries
   splits month imports trips settings", current first, wrapping round;
-  "trips" opens the trip on now or the latest). A sideways swipe more than
+  "trips" opens the trip on now or the latest, reading the trips list
+  through its owner `loadTripEvents`, so a tap while it loads adds no
+  request; the word is `aria-busy` meanwhile). The shell's today turns over
+  at Singapore's midnight and is read again when the app comes back to the
+  front (`msUntilNextAppDay`). A sideways swipe more than
   24 px from the left edge moves to the next or previous page
   (`readSwipe`); parts marked `data-no-page-swipe`, fields, dialogs and
   sideways scrollers keep their own slides. App hides its own chrome with
   `main.shell.is-new-look`; routes and URLs are unchanged.
 - Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,
   popup placement) in a layer over the page, with a "where you were" card
-  and a round button back; a sideways swipe tucks it into the field as a
-  "↩ first words" chip (read from the Ask conversation store's
-  sessionStorage, `readAskThreads`). The page it was opened over (route,
-  month, view) is recorded in `new-look-bridge.js` (`newLookAskOrigin`) for
-  the Ask threads work.
+  and a round button back. The layer is a modal dialog ("Ask"): focus moves
+  into it, the page behind (`main`) is inert, closing returns focus to the
+  ask field, and Escape closes a sheet, menu or picker open over Ask first
+  (`overlayAboveAskLayer`), then the layer. The word bar stays live below
+  it. The page it was opened over (route, month, view) is recorded in
+  `new-look-bridge.js` (`newLookAskOrigin`, cleared when the layer closes),
+  and a chat started there becomes an Ask thread of that page
+  (`askThreadPageNow`), not of Ask.
+- Ask threads in the shell (DOMAIN.md "Ask Thread"): the ask field's count
+  is the threads not archived; its clock opens "Your conversations"
+  (`AskThreadsList`) in the layer, with an "Archived" link to
+  `AskArchivedThreads` and back. Opening a thread (`resumeAskThread`) goes
+  to the page it started on with the layer open. A sideways swipe while
+  the layer is open puts the page's thread away (`parkThread`); that page's
+  ask field then shows its chip (`askThreadChipLabel`, numbers covered
+  while money is hidden), and a tap opens it again. The shell reads the
+  thread store (`ask-threads.js`, statically: it has no first-screen
+  import) and loads the lists and `resumeAskThread` with the Ask chunk.
 - Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
   spend (Summary's lead: plan minus spent), drawn as a number filled with
   ink up to the share left with a 1 px outline above, in one font token
