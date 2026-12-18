@@ -19,7 +19,7 @@ import { useCompactSummaryCard } from "./use-viewport";
 import { useRepeatingCharges } from "./use-repeating-charges";
 import { saveRepeatingChoice, saveRepeatingMark } from "./repeating-charges-api";
 import { CardHead, cardTitle } from "./summary-card-head";
-import { useNewLookImportsStyles } from "./new-look-imports-styles";
+import { useNewLookImportsStyles } from "./new-look-switch";
 
 // A rounded total reads "$540", never "$540.00".
 const wholeMoney = (minor) => money(minor).replace(/\.00(?=\D*$)/, "");

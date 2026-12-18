@@ -1,8 +1,9 @@
 /* The new look for Settings, Help and Ask (design.md "New look",
    "Settings, Help and Ask"): the calm style restyles the existing pages,
-   their sections, dialogs and cards with no new control or word. Loaded by
-   new-look-settings-styles.js only while Settings' "Try the new look" is
-   on, and every rule sits under html[data-new-look], which the shell sets,
+   their sections, dialogs and cards with no new control or word. Loaded through
+   new-look-switch.js (loadNewLookSettingsStyles) only while Settings' "Try
+   the new look" is on, and every rule sits under html[data-new-look], which
+   the switch sets,
    so with the switch off nothing here applies or downloads.
    Type first (Inter Tight), hairline rows, no filled boxes, pills or
    shadows; the accent fills only the one button that names the action.

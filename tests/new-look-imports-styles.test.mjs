@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import { loadNewLookImportsStyles, resetNewLookImportsStyles } from "../src/client/new-look-imports-styles.js";
+import { loadNewLookImportsStyles, resetNewLookImportsStyles } from "../src/client/new-look-switch.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CSS = readFileSync(path.join(ROOT, "src/client/new-look-imports.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

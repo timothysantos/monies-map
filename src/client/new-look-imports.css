@@ -1,6 +1,6 @@
 /* The new look for Imports, Check my books, Subscriptions and bills, the
    month wrap-up and the statement check (design.md "New look", "Imports and
-   checks"). Loaded by new-look-imports-styles.js only while Settings' "Try
+   checks"). Loaded through new-look-switch.js (loadNewLookImportsStyles) only while Settings' "Try
    the new look" is on, and every rule sits under html[data-new-look], so
    with the switch off nothing here applies.
 

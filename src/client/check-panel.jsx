@@ -18,7 +18,7 @@ import { useMoneyPrivacy } from "./money-privacy";
 import { forgetReturnToCheck, readReturnToCheck, rememberReturnToCheck } from "./return-to-check";
 import { EmptyState, ErrorPanel, InlineError, StateBanner } from "./ui-states";
 import { useRouteWorkReport } from "./use-route-work-status";
-import { useNewLookImportsStyles } from "./new-look-imports-styles";
+import { useNewLookImportsStyles } from "./new-look-switch";
 
 // The "Check my books" page (docs/flows/check-flow.md). It opens, runs the
 // check once and shows what it found in plain words, grouped by what went

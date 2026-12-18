@@ -5,7 +5,7 @@ import { PickerRow } from "./detail-field-rows";
 import { SheetDialog } from "./sheet-dialog";
 import { DetailRow, DetailRows, LeadCard, MetaChip } from "./ui-components";
 import { useIsMobileLayout } from "./use-viewport";
-import { useNewLookSettingsStyles } from "./new-look-settings-styles";
+import { useNewLookSettingsStyles } from "./new-look-switch";
 
 // Asks an unlinked login which household profile it belongs to. Modal
 // because it interrupts only when the shell has no identity mapping, so it

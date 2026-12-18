@@ -132,7 +132,7 @@ import { savedWhat } from "./cash-pad-model";
 import { cashPadCopy } from "./copy/cash-pad-copy";
 import { canCardWait, waitingItemForCard } from "./ask-waiting";
 import { AskWaitingList } from "./ask-waiting-list";
-import { useNewLookSettingsStyles } from "./new-look-settings-styles";
+import { useNewLookSettingsStyles } from "./new-look-switch";
 
 // Waiting cash payments are sent from App.jsx through this chunk.
 export { flushCashQueue } from "./cash-queue";

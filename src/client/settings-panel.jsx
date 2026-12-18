@@ -100,7 +100,7 @@ import { getCurrentMonthKey } from "../lib/month";
 import { parseStatementText } from "../lib/statement-import";
 import { useRouteWorkReport } from "./use-route-work-status";
 import { isRetiredSubscriptionCategory } from "../domain/retired-subscription-categories";
-import { useNewLookSettingsStyles } from "./new-look-settings-styles";
+import { useNewLookSettingsStyles } from "./new-look-switch";
 
 // Moving the two old subscription categories: its own chunk, loaded only for
 // a household that still has either (retired-categories-panel.jsx).

@@ -13,7 +13,7 @@ import { requestMonthWrapUp } from "./month-wrap-up-api";
 import { buildMonthWrapUpView, longMonthName } from "./month-wrap-up-model";
 import { useSummaryCardQuery } from "./use-summary-card-query";
 import { CardHead } from "./summary-card-head";
-import { useNewLookImportsStyles } from "./new-look-imports-styles";
+import { useNewLookImportsStyles } from "./new-look-switch";
 
 // The month wrap-up (design.md "Month wrap-up"; DOMAIN.md "Month Wrap-up"):
 // one calm checklist on the Month page for a month that has ended (or the

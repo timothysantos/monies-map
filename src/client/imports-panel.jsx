@@ -18,7 +18,7 @@ import { ImportRecentHistorySection } from "./import-history";
 import { ImportInboxSection, ImportIntakeQueueSection } from "./import-inbox";
 import { findRepeatedPreviewRows } from "./import-repeated-rows-model";
 import { createOcrProgressTracker } from "./import-ocr-progress";
-import { useNewLookImportsStyles } from "./new-look-imports-styles";
+import { useNewLookImportsStyles } from "./new-look-switch";
 import { listAfterImportItems, summarizeAfterImportCheck } from "./import-after-check-model";
 import { requestCheckup } from "./check-api";
 import { requestImportFillIns, undoImportFillIns } from "./ask-habits-api";

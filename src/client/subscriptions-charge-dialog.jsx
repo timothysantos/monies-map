@@ -9,7 +9,7 @@ import { SheetDialog } from "./sheet-dialog";
 import { useIsMobileLayout } from "./use-viewport";
 import { DetailRow, DetailRows } from "./ui/lead-support-detail";
 import { endsMonthOptions } from "./subscriptions-model";
-import { useNewLookImportsStyles } from "./new-look-imports-styles";
+import { useNewLookImportsStyles } from "./new-look-switch";
 
 // One charge of Subscriptions and bills, opened from its row (design.md
 // "Subscriptions and bills"): what it usually costs, a price rise, the last

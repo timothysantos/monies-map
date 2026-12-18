@@ -4,7 +4,7 @@ import { getAskThreads } from "./ask-thread-recorder";
 import { askThreadMessageCount, askThreadTitle } from "./ask-threads";
 import { askThreadsCopy } from "./copy/ask-threads-copy";
 import { useMoneyPrivacy } from "./money-privacy";
-import { useNewLookSettingsStyles } from "./new-look-settings-styles";
+import { useNewLookSettingsStyles } from "./new-look-switch";
 
 const copy = askThreadsCopy;
 

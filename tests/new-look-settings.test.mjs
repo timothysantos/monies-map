@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { nextSettingsSectionsOpen } from "../src/client/settings-workflow.js";
-import { loadNewLookSettingsStyles } from "../src/client/new-look-settings-styles.js";
+import { loadNewLookSettingsStyles } from "../src/client/new-look-switch.js";
 
 // Settings, Help and Ask in the new look (design.md "New look", "Settings,
 // Help and Ask").
