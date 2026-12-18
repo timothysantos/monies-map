@@ -1,5 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 
+import { expectFits } from "./fit-check.js";
 import { gotoPageAfterApi, postJson, reseedDemo } from "./helpers";
 
 // A trip or event's own page (DOMAIN.md "Trip page"): reached from the trip
@@ -115,6 +116,21 @@ test.describe("desktop", () => {
     await expect(lead(page).locator("[data-trip-spent]")).toHaveText("$2,502.40");
   });
 
+  test("a day before the trip's first day says it was paid in advance; the trip's own days do not", async ({ page }) => {
+    const tripEvent = await seedTrip(page);
+    await gotoPageAfterApi(page, `/trips/${tripEvent.id}?view=household&month=${MONTH}`, "/api/trip-page", () => tripPage(page));
+    const flights = page.locator('[data-trip-day="2026-04-14"]');
+    await expect(flights.locator(".trip-row-label")).toHaveText("Tue 14 AprPaid in advance");
+    await expect(flights.locator(".trip-row-note")).toBeVisible();
+    for (const day of [`${MONTH}-13`, `${MONTH}-14`, `${MONTH}-15`]) {
+      await expect(page.locator(`[data-trip-day="${day}"] .trip-row-note`)).toHaveCount(0);
+    }
+    await expect(page.locator(".trip-row-note")).toHaveCount(1);
+    // The day still opens in place.
+    await flights.locator(".trip-row-main").click();
+    await expect(flights.locator(".trip-entry-name")).toHaveText("SINGAPORE AIRLINES");
+  });
+
   test("Trips & events' arrow opens the page; hidden money hides every amount; a gone trip says so", async ({ page }) => {
     await seedTrip(page);
     await gotoPageAfterApi(page, `/entries?view=household&month=${MONTH}`, "/api/entries-page", () => page.locator(".entry-row").first());
@@ -152,6 +168,14 @@ test.describe("phone", () => {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     await day.locator(".trip-row-main").click();
     await expect(day.locator(".trip-entry-name")).toHaveText("KAKAO T");
+    // The day paid in advance keeps its note inside its row at every phone size.
+    await expect(page.locator('[data-trip-day="2026-04-14"] .trip-row-note')).toHaveText("Paid in advance");
+    for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.locator('[data-trip-day="2026-04-14"]').scrollIntoViewIfNeeded();
+      await expectFits(page);
+    }
+    await page.setViewportSize({ width: 390, height: 664 });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-trip-page.png`, fullPage: true });
 
     await tripPage(page).locator("[data-trip-spent]").click();

@@ -1010,7 +1010,9 @@ whoever you are looking at in the rest of the app:
 - **Day by day**: one line for each day money was spent, with a bar. Tap a
   day to see what was bought that day, right there. Each purchase shows the
   first line of its note when it has one (for example "Dinner at Gwangjang
-  Market"), so you can tell them apart.
+  Market"), so you can tell them apart. A day before the trip's first day,
+  such as the day you bought the flights, says **Paid in advance** under its
+  date.
 - **Who paid**: how much came from each person's cards and accounts.
 - **Still owed**: if any of the trip's spending is on Splits, who still owes
   whom for it, with **Open Splits**. It only counts this trip's entries, not

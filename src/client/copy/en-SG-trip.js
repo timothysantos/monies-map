@@ -23,6 +23,8 @@ export const tripPageCopy = Object.freeze({
   nothingYet: "Nothing is on it yet. Put entries on it from Entries.",
   dayByDay: "Day by day",
   dayByDaySub: "Tap a day to see what was spent",
+  // Under a day before the trip's first day (a flight bought months ahead): why it is in a trip of later dates.
+  paidBefore: "Paid in advance",
   viewDay: (label) => `View entries for ${label}`,
   dayLoading: "Loading…",
   dayFailed: "These entries didn't load. Tap the day to try again.",
