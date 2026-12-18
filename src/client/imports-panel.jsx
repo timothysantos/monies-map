@@ -23,13 +23,16 @@ import { requestCheckup } from "./check-api";
 import { requestImportFillIns, undoImportFillIns } from "./ask-habits-api";
 import { buildAskLocation } from "./app-routing";
 import { listOf } from "./copy/wording";
-import { buildIntakeQueueItem, summarizeIntakeQueue } from "./import-intake-model";
+import { buildIntakeQueueItem, orderIntakeQueue, summarizeIntakeQueue } from "./import-intake-model";
 import { buildEarlierImportLines, buildRecentImportModel, filterRecentImportsByAccount, getRecentImportAccountOptions } from "./import-history-model";
 import { classifyImportFile } from "./import-file-classifier";
 import { buildImportAccountCreationRefreshPlan } from "./import-refresh-plan";
 import { buildImportWorkflowModel } from "./import-workflow-model";
 import { buildImportBlockers } from "./import-blockers-model";
 import { buildImportCommitRequest } from "./import-commit-request";
+import { checkReadyFile, saveReadyFiles, useReadyFileChecks } from "./import-ready-files";
+import { splitReadyFiles } from "./import-ready-files-model";
+import { ImportReadyFilesSection } from "./import-ready-files-section";
 import { unmaskedMoney } from "./formatters";
 import { useMoneyPrivacy } from "./money-privacy";
 import { initialSplitCleanupState, splitCleanupReducer } from "./import-split-cleanup-model";
@@ -331,6 +334,9 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
   const [intakeLeftOut, setIntakeLeftOut] = useState([]);
   const [isIntakeFolderCut, setIsIntakeFolderCut] = useState(false);
   const [accountMemory, setAccountMemory] = useState(null);
+  // "Save all" for the files that look right: null, saving (which file),
+  // or stopped (what was saved and the file that was not).
+  const [readySaveState, setReadySaveState] = useState(null);
   const accountMemoryRequestRef = useRef(null);
   const currentAccountResolutionsRef = useRef([]);
   const [isAccountJumpPending, setIsAccountJumpPending] = useState(false);
@@ -1048,6 +1054,12 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         if (waitingFile) {
           item.waitingFile = waitingFile;
         }
+        if (parsedImport.locked) {
+          item.locked = true;
+        }
+        if (parsedImport.readByAi) {
+          item.readByAi = true;
+        }
         existingFingerprints.add(item.fingerprint);
         nextItems.push(item);
       }
@@ -1122,10 +1134,21 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     if (fileKind === "pdf") {
       // A locked PDF asks for its password in the first read, before any text
       // reading, OCR or AI step; the password is forgotten when the read ends.
-      const unlocker = createLockedStatementUnlocker(file);
+      // The read only consults the unlocker for a locked file, so that marks
+      // it: a locked file always waits for the person (never "looks right").
+      let isLocked = false;
+      const lockedUnlocker = createLockedStatementUnlocker(file);
+      const unlocker = {
+        ...lockedUnlocker,
+        remembered: () => {
+          isLocked = true;
+          return lockedUnlocker.remembered();
+        }
+      };
       attachPdfUnlocker(file, unlocker);
       try {
-        return await parsePdfStatementFile(file);
+        const read = await parsePdfStatementFile(file);
+        return isLocked ? { ...read, locked: true } : read;
       } finally {
         detachPdfUnlocker(file);
         unlocker.release();
@@ -1190,7 +1213,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     } catch (error) {
       if (!importService.isExtractedPdfTextEmpty?.(text)) {
         parsed = await tryAiStatementTextFallback(text, file.name, error);
-        return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf" };
+        return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf", readByAi: true };
       }
       setUploadStatus({ tone: "active", message: importMessages.uploadOcr(file.name) });
       const trackOcrProgress = createOcrProgressTracker();
@@ -1219,6 +1242,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         }
         // The optional AI fallback only ever sees the first pass's text.
         parsed = await tryAiStatementTextFallback(ocrText, file.name, error);
+        return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf", readByAi: true };
       }
     }
     return { parsed: { ...parsed, checkpoints: withDetectedStatementAccounts(parsed.checkpoints) }, sourceType: "pdf" };
@@ -1737,6 +1761,142 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         setAfterImportCheck(null);
         setAfterImportReport(null);
       });
+  }
+
+  // One file's background check (lever 3): the review's preview, the
+  // review's rules.
+  async function runReadyFileCheck(item) {
+    const memory = await loadAccountMemory().catch(() => null);
+    return checkReadyFile({ item, accounts, memory, ownerName: people[0]?.name ?? "", previewImport: previewImportBatch });
+  }
+
+  // "Save all": each file that looks right, in review order, checked again
+  // and saved through its own commit and fill-in, as its commit button
+  // would. It stops at the first file not saved; the ones before it stay
+  // saved, it and the rest stay in the queue.
+  async function handleSaveReadyFiles() {
+    const items = readySplit.ready;
+    if (!items.length || readySaveState?.status === "saving") {
+      return;
+    }
+    setReadySaveState({ status: "saving", index: 0, total: items.length });
+    setIsRecentImportsRefreshing(true);
+    const outcome = await saveReadyFiles({
+      items,
+      recheck: runReadyFileCheck,
+      commit: (request) => commitImportBatch(request),
+      afterCommit: (_checked, commitResult) => requestImportFillIns(commitResult.importId),
+      onProgress: ({ index, total }) => setReadySaveState({ status: "saving", index, total })
+    });
+    recordReadyFileSaves(outcome.saved);
+    setReadySaveState(outcome.stopped
+      ? {
+        status: "stopped",
+        savedCount: outcome.saved.length,
+        total: items.length,
+        fileName: outcome.stopped.item.fileName,
+        reason: outcome.stopped.reason,
+        message: outcome.stopped.message,
+        leftCount: outcome.untouched.length
+      }
+      : null);
+    // Earlier months are saved now: what waits is checked again.
+    readyFileChecks.recheck();
+    const lastSaved = outcome.saved.at(-1);
+    if (!lastSaved) {
+      setIsRecentImportsRefreshing(false);
+      return;
+    }
+    const hasFillIns = outcome.saved.some((entry) => entry.afterCommit);
+    await runBackgroundRefresh(() => refreshRecentImportsUntilVisible({
+      committedImportId: lastSaved.commitResult.importId,
+      refreshOptions: {
+        broadcast: true,
+        invalidateImports: true,
+        ...(hasFillIns ? { invalidateEntries: true, invalidateMonth: true, invalidateSummary: true, invalidateSplits: true } : {})
+      }
+    }).then((latestPage) => {
+      setPostImportSplitMatchCount(Number(latestPage?.importsPage?.pendingSplitMatchCount ?? 0));
+      return true;
+    }));
+    setIsRecentImportsRefreshing(false);
+    // As after a commit: a failed or slow check shows nothing.
+    void requestCheckup({ viewId })
+      .then((report) => {
+        setAfterImportCheck(summarizeAfterImportCheck(report));
+        setAfterImportReport(report);
+      })
+      .catch(() => {
+        setAfterImportCheck(null);
+        setAfterImportReport(null);
+      });
+  }
+
+  // What each saved file leaves behind, as a commit does: its done chip and
+  // visit record, the account it was remembered for, and its place in the
+  // queue gone. The last one's summary (with its rollback) shows as Done.
+  function recordReadyFileSaves(saved) {
+    if (!saved.length) {
+      return;
+    }
+    const savedIds = new Set(saved.map((entry) => entry.item.id));
+    const memoryWrites = saved.flatMap((entry) => entry.checked.commit.accountMemoryWrites);
+    if (memoryWrites.length) {
+      setAccountMemory((current) => ({
+        remembered: [
+          ...memoryWrites,
+          ...(current?.remembered ?? []).filter((entry) => !memoryWrites.some((write) => write.key === entry.key))
+        ],
+        cardLast4: current?.cardLast4 ?? []
+      }));
+      accountMemoryRequestRef.current = null;
+    }
+    const committedAt = new Date().toISOString();
+    setCommittedBatchFiles((current) => [
+      ...current,
+      ...saved.map(({ item, checked, commitResult }) => {
+        const label = describeIntakeItemLabel(item);
+        const isStatementFile = checked.prepared.statementImportMeta.sourceType === "pdf";
+        return {
+          id: item.id,
+          label,
+          title: item.fileName,
+          importId: commitResult.importId,
+          visit: buildVisitFileRecord({
+            id: item.id,
+            label,
+            fileName: item.fileName,
+            importId: commitResult.importId,
+            committedAt,
+            rows: checked.commit.rowsToCommit,
+            statementReconciliations: isStatementFile ? checked.preview.statementReconciliations ?? [] : [],
+            accounts
+          })
+        };
+      })
+    ]);
+    setIntakeQueue((current) => current.filter((item) => !savedIds.has(item.id)));
+    splitCleanupCommitCountRef.current += 1;
+    dispatchSplitCleanup({ type: "commitSaved", commitKey: splitCleanupCommitCountRef.current });
+    const last = saved.at(-1);
+    const { preview: lastPreview, prepared: lastPrepared, commit: lastCommit } = last.checked;
+    const lastReconciliations = lastPreview.statementReconciliations ?? [];
+    const isLastStatement = lastPrepared.statementImportMeta.sourceType === "pdf" && lastReconciliations.length > 0;
+    const lastSourceLabel = lastCommit.committedSourceLabel || DEFAULT_SOURCE_LABEL;
+    setLastCommitSummary(buildImportDoneSummary({
+      importId: last.commitResult.importId,
+      fileName: last.item.fileName,
+      accounts,
+      title: isLastStatement
+        ? buildStatementTitle({ parserKey: lastPrepared.statementImportMeta.parserKey, statementReconciliations: lastReconciliations, sourceLabel: lastSourceLabel })
+        : lastSourceLabel,
+      sourceLabel: lastSourceLabel,
+      preview: lastPreview,
+      previewRows: lastPreview.previewRows ?? [],
+      statementReconciliations: lastReconciliations,
+      isStatement: isLastStatement,
+      removedEntryCount: 0
+    }));
   }
 
   async function handleExplainMismatch() {
@@ -2588,6 +2748,12 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
         inbox: safeImportsPage.importInbox,
         existingFingerprints: new Set(intakeQueue.map((queued) => queued.fingerprint))
       });
+      if (source.locked) {
+        item.locked = true;
+      }
+      if (source.readByAi) {
+        item.readByAi = true;
+      }
       setIntakeQueue((current) => skipIntakeItem([...current, item], item.id));
     }
     void handleLoadIntakeItem(nextItem);
@@ -2676,6 +2842,21 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
     : null;
   // Each queued file's accounts (friction fix 1), once the memory is read.
   const queueAccountResolutions = new Map(intakeQueue.map((item) => [item.id, resolveImportAccounts({ parsed: item.parsed, accounts, memory: accountMemory })]));
+  // Lever 3: each queued file is checked in the background, one at a time,
+  // with the preview its review would make (import-ready-files.js); the
+  // ones that look right wait under one "Save all", the rest below them.
+  const orderedIntakeQueue = orderIntakeQueue(intakeQueue);
+  const readyFileChecks = useReadyFileChecks({
+    queue: orderedIntakeQueue,
+    check: runReadyFileCheck,
+    isEnabled: readySaveState?.status !== "saving"
+  });
+  const readySplit = splitReadyFiles(
+    orderedIntakeQueue.filter((item) => item.id !== activeIntakeItemId),
+    readyFileChecks.assessments
+  );
+  const readyIds = new Set(readySplit.ready.map((item) => item.id));
+  const queueOthers = readyIds.size ? intakeQueue.filter((item) => !readyIds.has(item.id)) : intakeQueue;
   // Opening another file drops what the user changed in this one: row
   // edits, mappings and the statement fixes they approved.
   const hasUnsavedReviewWork = Boolean(preview) && reviewChangeCount > 0;
@@ -2888,14 +3069,24 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
               onShowQueue={() => jumpToImportTarget({ kind: "intake-queue" }, panelRef.current ?? document)}
             />
           </section>
+          <ImportReadyFilesSection
+            items={readySplit.ready}
+            checkingCount={readySplit.checkingCount}
+            saveState={readySaveState}
+            hasUnsavedReviewWork={hasUnsavedReviewWork}
+            onSaveAll={() => void handleSaveReadyFiles()}
+            onOpen={(item) => void handleLoadIntakeItem(item)}
+          />
+          {readyIds.size && !queueOthers.length ? null : (
           <ImportIntakeQueueSection
-            items={intakeQueue}
-            summary={intakeQueueSummary}
+            items={queueOthers}
+            summary={readyIds.size ? summarizeIntakeQueue(queueOthers) : intakeQueueSummary}
+            title={readyIds.size ? importMessages.readyOthersTitle(queueOthers.length) : undefined}
             activeItemId={activeIntakeItemId}
             hasUnsavedReviewWork={hasUnsavedReviewWork}
             onLoadItem={handleLoadIntakeItem}
             onRemoveItem={handleRemoveIntakeItem}
-            onClear={handleClearIntakeQueue}
+            onClear={readyIds.size ? () => setIntakeQueue((current) => current.filter((item) => readyIds.has(item.id))) : handleClearIntakeQueue}
             onChooseFiles={() => fileInputRef.current?.click()}
             folderName={intakeFolderName}
             leftOut={intakeLeftOut}
@@ -2904,6 +3095,7 @@ export function ImportsPanel({ importsPage, viewId, viewLabel, accounts, categor
             accounts={accounts}
             onChangeAccount={(item) => void handleChangeIntakeAccount(item)}
           />
+          )}
           <ImportInboxSection
             inbox={safeImportsPage.importInbox}
             accounts={accounts}

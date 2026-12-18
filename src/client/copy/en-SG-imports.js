@@ -931,6 +931,24 @@ export const importMessages = {
   },
   visitRecentImports: "Recent imports",
   visitDone: "Done",
+  // Lever 3: files that look right, saved with one tap (DOMAIN.md "Ready
+  // File"). The words say what is saved and how to undo it.
+  readyTitle: (count) => (count === 1 ? "This file looks right" : `These ${count} files look right`),
+  readyDetail: "The accounts are ones you've used before, statement balances add up, and nothing in them needs your choice.",
+  readySaveAll: (count) => (count === 1 ? "Save it" : `Save all ${count}`),
+  readyHow: (count) => (count === 1
+    ? "It's saved just as if you'd opened it and tapped Commit. You can undo it in Recent imports."
+    : "Each is saved just as if you'd opened it and tapped Commit. You can undo any of them in Recent imports."),
+  readyChecking: (count) => `Checking ${countOf(count, "more file")}…`,
+  readySaving: (number, count) => `Saving ${number} of ${count}…`,
+  readyOthersTitle: (count) => `${countOf(count, "file")} to look at one by one`,
+  readyStopped: ({ savedCount, total, fileName, reason, message, leftCount }) => [
+    `Saved ${savedCount} of ${total}.`,
+    reason === "changed"
+      ? `${fileName} was not saved: something changed since it was checked, so open it to look.`
+      : `${fileName} was not saved${message ? `: ${message}` : "."}`,
+    leftCount > 1 ? `It and ${countOf(leftCount - 1, "other file")} are still waiting.` : "It is still waiting."
+  ].join(" "),
   table: {
     row: "Row",
     date: "Date",

@@ -240,11 +240,12 @@ test("negative: a row saved to an account the file did not name for sure is not 
   assert.deepEqual(result.reasons, ["account_not_certain"]);
 });
 
-test("negative: a locked statement, a plain CSV, a copy, an unreadable file or a file read by AI or from an image is never ready", () => {
+test("negative: a locked statement, a plain CSV, a copy, a file put off, an unreadable file or a file read by AI or from an image is never ready", () => {
   const resolutions = prepareReadyFile({ item: statementItem(), accounts: ACCOUNTS, memory: null }).resolutions;
   assert.deepEqual(findReasonsBeforePreview({ item: statementItem({ locked: true }), resolutions }), ["locked"]);
   assert.deepEqual(findReasonsBeforePreview({ item: statementItem({ parsed: null, csvText: "a,b" }), resolutions: [] }), ["no_bank_format"]);
   assert.deepEqual(findReasonsBeforePreview({ item: statementItem({ duplicate: true }), resolutions }), ["copy_in_queue"]);
+  assert.deepEqual(findReasonsBeforePreview({ item: statementItem({ skipOrder: 1 }), resolutions }), ["skipped_for_now"]);
   assert.deepEqual(findReasonsBeforePreview({ item: statementItem({ unreadable: true, parsed: null }), resolutions: [] }), ["unreadable", "no_bank_format"]);
   assert.deepEqual(findReasonsBeforePreview({ item: statementItem({ readByAi: true }), resolutions }), ["read_by_ai"]);
   const image = statementItem();

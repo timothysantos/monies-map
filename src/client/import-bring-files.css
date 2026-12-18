@@ -758,3 +758,121 @@ button.import-upload-status.is-waiting {
     margin-left: auto;
   }
 }
+
+/* Lever 3: files that look right, saved with one tap
+   (import-ready-files-section.jsx). The intake queue's shape, with an
+   avocado edge and heading for "these look right". */
+.import-ready-section {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid var(--pastel-mint-line);
+  border-radius: 18px;
+  background: rgb(var(--paper-rgb) / 0.72);
+}
+
+.import-ready-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.import-ready-section .section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--pastel-mint-ink);
+  font-size: 0.98rem;
+}
+
+.import-ready-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-ready-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgb(var(--paper-rgb) / 0.8);
+}
+
+.import-ready-main {
+  min-width: 0;
+}
+
+.import-ready-main strong,
+.import-ready-main span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.import-ready-main strong {
+  color: var(--ink);
+}
+
+.import-ready-main span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.import-ready-actions .subtle-action {
+  min-height: 44px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+
+.import-ready-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.import-ready-how,
+.import-ready-checking {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.import-ready-foot .import-commit-button {
+  min-height: 44px;
+}
+
+.import-ready-stopped {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--pastel-rose-line);
+  border-radius: 14px;
+  background: var(--pastel-rose);
+  color: var(--pastel-rose-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .import-ready-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .import-ready-foot .import-commit-button {
+    width: 100%;
+  }
+}

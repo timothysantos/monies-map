@@ -201,7 +201,9 @@ export function ImportIntakeQueueSection({
   folderCutCount = 0,
   accountResolutions = undefined,
   accounts = [],
-  onChangeAccount = undefined
+  onChangeAccount = undefined,
+  // With files that look right above it, the queue names the rest.
+  title = undefined
 }) {
   const ordered = orderIntakeQueue(items);
   const resolutionsOf = (item) => accountResolutions?.get(item.id) ?? [];
@@ -212,7 +214,7 @@ export function ImportIntakeQueueSection({
     <section className="panel-subsection import-intake-section" data-import-target="intake-queue">
       <div className="import-inbox-header">
         <div className="section-head">
-          <h3>{items.length && hasFolderView ? importMessages.queueHeader(items.length, folderName) : importMessages.intakeTitle}</h3>
+          <h3>{title ?? (items.length && hasFolderView ? importMessages.queueHeader(items.length, folderName) : importMessages.intakeTitle)}</h3>
           <span className="panel-context">{items.length && importMessages.queueAccounts(accountCounts) ? importMessages.queueAccounts(accountCounts) : importMessages.intakeDetail}</span>
         </div>
         {items.length ? (

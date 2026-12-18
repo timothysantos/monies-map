@@ -42,6 +42,8 @@ export function findReasonsBeforePreview({ item, resolutions }) {
   if (item.duplicate) reasons.push("copy_in_queue");
   // A locked statement needed the person for its password: they look at it.
   if (item.locked) reasons.push("locked");
+  // "Skip for now": the person put it off after looking at it.
+  if (item.skipOrder) reasons.push("skipped_for_now");
   const parsed = item.parsed;
   if (!parsed) {
     // A plain CSV needs its columns mapped.
