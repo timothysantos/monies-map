@@ -28,19 +28,23 @@
   letter-spacing: 0;
 }
 
-/* This month: three columns, a light word over a heavy figure. */
+/* This month: a light word over a heavy figure, three across; an amount
+   never breaks, so long ones (six figures and cents) wrap a figure to the
+   next line instead. */
 .nl-figures-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   margin: 0;
 }
 
 .nl-figures-cell {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .nl-figures-cell dt {
@@ -55,7 +59,7 @@
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.3px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .nl-figure {
@@ -67,13 +71,22 @@
 }
 
 /* The last 12 months: the month light, its three figures heavy, one line
-   each between hairlines; the words over the columns once. */
+   each between hairlines; the words over the columns once. One grid for
+   the words and every line (subgrid), each column as wide as its longest
+   amount at least, so the columns line up and an amount never breaks. */
+.nl-history-grid {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1.1fr) repeat(3, minmax(max-content, 1fr));
+  column-gap: 8px;
+}
+
 .nl-history-head,
+.nl-history,
 .nl-history-row {
   display: grid;
-  grid-template-columns: minmax(64px, 1.1fr) repeat(3, minmax(0, 1fr));
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  column-gap: 8px;
 }
 
 .nl-history-head {
@@ -96,7 +109,8 @@
 .nl-history-row {
   min-height: 44px;
   border-bottom: 1px solid var(--nl-line);
-  font-size: 15px;
+  /* Six-figure months still fit a 320 px phone. */
+  font-size: clamp(13px, 4vw, 15px);
   font-weight: 700;
 }
 
@@ -117,8 +131,7 @@
 }
 
 .nl-history-row .nl-figure {
-  min-width: 0;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 /* Coming up: one tap target that opens the sheet; the weeks' names light,

@@ -53,26 +53,28 @@ export function HomeFigures({ page, leadFor, month, view, moneyShown, enabled, f
       {history.length ? (
         <section className="nl-figures-section" aria-labelledby="nl-figures-history" data-home-section="history">
           <h2 className="nl-figures-title" id="nl-figures-history">{copy.history}</h2>
-          <div className="nl-history-head" aria-hidden="true">
-            <span />
-            {history[0].figures.map((figure) => <span key={figure.key}>{copy.names[figure.key]}</span>)}
+          <div className="nl-history-grid">
+            <div className="nl-history-head" aria-hidden="true">
+              <span />
+              {history[0].figures.map((figure) => <span key={figure.key}>{copy.names[figure.key]}</span>)}
+            </div>
+            <ul className="nl-history">
+              {history.map((row) => (
+                <li key={row.month} className="nl-history-row" data-month={row.month} data-fig-period={row.period}>
+                  <button type="button" className="nl-history-month" onClick={() => onOpenMonth?.(row.month)}>{formatMonthLabel(row.month)}</button>
+                  {row.figures.map((figure) => (
+                    <Figure
+                      key={figure.key}
+                      figure={figure}
+                      label={`${copy.names[figure.key]} `}
+                      // Whole dollars on a line: twelve lines of cents do not fit a phone.
+                      text={moneyShown ? wholeDollars.format(figure.minor / 100) : HIDDEN}
+                    />
+                  ))}
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="nl-history">
-            {history.map((row) => (
-              <li key={row.month} className="nl-history-row" data-month={row.month} data-fig-period={row.period}>
-                <button type="button" className="nl-history-month" onClick={() => onOpenMonth?.(row.month)}>{formatMonthLabel(row.month)}</button>
-                {row.figures.map((figure) => (
-                  <Figure
-                    key={figure.key}
-                    figure={figure}
-                    label={`${copy.names[figure.key]} `}
-                    // Whole dollars on a line: twelve lines of cents do not fit a phone.
-                    text={moneyShown ? wholeDollars.format(figure.minor / 100) : HIDDEN}
-                  />
-                ))}
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
       <ComingUp view={view} enabled={enabled} fetchRequiredQuery={fetchRequiredQuery} moneyShown={moneyShown} onOpen={onOpenComing} />
