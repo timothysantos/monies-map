@@ -34,16 +34,25 @@ const PAGE_TARGETS = {
   faq: { id: "faq", path: "/faq" },
   check: { id: "check", path: "/check" }
 };
-const FONT_HREF = "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;600;800;900&display=swap";
+// Inter Tight for the new look's words, and Open Sans's width and weight
+// axes for Home's big number (--nl-number-font in new-look.css). Requested
+// from the same place the app's Open Sans comes from (public/styles.css),
+// and only while the new look is on.
+const FONT_HREFS = [
+  "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;600;800;900&display=swap",
+  "https://fonts.googleapis.com/css2?family=Open+Sans:wdth,wght@75..100,300..800&display=swap"
+];
 const CHAT_INTENT = Object.freeze({ mode: "chat", from: "", savedEntryId: "", splitGroupId: "" });
 
 function ensureFont() {
   if (document.querySelector("link[data-new-look-font]")) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = FONT_HREF;
-  link.dataset.newLookFont = "";
-  document.head.appendChild(link);
+  for (const href of FONT_HREFS) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.dataset.newLookFont = "";
+    document.head.appendChild(link);
+  }
 }
 
 function readThreads() {

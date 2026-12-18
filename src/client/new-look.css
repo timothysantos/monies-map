@@ -16,6 +16,12 @@ html[data-new-look] {
   --nl-green: var(--pastel-mint-ink);
   --nl-panel: var(--card);
   --nl-font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Home's big number: one token to swap the face (owner decision,
+     2026-12-18: Open Sans at 75% width, weight 300; Barlow Condensed, Big
+     Shoulders Display or Inter Tight 200 are the alternatives). */
+  --nl-number-font: "Open Sans", "Helvetica Neue", Arial, sans-serif;
+  --nl-number-stretch: 75%;
+  --nl-number-weight: 300;
   /* The ask field and the word bar together. */
   --nl-foot-h: 122px;
   --nl-words-h: 58px;
@@ -467,13 +473,18 @@ html[data-new-look-ask] body {
    accent. */
 .nl-fillnum {
   --nl-fill-ink: var(--nl-ink);
-  margin-left: -3px;
+  margin: 4px 0 0 -3px;
+  /* The tall face's glyphs reach above its line; the number is not a
+     control, so it never takes a tap meant for the words above it. */
+  pointer-events: none;
   color: transparent;
-  font-size: clamp(48px, 18vw, 72px);
-  font-weight: 900;
-  letter-spacing: -0.06em;
+  font-family: var(--nl-number-font);
+  font-size: clamp(60px, 24vw, 104px);
+  font-stretch: var(--nl-number-stretch);
+  font-weight: var(--nl-number-weight);
+  letter-spacing: -2px;
   line-height: 1.08;
-  -webkit-text-stroke: 2px var(--nl-fill-ink);
+  -webkit-text-stroke: 1px var(--nl-fill-ink);
   background: linear-gradient(to top, var(--nl-fill-ink) var(--nl-level, 0%), transparent var(--nl-level, 0%));
   -webkit-background-clip: text;
   background-clip: text;
