@@ -18,6 +18,7 @@ import {
   chosenFundingMinor,
   fillWithUsual,
   fundingRequest,
+  fundingStepAction,
   fundingUnchanged,
   moneyWords,
   openingScreen,
@@ -221,6 +222,48 @@ test("a month that ended opens on what was kept, each category under or over its
   // Ended with nothing to measure: no month end to show.
   assert.equal(openingScreen(december({ clock: ended.clock, funding: null, rails: null, monthEnd: null })), "none");
   assert.equal(buildMonthEnd(december(), { moneyShown: true }), null);
+});
+
+test("a plan made from its income rows offers what it is now first, and Next keeps it without saving", () => {
+  const plan = december({ funding: { source: "plan_income", amountMinor: 800_000 } });
+  const choices = buildFundingChoices(plan);
+  assert.equal(choices.selected, "current");
+  assert.deepEqual(choices.choices.map((choice) => [choice.basis, choice.amountMinor, choice.available]), [
+    ["current", 800_000, true],
+    ["salaries", 860_000, true],
+    ["usual", 842_000, true],
+    ["last_month", null, false],
+    ["typed", null, true]
+  ]);
+  // Next with what it is now moves on; nothing replaces what the month can spend.
+  assert.deepEqual(fundingStepAction({ plan, choices, basis: "current", moneyShown: true }), { kind: "move", amountMinor: 800_000 });
+  // Choosing salaries is a real change, saved.
+  assert.deepEqual(fundingStepAction({ plan, choices, basis: "salaries", moneyShown: true }), { kind: "save", amountMinor: 860_000 });
+  // Negative: a month with a funding chosen in step 1, or none, has no "what it is now".
+  assert.equal(buildFundingChoices(december()).choices.some((choice) => choice.basis === "current"), false);
+  assert.equal(buildFundingChoices(december({ funding: null })).choices.some((choice) => choice.basis === "current"), false);
+  assert.equal(buildFundingChoices(december({ funding: { source: "plan_income", amountMinor: 0 } })).selected, "salaries");
+});
+
+test("with money hidden step 1 never saves an amount the person cannot see; moving on without a change still works", () => {
+  const incomeRows = december({ funding: { source: "plan_income", amountMinor: 800_000 } });
+  const choices = buildFundingChoices(incomeRows);
+  assert.equal(fundingStepAction({ plan: incomeRows, choices, basis: "current", moneyShown: false }).kind, "move");
+  assert.equal(fundingStepAction({ plan: incomeRows, choices, basis: "salaries", moneyShown: false }).kind, "hidden");
+  assert.equal(fundingStepAction({ plan: incomeRows, choices, basis: "usual", moneyShown: false }).kind, "hidden");
+  // A saved funding, unchanged, moves on; any other option is held back.
+  const saved = december({ funding: { source: "usual", amountMinor: 842_000 } });
+  const savedChoices = buildFundingChoices(saved);
+  assert.equal(fundingStepAction({ plan: saved, choices: savedChoices, basis: "usual", moneyShown: false }).kind, "move");
+  assert.equal(fundingStepAction({ plan: saved, choices: savedChoices, basis: "salaries", moneyShown: false }).kind, "hidden");
+  // What this visit saved counts as unchanged too.
+  assert.equal(fundingStepAction({ plan: saved, choices: savedChoices, basis: "salaries", savedFunding: { basis: "salaries", amountMinor: 860_000 }, moneyShown: false }).kind, "move");
+  // A month with nothing chosen yet cannot be set up with money hidden.
+  const none = december({ funding: null });
+  assert.equal(fundingStepAction({ plan: none, choices: buildFundingChoices(none), basis: "salaries", moneyShown: false }).kind, "hidden");
+  assert.equal(fundingStepAction({ plan: none, choices: buildFundingChoices(none), basis: "typed", typedText: "abc", moneyShown: true }).kind, "invalid");
+  // An empty typed amount with money hidden is held back with its reason, not "type an amount".
+  assert.equal(fundingStepAction({ plan: none, choices: buildFundingChoices(none), basis: "typed", moneyShown: false }).kind, "hidden");
 });
 
 test("with money hidden the month end's list of where it went is A to Z, not by amount", () => {

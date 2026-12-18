@@ -11,6 +11,8 @@ export const IN_STEP_POINTS = 4;
 // A typed amount up to $10 million (the funding command's limit).
 export const MAX_TYPED_MINOR = 1_000_000_000;
 export const FUNDING_BASES = ["salaries", "usual", "last_month", "typed"];
+// Step 1's "what it is now": keeps a plan made from its income rows.
+export const CURRENT_FUNDING = "current";
 
 const isObject = (value) => Boolean(value) && typeof value === "object";
 const num = (value, fallback = 0) => (Number.isFinite(value) ? value : fallback);
@@ -229,8 +231,10 @@ export function buildMonthEnd(plan, { moneyShown }) {
 /**
  * The options step 1 offers, from the plan read's fundingOptions: salaries
  * (with each person's), what usually comes in, last month's income (or why
- * not yet), and a typed amount. `selected` is the saved basis, else the
- * first option on offer, else typed.
+ * not yet), and a typed amount. A month whose plan already exists from its
+ * income rows (`plan_income`) first offers what it is now, chosen, so Next
+ * keeps it rather than replacing it. `selected` is that, else the saved
+ * basis, else the first option on offer, else typed.
  */
 export function buildFundingChoices(plan) {
   const options = plan.fundingOptions ?? {};
@@ -241,10 +245,17 @@ export function buildFundingChoices(plan) {
     { basis: "last_month", amountMinor: options.lastMonth ? num(options.lastMonth.amountMinor) : null, available: Boolean(options.lastMonth) },
     { basis: "typed", amountMinor: null, available: true }
   ];
+  // Never saved as a basis: choosing it leaves the month as it is.
+  const current = plan.funding?.source === "plan_income" && num(plan.funding.amountMinor) > 0
+    ? { basis: CURRENT_FUNDING, amountMinor: num(plan.funding.amountMinor), available: true }
+    : null;
+  if (current) choices.unshift(current);
   const saved = hasSavedFunding(plan) && FUNDING_BASES.includes(plan.funding.source) ? plan.funding.source : null;
-  const selected = saved && choices.find((choice) => choice.basis === saved)?.available
-    ? saved
-    : choices.find((choice) => choice.basis !== "typed" && choice.available)?.basis ?? "typed";
+  const selected = current
+    ? CURRENT_FUNDING
+    : saved && choices.find((choice) => choice.basis === saved)?.available
+      ? saved
+      : choices.find((choice) => choice.basis !== "typed" && choice.available)?.basis ?? "typed";
   const people = (salaries?.people ?? []).map((person) => ({
     personId: String(person.personId ?? ""),
     name: String(person.name ?? ""),
@@ -293,6 +304,25 @@ export function fundingRequest(plan, basis, amountMinor) {
 /** Whether saving this would change nothing (the same basis and amount are saved). */
 export function fundingUnchanged(plan, basis, amountMinor) {
   return hasSavedFunding(plan) && plan.funding.source === basis && plan.funding.amountMinor === amountMinor;
+}
+
+/**
+ * What step 1's Next does with the chosen option: `move` on without saving
+ * (what it is now, or the same basis and amount already saved, on this
+ * visit or before), `save` it, `invalid` (no amount to save), or `hidden`:
+ * with money hidden nothing is saved that the person cannot see.
+ * @param {{ plan: any, choices: ReturnType<typeof buildFundingChoices>, basis: string, typedText?: string, savedFunding?: { basis: string, amountMinor: number } | null, moneyShown: boolean }} input
+ */
+export function fundingStepAction({ plan, choices, basis, typedText = "", savedFunding = null, moneyShown }) {
+  const amountMinor = chosenFundingMinor(choices, basis, typedText);
+  const unchanged = amountMinor !== null && (basis === CURRENT_FUNDING
+    || (savedFunding?.basis === basis && savedFunding.amountMinor === amountMinor)
+    || fundingUnchanged(plan, basis, amountMinor));
+  if (unchanged) return { kind: "move", amountMinor };
+  // Hidden first: an amount that cannot be typed or seen is held back, not "invalid".
+  if (!moneyShown) return { kind: "hidden", amountMinor };
+  if (amountMinor === null) return { kind: "invalid", amountMinor };
+  return { kind: "save", amountMinor };
 }
 
 /**

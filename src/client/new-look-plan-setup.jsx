@@ -11,7 +11,7 @@ import {
   chosenFundingMinor,
   fillWithUsual,
   fundingRequest,
-  fundingUnchanged,
+  fundingStepAction,
   parseTypedAmount,
   withSavedLines
 } from "./new-look-plan-model";
@@ -72,17 +72,21 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
     setStep(next);
   };
 
+  const stepOne = (choiceBasis) => fundingStepAction({ plan, choices, basis: choiceBasis, typedText, savedFunding, moneyShown });
+
   async function saveStepOne() {
-    const amountMinor = chosenFundingMinor(choices, basis, typedText);
-    if (amountMinor === null) {
+    const action = stepOne(basis);
+    if (action.kind === "invalid") {
       setMessage(words.typedInvalid);
       return;
     }
-    const sameAsSaved = savedFunding?.basis === basis && savedFunding.amountMinor === amountMinor;
-    if (sameAsSaved || fundingUnchanged(plan, basis, amountMinor)) {
+    // Money hidden: Next is off; nothing the person cannot see is saved.
+    if (action.kind === "hidden") return;
+    if (action.kind === "move") {
       move(2);
       return;
     }
+    const { amountMinor } = action;
     setBusy(true);
     setMessage("");
     const outcome = await saveFunding(fundingRequest(plan, basis, amountMinor));
@@ -156,12 +160,16 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
       ? words.typedAgainst(money(Math.abs(salaries.amountMinor - typedMinor)), typedMinor < salaries.amountMinor, money(salaries.amountMinor))
       : "";
     const chipText = (choice) => {
+      if (choice.basis === "current") return words.current(money(choice.amountMinor));
       if (choice.basis === "salaries") return words.salaries(money(choice.amountMinor));
       if (choice.basis === "usual") return words.usual(money(choice.amountMinor));
       if (choice.basis === "last_month") return choice.available ? words.lastMonth(money(choice.amountMinor)) : words.lastMonthLater;
       return words.typed;
     };
     const shownChoices = choices.choices.filter((choice) => choice.available || choice.basis === "last_month");
+    // With money hidden only an option that saves nothing can be chosen.
+    const blockedHidden = (choiceBasis) => !moneyShown && stepOne(choiceBasis).kind === "hidden";
+    const nextBlocked = blockedHidden(basis);
     return (
       <div className="nlm-grid is-setup" data-setup-step="1">
         <div className="nlm-area-main">
@@ -204,7 +212,7 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
                 className="nlm-chip"
                 data-funding-basis={choice.basis}
                 aria-pressed={basis === choice.basis}
-                disabled={!choice.available || (choice.basis === "typed" && !moneyShown)}
+                disabled={!choice.available || (choice.basis === "typed" && !moneyShown) || (choice.basis !== basis && blockedHidden(choice.basis))}
                 onClick={() => { setBasis(choice.basis); setMessage(""); }}
               >
                 {chipText(choice)}
@@ -214,8 +222,11 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
           {basis === "salaries" && choices.people.length ? <SalaryRows people={choices.people} fundedBy={choices.fundedBy} money={money} /> : null}
           {typedAgainst ? <p className="nlm-note is-plan">{typedAgainst}</p> : null}
           <p className="nlm-note">{words.fundedBy(plan.month, choices.fundedBy)}</p>
+          {!moneyShown && shownChoices.some((choice) => choice.available && blockedHidden(choice.basis)) ? (
+            <p className="nlm-note" data-funding-hidden="">{words.hiddenNoSave(plan.month)}</p>
+          ) : null}
           {status}
-          <StepActions busy={busy} onBack={canLeave ? onLeave : null} onNext={() => void saveStepOne()} nextLabel={words.next} nextDisabled={amountMinor === null} />
+          <StepActions busy={busy} onBack={canLeave ? onLeave : null} onNext={() => void saveStepOne()} nextLabel={words.next} nextDisabled={amountMinor === null || nextBlocked} />
         </div>
         <aside className="nlm-area-side">
           {basis === "typed" && salaries?.available ? (

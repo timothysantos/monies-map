@@ -77,6 +77,7 @@ export const newLookMonthCopy = {
     typeField: (month) => `type the amount for ${monthWord(month)}`,
     typeHint: "type it",
     baseOn: "or base it on",
+    current: (amount) => `what it is now · ${amount}`,
     salaries: (amount) => `your salaries · ${amount}`,
     usual: (amount) => `what usually comes in · ${amount}`,
     lastMonth: (amount) => `last month · ${amount}`,
@@ -93,6 +94,7 @@ export const newLookMonthCopy = {
       ? `${difference} less than your salaries (${salaries}). The difference stays out of the plan.`
       : `${difference} more than your salaries (${salaries}).`),
     typedInvalid: "Type an amount, like 4,400.",
+    hiddenNoSave: (month) => `Show money totals to change what ${monthWord(month)} can spend.`,
     asideTitle: "set aside first",
     asideTop: "left to spend",
     asideNote: "Bills, saving and investing come out first. Each word grows with the money it takes; the hollow number is what is left to spend.",

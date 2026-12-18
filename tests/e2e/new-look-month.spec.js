@@ -384,6 +384,55 @@ test("a plan from the month's income rows opens on the month; step 1 is reached 
   expect(await screen(page)).toBe("month");
   await page.locator("[data-month-action='change-plan']").click();
   expect(await step(page)).toBe("1");
+  // What it is now comes first and chosen; Next keeps it, saving nothing.
+  await expect(page.locator("[data-funding-basis='current']")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-funding-basis='current']")).toHaveText("what it is now · $9,000");
+  const fundingPosts = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/month-plan/funding")) fundingPosts.push(request.url());
+  });
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  expect(fundingPosts).toEqual([]);
+  expect((await spendPlan(page)).funding).toEqual({ source: "plan_income", amountMinor: 900_000 });
+});
+
+test("with money hidden step 1 keeps the plan as it is and offers no choice it would save unseen", async ({ page }) => {
+  await start(page, {
+    moneyShown: false,
+    seed: async (current) => {
+      await reseedDemo(current);
+      await seedSalaries(current);
+      await seedPlan(current);
+      await planRow(current, { rowId: "nl-income", sectionKey: "income", categoryName: "Salary", label: "Salary", plannedMinor: 900_000 });
+    }
+  });
+  await openMonth(page);
+  await page.locator("[data-month-action='change-plan']").click();
+  expect(await step(page)).toBe("1");
+  await expect(page.locator("[data-funding-hidden]")).toBeVisible();
+  await expect(page.locator("[data-funding-basis='current']")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-funding-basis='salaries']")).toBeDisabled();
+  for (const basis of ["usual", "typed"]) {
+    const chip = page.locator(`[data-funding-basis='${basis}']`);
+    if (await chip.count()) await expect(chip).toBeDisabled();
+  }
+  // Moving on without a change still works, and saves nothing.
+  await expect(action(page, "next")).toBeEnabled();
+  await action(page, "next").click();
+  await expect(page.locator("[data-setup-step='2']")).toBeVisible();
+  await action(page, "back").click();
+  expect(await step(page)).toBe("1");
+  expect((await spendPlan(page)).funding.source).toBe("plan_income");
+});
+
+test("with money hidden a month with nothing chosen cannot save step 1", async ({ page }) => {
+  await start(page, { moneyShown: false, seed: async (current) => { await reseedDemo(current); await seedPlan(current); } });
+  await openMonth(page);
+  expect(await screen(page)).toBe("setup");
+  await expect(action(page, "next")).toBeDisabled();
+  await expect(page.locator("[data-funding-hidden]")).toBeVisible();
+  expect((await spendPlan(page)).funding).toBeNull();
 });
 
 test("a category's figure keeps its cents", async ({ page }) => {
