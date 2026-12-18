@@ -896,6 +896,22 @@ html[data-money-privacy="hidden"] .ask-card-amount-sign {
   cursor: pointer;
 }
 
+/* Example questions under the empty conversation's greeting: the chip look,
+   wrapping on a narrow phone rather than running off the side. */
+.ask-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ask-chip.ask-example {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
 .ask-chip.is-primary {
   border-color: transparent;
   background: var(--accent-strong);

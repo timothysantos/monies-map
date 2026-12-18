@@ -309,7 +309,7 @@ test("save: saving -> saved keeps the entry ids; a failure goes back to a draft 
   const saved = markCardSaved(saving, { entryId: "txn-1", splitExpenseId: "split-1", splitExpenseMonth: "2026-09", splitGroupId: "group-dinners", time: "14:32" });
   assert.equal(saved.status, "saved");
   // Saved by Ask: provisional until a statement certifies it (the saved
-  // card's bank state chip reads "Ask · provisional").
+  // card's bank state chip reads "Ask · not checked yet").
   assert.deepEqual(saved.saved, {
     entryId: "txn-1", addedBy: "ask", bankCertificationStatus: "manual_provisional", time: "14:32",
     splitExpenseId: "split-1", splitExpenseMonth: "2026-09", splitGroupId: "group-dinners", splitAddError: "", habits: null

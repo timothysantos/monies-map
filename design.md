@@ -589,7 +589,12 @@ while the card is active.
 
 `buildAskChips` derives the card's row from the mode and the card:
 
-- chat, no card: Scan receipt, Paste, Add entry, Add expense;
+- chat, no card: Scan receipt, Add entry, Add shared cost (a Splits
+  expense, named by what it does, 2026-12-18; Paste is in the + menu); with
+  no conversation yet, three example questions sit under the greeting
+  (`askCopy.examples`: "Where did my money go this month?", "Am I on
+  track?", "Who owes who?"), fixed and answered by the rules with AI off, a
+  tap sends one;
 - add mode: `‹ Entries` / `‹ Splits` / `‹ Ask` first (with the header's
   back link, the phone's Ask page after the + or the receipt button, only
   while the card is untouched: `headerBack`); then a pending
@@ -1104,7 +1109,9 @@ not fields there, and a saved Ask card's chips are not editors.
 
 Source chip: the bank state chip names the tool that saved a provisional
 entry, "Apple Pay · provisional" (the Apple Pay Shortcut) or "Ask ·
-provisional", on the Edit entry card and Ask's saved card; a certified
+provisional", on the Edit entry card ("Apple Pay · not checked yet", "Ask ·
+not checked yet" or "Not checked by the bank yet" on Ask's saved card,
+2026-12-18); a certified
 entry says "Statement certified" and other entries keep "Manual
 provisional" or "Import provisional". More details then has a read-only
 "Added by" row (Apple Pay shortcut, Ask), and its folded hint names it

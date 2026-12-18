@@ -1247,8 +1247,12 @@ that both fit.
   anything that's wrong, then tap the send arrow. Nothing is sent until you
   do. The first time, your phone asks to use the microphone. If the mic
   isn't there, your browser can't take voice input; type instead.
-- **Add entry** and **Add expense**: open a new card (Add expense starts
-  shared on Splits).
+- **Add entry** and **Add shared cost**: open a new card. Add entry is
+  your own spending or money in; Add shared cost starts shared on Splits.
+- **Questions to try**: when nothing has been asked yet, three example
+  questions sit under the greeting ("Where did my money go this month?",
+  "Am I on track?", "Who owes who?"). Tap one to ask it. They work even when
+  the AI is off.
 - **Transfer** and **Income**: switch the card to a transfer between two of
   your wallets (From and To) or to money coming in.
 - **Share with … on Splits**: the switch on the card shares the expense with
@@ -4345,7 +4349,9 @@ Entries from other bank lines, and entries you had before, show no time.
 - **Reconcile**: prove your ledger matches the statement's closing balance.
 - **Manual provisional**: an entry you typed (or Apple Pay created) that no
   bank file has confirmed yet. One that Apple Pay or Ask saved says so:
-  **Apple Pay · provisional** or **Ask · provisional**, with **Added by**
+  **Apple Pay · provisional** or **Ask · provisional** on Entries (in Ask
+  the saved card says **Ask · not checked yet** or **Apple Pay · not
+  checked yet**), with **Added by**
   under **More details**, and a small mark beside its amount in the list.
 - **Import provisional**: an entry from an activity export, not yet confirmed
   by a statement.

@@ -201,7 +201,7 @@ store, so the phone's Ask tab and the panel are one conversation. Its way
 in is the dock's, not the URL's (`ask-dock-state.js`): opening from the
 field resumes a new entry still being filled (the presence's
 `resumeIntent`, as the phone's Ask tab does), else the chat. A chip that
-would open `/ask` (Add entry, Add expense, `‹ Ask`) changes the dock's
+would open `/ask` (Add entry, Add shared cost, `‹ Ask`) changes the dock's
 conversation instead, and Switch to … changes the view of the page beside
 it. Every link out of an answer or a card (Open in Entries, Open this
 entry, Back to Entries, the "since you last looked" actions) navigates the
@@ -1910,8 +1910,10 @@ Ask does not own:
 - Filled fields carry the butter tag on the card and a dot on their row; a
   hand edit removes the dot.
 - After a save the card shows Saved and the chips offer the way back first;
-  its bank state chip reads "Ask · provisional" ("Apple Pay · provisional"
-  for the Shortcut's saved entry, `card.saved.addedBy`), and its Support
+  its bank state chip reads "Ask · not checked yet" ("Apple Pay · not
+  checked yet" for the Shortcut's saved entry, `card.saved.addedBy`; "Not
+  checked by the bank yet" for an entry no tool saved; the word
+  "provisional" left Ask's card on 2026-12-18), and its Support
   chips are no longer editors, except its wallet chip: Apple Pay cards carry
   the contactless mark in both their Saved tag and wallet chip, and the chip opens the same
   account picker so a provisional Apple Pay entry can be corrected directly.

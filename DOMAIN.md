@@ -1563,7 +1563,9 @@ DTO field:
 UI labels:
 - `Added by` row: `Apple Pay shortcut`, `Ask`
 - bank state chip while provisional: `Apple Pay · provisional`,
-  `Ask · provisional`
+  `Ask · provisional` on the Edit entry card; on Ask's saved card, in plain
+  words (2026-12-18): `Apple Pay · not checked yet`, `Ask · not checked
+  yet`, else `Not checked by the bank yet`
 - Entries row glyph: `Added with Apple Pay`, `Added in Ask`
 
 Important distinctions:

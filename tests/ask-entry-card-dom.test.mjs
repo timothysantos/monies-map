@@ -16,7 +16,7 @@ register("data:text/javascript," + encodeURIComponent(
 globalThis.React = React;
 
 const { MoneyPrivacyProvider } = await import("../src/client/money-privacy.jsx");
-const { AskEntryCard } = await import("../src/client/ask-entry-card.jsx");
+const { AskEntryCard, savedCardState } = await import("../src/client/ask-entry-card.jsx");
 
 const h = React.createElement;
 
@@ -88,4 +88,28 @@ test("negative: while the card saves, no chip can be tapped and no picker can op
   // The chips still say what the card holds.
   assert.match(html, /UOB One/);
   assert.match(html, />Tim</);
+});
+
+// The saved card's bank state chip (savedCardState): plain words, never
+// "provisional" (2026-12-18).
+const savedCard = (saved, origin = undefined) => ({ status: "saved", origin, saved });
+
+test("a saved entry the bank has not checked says so in plain words, naming the tool", () => {
+  assert.equal(savedCardState(savedCard({ addedBy: "ask", bankCertificationStatus: "manual_provisional" })).label, "Ask · not checked yet");
+  assert.equal(savedCardState(savedCard({ addedBy: "apple_pay_shortcut", bankCertificationStatus: "manual_provisional", bankCertificationLabel: "Manual provisional" }, "saved")).label, "Apple Pay · not checked yet");
+  // An entry opened from Entries with no tool, imported or by hand.
+  assert.equal(savedCardState(savedCard({ bankCertificationStatus: "import_provisional", bankCertificationLabel: "Import provisional" }, "saved")).label, "Not checked by the bank yet");
+  assert.equal(savedCardState(savedCard({ addedBy: "receipt", bankCertificationStatus: "manual_provisional" }, "saved")).label, "From another app · not checked");
+  // A card Ask saved before the chip existed is Ask's.
+  assert.equal(savedCardState(savedCard({})).label, "Ask · not checked yet");
+  for (const saved of [{ addedBy: "ask", bankCertificationStatus: "manual_provisional" }, { bankCertificationStatus: "import_provisional", bankCertificationLabel: "Import provisional" }]) {
+    assert.doesNotMatch(savedCardState(savedCard(saved, "saved")).label, /provisional/i);
+  }
+});
+
+test("a checked entry keeps its words and lock; a draft has no chip", () => {
+  const checked = savedCardState(savedCard({ addedBy: "ask", bankCertificationStatus: "statement_certified", bankCertificationLabel: "Statement certified" }, "saved"));
+  assert.deepEqual(checked, { label: "Statement certified", tone: "mint", locked: true });
+  assert.equal(savedCardState({ status: "draft" }), null);
+  assert.equal(savedCardState(savedCard({}, "saved")), null, "an opened entry with no state says nothing");
 });

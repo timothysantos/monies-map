@@ -2701,6 +2701,15 @@ function AskConversation({
             never as the last line above the chips (Ask audit A24). */}
         <AskDoneForYou items={habits.items} groups={habits.groups} groupLines={habits.groupLines} busy={habits.busy} error={card?.status === "saved" ? "" : habits.error} onUndo={habits.undo} onUndoGroup={habits.undoGroup} onOpenGroup={habits.loadGroupLines} onStop={habits.stop} openGroupId={doneGroupId} />
         {!isAddMode && !isShortcut && !card && !thread.length ? <EmptyState compact title={askCopy.greeting}>{askCopy.greetingHint}</EmptyState> : null}
+        {/* Example questions on an empty conversation: a tap sends one, as a
+            question chip does. Fixed words, answered by the rules too. */}
+        {!isAddMode && !isShortcut && !card && !thread.length ? (
+          <div className="ask-examples" role="group" aria-label={askCopy.examples.label}>
+            {askCopy.examples.items.map((text) => (
+              <button key={text} type="button" className="ask-chip ask-example" disabled={Boolean(working)} onClick={() => { void readSentence(text); }}>{text}</button>
+            ))}
+          </div>
+        ) : null}
         {settledThread.slice(0, card ? cardSlot : settledThread.length).map((item) => <ThreadItem key={item.id} item={item} settled={settledIds.has(item.id)} answerProps={answerProps} />)}
         {card ? (
           <AskEntryCard
