@@ -137,7 +137,8 @@ function MoneyUse({ model, period, simple, categoryShare, children }) {
   const hidden = !areTotalsVisible;
   return (
     <>
-      <SavingsBar figures={model.figures} hidden={hidden} period={period} withPlan={!simple} />
+      {/* Plan view: the Saved figure carries what was kept, so the bar does not repeat it. */}
+      <SavingsBar figures={model.figures} hidden={hidden} period={period} withPlan={!simple} keptShownApart={!simple} />
       {simple ? (
         <Suspense fallback={null}>
           <SimpleDetail part="metrics" figures={model.figures} categoryShare={categoryShare} period={period} />

@@ -21,13 +21,14 @@ const copy = messages.summary.lead.savingsBar;
 // this). A part's accessible description is its legend item. Hidden money
 // keeps the percentages and neutral colours, and shows no amount anywhere.
 /**
- * @param {{ figures: any, hidden: boolean, period?: any, withPlan?: boolean }} props `period` is
+ * @param {{ figures: any, hidden: boolean, period?: any, withPlan?: boolean, keptShownApart?: boolean }} props `period` is
  * optional: without it (an Ask answer's bar) nothing opens and the parts
- * are plain images.
+ * are plain images. `keptShownApart`: the lead shows Saved beside it
+ * (savings-bar-model.js), so the bar does not repeat the kept amount.
  */
-export function SavingsBar({ figures, hidden, period = null, withPlan = true }) {
+export function SavingsBar({ figures, hidden, period = null, withPlan = true, keptShownApart = false }) {
   const baseId = useId();
-  const model = buildSavingsBarModel({ figures, hidden, withPlan });
+  const model = buildSavingsBarModel({ figures, hidden, withPlan, keptShownApart });
   const phone = useIsMobileLayout();
 
   if (!model) {
@@ -99,9 +100,11 @@ export function SavingsBar({ figures, hidden, period = null, withPlan = true }) 
         ) : null}
       </ul>
       {/* One line on a phone: the sentences that name investing are shortened there. */}
-      <p className="savings-bar-sentence" data-savings-sentence>
-        {open(model.sentenceFig, plan, phone ? model.shortSentence : model.sentence)}
-      </p>
+      {model.sentence ? (
+        <p className="savings-bar-sentence" data-savings-sentence>
+          {open(model.sentenceFig, plan, phone ? model.shortSentence : model.sentence)}
+        </p>
+      ) : null}
     </div>
   );
 }

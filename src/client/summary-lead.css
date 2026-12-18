@@ -46,6 +46,13 @@
   margin-top: calc(var(--lead-gap-line) - var(--lead-gap-group));
 }
 
+/* With no sentence (the Plan view's plain saving says what was kept in its
+   Saved figure, savings-bar-model.js), the money jobs line starts the next
+   group itself: a group gap under the legend. */
+.summary-lead-group .lsd-card > .savings-bar:not(:has(.savings-bar-sentence)) + .lead-aside > .money-jobs {
+  margin-top: 0;
+}
+
 /* The money jobs and the stat strip: no box of their own, so they stack
    under the sentence as the card's own rows, until a wide Summary card
    makes them its right column (below). */

@@ -90,12 +90,16 @@ async function expectLeadRhythm(page, lead) {
   near(await gap(track, plan), 4, "bar to plan bar");
   near(await gap(plan, legend), 8, "plan bar to legend");
   expect(await gap(track, legend), "the legend never touches the bar").toBeGreaterThanOrEqual(8);
-  near(await gap(legend, sentence), group, "legend to sentence");
+  // A plain saving has no sentence in the Plan view (its Saved figure says
+  // what was kept): the money jobs line then starts the group under the legend.
+  const hasSentence = (await sentence.count()) > 0;
+  if (hasSentence) near(await gap(legend, sentence), group, "legend to sentence");
   // A wide Summary card puts the money jobs and the stat strip in a right
   // column (summary-lead.css): the jobs line is level with the eyebrow there.
-  const beside = (await box(jobs)).x > (await box(sentence)).right;
+  const beside = (await box(jobs)).x > (await box(hasSentence ? sentence : legend)).right;
   if (beside) near((await box(jobs)).y, (await box(lead.locator(".lsd-eyebrow"))).y, "money jobs line level with the eyebrow");
-  else near(await gap(sentence, jobs), 4, "sentence to money jobs line");
+  else if (hasSentence) near(await gap(sentence, jobs), 4, "sentence to money jobs line");
+  else near(await gap(legend, jobs), group, "legend to money jobs line");
   const columns = lead.locator(".lead-columns");
   if (await columns.count()) {
     near(await gap(jobs, columns), group, "money jobs to the stat strip");
@@ -198,7 +202,13 @@ async function expectKeptBar(page, lead, figures) {
   expect(((await box(spentSegment)).width / track.width) * 100).toBeCloseTo((figures.spent / figures.income) * 100, 0);
   expect(((await box(keptSegment)).width / track.width) * 100).toBeCloseTo((figures.kept / figures.income) * 100, 0);
   await expect(bar.locator(".savings-bar-tick")).toHaveCount(0);
-  await expect(bar.locator("[data-savings-sentence]")).toHaveText(`You kept ${dollars(figures.kept)} of the ${dollars(figures.income)} you earned (${figures.keptShare}%)`);
+  // The lead's Saved figure says what was kept (2026-12-18: once on the
+  // card): the bar's Kept line has its share and no amount, and there is no
+  // sentence saying only that again.
+  await expect(bar.locator("[data-savings-sentence]")).toHaveCount(0);
+  await expect(bar.locator('[data-legend="kept"]')).toContainText(`Kept · ${figures.keptShare}%`);
+  await expect(bar.locator('[data-legend="kept"]')).not.toContainText(dollars(figures.kept));
+  await expect(lead.locator('[data-metric="saved"] strong')).toHaveText(new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" }).format(figures.kept / 100));
   // The money jobs line took the old "Plan: spend … and save …" line's place.
   await expect(bar.locator("[data-savings-plan]")).toHaveCount(0);
   const planBar = await box(bar.locator(".savings-bar-plan"));
@@ -219,7 +229,8 @@ async function expectKeptBar(page, lead, figures) {
   await expect(bar.locator("[data-savings-legend] [data-legend]").nth(2)).toHaveAttribute("data-legend", "plan");
   await expect(bar.locator(POPOVER)).toHaveCount(0);
   await expect(legendItem(bar, "spent")).toHaveText(legendText(page, `Spent ${dollars(figures.spent)}`, 100 - figures.keptShare));
-  await expect(legendItem(bar, "kept")).toHaveText(legendText(page, `Kept ${dollars(figures.kept)}`, figures.keptShare));
+  // Kept names its share only: the Saved figure carries the amount.
+  await expect(legendItem(bar, "kept")).toHaveText(`Kept · ${figures.keptShare}%`);
   // The swatches are the bar's colours (a rose spent, a mint kept).
   const [swatchRed, swatchGreen] = await backgroundRgb(legendItem(bar, "spent").locator(".savings-bar-swatch"));
   expect(swatchRed - swatchGreen, "spent swatch is rose").toBeGreaterThan(40);
@@ -317,10 +328,8 @@ test.describe("phone", () => {
     expect(legend.height, "legend on one line").toBeLessThan(18);
     expect(legend.y, "legend under the plan bar").toBeGreaterThanOrEqual((await box(bar.locator(".savings-bar-plan"))).bottom);
     expect(legend.right).toBeLessThanOrEqual(390);
-    expect((await box(bar.locator("[data-savings-sentence]"))).y, "legend above the sentence").toBeGreaterThanOrEqual(legend.bottom);
     // One line of text each (the card is compact), the card ≤ 270px, and the
     // Money insights still start above the fold.
-    if (MAC_FONTS) expect((await box(bar.locator("[data-savings-sentence]"))).height, "sentence on one line").toBeLessThan(22);
     expect((await box(lead.locator("[data-money-jobs]"))).height, "money jobs line on one line").toBeLessThan(18);
     expect((await box(lead.locator("[data-money-jobs-summary]"))).height, "money jobs line tap target").toBeGreaterThanOrEqual(40);
     await expectLeadRhythm(page, lead);

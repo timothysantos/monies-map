@@ -226,3 +226,38 @@ test("shares of income show only when spent plus invested fit inside the income"
   const hiddenOver = build({ incomeMinor: 1_012, spentMinor: 266_628 }, { hidden: true, formatMoney: noFormatting });
   assert.deepEqual(percents(hiddenOver), [["spent", null], ["savings", null]]);
 });
+
+// The lead's Plan view shows what was kept as its Saved figure, so the bar
+// says it nowhere else: once on the card, not three times (2026-12-18).
+test("beside the Saved figure the bar names Kept by its share only and adds no kept sentence", () => {
+  const raw = { incomeMinor: 24_700_000, spentMinor: 20_900_000, plannedSpendMinor: 28_897_300, savingsTargetMinor: 4_130_000 };
+  const model = build(raw, { keptShownApart: true });
+  assert.deepEqual(legends(model), [
+    ["Spent", "$209,000", 85],
+    ["Kept", null, 15]
+  ]);
+  assert.equal(model.sentence, null);
+  assert.equal(model.shortSentence, null);
+  assert.doesNotMatch(JSON.stringify(model), /\$38,000/);
+  // Without the Saved figure (an Ask answer, the Simple view) the bar still says it.
+  assert.equal(build(raw).sentence, "You kept $38,000 of the $247,000 you earned (15%)");
+});
+
+test("beside the Saved figure an investing period's sentence names the investing, not the kept amount", () => {
+  const model = build({ incomeMinor: 24_700_000, spentMinor: 23_500_000, investedMinor: 800_000, plannedSpendMinor: 24_000_000, savingsTargetMinor: 1_000_000, plannedInvestMinor: 1_000_000 }, { keptShownApart: true });
+  assert.deepEqual(legends(model), [
+    ["Spent", "$227,000", 92],
+    ["Invested", "$8,000", 3],
+    ["Kept", null, 5]
+  ]);
+  assert.equal(model.sentence, "You invested $8,000 of the $247,000 you earned");
+  assert.equal(model.shortSentence, "Invested $8,000 of $247,000");
+  assert.equal(model.sentenceFig, "invested");
+});
+
+test("beside the Saved figure spending past the income keeps its sentence, and hidden money is unchanged", () => {
+  const over = build({ incomeMinor: 100_000, spentMinor: 150_000 }, { keptShownApart: true });
+  assert.equal(over.sentence, "You spent $500 more than you earned");
+  const hidden = buildSavingsBarModel({ figures: splitMoneyUse({ incomeMinor: 24_700_000, spentMinor: 20_900_000 }), hidden: true, keptShownApart: true, formatMoney: noFormatting });
+  assert.equal(hidden.sentence, "Spent and kept, as a share of what you earned");
+});

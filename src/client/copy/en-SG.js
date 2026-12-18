@@ -189,6 +189,8 @@ export const messages = {
         planLegend: (parts) => `Plan: ${parts.join(" · ")}`,
         kept: (kept, earned, percent) => `You kept ${kept} of the ${earned} you earned (${percent}%)`,
         keptAndInvested: (kept, invested, earned) => `You kept ${kept} and invested ${invested} of the ${earned} you earned`,
+        // With the kept amount shown as the lead's Saved figure.
+        investedOf: (invested, earned) => `You invested ${invested} of the ${earned} you earned`,
         spentMore: (more) => `You spent ${more} more than you earned`,
         spentMoreAndInvested: (more, invested) => `You spent ${more} more than you earned, and invested ${invested}`,
         investedFromSavings: (invested, fromSavings) => `You invested ${invested}, ${fromSavings} of it from savings`,
@@ -198,6 +200,7 @@ export const messages = {
         // stays at most 205 px). Only the sentences that name investing differ.
         short: {
           keptAndInvested: (kept, invested, earned) => `Kept ${kept} · invested ${invested} of ${earned}`,
+          investedOf: (invested, earned) => `Invested ${invested} of ${earned}`,
           spentMoreAndInvested: (more, invested) => `Spent ${more} over income · invested ${invested}`
         }
       },

@@ -132,8 +132,10 @@ test.describe("phone", () => {
     await expect(bar.locator("[data-savings-legend] [data-legend]")).toHaveCount(4);
     await expect(bar.locator('[data-legend="plan"]')).toHaveText("Plan");
     expect((await bar.locator("[data-savings-legend]").boundingBox()).height, "legend on one line with investing too").toBeLessThan(18);
-    // On a phone the sentence is its one-line form; Saved is the same kept.
-    await expect(bar.locator("[data-savings-sentence]")).toHaveText(`Kept ${dollars(figures.kept)} · invested ${dollars(figures.invested)} of ${dollars(figures.income)}`);
+    // On a phone the sentence is its one-line form. What was kept is the
+    // Saved figure's alone (2026-12-18), so the sentence names the investing.
+    await expect(bar.locator("[data-savings-sentence]")).toHaveText(`Invested ${dollars(figures.invested)} of ${dollars(figures.income)}`);
+    await expect(bar.locator('[data-legend="kept"]')).not.toContainText(dollars(figures.kept));
     expect((await bar.locator("[data-savings-sentence]").boundingBox()).height, "sentence on one line").toBeLessThan(22);
     await expect(lead.locator('.lead-column[data-metric="saved"] strong')).toHaveText(new Intl.NumberFormat("en-SG", { style: "currency", currency: "SGD" }).format(figures.kept / 100));
     // Faded plum: red and blue over green, unlike the mint kept part.

@@ -32,13 +32,20 @@ const earnedWord = messages.summary.lead.earned;
 // `withPlan: false` is the lead's Simple view (lead-view.js): no plan bar and
 // no plan in the legend.
 //
+// `keptShownApart`: the lead's Plan view shows what was kept as its Saved
+// figure (with its target), so the bar says it nowhere else (one figure,
+// shown once): the Kept legend line keeps its name and share without the
+// amount, and the sentence leaves the kept amount out (none at all when it
+// would say only that; "You invested $x of the $y you earned" with
+// investing). Spending past the income still has its sentence.
+//
 // Each part, legend line and the sentence names the money figure it opens
 // (`fig`, `sentenceFig`; src/domain/money-figures.ts, design.md "Openable
 // figures"): spent is `spending`, invested `invested`, kept `kept` and the
 // part that came out of savings `from_savings`.
 //
 // Returns null when there is nothing to draw (no income and nothing out).
-export function buildSavingsBarModel({ figures, hidden = false, withPlan = true, formatMoney = wholeMoney }) {
+export function buildSavingsBarModel({ figures, hidden = false, withPlan = true, keptShownApart = false, formatMoney = wholeMoney }) {
   const { income, spending, invested, kept } = figures;
   const outMinor = spending + invested;
   if (income === 0 && outMinor === 0) {
@@ -109,10 +116,16 @@ export function buildSavingsBarModel({ figures, hidden = false, withPlan = true,
       segments.push(segment("invested", "in", invested, copy.investedName, investedShare));
     }
     if (kept > 0) {
-      segments.push(segment("kept", "in", kept, copy.keptName, keptShare));
+      const keptPart = segment("kept", "in", kept, copy.keptName, keptShare);
+      if (keptShownApart) keptPart.legend.amount = null;
+      segments.push(keptPart);
     }
     if (hidden) {
       sentence = invested > 0 ? copy.hiddenSentenceInvested : copy.hiddenSentence;
+    } else if (keptShownApart) {
+      sentenceFig = "invested";
+      sentence = invested > 0 ? copy.investedOf(formatMoney(invested), formatMoney(income)) : null;
+      shortSentence = invested > 0 ? copy.short.investedOf(formatMoney(invested), formatMoney(income)) : null;
     } else if (invested > 0) {
       sentence = copy.keptAndInvested(formatMoney(kept), formatMoney(invested), formatMoney(income));
       shortSentence = copy.short.keptAndInvested(formatMoney(kept), formatMoney(invested), formatMoney(income));
