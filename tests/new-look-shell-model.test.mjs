@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   NEW_LOOK_PAGES,
   SCOPE_CHOICES,
+  isPullDown,
   pageOfTab,
   pageTitleWord,
   peopleRow,
@@ -215,4 +216,13 @@ test("a page with no month is titled by its own word", () => {
   assert.equal(pageTitleWord("ask"), "ask");
   assert.equal(pageTitleWord("check"), "check my books");
   assert.equal(pageTitleWord("nowhere"), "");
+});
+
+test("a pull down closes the Ask layer only when it is long and mostly down", () => {
+  const pull = (overrides) => isPullDown({ startX: 200, startY: 80, endX: 210, endY: 180, ...overrides });
+  assert.equal(pull(), true);
+  assert.equal(pull({ endY: 140 }), false, "60 px or less is a tap or a wobble");
+  assert.equal(pull({ endY: 141 }), true);
+  assert.equal(pull({ endX: 280, endY: 180 }), false, "as far across as down is a sideways swipe");
+  assert.equal(pull({ endY: 0 }), false, "a pull up never closes");
 });

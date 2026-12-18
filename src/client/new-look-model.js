@@ -95,6 +95,20 @@ export function readSwipe({ startX, startY, endX, endY, elapsedMs }) {
   return dx < 0 ? "next" : "previous";
 }
 
+// A pull down on the Ask layer's top that closes it: more than 60 px down
+// and mostly down, not sideways (that is a page swipe).
+const PULL_MIN_PX = 60;
+
+/**
+ * Whether one finger's movement is a pull down that closes the Ask layer.
+ * @param {{ startX: number, startY: number, endX: number, endY: number }} move
+ */
+export function isPullDown({ startX, startY, endX, endY }) {
+  const dx = endX - startX;
+  const dy = endY - startY;
+  return dy > PULL_MIN_PX && dy > 2 * Math.abs(dx);
+}
+
 // The existing scopes (DOMAIN.md "Scope") in the people row's words. The
 // default says nothing after the name; a narrower one does ("ethan own only").
 export const SCOPE_CHOICES = Object.freeze([
