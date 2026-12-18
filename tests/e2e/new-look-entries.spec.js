@@ -337,3 +337,96 @@ async function pickCategoryOpen(page, row) {
   await row.locator(".entry-row-category-button").click();
   await expect(page.locator(".is-category-sheet")).toBeVisible();
 }
+
+// The strip is the category filter (owner decision, 2026-12-19): "+N more"
+// shows only those N smaller categories and the filters row says so, a word
+// inside narrows to one, "all ›" clears, and clearing in the filters sheet
+// zooms the strip out.
+const urlCategories = (page) => new URL(page.url()).searchParams.getAll("entry_category");
+async function rowCategories(page) {
+  await expect(page.locator(".entry-row-main").first()).toBeVisible();
+  // textContent: rows below the fold are not drawn yet (content-visibility).
+  return page.locator(".entry-row-main .entry-row-category-label").evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
+}
+
+test("the strip filters the list: +N more, a word inside, all ›, and cleared from the filters sheet", async ({ page }) => {
+  await start(page);
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  const filtersRow = page.locator(".entries-totals-rows .lsd-row[data-row='filters']");
+  await expect(filtersRow).toContainText("All entries");
+  const more = strip.locator("[data-strip-word='more']");
+  await expect(more).toBeVisible();
+  const count = Number((await more.getAttribute("aria-label")).match(/\d+/)[0]);
+  await more.click();
+  await expect(strip.locator(".nl-strip-trail")).toBeVisible();
+  await expect.poll(() => urlCategories(page).length).toBe(count);
+  await expect(filtersRow).toContainText(`${count} smaller categories`);
+  const smaller = urlCategories(page);
+  const zoomWords = await strip.locator(".nl-strip-word").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-strip-word")));
+  expect([...zoomWords].sort()).toEqual([...smaller].sort());
+  for (const name of await rowCategories(page)) expect(smaller).toContain(name.trim());
+  // A word inside the zoom: only that category, still zoomed, named in the row.
+  const word = strip.locator(".nl-strip-word").first();
+  const name = await word.getAttribute("data-strip-word");
+  await word.click();
+  await expect.poll(() => urlCategories(page)).toEqual([name]);
+  await expect(strip.locator(".nl-strip-trail")).toBeVisible();
+  await expect(word).toHaveAttribute("aria-pressed", "true");
+  await expect(filtersRow).toContainText(name);
+  for (const shown of await rowCategories(page)) expect(shown.trim()).toBe(name);
+  // The same word again: back to the smaller categories.
+  await word.click();
+  await expect.poll(() => urlCategories(page).length).toBe(count);
+  await expect(filtersRow).toContainText(`${count} smaller categories`);
+  // "all ›": the category filter cleared, the strip zoomed out.
+  await strip.locator("[data-strip-back]").click();
+  await expect.poll(() => urlCategories(page)).toEqual([]);
+  await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
+  await expect(filtersRow).toContainText("All entries");
+  // Cleared from the filters sheet: the strip follows.
+  await more.click();
+  await expect(strip.locator(".nl-strip-trail")).toBeVisible();
+  await filtersRow.click();
+  const sheet = page.locator(".mobile-context-dialog");
+  await sheet.getByRole("button", { name: "Reset filters" }).click();
+  if (await sheet.isVisible()) await sheet.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => urlCategories(page)).toEqual([]);
+  await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
+  await expect(strip.locator("[data-strip-word='more']")).toBeVisible();
+});
+
+// A way back (owner decision, 2026-12-19): the filters row says what is
+// picked and an × beside it clears the category filter in one tap.
+test("the × beside the filters row clears the category filter, and is not there without one", async ({ page }) => {
+  await start(page);
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  const filtersRow = page.locator(".entries-totals-rows .lsd-row[data-row='filters']");
+  const clear = page.getByRole("button", { name: "Clear the category filter" });
+  await expect(clear).toHaveCount(0);
+  const word = strip.locator(".nl-strip-word:not(.is-rest)").first();
+  const name = await word.getAttribute("data-strip-word");
+  await word.click();
+  await expect(filtersRow).toContainText(name);
+  await expect(clear).toBeVisible();
+  const box = await clear.boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await clear.click();
+  await expect.poll(() => urlCategories(page)).toEqual([]);
+  await expect(clear).toHaveCount(0);
+  await expect(filtersRow).toContainText("All entries");
+  // The same word again clears it too.
+  await word.click();
+  await expect(clear).toBeVisible();
+  await word.click();
+  await expect.poll(() => urlCategories(page)).toEqual([]);
+  await expect(clear).toHaveCount(0);
+  // The smaller categories: the × clears them and the strip zooms out.
+  await strip.locator("[data-strip-word='more']").click();
+  await expect(filtersRow).toContainText("smaller categories");
+  await clear.click();
+  await expect.poll(() => urlCategories(page)).toEqual([]);
+  await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
+});

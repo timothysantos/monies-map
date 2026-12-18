@@ -46,7 +46,9 @@ export const entriesMessages = {
     spendingByCategory: "Spending by category",
     filters: "Filters",
     filtersAll: "All entries",
-    filtersOn: (count) => `${count} ${count === 1 ? "filter" : "filters"} on`
+    filtersOn: (count) => `${count} ${count === 1 ? "filter" : "filters"} on`,
+    // The new look's × beside the filters row (owner wording, 2026-12-19).
+    clearCategory: "Clear the category filter"
   },
   totalSpend: "Spend",
   totalTransfersOut: "Transfers",

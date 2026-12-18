@@ -1,0 +1,206 @@
+/* The strip's additions of 2026-12-19 (design.md "New look", "The
+   strip"): Home's one line of whole words, the donut the bar opens into and
+   the × beside Entries' filters row. Loaded with new-look.jsx, so only
+   while the new look is on; tokens only. */
+
+/* ---- Home: whole words only ------------------------------------------- */
+html[data-new-look] .nl-strip.is-compact {
+  position: relative;
+}
+
+/* The words never shrink or cut short: the strip shows as many as fit
+   (fitWordCount), measured from this out-of-sight row of all of them. */
+html[data-new-look] .nl-strip.is-compact .nl-strip-word {
+  flex: none;
+}
+
+html[data-new-look] .nl-strip.is-compact .nl-strip-name {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+html[data-new-look] .nl-strip-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The measured words are laid out as Home's words are (new-look.css
+   ".nl-strip-word" and its compact rules), without being words a page or a
+   test finds. */
+html[data-new-look] .nl-strip-measure > span {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 44px;
+  font-family: var(--nl-font);
+  font-size: var(--nl-word-size, 15px);
+  font-weight: var(--nl-word-weight, 300);
+  letter-spacing: -0.05em;
+  line-height: 44px;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+/* ---- The donut -------------------------------------------------------- */
+html[data-new-look] .nl-donut {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html[data-new-look] .nl-donut-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+html[data-new-look] .nl-donut-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-new-look] .nl-donut-ring {
+  position: relative;
+  width: min(72vw, 260px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+html[data-new-look] .nl-donut-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+html[data-new-look] .nl-donut-slice {
+  cursor: pointer;
+}
+
+/* A category filter: the slices and rows not picked fade, as the strip's
+   words do. */
+html[data-new-look] .nl-donut-slice.is-faded {
+  stroke: var(--nl-line2);
+}
+
+html[data-new-look] .nl-donut-row.is-faded {
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .nl-donut-hatch-back {
+  fill: var(--nl-line2);
+}
+
+html[data-new-look] .nl-donut-hatch-line {
+  fill: var(--nl-soft);
+}
+
+/* In the ring's hole only, over the ring's box. */
+html[data-new-look] .nl-donut-total {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 56%;
+  transform: translate(-50%, -50%);
+}
+
+html[data-new-look] .nl-donut-total strong {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+html[data-new-look] .nl-donut-total span {
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+/* Every category in two columns: name, share and (money shown) amount. */
+html[data-new-look] .nl-donut-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+
+html[data-new-look] .nl-donut-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 14px;
+  font-weight: 300;
+  text-align: left;
+  text-transform: lowercase;
+  cursor: pointer;
+}
+
+html[data-new-look] .nl-donut-row.is-selected {
+  font-weight: 700;
+}
+
+html[data-new-look] .nl-donut-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+html[data-new-look] .nl-donut-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-new-look] .nl-donut-share {
+  color: var(--nl-soft);
+  font-size: 12px;
+}
+
+html[data-new-look] .nl-donut-amount {
+  grid-column: 2 / 4;
+  color: var(--nl-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Entries: the × beside the filters row ---------------------------- */
+html[data-new-look] .entries-panel-root .entries-filters-line {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+html[data-new-look] .entries-panel-root .entries-filters-line > .lsd-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+html[data-new-look] .entries-panel-root .entries-filters-clear {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--nl-line);
+  background: none;
+  color: var(--nl-ink);
+  font-size: 22px;
+  font-weight: 300;
+  line-height: 1;
+  cursor: pointer;
+}

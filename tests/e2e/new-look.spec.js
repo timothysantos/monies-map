@@ -381,7 +381,7 @@ test("later folds the deck to one line until a new decision arrives; a swipe dow
   await expect(folded).toHaveCount(0);
 });
 
-test("the strip: a word filters Entries, +N more zooms, a hold magnifies and picks", async ({ page }) => {
+test("the strip: a word filters Entries, +N more opens Entries on those, a hold magnifies and picks", async ({ page }) => {
   await start(page);
   await openHome(page);
   const strip = page.locator(".nl-month-block .nl-strip");
@@ -390,19 +390,29 @@ test("the strip: a word filters Entries, +N more zooms, a hold magnifies and pic
   // The biggest word is the largest.
   const sizes = await words.evaluateAll((nodes) => nodes.filter((node) => !node.classList.contains("is-rest")).map((node) => parseFloat(getComputedStyle(node).fontSize)));
   expect(sizes[0]).toBe(Math.max(...sizes));
+  // "+N more" opens Entries filtered to the N smaller categories, zoomed
+  // there (owner decision, 2026-12-19), as a word opens it on that one.
   const more = strip.locator("[data-strip-word='more']");
-  if (await more.count()) {
-    await more.click();
-    await expect(strip.locator(".nl-strip-trail")).toContainText("smaller categories");
-    await strip.locator("[data-strip-back]").click();
-    await expect(strip.locator(".nl-strip-trail")).toHaveCount(0);
-  }
+  await expect(more).toBeVisible();
+  const count = Number((await more.getAttribute("aria-label")).match(/\d+/)[0]);
+  await more.click();
+  await expect.poll(() => path(page)).toBe("/entries");
+  expect(new URL(page.url()).searchParams.getAll("entry_category")).toHaveLength(count);
+  const zoomedStrip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  await expect(zoomedStrip.locator(".nl-strip-trail")).toBeVisible();
+  await expect(zoomedStrip.locator(".nl-strip-word")).toHaveCount(count);
+  await expect(page.locator(".entries-totals-rows .lsd-row[data-row='filters']")).toContainText(`${count} smaller categories`);
+  await expect(page.getByRole("button", { name: "Clear the category filter" })).toBeVisible();
+  await openHome(page);
   const held = await hold(page, strip.locator(".nl-strip-bar"));
   await held.move(0.02);
   await expect(strip.locator(".nl-strip-readout strong")).toHaveText(first);
   await held.release();
   await expect.poll(() => path(page)).toBe("/entries");
   expect(new URL(page.url()).searchParams.getAll("entry_category")).toEqual([first]);
+  // Entries opens already filtered, named in the filters row with its ×.
+  await expect(page.locator(".entries-totals-rows .lsd-row[data-row='filters']")).toContainText(first);
+  await expect(page.getByRole("button", { name: "Clear the category filter" })).toBeVisible();
   // On Entries the strip stands for Spending by category: a tap filters,
   // the rest fade, a second tap clears.
   await open(page, `/entries?month=${MONTH}`);

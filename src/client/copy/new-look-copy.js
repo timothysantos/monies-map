@@ -72,6 +72,15 @@ export const newLookCopy = {
     more: (count) => `${count} more categories`,
     trailAll: "all",
     zoomedTop: (count, amount) => `${count} smaller categories, ${amount}`,
+    // The Entries filters row with the strip's "+N more" as the filter
+    // (owner wording, 2026-12-19).
+    smallerCategories: (count) => `${count} smaller categories`,
+    // The strip opened into a donut (owner decision, 2026-12-19).
+    donutLabel: "Spending by category, every category",
+    spentWord: "spent",
+    // A filtered donut's middle: the picked total over the whole.
+    ofWhole: (amount) => `of ${amount}`,
+    close: "close",
     holding: "slide along it, let go to show only that one",
     empty: "No spending yet this month."
   }

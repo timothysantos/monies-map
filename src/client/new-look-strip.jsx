@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { newLookCopy } from "./copy/new-look-copy";
-import { buildStrip, segmentIndexAt } from "./new-look-strip-model";
+import { buildStrip, restCategoryNames, segmentIndexAt } from "./new-look-strip-model";
 import { useHold } from "./new-look-hold";
 
 const copy = newLookCopy.strip;
@@ -31,14 +31,23 @@ function categoryColour(categories, name) {
  * with a readout of the category under the thumb; letting go picks it.
  * Shares stay when money is hidden; amounts do not.
  * Compact (Home's month block): one line, the top four words and "+N more".
- * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean, compact?: boolean }} props
+ * With `onZoom` the page owns the zoom (owner decision, 2026-12-19): Entries
+ * reads it from its category filter (`zoomFrom`, where the zoom starts in
+ * the strip's order, null when out), so "+N more" and "all ›" change the
+ * list; Home's "+N more" opens Entries instead.
+ * @param {{ share: any[], categories: any[], selected?: string[], onPick: (categoryName: string) => void, label?: string, areTotalsVisible: boolean, compact?: boolean, zoomFrom?: number | null, onZoom?: (on: boolean, restNames: string[]) => void }} props
  */
-export function NewLookStrip({ share, categories, selected = [], onPick, label = copy.label, areTotalsVisible, compact = false }) {
-  const [zoom, setZoom] = useState(false);
+export function NewLookStrip({ share, categories, selected = [], onPick, label = copy.label, areTotalsVisible, compact = false, zoomFrom = null, onZoom = undefined }) {
+  const [ownZoom, setOwnZoom] = useState(false);
+  const zoom = onZoom ? zoomFrom !== null : ownZoom;
+  const top = compact ? 4 : undefined;
+  // "+N more" hands the page the names behind it (Home opens Entries with them).
+  const setZoom = (on) => (onZoom ? onZoom(on, on ? restCategoryNames(share, top) : []) : setOwnZoom(on));
   const [scrub, setScrub] = useState(/** @type {number | null} */ (null));
   const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const scrubRef = useRef(/** @type {number | null} */ (null));
-  const strip = useMemo(() => buildStrip(share, compact ? { zoom, top: 4, wordMax: 18 } : { zoom }), [compact, share, zoom]);
+  const from = onZoom ? zoomFrom : null;
+  const strip = useMemo(() => buildStrip(share, compact ? { zoom, zoomFrom: from, top, wordMax: 18 } : { zoom, zoomFrom: from }), [compact, from, share, top, zoom]);
 
   const fractionAt = (clientX) => {
     const box = barRef.current?.getBoundingClientRect();

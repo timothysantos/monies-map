@@ -127,7 +127,10 @@ const EntriesPickBar = lazy(() => import("./entries-pick-bar").then((module) => 
 // Apple Pay taps waiting for their amount (DOMAIN.md "Waiting Tap"): only
 // fetched when one is waiting.
 // The new look's strip (Settings' "Try the new look"): loads only while it is on.
-const NewLookStrip = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookStrip })));
+// The strip as the category filter and the filters row's words for it
+// (new-look-strip-filter.jsx), with the new look only.
+const NewLookStripFilter = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookStripFilter })));
+const NewLookFilterWords = lazy(() => import("./new-look.jsx").then((module) => ({ default: module.NewLookFilterWords })));
 const WaitingTapCards = lazy(() => import("./waiting-tap-card").then((module) => ({ default: module.WaitingTapCards })));
 
 const QUICK_EXPENSE_DRAFT_STORAGE_KEY = "monies.quickExpenseDraft";
@@ -1796,8 +1799,13 @@ export function EntriesPanel({
             breakdownSummary={breakdownSummary}
             // The phone's filters live in the View and scope sheet; a wide
             // screen has the filter bar on the page.
-            filtersValue={describeEntryFilters(activeEntryFilterCount)}
+            filtersValue={newLook ? (
+              <Suspense fallback={describeEntryFilters(activeEntryFilterCount)}>
+                <NewLookFilterWords share={stripBreakdown} filter={entryFilters.categories} activeFilterCount={activeEntryFilterCount} fallback={describeEntryFilters(activeEntryFilterCount)} />
+              </Suspense>
+            ) : describeEntryFilters(activeEntryFilterCount)}
             onOpenFilters={useMobileEntrySheet ? onOpenMobileContext : undefined}
+            onClearCategory={newLook && entryFilters.categories.length ? () => updateEntryFilter("category", []) : undefined}
             hideBreakdownRow={newLook}
           />
 
@@ -1830,14 +1838,12 @@ export function EntriesPanel({
       {newLook && !entriesLoadError && !tripViewId ? (
         <div className="entries-panel-new-look-strip">
           <Suspense fallback={null}>
-            <NewLookStrip
+            <NewLookStripFilter
               share={stripBreakdown}
               categories={categories}
-              selected={entryFilters.categories}
+              filter={entryFilters.categories}
               areTotalsVisible={areTotalsVisible}
-              onPick={(categoryName) => updateEntryFilter("category", entryFilters.categories.includes(categoryName)
-                ? entryFilters.categories.filter((item) => item !== categoryName)
-                : [...entryFilters.categories, categoryName])}
+              onFilter={(categoryNames) => updateEntryFilter("category", categoryNames)}
             />
           </Suspense>
         </div>

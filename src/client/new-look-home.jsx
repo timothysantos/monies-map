@@ -71,12 +71,18 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
     if (!areTotalsVisible) return "••••";
     return cents ? withCents.format(minor / 100) : wholeDollars.format(minor / 100);
   };
-  const pickCategory = (categoryName) => {
+  // A word opens Entries filtered to it; "+N more" opens it filtered to the
+  // categories behind it, zoomed there (owner decision, 2026-12-19).
+  const openEntriesFor = (categoryNames) => {
     const params = new URLSearchParams(location.search);
     for (const key of ["entry_category", "entry_wallet", "entry_person", "entry_type", "entry_invest_moves", "summary_start", "summary_end", "summary_focus"]) params.delete(key);
     params.set("month", month);
-    params.append("entry_category", categoryName);
+    for (const name of categoryNames) params.append("entry_category", name);
     navigate({ pathname: "/entries", search: `?${params.toString()}` });
+  };
+  const pickCategory = (categoryName) => openEntriesFor([categoryName]);
+  const openSmaller = (on, restNames) => {
+    if (on && restNames.length) openEntriesFor(restNames);
   };
   // A group says what its yes does; a single one shows its amount too.
   const cardLine = !card ? "" : card.group || card.kind === "files"
@@ -87,7 +93,7 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
     <section className="nl-home" data-home-state={state} aria-label={copy.home.label}>
       <div className="nl-month-block">
         <MonthBlock gauge={gauge} amount={amount} moneyShown={areTotalsVisible} />
-        <NewLookStrip share={categoryShare} categories={categories} onPick={pickCategory} areTotalsVisible={areTotalsVisible} compact />
+        <NewLookStrip share={categoryShare} categories={categories} onPick={pickCategory} zoomFrom={null} onZoom={openSmaller} areTotalsVisible={areTotalsVisible} compact />
       </div>
       {state === "idle" && !done ? null : (
         <div className="nl-thumb" data-no-page-swipe="" ref={pageFlagRef(PAGE_FLAG.pageActionBar)}>
