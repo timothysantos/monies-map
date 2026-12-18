@@ -1193,7 +1193,8 @@ Where it is used:
   with the spend job, and Saved is the bar's kept (realized savings plus
   money moved to Savings). The tones follow (`spendTone`, `signTone`).
   Over plan (owner decision, 2026-12-18, "every screen opens on its
-  answer"): when Summary shows one month (its default) in Plan, one quiet
+  answer"): when the lead shows one month (a default Summary's focus month,
+  or a one-month range) in Plan, one quiet
   line under the lead names the (at most 3) category budgets over plan,
   furthest over first: "Over plan: Shopping $474.96 Groceries $102.51 Food
   $63.19" (`data-summary-over-plan`, `.summary-over-plan`). The rows are
@@ -1202,7 +1203,7 @@ Where it is used:
   plan" insight and the Month wrap-up read). Each amount is rose text
   (`short`, never a fill) and an openable `plan` figure: Open plan and Ask
   about this, never View entries, since an over-plan amount is no entries
-  total. No line with nothing over plan, no plan, a range of several
+  total. No line with nothing over plan, no plan, a named range of several
   months, in Simple, or with money hidden ("over plan" tells which side of
   the plan the money fell). Long category names wrap; the amount does not
   (`tests/e2e/open-on-answer.spec.js`, phone fit check).

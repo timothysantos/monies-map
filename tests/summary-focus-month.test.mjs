@@ -62,3 +62,29 @@ test("a named range, even of 12 months, opens on the range: no focus", async (t)
   assert.equal(focusLeadInputs(page), null);
   assert.equal(focusLeadInputs(null), null);
 });
+
+test("Money insights read the default page's history: a one-month page alone leaves the history lines silent", async (t) => {
+  const { buildSummarySignals } = await import("../src/domain/money-signals/summary-signals.ts");
+  const { api } = await openSeededDatabase(t, template);
+  const { trackedMonths } = (await api("/api/app-shell")).payload;
+  const last = trackedMonths.at(-1);
+  const read = async (query) => (await api(`/api/summary-page?view=household&month=${last}&scope=direct_plus_shared${query}`)).payload.summaryPage;
+  const sgd = (minor) => `$${(minor / 100).toFixed(2)}`;
+  // As summary-panel.jsx asks, on a day in the page's last month.
+  const signalsOf = (page) => buildSummarySignals({
+    today: `${page.rangeMonths.at(-1)}-18`,
+    focusMonth: page.rangeMonths.at(-1),
+    months: page.months,
+    categoryShareByMonth: page.categoryShareByMonth,
+    accountPills: [],
+    accountKinds: {},
+    availableMonths: page.availableMonths ?? [],
+    bankFeesYear: page.bankFeesYear,
+    view: { id: "household", label: "Household" },
+    formatMoney: sgd
+  }).filter(Boolean).map((signal) => signal.key.split(":")[0]);
+  const history = signalsOf(await read(""));
+  const alone = signalsOf(await read(`&summary_start=${last}&summary_end=${last}`));
+  assert.ok(history.length > alone.length, `history ${history.join(",")} | one month ${alone.join(",")}`);
+  assert.ok(history.some((key) => !alone.includes(key)), "a line only the history can say");
+});
