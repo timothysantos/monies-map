@@ -196,6 +196,9 @@ test("a thread put away waits as a chip with its first words, and opening it cle
   assert.equal(threads.currentThreadFor(askThreadPageKey(ENTRIES)).parked, true);
   assert.equal(askThreadChipLabel(parked), "↩ how much did we…");
   assert.equal(askThreadChipLabel({ ...parked, title: "bills" }), "↩ bills");
+  // The reply that lands as the person swipes away keeps the thread put away.
+  threads.record({ threadId: id, page: ENTRIES, items: [...items("how much did we spend on grab rides in december"), { id: "late", kind: "note", text: "S$84." }] });
+  assert.equal(threads.currentThreadFor(askThreadPageKey(ENTRIES)).parked, true);
   assert.equal(threads.openThread(id).parked, false);
 });
 

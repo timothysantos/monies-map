@@ -5,7 +5,9 @@
 // opening an archived thread brings it back. A thread put away when the
 // person moves to another page waits as a chip on that page's ask field.
 //
-// Storage: this device only (localStorage through deviceStorage(), versioned
+// Storage: this device only (localStorage through deviceStorage(), handed in
+// by getAskThreads in ask-thread-recorder.js or by the new look's shell, so
+// this module stays free of first-screen imports; versioned
 // key, every access in try/catch), never the server and never sent anywhere
 // (AGENTS.md "AI in Ask"; docs/audits/ask-threads.md). Items are kept with the
 // Ask conversation store's own rules (no photo, audio, blob: or data: value,
@@ -15,7 +17,6 @@
 
 import { isoDateInAppTimeZone } from "../lib/app-calendar";
 import { readStoredThreadItems, storableThreadItems } from "./ask-conversation-store";
-import { deviceStorage } from "./device-storage";
 
 export const ASK_THREADS_STORAGE_KEY = "monies.askThreads.v1";
 const VERSION = 1;
@@ -47,6 +48,23 @@ function isObject(value) {
 
 function finite(value, fallback = 0) {
   return Number.isFinite(value) ? value : fallback;
+}
+
+/**
+ * The page a conversation is on, as a thread keeps it: the route (the
+ * path's first part, "summary" for "/"), the month and person view, and the
+ * path to open again.
+ * @param {{ pathname: string, search?: string, month?: string, viewId?: string }} location
+ * @returns {AskThreadPage}
+ */
+export function askThreadPageFrom({ pathname, search = "", month = "", viewId = "" }) {
+  const route = (pathname.split("/")[1] ?? "").toLowerCase() || "summary";
+  return {
+    route: /^[a-z-]{1,24}$/.test(route) ? route : "",
+    month: /^\d{4}-\d{2}$/.test(month) ? month : "",
+    viewId: String(viewId ?? "").slice(0, 80),
+    path: `${pathname}${search}`
+  };
 }
 
 /** The key a page's threads share: route, month and person view. */
@@ -351,7 +369,9 @@ export function createAskThreads({ storage = null, now = Date.now, maxThreads = 
         return existing.id;
       }
       if (existing) {
-        change(existing.id, (thread) => ({ ...thread, items: stored, updatedAt: at, lastOpenedAt: at, archivedAt: null, archivedBy: null, parked: false }));
+        // A reply that lands as the thread is put away keeps it put away:
+        // only opening it again takes the chip off.
+        change(existing.id, (thread) => ({ ...thread, items: stored, updatedAt: at, lastOpenedAt: at, archivedAt: null, archivedBy: null }));
         return existing.id;
       }
       const checkedPage = readAskThreadPage(page);
@@ -380,8 +400,12 @@ export function createAskThreads({ storage = null, now = Date.now, maxThreads = 
 /** @type {ReturnType<typeof createAskThreads> | null} */
 let defaultThreads = null;
 
-/** This device's Ask threads, made on first use. */
-export function getAskThreads() {
-  defaultThreads ??= createAskThreads({ storage: deviceStorage() });
+/**
+ * This device's Ask threads, made on first use with this device's storage
+ * (deviceStorage()): one store for Ask and the new look's shell alike.
+ * @param {Storage | null} storage
+ */
+export function askThreadsOnDevice(storage) {
+  defaultThreads ??= createAskThreads({ storage });
   return defaultThreads;
 }

@@ -6,27 +6,18 @@
 import { useEffect } from "react";
 
 import { askConversationKey, getAskConversationStore } from "./ask-conversation-store";
-import { getAskThreads } from "./ask-threads";
+import { askThreadPageFrom, askThreadsOnDevice } from "./ask-threads";
+import { deviceStorage } from "./device-storage";
 import { newLookAskOrigin } from "./new-look-bridge";
 import { isNewLook } from "./new-look-switch";
 
 const CHAT_INTENT = Object.freeze({ mode: "chat", from: "", savedEntryId: "", splitGroupId: "" });
 
-/**
- * The page a conversation is on, as a thread keeps it: the route (the
- * path's first part, "summary" for "/"), the month and person view, and the
- * path to open again.
- * @param {{ pathname: string, search?: string, month?: string, viewId?: string }} location
- * @returns {import("./ask-threads").AskThreadPage}
- */
-export function askThreadPageFrom({ pathname, search = "", month = "", viewId = "" }) {
-  const route = (pathname.split("/")[1] ?? "").toLowerCase() || "summary";
-  return {
-    route: /^[a-z-]{1,24}$/.test(route) ? route : "",
-    month: /^\d{4}-\d{2}$/.test(month) ? month : "",
-    viewId: String(viewId ?? "").slice(0, 80),
-    path: `${pathname}${search}`
-  };
+export { askThreadPageFrom };
+
+/** This device's Ask threads (ask-threads.js), made on first use. */
+export function getAskThreads() {
+  return askThreadsOnDevice(deviceStorage());
 }
 
 /**
