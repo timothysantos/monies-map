@@ -204,8 +204,24 @@ test("URL-to-key helpers accept URL params and normalized records alike", () => 
   ]);
 });
 
+// The new look's month plan reads are only marked stale (refetchType "none") on
+// every money change; that mark is checked on its own below, so the page keys
+// each invalidation targets stay compared exactly.
+const MONTH_PLAN_STALE_KEY = hashKey(["new-look-month-plan"]);
+
 function invalidatedKeys(calls) {
-  return calls.filter(([action]) => action === "invalidate").map(([, queryKey]) => hashKey(queryKey));
+  return calls
+    .filter(([action]) => action === "invalidate")
+    .map(([, queryKey]) => hashKey(queryKey))
+    .filter((key) => key !== MONTH_PLAN_STALE_KEY);
+}
+
+function withoutMonthPlanStale(calls) {
+  return calls.filter(([action, queryKey]) => !(action === "invalidate" && hashKey(queryKey) === MONTH_PLAN_STALE_KEY));
+}
+
+function marksMonthPlanStale(calls) {
+  return calls.some(([action, queryKey]) => action === "invalidate" && hashKey(queryKey) === MONTH_PLAN_STALE_KEY);
 }
 
 for (const viewId of ["household", "person-tim"]) {
@@ -344,13 +360,15 @@ test("invalidateMonthQueries targets exact month, entries, and summary keys", as
     summaryRange: { startMonth: "2026-01", endMonth: "2026-04" },
     viewId: "household"
   });
+  assert.ok(marksMonthPlanStale(queryClient.calls), "marks the new look's month plan reads stale");
+  const calls = withoutMonthPlanStale(queryClient.calls);
 
-  assert.deepEqual(queryClient.calls.slice(0, 3), [
+  assert.deepEqual(calls.slice(0, 3), [
     ["cancel", ["month-page", { month: "2026-04", scope: "direct_plus_shared", viewId: "household" }]],
     ["cancel", ["entries-page", { month: "2026-04", view: "household" }]],
     ["cancel", ["summary-page", { endMonth: "2026-04", month: "2026-04", scope: "direct_plus_shared", startMonth: "2026-01", viewId: "household" }]]
   ]);
-  assert.deepEqual(queryClient.calls.slice(3), [
+  assert.deepEqual(calls.slice(3), [
     ["invalidate", ["month-page", { month: "2026-04", scope: "direct_plus_shared", viewId: "household" }]],
     ["invalidate", ["entries-page", { month: "2026-04", view: "household" }]],
     ["invalidate", ["summary-page", { endMonth: "2026-04", month: "2026-04", scope: "direct_plus_shared", startMonth: "2026-01", viewId: "household" }]]
@@ -367,13 +385,15 @@ test("invalidateEntriesMutationQueries targets exact entries, month, and summary
     summaryRange: { startMonth: "2026-01", endMonth: "2026-04" },
     viewId: "household"
   });
+  assert.ok(marksMonthPlanStale(queryClient.calls), "marks the new look's month plan reads stale");
+  const calls = withoutMonthPlanStale(queryClient.calls);
 
-  assert.deepEqual(queryClient.calls.slice(0, 3), [
+  assert.deepEqual(calls.slice(0, 3), [
     ["cancel", ["entries-page", { month: "2026-04", type: "expense", view: "household" }]],
     ["cancel", ["month-page", { month: "2026-04", scope: "direct_plus_shared", viewId: "household" }]],
     ["cancel", ["summary-page", { endMonth: "2026-04", month: "2026-04", scope: "direct_plus_shared", startMonth: "2026-01", viewId: "household" }]]
   ]);
-  assert.deepEqual(queryClient.calls.slice(3), [
+  assert.deepEqual(calls.slice(3), [
     ["invalidate", ["entries-page", { month: "2026-04", type: "expense", view: "household" }]],
     ["invalidate", ["month-page", { month: "2026-04", scope: "direct_plus_shared", viewId: "household" }]],
     ["invalidate", ["summary-page", { endMonth: "2026-04", month: "2026-04", scope: "direct_plus_shared", startMonth: "2026-01", viewId: "household" }]]
@@ -390,21 +410,23 @@ test("invalidateImportMutationQueries targets imports, entries, month, and summa
     summaryRange: { startMonth: "2026-01", endMonth: "2026-04" },
     viewId: "household"
   });
+  assert.ok(marksMonthPlanStale(queryClient.calls), "marks the new look's month plan reads stale");
+  const calls = withoutMonthPlanStale(queryClient.calls);
 
-  assert.deepEqual(queryClient.calls.slice(0, 4), [
+  assert.deepEqual(calls.slice(0, 4), [
     ["cancel", ["imports-page"]],
     ["cancel", ["entries-page", { month: "2026-04", view: "household" }]],
     ["cancel", ["month-page", { month: "2026-04", scope: "direct_plus_shared", viewId: "household" }]],
     ["cancel", ["summary-page", { endMonth: "2026-04", month: "2026-04", scope: "direct_plus_shared", startMonth: "2026-01", viewId: "household" }]]
   ]);
-  assert.deepEqual(queryClient.calls.slice(4), [
+  assert.deepEqual(calls.slice(4), [
     ["invalidate", ["imports-page"]],
     ["invalidate", ["entries-page", { month: "2026-04", view: "household" }]],
     ["invalidate", ["month-page", { month: "2026-04", scope: "direct_plus_shared", viewId: "household" }]],
     ["invalidate", ["summary-page", { endMonth: "2026-04", month: "2026-04", scope: "direct_plus_shared", startMonth: "2026-01", viewId: "household" }]]
   ]);
-  assert.equal(queryClient.calls.some(([, queryKey]) => queryKey[0] === "app-shell"), false);
-  assert.equal(queryClient.calls.some(([, queryKey]) => queryKey[0] === "splits-page"), false);
+  assert.equal(calls.some(([, queryKey]) => queryKey[0] === "app-shell"), false);
+  assert.equal(calls.some(([, queryKey]) => queryKey[0] === "splits-page"), false);
 });
 
 test("an import rollback also clears every cached Splits page, since it can unlink or move a linked split", async () => {
@@ -415,8 +437,10 @@ test("an import rollback also clears every cached Splits page, since it can unli
     scope: "direct_plus_shared",
     viewId: "person-tim"
   });
+  assert.ok(marksMonthPlanStale(queryClient.calls), "marks the new look's month plan reads stale");
+  const calls = withoutMonthPlanStale(queryClient.calls);
 
-  assert.deepEqual(queryClient.calls, [
+  assert.deepEqual(calls, [
     ["cancel", ["imports-page"]],
     ["cancel", ["splits-page"]],
     ["invalidate", ["imports-page"]],
