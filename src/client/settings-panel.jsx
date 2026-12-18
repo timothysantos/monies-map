@@ -49,6 +49,7 @@ import { SettingsFileIntakeSection } from "./settings-file-intake-section";
 import { SettingsAssistantKeysSection } from "./settings-assistant-keys-section";
 import { SettingsCardRewardsSection } from "./settings-card-rewards-section";
 import { SettingsLeadViewSection } from "./settings-lead-view-section";
+import { SettingsNewLookSection } from "./settings-new-look-section";
 import { SettingsCategoryDialog, SettingsCategoryMatchRuleDialog, SettingsPersonDialog } from "./settings-dialogs";
 import { SettingsReconciliationDialog } from "./settings-reconciliation-dialog";
 import { buildCheckpointTermsDraft, readCheckpointTermsDraft, showsCheckpointTerms } from "./checkpoint-terms-model";
@@ -183,6 +184,7 @@ export function SettingsPanel({
     categoryRules: false,
     colours: false,
     leadView: false,
+    newLook: false,
     trust: false,
     transfers: false,
     errorDiagnostics: false,
@@ -1636,6 +1638,12 @@ export function SettingsPanel({
           <SettingsLeadViewSection
             isOpen={settingsSectionsOpen.leadView}
             onToggle={() => toggleSettingsSection("leadView")}
+          />
+        </GuardedSettingsSection>
+        <GuardedSettingsSection>
+          <SettingsNewLookSection
+            isOpen={settingsSectionsOpen.newLook}
+            onToggle={() => toggleSettingsSection("newLook")}
           />
         </GuardedSettingsSection>
         {canUseDemoControls ? (

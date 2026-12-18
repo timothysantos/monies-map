@@ -58,6 +58,10 @@ export const settingsMessages = {
   leadViewChoiceLabel: "How Summary and Month open",
   leadViewChoices: { simple: "Simple", plan: "Plan" },
   leadViewHint: "How Summary and Month open. You can still switch on the page.",
+  // Settings > Try the new look (owner decision, 2026-12-18): this device only.
+  newLookTitle: "Try the new look",
+  newLookChoices: { off: "Off", on: "On" },
+  newLookHint: "A new look for this phone or computer only. Turn it off to go back.",
   accountsTitle: "Accounts",
   accountsDetail: "Reference finance accounts used by imports, entries, and planning.",
   addAccount: "+ Add account",
