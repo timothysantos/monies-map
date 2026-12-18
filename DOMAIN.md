@@ -4449,6 +4449,40 @@ Important distinctions:
   archived thread goes first, then the oldest by last message. This is the
   one way a thread is ever removed.
 
+### Temporary Thread
+
+A page's Money insights shown in the new look's Ask layer as app messages,
+opened from the ask field's left icon (owner decision, 2026-12-18;
+design.md "New look", "Page insights"; `docs/flows/ask-flow.md` "Page
+insights"). It is not an `Ask thread` until the person types: closed
+without typing it leaves nothing (no thread, no count, no chip); a typed
+message starts a normal Ask thread of that page, opened by the one line
+"From this page's insights".
+
+Canonical terms:
+- `temporary thread` (user-facing: the page's insights in Ask, "Money
+  insights for this page"): computed words only, no AI call, no allowance
+- `page insights`: what the page on screen would have shown in its Money
+  insights block, for its view, month and scope (`pageInsightsKey`:
+  the check-in's memory key and context key)
+
+Code and storage:
+- `src/client/page-insights-registry.js` (`pageInsights`,
+  `pageInsightsEntry`, `insightsFingerprint`, `hasNewInsights`,
+  `markInsightsSeen`), `src/client/financial-insight-thread.jsx`
+  (`InsightsThread`), `startAskFromInsights` in
+  `src/client/ask-thread-recorder.js`
+- which page's insights this device has opened: localStorage
+  `monies.pageInsightsSeen.v1` (page key to a short hash of its signals,
+  at most 60 pages), never the server
+
+Important distinctions:
+- The insight lines themselves are never kept in the thread: a kept line
+  would show its amounts later with money hidden. Only the opener is.
+- The dot follows the page's signals and their numbers, not the words a
+  visit rotates; with money hidden there is no dot and nothing counts as
+  seen.
+
 ### Ask Habit
 
 A small structured fact about what the household actually does and confirms,

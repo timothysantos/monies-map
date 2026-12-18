@@ -4296,6 +4296,29 @@ never what it records.
   while money is hidden), and a tap opens it again. The shell reads the
   thread store (`ask-threads.js`, statically: it has no first-screen
   import) and loads the lists and `resumeAskThread` with the Ask chunk.
+- Page insights (owner decision, 2026-12-18; DOMAIN.md "Temporary
+  Thread"): with the switch on, `<FinancialInsight>` draws nothing in the
+  page and publishes the page's check-in to `page-insights-registry.js`
+  (one page at a time, keyed by `pageInsightsKey`; a view, month or scope
+  change replaces it; leaving clears it; with money hidden only the key
+  and the count). The registry lives in the Money insights chunk and the
+  shell never imports it (a module shared with the new look's chunk would
+  become a first-screen file): each change is announced as the window
+  event `monies:page-insights` and the shell asks once with
+  `monies:page-insights-request`. The entry carries the temporary
+  thread's lazy component and the block's own parts (`threadParts`: chip,
+  openable line, quote and visit hooks), so `financial-insight-thread.jsx`
+  imports nothing from the Money insights chunk. The ask field's ✦ is
+  then its own button, "Money insights for this page", with a dot
+  (`hasNewInsights`: the page's signals and their numbers changed since
+  this device opened them; `monies.pageInsightsSeen.v1`); the rest of the
+  field opens Ask as before. It opens the Ask layer on the temporary
+  thread: the page's messages in its order and words, scrolling, with a
+  message box under them. Closing saves nothing and a swipe parks nothing;
+  a sent message goes through `startAskFromInsights` to the normal Ask
+  turn and becomes a thread of the page. Summary and Month show the new
+  look's Home and Month, which have no insights of their own yet, so the
+  icon shows on Entries and Splits.
 - Home, the calm home (`new-look-home.jsx`): one big thing, what is left to
   spend (Summary's lead: plan minus spent), drawn as a number filled with
   ink up to the share left with a 1 px outline above, in one font token

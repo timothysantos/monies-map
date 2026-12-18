@@ -841,6 +841,32 @@ the tab.
 - With money hidden titles and chips cover every number.
 - Storage blocked or full: threads live in memory for the page's life.
 
+### Page insights
+
+Behind the new look (owner decision, 2026-12-18; DOMAIN.md "Temporary
+Thread"; design.md "New look", "Page insights").
+
+- A page's Money insights are not drawn in the page: `FinancialInsight`
+  publishes the same check-in (its composed lines, signals, actions and the
+  page's handlers) to `page-insights-registry.js`, replaced on a view,
+  month or scope change and cleared when the page goes.
+- The ask field's ✦ becomes "Money insights for this page" while the page
+  underneath has some, with a dot until this device opens them
+  (`hasNewInsights`). Tapping it opens the Ask layer on the temporary
+  thread (`InsightsThread`): the page's headline, think line and action,
+  Just for fun, the Big picture, and "See all insights" for the rest, every
+  line openable as on the page. No request, no AI call, no allowance.
+- Closing it (the card, the round button, Escape, a page word or a swipe)
+  saves nothing: a swipe does not put a thread away from it.
+- Sending a message calls `startAskFromInsights`: the chat starts afresh
+  with the note "From this page's insights" (an unsaved card is put aside,
+  as New chat does), and the message is handed to the conversation once
+  (`askNext` in `ask-dock-state.js`), which reads it as if typed through
+  the normal turn. The recorder then keeps it as a thread of the page
+  underneath. The insight lines are not copied into the thread.
+- With money hidden it reads only "Reveal money totals to read these
+  insights.", with no line, chip or figure, and nothing is marked seen.
+
 ### No connection
 
 A message that cannot reach the server (`requestAskTurn` answers
