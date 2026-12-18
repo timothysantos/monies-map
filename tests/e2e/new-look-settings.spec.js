@@ -310,6 +310,35 @@ test("Ask in the new look: what you wrote in ink, the answer card on a hairline,
   expect(await entries()).toHaveLength(0);
 });
 
+// The Ask page on a phone keeps the word bar (with "ask" after the seven, the
+// current page), so every page is one tap away; its message box sits above
+// the bar, and with the keyboard up the box rests on the keyboard.
+for (const size of PHONES) {
+  test(`the Ask page keeps the word bar under its message box at ${size.width}x${size.height}`, async ({ page }) => {
+    await fakeKeyboard(page);
+    await start(page, { size });
+    await page.goto("/ask?view=household", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".ask-composer")).toBeVisible({ timeout: 60_000 });
+    const words = page.locator(".nl-words .nl-word");
+    await expect(words).toHaveText(["home", "entries", "splits", "month", "imports", "trips", "settings", "ask"]);
+    await expect(page.locator(".nl-words [data-word='ask']")).toHaveAttribute("aria-current", "page");
+    // The page is Ask: no second ask field in its foot.
+    await expect(page.locator(".nl-foot .nl-ask-field")).toHaveCount(0);
+    const box = await page.locator(".ask-bottom").boundingBox();
+    const bar = await page.locator(".nl-words").boundingBox();
+    expect(box.y + box.height, "the message box ends above the word bar").toBeLessThanOrEqual(bar.y + 1);
+    await expectFits(page);
+    await page.locator(".ask-input").focus();
+    await setKeyboard(page, Math.round(size.height * 0.42));
+    await expectFits(page, { mustSee: [":focus"] });
+    await setKeyboard(page, 0);
+    await page.locator(".ask-input").blur();
+    // The word bar still leads away from Ask.
+    await page.locator(".nl-words [data-word='entries']").click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/entries");
+  });
+}
+
 test("To do in Ask: reminders are hairline cards whose actions are words, and Later still opens its choices", async ({ page }) => {
   await start(page);
   await page.goto("/ask?view=household", { waitUntil: "domcontentloaded" });

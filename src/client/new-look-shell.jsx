@@ -501,10 +501,11 @@ export function NewLookShell({
         </section>,
         document.body
       ) : null}
-      {/* The Ask page is Ask: its own message box sits where the foot would. */}
-      {tabId === "ask" ? null : createPortal(
-        <div className="nl-foot">
-          {askOpen ? null : (
+      {/* The Ask page is Ask: its own message box stands in for the ask
+          field, above the word bar, which stays the way to every page. */}
+      {createPortal(
+        <div className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined}>
+          {askOpen || tabId === "ask" ? null : (
             <div className="nl-ask-field">
               {insights.entry ? (
                 <button

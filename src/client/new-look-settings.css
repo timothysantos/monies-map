@@ -583,11 +583,17 @@ html[data-new-look] .ask-page .ask-head > h2 {
   text-transform: lowercase;
 }
 
-/* The new look has no tab bar under Ask's own page: the message box sits
-   at the foot of the screen (or on the keyboard). */
+/* On a phone the message box sits above the shell's word bar (the Ask
+   page's foot has no ask field: the page is Ask), as the Ask layer does.
+   With the keyboard up the page rests on the keyboard and the word bar
+   steps aside, so the latest reply and the box keep the room. */
 @media (max-width: 760px) {
   html[data-new-look] .shell .ask-page:not([data-keyboard]) {
-    bottom: max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px));
+    bottom: max(calc(var(--nl-words-h) + 16px + env(safe-area-inset-bottom, 0px)), var(--keyboard-inset, 0px));
+  }
+
+  html[data-new-look] body:has(.ask-page[data-keyboard]) .nl-foot[data-ask-page] {
+    display: none;
   }
 }
 
