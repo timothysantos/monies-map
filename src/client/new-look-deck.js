@@ -147,7 +147,7 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
       const result = await runCardYes(yes);
       setDecided((count) => count + target.count);
       setDone({
-        text: copy.done[yes.kind](result.done, yes),
+        text: copy.done[yes.kind](result.done, yes, result.skipped),
         undo: result.undo ? async () => {
           try {
             await result.undo.run();

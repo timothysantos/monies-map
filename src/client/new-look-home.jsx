@@ -72,6 +72,7 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
               <h2 className="nl-card-title">{card.title}</h2>
               <p className="nl-card-line">{cardLine}</p>
               {card.detail ? <p className="nl-card-sub">{card.detail}</p> : null}
+              {card.note ? <p className="nl-card-sub" data-card-note="">{card.note}</p> : null}
               <div className="nl-card-actions">
                 <button type="button" className="nl-card-yes-button" disabled={deck.busy} onClick={() => void deck.yes()}>{card.yesButton}</button>
                 <button type="button" className="nl-card-word" data-card-action="other" onClick={deck.other}>{copy.card.other}</button>

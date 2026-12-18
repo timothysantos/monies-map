@@ -76,6 +76,7 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
       owner: "",
       accountName: "",
       yesWords: "link them as one transfer",
+      note: TRANSFER_NOTE,
       yesButton: "yes, link them",
       yes: { kind: "link", fromEntryId: pair.fromEntryId, toEntryId: pair.toEntryId },
       other: { kind: "open", pathname: "/check" }
@@ -162,6 +163,9 @@ export function buildDeckItems({ otherEntries = [], clearPairs = [], sharedGroup
 
 
 // How a group of like decisions reads, and its one yes.
+// Said before the tap: a link is not for ever (Check my books says the same).
+export const TRANSFER_NOTE = "you can unlink them later from either entry's details";
+
 const GROUP_WORDS = {
   transfer: (count) => ({ title: `${count} transfers to link`, yesWords: `link all ${count} pairs`, yesButton: `yes, link all ${count}` }),
   shared: (count) => ({ title: `${count} usually shared`, yesWords: `add all ${count} to Splits as usual`, yesButton: `yes, add all ${count}` }),
@@ -209,6 +213,7 @@ export function groupDeck(items, { openKind = "" } = {}) {
       group: true,
       count: list.length,
       ...GROUP_WORDS[kind](list.length),
+      ...(kind === "transfer" ? { note: TRANSFER_NOTE } : {}),
       amountMinor: total,
       currency: list[0].currency ?? "SGD",
       date: list[0].date,

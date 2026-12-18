@@ -103,6 +103,7 @@ test("like decisions become one card with one yes; the biggest group comes first
   assert.deepEqual(category.other, { kind: "open-group", groupKind: "category" });
   assert.equal(transfer.title, "2 transfers to link");
   assert.equal(transfer.yesButton, "yes, link all 2");
+  assert.equal(transfer.note, "you can unlink them later from either entry's details", "said before the tap");
   assert.deepEqual(transfer.yes, { kind: "link", pairs: [{ fromEntryId: "t-out", toEntryId: "t-in" }, { fromEntryId: "t2-out", toEntryId: "t2-in" }] });
   assert.equal(transfer.amountMinor, 200_000);
   assert.equal(shared.title, "2 usually shared");

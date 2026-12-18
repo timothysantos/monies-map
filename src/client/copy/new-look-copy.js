@@ -48,7 +48,7 @@ export const newLookCopy = {
   done: {
     category: (count, yes) => (yes.changes ? `filed ${count} by their best guess` : `filed under ${yes.categoryName}`),
     split: (count) => (count === 1 ? "added to Splits" : `${count} added to Splits`),
-    link: (count) => (count === 1 ? "linked as one transfer" : `${count} pairs linked`),
+    link: (count, _yes, skipped = 0) => `${count === 1 ? "linked as one transfer" : `${count} pairs linked`}${skipped ? ` · ${skipped === 1 ? "1 pair was" : `${skipped} pairs were`} not linked: they changed since` : ""}`,
     undo: "Undo",
     undone: "put back as it was",
     failed: "That could not be saved. Nothing changed.",
