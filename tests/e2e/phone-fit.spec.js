@@ -311,9 +311,11 @@ test.describe("phone fit", () => {
       expect(box.height, `time on one line at ${phone.width}x${phone.height}`).toBeLessThan(22);
       const head = page.locator(".entries-date-head strong").first();
       expect(await head.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), `day header whole at ${phone.width}`).toBe(true);
-      // This row's chip line can sit beside the floating bars; the trip
-      // chip's reach is checked in full view by the F10 test above.
-      await expectFits(page, { root: ".entries-date-group", ignore: [...OLDER_SMALL_TARGETS, ".entry-chip-trip"] });
+      // This row's chip line can sit beside the floating bars or under the
+      // sticky day header at these sizes; the trip chip's and the category
+      // label's reach are checked in full view by the F10 test above (and
+      // phone-tap-targets.spec.js).
+      await expectFits(page, { root: ".entries-date-group", ignore: [...OLDER_SMALL_TARGETS, ".entry-chip-trip", ".entry-row-category-button"] });
     }
     await shot(page, "F13-date-head-130", { phone: { width: 288, height: 429 } });
   });

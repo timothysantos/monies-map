@@ -265,9 +265,9 @@ test.describe("Summary tab month choice on a phone", () => {
     await expect(mix).toBeVisible();
     await expect(mix.locator(".summary-focus-button")).toHaveCount(0);
     await expect(mix.getByRole("button", { name: "Range overall" })).toHaveCount(0);
-    // A phone lists the top three (five on a desktop).
+    // A phone lists the top five too, one row per bubble (2026-12-18).
     const rows = mix.locator(".summary-mix-row");
-    await expect(rows).toHaveCount(Math.min(summary.categoryShareChart.length, 3));
+    await expect(rows).toHaveCount(Math.min(summary.categoryShareChart.length, 5));
     const top = summary.categoryShareChart[0];
     await expect(rows.first()).toContainText(moneyFormatter.format(top.valueMinor / 100));
 
