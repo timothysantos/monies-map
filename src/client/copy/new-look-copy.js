@@ -18,7 +18,14 @@ export const newLookCopy = {
     // The thread lists in the layer (ask-threads-copy.js names the rest).
     archived: "Archived",
     yourThreads: "Your conversations",
-    layerLabel: "Ask"
+    layerLabel: "Ask",
+    // The page's Money insights from the ask field's left icon (owner
+    // decision, 2026-12-18): a temporary thread until something is typed.
+    insights: "Money insights for this page",
+    insightsNew: "Changed since you last looked",
+    insightsLabel: "This page's money insights",
+    insightsOpener: "From this page's insights",
+    send: "Send"
   },
   home: {
     leftToSpend: "left to spend",
