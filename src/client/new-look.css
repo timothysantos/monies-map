@@ -34,6 +34,29 @@ html[data-new-look] {
   /* The ask field and the word bar together. */
   --nl-foot-h: 122px;
   --nl-words-h: 58px;
+  /* The component system (design.md "New Look", components; the owner's
+     v10 mock): every sheet, field, chooser, menu, notice and state reads
+     these, so the type-first look reaches every screen from one place. */
+  --nl-title-size: 40px;      /* a sheet's thing, light, as typed */
+  --nl-title-weight: 200;
+  --nl-amount-size: 64px;     /* an amount in a sheet, heavy */
+  --nl-amount-big: 84px;      /* the amount being typed */
+  --nl-amount-weight: 800;
+  --nl-value-size: 19px;      /* a row's value */
+  --nl-value-weight: 600;
+  --nl-label-size: 13px;      /* a row's or field's label, soft */
+  --nl-option-size: 21px;     /* a chooser's option, light; picked heavy */
+  --nl-word-size: 16px;       /* a secondary action as a word */
+  --nl-word-weight: 600;
+  --nl-row-min: 50px;         /* a hairline row */
+  --nl-target: 44px;          /* the smallest tap target */
+  --nl-action-h: 56px;        /* the one accent button */
+  --nl-sheet-pad: 20px;
+  --nl-hairline: 1px solid var(--nl-line);
+  --nl-rule: 1px solid var(--nl-line2);
+  --nl-field-line: 1.5px solid var(--nl-line2);
+  --nl-field-focus: 2px solid var(--nl-gold-fill);
+  --nl-open-ms: 120ms;        /* sheets open no slower than this */
 }
 
 html[data-new-look] body {
