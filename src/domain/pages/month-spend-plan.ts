@@ -77,8 +77,10 @@ export function checkPlanMonth(month: string, today: string) {
   return month;
 }
 
+// "*" so an older table without the additive scope column still reads (its
+// rows have no scope).
 export const MONTH_PLAN_FUNDING_SQL = `
-  SELECT basis, amount_minor
+  SELECT *
   FROM month_plan_funding
   WHERE household_id = ? AND year = ? AND month = ? AND view_id = ?
 `;
@@ -90,9 +92,9 @@ export async function loadMonthPlanFunding(db: D1Database, month: string, viewId
   try {
     const row = await db.prepare(MONTH_PLAN_FUNDING_SQL)
       .bind(DEFAULT_HOUSEHOLD_ID, Number(month.slice(0, 4)), Number(month.slice(5, 7)), viewId)
-      .first<{ basis: string; amount_minor: number }>();
+      .first<{ basis: string; amount_minor: number; scope?: string | null }>();
     if (!row || !(FUNDING_BASES as readonly string[]).includes(row.basis)) return null;
-    return { basis: row.basis as FundingBasis, amountMinor: Number(row.amount_minor) };
+    return { basis: row.basis as FundingBasis, amountMinor: Number(row.amount_minor), ...(row.scope ? { scope: row.scope } : {}) };
   } catch (error) {
     if (isMissingFundingTable(error)) return null;
     throw error;
@@ -104,6 +106,7 @@ function viewFacts(entries: EntryDto[], people: PlanPerson[], viewId: string, se
   return {
     visible,
     people: viewId === "household" ? people : people.filter((person) => person.id === viewId),
+    householdPeople: people,
     earliestEntryDate: entries.reduce<string | null>((earliest, entry) => (!earliest || entry.date < earliest ? entry.date : earliest), null)
   };
 }
@@ -115,7 +118,7 @@ function viewFacts(entries: EntryDto[], people: PlanPerson[], viewId: string, se
  */
 export function fundingOptionsFor(input: { month: string; today: string; viewId: string; scope: PersonScope; entries: EntryDto[]; people: PlanPerson[] }) {
   const facts = viewFacts(input.entries, input.people, input.viewId, input.scope);
-  return fundingOptions({ month: input.month, today: input.today, people: facts.people, entries: facts.visible, earliestEntryDate: facts.earliestEntryDate });
+  return fundingOptions({ month: input.month, today: input.today, people: facts.people, householdPeople: facts.householdPeople, entries: facts.visible, earliestEntryDate: facts.earliestEntryDate });
 }
 
 /** The entries and people the funding options read, for the save command. */
@@ -179,14 +182,17 @@ export async function buildMonthSpendPlanDto(
   const monthEntries = facts.visible.filter((entry) => entry.date.slice(0, 7) === month);
   const planRows = derivePlanRowActuals(buildPlanRowsForView(planRowsByMonth.get(month) ?? [], viewId), monthEntries, viewId);
   const plannedIncomeMinor = (incomeRowsByMonth.get(month) ?? []).reduce((sum, row) => sum + row.plannedMinor, 0);
-  const usual = categoryUsuals({ month, today, entries: facts.visible });
-  const plan = buildMonthSpendPlan({ month, today, stored, plannedIncomeMinor, planRows, entries: monthEntries, usual: usual.usual });
+  // The usual leaves out entries shaped like this month's dated bills.
+  const bills = planRows.filter((row) => row.section === "planned_items" && row.planDate)
+    .map((row) => ({ categoryName: row.categoryName, plannedMinor: row.plannedMinor, dueDay: Number(row.planDate!.slice(8, 10)) }));
+  const usual = categoryUsuals({ month, today, entries: facts.visible, earliestEntryDate: facts.earliestEntryDate, bills });
+  const plan = buildMonthSpendPlan({ month, today, stored, scope, plannedIncomeMinor, planRows, entries: monthEntries, usual: usual.usual });
   return {
     viewId,
     scope,
     today,
     ...plan,
-    fundingOptions: fundingOptions({ month, today, people: facts.people, entries: facts.visible, earliestEntryDate: facts.earliestEntryDate }),
+    fundingOptions: fundingOptions({ month, today, people: facts.people, householdPeople: facts.householdPeople, entries: facts.visible, earliestEntryDate: facts.earliestEntryDate }),
     usualMonths: usual.months,
     pace,
     cashTiming

@@ -770,6 +770,8 @@ CREATE TABLE IF NOT EXISTS month_plan_funding (
   view_id TEXT NOT NULL,
   basis TEXT NOT NULL CHECK (basis IN ('salaries', 'usual', 'last_month', 'typed')),
   amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+  -- The scope the amount was worked out in (additive; older rows have none).
+  scope TEXT CHECK (scope IS NULL OR scope IN ('direct', 'shared', 'direct_plus_shared')),
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (household_id, year, month, view_id),
   FOREIGN KEY (household_id) REFERENCES households(id)

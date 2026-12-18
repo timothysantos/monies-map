@@ -7,6 +7,7 @@ import { DEFAULT_HOUSEHOLD_ID } from "./app-repository-constants";
 import { buildAuditEventStatement } from "./app-repository-audit";
 import { FUNDING_BASES, fundingOptionAmount, type FundingBasis } from "./month-spend-plan";
 import { checkPlanMonth, fundingOptionsFor, loadFundingFacts } from "./pages/month-spend-plan";
+import { effectiveScopeForView } from "./person-view-scope";
 import { todayInAppTimeZone } from "../lib/app-calendar";
 import type { PersonScope } from "../types/dto";
 
@@ -14,7 +15,7 @@ import type { PersonScope } from "../types/dto";
 export const MAX_FUNDING_MINOR = 1_000_000_000;
 
 export class MonthPlanFundingError extends Error {
-  constructor(message: string, readonly status: 400 | 409 = 400) {
+  constructor(message: string, readonly status: 400 | 409 | 503 = 400) {
     super(message);
   }
 }
@@ -69,21 +70,46 @@ export async function saveMonthPlanFunding(
   }
 
   const viewName = viewId === "household" ? "the household" : people.find((person) => person.id === viewId)!.name;
-  await db.batch([
-    db.prepare(`
-      INSERT INTO month_plan_funding (household_id, year, month, view_id, basis, amount_minor, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-      ON CONFLICT (household_id, year, month, view_id) DO UPDATE SET
-        basis = excluded.basis,
-        amount_minor = excluded.amount_minor,
-        updated_at = CURRENT_TIMESTAMP
-    `).bind(DEFAULT_HOUSEHOLD_ID, Number(month.slice(0, 4)), Number(month.slice(5, 7)), viewId, basis, amountMinor),
-    buildAuditEventStatement(db, {
-      entityType: "month_plan",
-      entityId: `${month}:${viewId}`,
-      action: "month_plan_funding_set",
-      detail: `What ${month} can spend for ${viewName}: ${BASIS_WORDS[basis]}, ${(amountMinor / 100).toFixed(2)}.`
-    })
-  ]);
+  // The scope the options were worked out in (a household view reads both).
+  const scope = effectiveScopeForView(viewId, input.scope ?? "direct_plus_shared");
+  const values = [DEFAULT_HOUSEHOLD_ID, Number(month.slice(0, 4)), Number(month.slice(5, 7)), viewId, basis, amountMinor];
+  const audit = buildAuditEventStatement(db, {
+    entityType: "month_plan",
+    entityId: `${month}:${viewId}`,
+    action: "month_plan_funding_set",
+    detail: `What ${month} can spend for ${viewName}: ${BASIS_WORDS[basis]}, ${(amountMinor / 100).toFixed(2)}.`
+  });
+  try {
+    await db.batch([
+      db.prepare(`
+        INSERT INTO month_plan_funding (household_id, year, month, view_id, basis, amount_minor, scope, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (household_id, year, month, view_id) DO UPDATE SET
+          basis = excluded.basis,
+          amount_minor = excluded.amount_minor,
+          scope = excluded.scope,
+          updated_at = CURRENT_TIMESTAMP
+      `).bind(...values, scope),
+      audit
+    ]);
+  } catch (error) {
+    const message = String((error as Error)?.message ?? error);
+    if (/no such table: month_plan_funding/i.test(message)) {
+      throw new MonthPlanFundingError("What a month can spend can't be saved yet: the database needs its update first.", 503);
+    }
+    if (!/no column named scope|no such column: scope/i.test(message)) throw error;
+    // An older table without the additive scope column: saved without it.
+    await db.batch([
+      db.prepare(`
+        INSERT INTO month_plan_funding (household_id, year, month, view_id, basis, amount_minor, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (household_id, year, month, view_id) DO UPDATE SET
+          basis = excluded.basis,
+          amount_minor = excluded.amount_minor,
+          updated_at = CURRENT_TIMESTAMP
+      `).bind(...values),
+      audit
+    ]);
+  }
   return { saved: true, funding: { month, viewId, basis, amountMinor } };
 }

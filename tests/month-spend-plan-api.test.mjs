@@ -187,3 +187,38 @@ test("with the funding table missing the read falls back to the plan's income ro
   assert.equal(payload.ok, false);
   assertSameDatabase(await dumpDatabase(db), before);
 });
+
+test("the saved funding keeps its scope: the stale check uses it, and another scope reads it as the amount saved", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await seedSalaries(api);
+  const direct = (await api(`/api/month-plan/spend?view=person-tim&month=${thisMonth}&scope=direct`)).payload;
+  const amount = direct.fundingOptions.salaries.amountMinor;
+  assert.equal(amount, 600_000);
+  // Tim's salary is his own: in the shared scope there is no salary to go on.
+  const shared = await api("/api/month-plan/funding", { month: thisMonth, viewId: "person-tim", basis: "salaries", amountMinor: amount, scope: "shared" });
+  assert.equal(shared.status, 400);
+  const saved = await api("/api/month-plan/funding", { month: thisMonth, viewId: "person-tim", basis: "salaries", amountMinor: amount, scope: "direct" });
+  assert.equal(saved.status, 200, JSON.stringify(saved.payload));
+  assert.equal((await rows(db, "SELECT scope FROM month_plan_funding")).at(0).scope, "direct");
+  assert.deepEqual((await api(`/api/month-plan/spend?view=person-tim&month=${thisMonth}&scope=direct`)).payload.funding, { source: "salaries", amountMinor: 600_000 });
+  assert.deepEqual((await api(`/api/month-plan/spend?view=person-tim&month=${thisMonth}&scope=shared`)).payload.funding, { source: "typed", amountMinor: 600_000 });
+});
+
+test("saving funding with the table missing answers 503 in plain words", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await db.prepare("DROP TABLE month_plan_funding").run();
+  const { status, payload } = await api("/api/month-plan/funding", { month: thisMonth, viewId: "household", basis: "typed", amountMinor: 100_000 });
+  assert.equal(status, 503);
+  assert.equal(payload.ok, false);
+  assert.match(payload.error, /can't be saved yet/);
+});
+
+test("an older funding table without the scope column still reads and saves", async (t) => {
+  const { api, db } = await openSeededDatabase(t, template);
+  await db.prepare("DROP TABLE month_plan_funding").run();
+  await db.prepare(`CREATE TABLE month_plan_funding (household_id TEXT NOT NULL, year INTEGER NOT NULL, month INTEGER NOT NULL, view_id TEXT NOT NULL,
+    basis TEXT NOT NULL, amount_minor INTEGER NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (household_id, year, month, view_id))`).run();
+  const saved = await api("/api/month-plan/funding", { month: thisMonth, viewId: "household", basis: "typed", amountMinor: 250_000 });
+  assert.equal(saved.status, 200, JSON.stringify(saved.payload));
+  assert.deepEqual((await plan(api)).funding, { source: "typed", amountMinor: 250_000 });
+});
