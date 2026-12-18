@@ -33,6 +33,12 @@
   overflow: hidden;
 }
 
+/* After Save there are no keys: the sheet is only as tall as what it says,
+   with no empty band above the saved line (2026-12-18). */
+.cash-pad.is-saved {
+  min-height: 0;
+}
+
 @media (min-width: 761px) {
   .cash-pad {
     left: 50%;

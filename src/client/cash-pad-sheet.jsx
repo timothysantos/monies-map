@@ -279,6 +279,8 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
     if (!(result.kind === "refused" && result.needsWallet)) moveDetails("sent");
     if (result.kind === "saved") {
       setSaved(result.entry);
+      // The category chosen on the pad shows as done among the chips.
+      if (body.categoryName) setAfter((current) => ({ ...current, category: body.categoryName }));
       setTap(null);
       setAskWallet(false);
       reportSent(result.entry);
@@ -501,7 +503,7 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
         <Dialog.Overlay className="cash-pad-backdrop" />
         <Dialog.Content
           ref={setPadElement}
-          className={`cash-pad${details ? " is-details" : ""}`}
+          className={`cash-pad${details ? " is-details" : ""}${saved ? " is-saved" : ""}`}
           aria-describedby="cash-pad-description"
           onKeyDown={onKeyDown}
           onOpenAutoFocus={(event) => {

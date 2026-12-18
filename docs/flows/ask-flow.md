@@ -201,7 +201,7 @@ store, so the phone's Ask tab and the panel are one conversation. Its way
 in is the dock's, not the URL's (`ask-dock-state.js`): opening from the
 field resumes a new entry still being filled (the presence's
 `resumeIntent`, as the phone's Ask tab does), else the chat. A chip that
-would open `/ask` (Add entry, Add shared cost, `‹ Ask`) changes the dock's
+would open `/ask` (Add entry, Split a cost, `‹ Ask`) changes the dock's
 conversation instead, and Switch to … changes the view of the page beside
 it. Every link out of an answer or a card (Open in Entries, Open this
 entry, Back to Entries, the "since you last looked" actions) navigates the

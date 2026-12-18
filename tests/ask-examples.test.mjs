@@ -32,8 +32,8 @@ test("a sentence that is not a question is not an example the rules would answer
   assert.equal(readAnswerIntent("koufu lunch 12.50 on citi", context), null);
 });
 
-test("Add entry and Add shared cost say what they do", () => {
+test("Add entry and Split a cost say what they do", () => {
   assert.equal(askCopy.chips.addEntry, "Add entry");
-  assert.equal(askCopy.chips.addExpense, "Add shared cost");
+  assert.equal(askCopy.chips.addExpense, "Split a cost");
   assert.notEqual(askCopy.chips.addEntry, askCopy.chips.addExpense);
 });

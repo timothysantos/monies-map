@@ -1247,8 +1247,8 @@ that both fit.
   anything that's wrong, then tap the send arrow. Nothing is sent until you
   do. The first time, your phone asks to use the microphone. If the mic
   isn't there, your browser can't take voice input; type instead.
-- **Add entry** and **Add shared cost**: open a new card. Add entry is
-  your own spending or money in; Add shared cost starts shared on Splits.
+- **Add entry** and **Split a cost**: open a new card. Add entry is
+  your own spending or money in; Split a cost starts shared on Splits.
 - **Questions to try**: when nothing has been asked yet, three example
   questions sit under the greeting ("Where did my money go this month?",
   "Am I on track?", "Who owes who?"). Tap one to ask it. They work even when

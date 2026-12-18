@@ -589,7 +589,7 @@ while the card is active.
 
 `buildAskChips` derives the card's row from the mode and the card:
 
-- chat, no card: Scan receipt, Add entry, Add shared cost (a Splits
+- chat, no card: Scan receipt, Add entry, Split a cost (a Splits
   expense, named by what it does, 2026-12-18; Paste is in the + menu); with
   no conversation yet, three example questions sit under the greeting
   (`askCopy.examples`: "Where did my money go this month?", "Am I on

@@ -129,6 +129,8 @@ test.describe("Cash pad on a phone", () => {
     await expect(pad.locator(".cash-pad-saved-line")).toHaveText("Saved: Warung Made, Rp 35,000");
     // Entries' search finds it by its shop.
     await expect.poll(async () => (await entryOf(page, entry.entryId))?.description).toBe("Warung Made");
+    // The category chosen on the pad shows as done.
+    await expect(pad.locator(".cash-pad-chip.is-done")).toHaveText("Food & Drinks");
     // Shared is its own row, never among the category chips.
     await expect(pad.locator("[data-cash-share]").getByRole("button", { name: "Shared" })).toBeVisible();
     await expect(pad.locator(".cash-pad-saved > .cash-pad-chips").first().getByRole("button", { name: "Shared" })).toHaveCount(0);

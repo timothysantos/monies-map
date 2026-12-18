@@ -98,8 +98,9 @@ export const askCopy = {
     paste: "Paste",
     addEntry: "Add entry",
     // A shared cost on Splits, not an entry of your own (DOMAIN.md "Split
-    // Expense"): named by what it does, so it is not read as Add entry.
-    addExpense: "Add shared cost",
+    // Expense"): named by what it does, so it is not read as Add entry, and
+    // short enough for the phone's chip row (Ask audit A18).
+    addExpense: "Split a cost",
     expense: "Expense",
     income: "Income",
     transfer: "Transfer",
