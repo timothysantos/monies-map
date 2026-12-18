@@ -53,7 +53,7 @@ export function MonthRails({ view, moneyShown }) {
   const words = copy.month;
   const monthRight = view.stage === "current"
     ? words.monthRailRight(view.day, view.days)
-    : view.stage === "past" ? words.monthRailEnded : "";
+    : view.stage === "past" ? words.monthRailEnded : words.monthRailNotStarted(`${view.month}-01`);
   const sentence = view.sentence?.verdict === "ahead"
     ? words.ahead(view.sentence.points)
     : view.sentence?.verdict === "behind"

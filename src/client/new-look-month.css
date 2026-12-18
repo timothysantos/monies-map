@@ -93,6 +93,11 @@
   font-size: 16px;
 }
 
+/* It wraps between its parts, never inside one ("50 points ahead" stays whole). */
+.nlm-rails-sentence span {
+  white-space: nowrap;
+}
+
 /* The cash line: one row, only when the account check sees a shortfall. */
 .nlm-cash {
   display: flex;

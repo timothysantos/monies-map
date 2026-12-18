@@ -101,6 +101,7 @@ export function buildMonthView(plan, { moneyShown }) {
     : null;
   return {
     hasPlan: true,
+    month: plan.month,
     stage,
     over,
     planMinor: rails.planMinor,

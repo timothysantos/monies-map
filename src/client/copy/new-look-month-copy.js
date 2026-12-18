@@ -27,7 +27,6 @@ export const newLookMonthCopy = {
     // "of $4,400 · about $88 a day for 14 days" (owner decision: keep both).
     sub: (plan, perDay, count) => `of ${plan} · about ${perDay} a day for ${days(count)}`,
     subOver: (plan) => `of ${plan}`,
-    subFuture: (plan, perDay, count) => `of ${plan} · about ${perDay} a day for ${days(count)}`,
     daysLeft: (count) => `${days(count)} left`,
     railsLabel: "Money against the month",
     monthRail: "the month",
@@ -45,11 +44,9 @@ export const newLookMonthCopy = {
     cashSub: (payments, date) => `${payments} due ${dayWords(date)} · from the account check`,
     cashShort: (amount) => `${amount} short`,
     categoriesLabel: "Spending by category, against the plan",
-    left: (amount) => amount,
     leftOf: (plan) => `left of ${plan}`,
     over: (amount) => `+${amount}`,
     overOf: (plan) => `over ${plan}`,
-    noLine: "spent · no line",
     notInPlan: "not in the plan",
     billsOver: (amount) => `bills came to ${amount} more than planned`,
     changePlan: "change the plan",
@@ -57,8 +54,7 @@ export const newLookMonthCopy = {
     noCategories: "No categories in the plan yet.",
     noPlan: (month) => `${monthWord(month)} has no plan.`,
     setUp: "set it up",
-    sideTitle: "how it's going",
-    sideCategories: "by category"
+    sideTitle: "how it's going"
   },
   end: {
     kept: "you kept",
