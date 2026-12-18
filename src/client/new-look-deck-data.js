@@ -114,7 +114,8 @@ export async function loadDeckSources({ month, signal = undefined, fetchImpl = f
   ]);
   const others = entriesLeftInOther(entriesPage?.monthPage?.entries, DECK_GUESS_MAX);
   const shops = [...new Set(others.map((entry) => String(entry.description ?? "").trim()))];
-  const byShop = new Map(await Promise.all(shops.map(async (shop) => [shop, await guess(shop, { signal, fetchImpl })])));
+  const answers = await Promise.all(shops.map((shop) => guess(shop, { signal, fetchImpl })));
+  const byShop = new Map(shops.map((shop, index) => [shop, answers[index]]));
   const guesses = others.map((entry) => byShop.get(String(entry.description ?? "").trim()) ?? null);
   return {
     otherEntries: others.map((entry, index) => ({ entry, guess: guesses[index] })),
