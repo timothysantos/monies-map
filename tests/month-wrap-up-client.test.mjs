@@ -52,7 +52,8 @@ const ANSWER = {
     splits: {
       balances: [{ id: "split-group-home", name: "Home", currency: "SGD", balanceMinor: -2_500, owes: "You owe Joyce", direction: "you_owe" }],
       usuallySharedIds: ["us-1", "us-2", "us-3"]
-    }
+    },
+    done: { ended: true, left: ["statements", "other", "estimates", "splits"], done: false }
   }
 };
 const PLAN = [{ key: "budget_buckets", rows: [{ id: "groceries", label: "Groceries", categoryName: "Groceries", plannedMinor: 60_000, actualMinor: 73_210 }] }];
@@ -86,7 +87,11 @@ test("the reader keeps a whole answer, says nothing for a month with nothing to 
 test("each row's words, figures and one action", () => {
   const card = buildMonthWrapUpView({ answer: readMonthWrapUp(ANSWER), planSections: PLAN, monthNote: "", hidden: false });
   assert.equal(card.wrappedUp, false);
-  assert.deepEqual([card.done, card.total], [0, 6]);
+  // Only the four blockers count; the plan and the note are information.
+  assert.deepEqual([card.done, card.total], [0, 4]);
+  assert.deepEqual(card.rows.map((row) => [row.id, row.info]), [
+    ["other", false], ["estimates", false], ["statements", false], ["splits", false], ["plan", true], ["note", true]
+  ]);
   assert.deepEqual(card.changed.rows.map((row) => [row.name, row.move, row.diffMinor, row.figure.fig, row.figure.amountMinor, row.figure.ids]), [
     ["Groceries", "up", 33_210, "spent", 73_210, ["e5", "e10"]],
     ["Food & Drinks", "down", 8_000, "spent", 12_000, ["e6"]]
@@ -125,27 +130,56 @@ test("with money hidden: counts only, names A to Z, no tone and never who owes w
   assert.deepEqual(byId.estimates.action.ids, ["e10"], "the action still opens the estimates");
 });
 
-test("a month with everything done is one line; no answer is no card", () => {
-  const done = {
-    wrapUp: {
-      ...ANSWER.wrapUp,
-      other: { ids: [], amountMinor: 0 },
-      estimates: { ids: [], amountMinor: 0 },
-      statements: { accountCount: 3, missing: [] },
-      splits: { balances: [], usuallySharedIds: [] }
-    }
-  };
-  const card = buildMonthWrapUpView({ answer: readMonthWrapUp(done), planSections: [{ key: "budget_buckets", rows: [{ id: "g", label: "Groceries", plannedMinor: 80_000, actualMinor: 73_210 }] }], monthNote: "Quiet month", hidden: false });
+const DONE = {
+  wrapUp: {
+    ...ANSWER.wrapUp,
+    other: { ids: [], amountMinor: 0 },
+    estimates: { ids: [], amountMinor: 0 },
+    statements: { accountCount: 3, missing: [] },
+    splits: { balances: [], usuallySharedIds: [] },
+    done: { ended: true, left: [], done: true }
+  }
+};
+
+test("a done month is one line; no answer is no card", () => {
+  const card = buildMonthWrapUpView({ answer: readMonthWrapUp(DONE), planSections: [{ key: "budget_buckets", rows: [{ id: "g", label: "Groceries", plannedMinor: 80_000, actualMinor: 73_210 }] }], monthNote: "Quiet month", hidden: false });
   assert.deepEqual({ wrappedUp: card.wrappedUp, line: card.line, rows: card.rows, changed: card.changed }, { wrappedUp: true, line: "October is wrapped up", rows: [], changed: null });
   assert.equal(buildMonthWrapUpView({ answer: { wrapUp: null }, planSections: [], monthNote: "", hidden: false }), null);
   assert.equal(buildMonthWrapUpView({ answer: null, planSections: [], monthNote: "", hidden: false }), null);
-  // One check left (the note): the card stays a checklist, the rest are ticks.
-  const almost = buildMonthWrapUpView({ answer: readMonthWrapUp(done), planSections: [], monthNote: "", hidden: false });
-  assert.deepEqual(almost.rows.map((row) => [row.id, row.done, row.value]), [
-    ["other", true, "None"],
-    ["estimates", true, "None"],
-    ["statements", true, "All 3"],
-    ["splits", true, "Nothing to settle"],
-    ["note", false, "Not written yet"]
+});
+
+test("a missing note and spending over plan show under the done line as information, never as boxes to tick", () => {
+  const card = buildMonthWrapUpView({ answer: readMonthWrapUp(DONE), planSections: PLAN, monthNote: "", hidden: false });
+  assert.equal(card.wrappedUp, true);
+  assert.equal(card.line, "October is wrapped up");
+  assert.deepEqual(card.rows.map((row) => [row.id, row.info, row.value, row.action?.label ?? null]), [
+    ["plan", true, "", "Open plan"],
+    ["note", true, "Not written yet", "Write the note"]
   ]);
+});
+
+test("not done until the rule says so: an answer without it, or the month in progress, stays a checklist", () => {
+  const { done: _ignored, ...withoutRule } = DONE.wrapUp;
+  const old = buildMonthWrapUpView({ answer: readMonthWrapUp({ wrapUp: withoutRule }), planSections: [], monthNote: "x", hidden: false });
+  assert.equal(old.wrappedUp, false);
+  const inProgress = buildMonthWrapUpView({ answer: readMonthWrapUp({ wrapUp: { ...DONE.wrapUp, done: { ended: false, left: [], done: true } } }), planSections: [], monthNote: "x", hidden: false });
+  assert.equal(inProgress.wrappedUp, false, "a done flag for a month that has not ended is not believed");
+  assert.deepEqual([inProgress.done, inProgress.total], [4, 4]);
+});
+
+test("a statement not out from the bank yet is named, with nothing to do; usually shared stays a line under a settled Splits row", () => {
+  const card = buildMonthWrapUpView({
+    answer: readMonthWrapUp({ wrapUp: {
+      ...DONE.wrapUp,
+      statements: { accountCount: 2, missing: [], waiting: [{ id: "uob", name: "UOB One Card" }] },
+      splits: { balances: [], usuallySharedIds: ["us-1"] },
+      done: { ended: true, left: ["statements"], done: false }
+    } }),
+    planSections: [],
+    monthNote: "x",
+    hidden: false
+  });
+  const byId = Object.fromEntries(card.rows.map((row) => [row.id, row]));
+  assert.deepEqual([byId.statements.done, byId.statements.value, byId.statements.action], [false, "Not out from the bank yet: UOB One Card", null]);
+  assert.deepEqual([byId.splits.done, byId.splits.value, byId.splits.lines.map((line) => line.text), byId.splits.action?.label], [true, "Nothing to settle", ["1 entry you usually share, not on Splits yet"], "Open Splits"]);
 });

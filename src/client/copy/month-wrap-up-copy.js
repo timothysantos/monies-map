@@ -41,6 +41,8 @@ export const monthWrapUpCopy = {
     label: "Statements imported",
     missing: (names) => `${names.length === 1 ? "1 statement" : `${names.length} statements`} not brought in yet: ${joinNames(names)}`,
     all: (count) => (count === 1 ? "The only one" : `All ${count}`),
+    // A month that has ended whose statement the bank has not put out yet.
+    waiting: (names) => `Not out from the bank yet: ${joinNames(names)}`,
     open: "Open Imports"
   },
   splits: {

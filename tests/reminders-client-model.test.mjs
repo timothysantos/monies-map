@@ -50,11 +50,9 @@ const price = (extra = {}) => ({
 });
 const monthClose = (extra = {}) => ({
   key: "month_close:2026-09", kind: "month_close", month: "2026-09", allDone: false,
+  // Only what is left (month-done.ts): here, Splits.
   checks: [
-    { id: "statements", done: true, count: 6 },
-    { id: "other", done: true, count: 0 },
-    { id: "splits", done: false, count: 1, amountMinor: 104724, currency: "SGD", withName: "Ethan" },
-    { id: "note", done: true, count: 1 }
+    { id: "splits", done: false, count: 1, amountMinor: 104724, currency: "SGD", withName: "Ethan" }
   ],
   ...extra
 });
@@ -199,27 +197,27 @@ test("the statement and price cards say what is expected and what changed", () =
   ]);
 });
 
-test("the month checklist lists its four checks, what is left, and where each open row goes", () => {
+test("a month's card lists only what is left, each row with its one action, and no checklist of what passed", () => {
   const [card] = list([monthClose()]).entries;
-  assert.deepEqual([card.title, card.sentence, card.primaryLabel], ["September is ready to close", "Every statement is in. 3 of 4 checks done.", "Open September"]);
-  assert.deepEqual(card.progress, { done: [true, true, false, true], label: "3 of 4 checks done" });
+  assert.deepEqual([card.title, card.sentence, card.primaryLabel], ["September is nearly done", "One thing is left. Everything else checks out.", "Open September"]);
+  assert.equal(card.progress, undefined, "no progress dots: nothing that passed is shown");
   assert.deepEqual(card.rows.map((row) => [row.id, row.done, row.label, row.value, row.amountText, Boolean(row.target)]), [
-    ["statements", true, "Statements imported", "All 6", "", false],
-    ["other", true, "Left in Other (no category)", "None", "", false],
-    ["splits", false, "Splits to settle", "with Ethan", "$1047.24", true],
-    ["note", true, "Month note", "Written", "", false]
+    ["splits", false, "Splits to settle", "with Ethan", "$1047.24", true]
   ]);
-  assert.deepEqual(card.rows[2].target, { pathname: "/splits", extra: {} });
+  assert.deepEqual(card.rows[0].target, { pathname: "/splits", extra: {} });
   const open = monthClose({ checks: [
-    { id: "statements", done: true, count: 1 },
     { id: "other", done: false, count: 3 },
-    { id: "splits", done: false, count: 2 },
-    { id: "note", done: false, count: 0 }
+    { id: "estimates", done: false, count: 1 },
+    { id: "splits", done: false, count: 2 }
   ] });
   const [many] = list([open]).entries;
-  assert.deepEqual(many.rows.map((row) => [row.value, row.target?.pathname]), [["The only one", undefined], ["3 entries", "/entries"], ["2 to settle", "/splits"], ["Not written yet", "/month"]]);
-  assert.deepEqual(many.rows[1].target.extra, { month: "2026-09", entry_category: "Other" });
-  assert.equal(many.sentence, "Every statement is in. 1 of 4 checks done.");
+  assert.deepEqual(many.rows.map((row) => [row.label, row.value, row.target?.pathname, row.target?.hash ?? ""]), [
+    ["Left in Other (no category)", "3 entries", "/entries", ""],
+    ["Foreign currency estimates", "1 not confirmed by the bank yet", "/month", "#month-wrap-up"],
+    ["Splits to settle", "2 to settle", "/splits", ""]
+  ]);
+  assert.deepEqual(many.rows[0].target.extra, { month: "2026-09", entry_category: "Other" });
+  assert.equal(many.sentence, "3 things are left. Everything else checks out.");
 });
 
 test("a finished checklist shows one 'all in' line, only if this device showed it open, and once", () => {
@@ -257,9 +255,9 @@ test("each card opens the page that settles it, and a checklist row its own", ()
   assert.deepEqual(reminderTarget(statement()), { pathname: "/imports", extra: {} });
   assert.deepEqual(reminderTarget(settleUp()), { pathname: "/splits", extra: {} });
   assert.deepEqual(reminderTarget(price()), { pathname: "/entries", extra: { entry_search: "Spotify" } });
-  // The month checklist opens the Month page at its wrap-up card; its note row opens the month.
+  // A month's card opens the Month page at its wrap-up card, and so does its estimates row.
   assert.deepEqual(reminderTarget(monthClose()), { pathname: "/month", extra: { month: "2026-09" }, hash: "#month-wrap-up" });
-  assert.deepEqual(reminderTarget(monthClose(), "note"), { pathname: "/month", extra: { month: "2026-09" } });
+  assert.deepEqual(reminderTarget(monthClose(), "estimates"), { pathname: "/month", extra: { month: "2026-09" }, hash: "#month-wrap-up" });
 });
 
 test("a choice folds the card into one line for the visit, and Undo brings it back", () => {

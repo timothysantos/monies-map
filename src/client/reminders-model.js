@@ -129,51 +129,38 @@ export function reminderTarget(reminder, row = null) {
     case "tax_relief":
       return { pathname: "/summary", extra: {} };
     case "month_close":
-      if (row === "statements") return { pathname: "/imports", extra: {} };
       if (row === "other") return { pathname: "/entries", extra: { month: reminder.month, entry_category: "Other" } };
       if (row === "splits") return { pathname: "/splits", extra: {} };
-      // "Open September" lands on the Month page's wrap-up card (design.md
-      // "Month wrap-up"); the note row opens the month as before.
-      return row ? { pathname: "/month", extra: { month: reminder.month } } : { pathname: "/month", extra: { month: reminder.month }, hash: "#month-wrap-up" };
+      // "Open September" and the estimates row land on the Month page's
+      // wrap-up card (design.md "Month wrap-up"), whose row opens exactly
+      // the estimates in Entries.
+      return { pathname: "/month", extra: { month: reminder.month }, hash: "#month-wrap-up" };
     default:
       return { pathname: "/summary", extra: {} };
   }
 }
 
+// Only the leftovers: every row is something still to do, with its one action.
 function checkRows(reminder, options) {
   const rows = copy.monthClose.checks;
   return reminder.checks.map((check) => {
-    if (check.id === "statements") {
-      return { id: "statements", done: true, label: rows.statements.label, value: rows.statements.value(check.count), amountText: "", amountTone: "neutral", opens: false };
-    }
     if (check.id === "other") {
-      return { id: "other", done: check.done, label: rows.other.label, value: rows.other.value(check.count), amountText: "", amountTone: "neutral", opens: !check.done };
+      return { id: "other", done: false, label: rows.other.label, value: rows.other.value(check.count), amountText: "", amountTone: "neutral", opens: true };
     }
-    if (check.id === "splits") {
-      if (check.done) {
-        return { id: "splits", done: true, label: rows.splits.label, value: rows.splits.none, amountText: "", amountTone: "neutral", opens: false };
-      }
-      // One open balance with one person says how much; several only count.
-      const single = typeof check.amountMinor === "number" && check.withName;
-      return {
-        id: "splits",
-        done: false,
-        label: rows.splits.label,
-        value: single ? rows.splits.withName(check.withName) : rows.splits.many(check.count),
-        amountText: single ? moneyText(check.amountMinor, check.currency ?? "SGD", options) : "",
-        // The check does not say which way the money goes, so it stays plain ink.
-        amountTone: "neutral",
-        opens: true
-      };
+    if (check.id === "estimates") {
+      return { id: "estimates", done: false, label: rows.estimates.label, value: rows.estimates.value(check.count), amountText: "", amountTone: "neutral", opens: true };
     }
+    // Splits: one open balance with one person says how much; several only count.
+    const single = typeof check.amountMinor === "number" && check.withName;
     return {
-      id: "note",
-      done: check.done,
-      label: rows.note.label,
-      value: check.done ? rows.note.written : rows.note.notWritten,
-      amountText: "",
+      id: "splits",
+      done: false,
+      label: rows.splits.label,
+      value: single ? rows.splits.withName(check.withName) : rows.splits.many(check.count),
+      amountText: single ? moneyText(check.amountMinor, check.currency ?? "SGD", options) : "",
+      // The check does not say which way the money goes, so it stays plain ink.
       amountTone: "neutral",
-      opens: !check.done
+      opens: true
     };
   });
 }
@@ -354,14 +341,12 @@ function buildCard(reminder, options) {
     case "month_close": {
       const monthName = reminderMonthName(reminder.month);
       const rows = checkRows(reminder, options);
-      const doneCount = rows.filter((row) => row.done).length;
       return {
         ...base,
         icon: "calendar",
         tone: "sky",
         title: copy.monthClose.title(monthName, false),
-        sentence: copy.monthClose.sentence(doneCount, rows.length),
-        progress: { done: rows.map((row) => row.done), label: copy.monthClose.progressLabel(doneCount, rows.length) },
+        sentence: copy.monthClose.sentence(rows.length),
         rows: rows.map((row) => ({ ...row, target: row.opens ? reminderTarget(reminder, row.id) : null })),
         primaryLabel: copy.monthClose.open(monthName),
         quiet: "later"

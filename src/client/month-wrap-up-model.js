@@ -42,7 +42,10 @@ function spentFigure(part, name, hidden) {
 
 /**
  * The card as data: null when there is no answer (nothing to wrap up, or
- * the month has no entries); a single line once every check is done.
+ * the month has no entries). Once the month is done (month-done.ts) it is
+ * one line, with only the information still worth saying under it (over
+ * plan, a note not written). The blockers are ticked or not; the plan and
+ * the note are information (`info: true`), never a box to tick.
  * @param {{ answer: any, planSections: any[], monthNote: string, hidden: boolean }} input
  */
 export function buildMonthWrapUpView({ answer, planSections, monthNote, hidden }) {
@@ -52,12 +55,9 @@ export function buildMonthWrapUpView({ answer, planSections, monthNote, hidden }
   }
   const monthName = longMonthName(wrapUp.month);
   const checks = buildMonthWrapUpChecks({ wrapUp, planSections: planSections ?? [], monthNote });
-  const total = checks.checks.length;
-  if (checks.wrappedUp) {
-    return { month: wrapUp.month, wrappedUp: true, line: copy.wrappedUp(monthName), done: total, total, changed: null, rows: [] };
-  }
+  const total = checks.blockerCount;
   const rows = checks.checks.map((check) => {
-    const base = { id: check.id, done: check.done, value: "", figure: null, lines: [], action: null };
+    const base = { id: check.id, done: check.done, info: Boolean(check.optional), value: "", figure: null, lines: [], action: null };
     switch (check.id) {
       case "other":
         return check.done
@@ -67,15 +67,23 @@ export function buildMonthWrapUpView({ answer, planSections, monthNote, hidden }
         return check.done
           ? { ...base, label: copy.estimates.label, value: copy.estimates.none }
           : { ...base, label: copy.estimates.label, value: copy.estimates.value(wrapUp.estimates.ids.length), figure: spentFigure(wrapUp.estimates, copy.estimates.label, hidden), action: { kind: "estimates", label: copy.estimates.open, ids: wrapUp.estimates.ids } };
-      case "statements":
-        return check.done
-          ? { ...base, label: copy.statements.label, value: copy.statements.all(wrapUp.statements.accountCount) }
-          : { ...base, label: copy.statements.label, value: copy.statements.missing(wrapUp.statements.missing.map((file) => file.name)), action: { kind: "imports", label: copy.statements.open } };
-      case "splits": {
+      case "statements": {
         if (check.done) {
-          return { ...base, label: copy.splits.label, value: copy.splits.none };
+          return { ...base, label: copy.statements.label, value: copy.statements.all(wrapUp.statements.accountCount) };
         }
+        const { missing, waiting = [] } = wrapUp.statements;
+        // Not out from the bank yet: nothing to do but wait, so no action.
+        return missing.length
+          ? { ...base, label: copy.statements.label, value: copy.statements.missing(missing.map((file) => file.name)), action: { kind: "imports", label: copy.statements.open } }
+          : { ...base, label: copy.statements.label, value: copy.statements.waiting(waiting.map((account) => account.name)) };
+      }
+      case "splits": {
         const { balances, usuallySharedIds } = wrapUp.splits;
+        // Usually shared is a suggestion, never a blocker: a line under the row either way.
+        const usually = usuallySharedIds.length ? [{ key: "usually-shared", text: copy.splits.usuallyShared(usuallySharedIds.length), figure: null }] : [];
+        if (check.done) {
+          return { ...base, label: copy.splits.label, value: copy.splits.none, lines: usually, action: usually.length ? { kind: "splits", label: copy.splits.open } : null };
+        }
         const lines = hidden ? [] : balances.map((balance) => ({
           key: balance.id,
           // Several groups each say which ("Baby River: Tim owes Joyce").
@@ -83,10 +91,7 @@ export function buildMonthWrapUpView({ answer, planSections, monthNote, hidden }
           // Owed to you is mint, a debt rose; the household's "Ethan owes Serene" has no side.
           figure: { fig: "splits", amountMinor: Math.abs(balance.balanceMinor), currency: balance.currency, arg: balance.id, name: balance.name, tone: balance.direction === "between" ? "neutral" : signTone(balance.direction === "owed_to_you" ? 1 : -1) }
         }));
-        if (usuallySharedIds.length) {
-          lines.push({ key: "usually-shared", text: copy.splits.usuallyShared(usuallySharedIds.length), figure: null });
-        }
-        return { ...base, label: copy.splits.label, value: hidden && balances.length ? copy.splits.many(balances.length) : "", lines, action: { kind: "splits", label: copy.splits.open } };
+        return { ...base, label: copy.splits.label, value: hidden && balances.length ? copy.splits.many(balances.length) : "", lines: [...lines, ...usually], action: { kind: "splits", label: copy.splits.open } };
       }
       case "plan":
         return check.done
@@ -110,5 +115,9 @@ export function buildMonthWrapUpView({ answer, planSections, monthNote, hidden }
           : { ...base, label: copy.note.label, value: copy.note.notWritten, action: { kind: "note", label: copy.note.open } };
     }
   });
+  if (checks.wrappedUp) {
+    // Done: the line, and under it only the information that still says something.
+    return { month: wrapUp.month, wrappedUp: true, line: copy.wrappedUp(monthName), done: total, total, changed: null, rows: rows.filter((row) => row.info && !row.done) };
+  }
   return { month: wrapUp.month, wrappedUp: false, line: "", done: checks.doneCount, total, changed: changedBlock(wrapUp.changed, hidden), rows };
 }
