@@ -143,8 +143,17 @@ export function buildLeadChangeNote(spendChange, { hidden = false } = {}) {
  * @param {any} page the Summary page DTO
  */
 export function focusLeadInputs(page) {
-  const month = page?.focusMonth;
-  const row = month ? (page.months ?? []).find((item) => item.month === month) : null;
+  return monthLeadInputs(page, page?.focusMonth);
+}
+
+/**
+ * One month's lead inputs from the page's month rows, as focusLeadInputs
+ * builds them; null when the page has no row for that month.
+ * @param {any} page the Summary page DTO
+ * @param {string | null | undefined} month
+ */
+export function monthLeadInputs(page, month) {
+  const row = month ? (page?.months ?? []).find((item) => item.month === month) : null;
   if (!row) return null;
   const plannedInvestMinor = (page.plannedInvestByMonth ?? []).find((item) => item.month === month)?.plannedInvestMinor ?? 0;
   const moves = (page.investmentMovesByMonth ?? []).find((item) => item.month === month);
@@ -155,4 +164,18 @@ export function focusLeadInputs(page) {
     categoryShare: (page.categoryShareByMonth ?? []).find((item) => item.month === month)?.data ?? [],
     investmentMoves
   };
+}
+
+/**
+ * The month the new look's Home is about (design.md "New look"): always one
+ * calendar month, never a range, even with summary_start and summary_end in
+ * the address. The page's focus month, else this month when the range holds
+ * it, else the range's last month.
+ * @param {any} page the Summary page DTO
+ * @param {string} thisMonth "YYYY-MM" in the app's time zone
+ */
+export function newLookHomeMonth(page, thisMonth) {
+  if (page?.focusMonth) return page.focusMonth;
+  const months = (page?.months ?? []).map((item) => item.month);
+  return months.includes(thisMonth) ? thisMonth : page?.rangeEndMonth ?? months.at(-1) ?? thisMonth;
 }
