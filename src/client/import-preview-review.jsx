@@ -1092,7 +1092,7 @@ function StatementReconciliationBreakdown({
         <StatementReconciliationMovement
           label={importMessages.statementReconciliationMovementLabels.supersededAdjustment}
           value={formatMovementForAccount(-breakdown.supersededLedgerRowsMinor, accountKind)}
-          detail="provisional ledger rows removed because the PDF does not contain them"
+          detail="entries not checked yet, removed because the PDF does not contain them"
           explanation={importMessages.statementReconciliationMovementHelp.supersededAdjustment({
             startDate: statementStartLabel,
             endDate: statementEndLabel,

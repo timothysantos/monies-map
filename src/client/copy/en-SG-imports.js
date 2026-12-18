@@ -310,7 +310,7 @@ export const importMessages = {
   previewOverlapEntriesLabel: "Already committed overlapping entries",
   dismissOverlap: "Reviewed",
   statementReconciliationTitle: "Statement certification check",
-  statementReconciliationMatchedDetail: "The preview reconciles to the official statement balance. Matching provisional rows will be certified without changing user annotations.",
+  statementReconciliationMatchedDetail: "The preview reconciles to the official statement balance. Matching entries not checked yet will be certified without changing your notes or categories.",
   statementReconciliationMismatchDetail: "The statement cannot close yet. Check account mapping, missing or extra rows, row direction, or account identity before committing.",
   statementReconciliationRefresh: "Refresh check",
   // Import steps: bring files, review one, see what changed.
@@ -624,7 +624,7 @@ export const importMessages = {
       `These are the PDF rows currently included in this preview for ${startDate} to ${endDate}. The box shows the net movement those PDF rows would add to the ledger if committed: ${value}.`
     ),
     supersededAdjustment: ({ startDate, endDate, value }) => (
-      `These are provisional ledger rows from ${startDate} to ${endDate} that this official PDF can replace or remove because the final statement does not support them. The box shows the balance effect of removing those provisional rows: ${value}.`
+      `These are entries not checked yet from ${startDate} to ${endDate} that this official PDF can replace or remove because the final statement does not support them. The box shows the balance effect of removing those entries: ${value}.`
     ),
     projectedBalance: ({ startDate, endDate, value }) => (
       `This is the ledger balance the account would show after applying this preview for ${startDate} to ${endDate}. It should match the PDF statement balance before the statement can be certified. Projected result: ${value}.`
@@ -678,7 +678,7 @@ export const importMessages = {
   setDiagnosticPostDateUnconfirmed: (message) => `Posted date save could not be confirmed, so the statement check was refreshed. If the row disappeared from this list or the statement now matches, the save probably completed. Original response: ${message}`,
   deferDiagnosticEntry: "Defer",
   deferDiagnosticEntryTitle: "Defer to next statement",
-  deferDiagnosticEntryDetail: ({ statementEndDate, deferDate }) => `Use this when the row is legitimate, but the PDF statement ending ${statementEndDate} does not include it and you do not know the exact posted date yet. The app will set a provisional posted date of ${deferDate}, the first day after this statement, so this statement can close without deleting the row. If a later official PDF uniquely matches this row, the PDF will certify it and replace the provisional transaction and posted dates with the bank statement dates.`,
+  deferDiagnosticEntryDetail: ({ statementEndDate, deferDate }) => `Use this when the row is legitimate, but the PDF statement ending ${statementEndDate} does not include it and you do not know the exact posted date yet. The app will set a stand-in posted date of ${deferDate}, the first day after this statement, so this statement can close without deleting the row. If a later official PDF uniquely matches this row, the PDF will certify it and replace the stand-in dates with the bank statement dates.`,
   deferDiagnosticEntryConfirm: "Defer row",
   deferDiagnosticEntryProgress: ({ description, deferDate }) => `Deferring ${description || "ledger row"} to posted date ${deferDate} and refreshing statement check.`,
   deferDiagnosticEntrySuccess: ({ deferDate }) => `Row deferred with posted date ${deferDate}. Statement check refreshed.`,
