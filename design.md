@@ -4432,7 +4432,10 @@ never what it records.
   glyphs underlined) take the new look's own accent, not the Splits
   orange. Money hidden: no tone anywhere and no "you owe" words (the
   existing privacy rules). A wide screen keeps Splits' own layout in the
-  shell's column (the open row edits in place there, as before).
+  shell's column (the open row edits in place there, as before). Only the
+  app's own labels, titles and buttons are lowercased, as in the mock;
+  whatever a person typed (group, trip and people's names, descriptions,
+  notes, shops) keeps its case, and so does a sheet title that carries one.
 
 ## Transfer purpose row ("What is this for?")
 

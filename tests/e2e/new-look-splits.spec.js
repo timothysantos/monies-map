@@ -101,6 +101,12 @@ test.describe("Splits", () => {
     expect(Number(await style(active.locator(".splits-strip-tile-name"), "font-weight"))).toBeGreaterThan(
       Number(await style(page.locator(".splits-strip-tile:not(.is-active) .splits-strip-tile-name").first(), "font-weight"))
     );
+    // A name the person typed keeps its case; the app's own buttons are lowercased.
+    expect(await style(active.locator(".splits-strip-tile-name"), "text-transform")).toBe("none");
+    expect(await style(page.locator(".splits-lead .lsd-title"), "text-transform")).toBe("none");
+    expect(await style(page.locator(".splits-lead .lsd-amount-caption"), "text-transform")).toBe("none");
+    expect(await style(page.locator(".split-activity-card strong").first(), "text-transform")).toBe("none");
+    expect(await style(page.locator(".splits-lead-settle"), "text-transform")).toBe("lowercase");
     // Activity rows are hairline rows, not white cards.
     const row = page.locator(".split-activity-card").first();
     expect(await style(row, "background-color")).toBe("rgba(0, 0, 0, 0)");
@@ -203,6 +209,7 @@ test.describe("Trip page", () => {
     const tripPage = page.locator("[data-trip-page]");
     await expect(tripPage.getByRole("heading", { level: 2, name: "Seoul trip" })).toBeVisible({ timeout: 60_000 });
     expect(Number(await style(tripPage.getByRole("heading", { level: 2 }), "font-weight"))).toBeLessThanOrEqual(300);
+    expect(await style(tripPage.getByRole("heading", { level: 2 }), "text-transform")).toBe("none");
     const spent = tripPage.locator("[data-trip-spent]");
     await expect(spent).toHaveText("$1,235.00");
     expect(Number(await style(spent, "font-weight"))).toBeGreaterThanOrEqual(800);

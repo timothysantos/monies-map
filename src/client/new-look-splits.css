@@ -9,7 +9,10 @@
    The Splits orange stays as the one accent: Settle up and the save in a
    split's sheet, never behind a money tone. Hidden money keeps plain ink
    (styles.css's data-money-privacy rule still applies). Colours are tokens
-   only, so every colour preset in light and dark keeps working. */
+   only, so every colour preset in light and dark keeps working. Only the
+   app's own labels, titles and buttons are lowercased, as the mock does;
+   anything a person typed (group, trip and people's names, descriptions,
+   notes, shops) keeps its case. */
 html[data-new-look] {
   /* The Splits accent: its fill and the text on it. */
   --nls-fill: var(--splits-surface);
@@ -137,7 +140,6 @@ html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-tile-name {
   letter-spacing: -0.6px;
   line-height: 1.15;
   text-overflow: ellipsis;
-  text-transform: lowercase;
   white-space: nowrap;
 }
 
@@ -209,7 +211,6 @@ html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-title {
   font-weight: 200;
   letter-spacing: -1.2px;
   line-height: 1.05;
-  text-transform: lowercase;
 }
 
 html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-subtitle {
@@ -241,7 +242,6 @@ html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount-ca
   font-size: 22px;
   font-weight: 300;
   letter-spacing: -0.5px;
-  text-transform: lowercase;
 }
 
 /* The money tones as text only, never on a fill. */
@@ -615,7 +615,6 @@ html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-g
   font-weight: 300;
   letter-spacing: -0.8px;
   line-height: 1.1;
-  text-transform: lowercase;
 }
 
 html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) p {
@@ -636,6 +635,12 @@ html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-g
   border-top: 1px solid var(--nl-line);
   background: var(--page);
   box-shadow: none;
+}
+
+/* Fixed app titles only: a title carrying a name the person typed (an
+   archived batch's label, a trip being changed or reviewed) keeps its own case. */
+html[data-new-look] :is(.split-expense-card-dialog, .split-history-dialog, .split-usually-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) :is(h2, h3) {
+  text-transform: lowercase;
 }
 
 /* ---- The lead inside a split's sheet, and the open row on a wide screen */
@@ -926,7 +931,6 @@ html[data-new-look] .shell.is-new-look .trip-page .trip-page-title h2 {
   font-weight: 200;
   letter-spacing: -1.4px;
   line-height: 1.05;
-  text-transform: lowercase;
 }
 
 html[data-new-look] .shell.is-new-look .trip-page :is(.trip-page-meta, .trip-page-quiet, .trip-page-note, .summary-card-sub) {
