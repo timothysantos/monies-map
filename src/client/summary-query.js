@@ -80,6 +80,13 @@ export async function fetchSummaryPageQuery(queryClient, params, options = {}) {
 // answers exactly what the implicit one did (same range, same figures), so the
 // loaded page is stored under the pinned key too instead of downloading it
 // again. Returns true when it stored the page.
+function withoutFocus(loaded) {
+  const page = loaded?.summaryPage;
+  if (!page || !("focusMonth" in page)) return loaded;
+  const { focusMonth: _focus, overPlan: _overPlan, ...rest } = page;
+  return { ...loaded, summaryPage: rest };
+}
+
 export function seedPinnedSummaryPage(queryClient, loadedParams, pinnedParams) {
   const pinnedKey = summaryPageKeyFromParams(pinnedParams);
   if (queryClient.getQueryData(pinnedKey)) {
@@ -89,7 +96,9 @@ export function seedPinnedSummaryPage(queryClient, loadedParams, pinnedParams) {
   if (!loaded) {
     return false;
   }
-  queryClient.setQueryData(pinnedKey, loaded);
+  // A default page opens on its last month (`focusMonth`, with that month's
+  // over-plan line); a pinned range is the range itself, so it drops both.
+  queryClient.setQueryData(pinnedKey, withoutFocus(loaded));
   return true;
 }
 

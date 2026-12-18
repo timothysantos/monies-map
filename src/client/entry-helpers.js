@@ -397,3 +397,10 @@ export function textOverlapScore(left, right) {
 
   return overlap / Math.max(leftTokens.size, rightTokens.size);
 }
+
+// The new-entry form's Posted date (entry-editor.jsx): a hand-typed entry
+// has none, so the field shows only once the draft carries one, and then
+// stays even if it is cleared mid-edit.
+export function showsPostDateField(shownBefore, postDate) {
+  return Boolean(shownBefore || postDate);
+}

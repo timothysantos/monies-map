@@ -416,8 +416,9 @@ switch that starts picking rows reads "Pick several". A new entry typed by
 hand leaves out Posted date (the statement's) unless the draft carries one.
 
 A filter-summary tap opens its relevant control: a summary of the search
-alone opens the sheet's filters with no keyboard (the search is on the
-page); category/account/type opens its existing picker.
+alone ("Searching “coffee”") focuses the page's search in the tap, so a
+phone keyboard opens, and opens no sheet (`openMobileFilters` in App.jsx);
+category/account/type opens its existing picker.
 A summary of more than two filters opens the general filter area. The intent
 is fixed until the sheet closes, so typing or clearing inside it never opens
 another picker. The person chip always opens the plain View and scope sheet.

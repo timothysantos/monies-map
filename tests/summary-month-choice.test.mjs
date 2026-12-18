@@ -114,6 +114,20 @@ test("pinning the range reuses the loaded Summary page instead of fetching it ag
   assert.equal(seedPinnedSummaryPage(queryClient, loadedParams, pinnedParams), true);
   assert.deepEqual(queryClient.getQueryData(summaryPageKeyFromParams(pinnedParams)), page);
 
+  // A default page opens on its last month; the pinned range is the range
+  // itself, so its seed drops the focus and that month's over-plan line.
+  const focusedParams = buildSummaryPageParams({ viewId: "household", month: "2026-01", scope: "direct_plus_shared" });
+  const focusedPinned = buildSummaryPageParams({ viewId: "household", month: "2026-01", scope: "direct_plus_shared", summaryStart: "2025-02", summaryEnd: "2026-01" });
+  queryClient.setQueryData(summaryPageKeyFromParams(focusedParams), {
+    viewId: "household",
+    summaryPage: { rangeStartMonth: "2025-02", rangeEndMonth: "2026-01", focusMonth: "2026-01", overPlan: [{ id: "p", name: "Food", plannedMinor: 1, actualMinor: 500 }] }
+  });
+  assert.equal(seedPinnedSummaryPage(queryClient, focusedParams, focusedPinned), true);
+  assert.deepEqual(queryClient.getQueryData(summaryPageKeyFromParams(focusedPinned)), {
+    viewId: "household",
+    summaryPage: { rangeStartMonth: "2025-02", rangeEndMonth: "2026-01" }
+  });
+
   // A pinned page already cached (perhaps fresher) is never replaced.
   const fresher = { ...page, label: "fresher" };
   queryClient.setQueryData(summaryPageKeyFromParams(pinnedParams), fresher);

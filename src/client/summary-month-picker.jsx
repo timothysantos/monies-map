@@ -14,9 +14,12 @@ const copy = messages.summary.monthChoice;
 // it reads "Sep 2026 ▾" and opens the sheet too. The arrows that step
 // through the range's months show on the desktop floating bar only (a phone
 // hides them to keep its bar short). "Pick a month" is heard, not shown.
-// Disabled until the range's months are known.
+// A one-month range names its month in place of "All months" (2026-12-18):
+// All months and that month are the same page. Disabled until the range's
+// months are known.
 export function SummaryMonthIslandControl({
   pickedMonth,
+  rangeMonths = [],
   previousMonth,
   nextMonth,
   disabled = false,
@@ -35,7 +38,7 @@ export function SummaryMonthIslandControl({
         {...intentProps}
       >
         <span className="mobile-month-chip">
-          <strong>{copy.allMonths}</strong>
+          <strong>{rangeMonths.length === 1 ? formatMonthLabel(rangeMonths[0]) : copy.allMonths}</strong>
           <span className="sr-only">{copy.label}</span>
           <span className="mobile-month-choice-caret" aria-hidden="true">▾</span>
         </span>

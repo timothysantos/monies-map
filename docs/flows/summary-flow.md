@@ -42,13 +42,19 @@ the Summary page already loaded under the pinned key
 always opens `/summary`. Design: design.md, "Summary Tab Month Choice".
 
 Opening on its answer (owner decision, 2026-12-18): a Summary request with
-no range bounds covers the anchor month alone (`SUMMARY_DEFAULT_RANGE_MONTHS`
-in `summary-projection.ts`, the latest month with data when this month has
-none), not the 12 months ending it. A range the person picks is written to
-the URL (`summary_start`, `summary_end`) and wins, as does a link that names
-one; the header's ‹ › move a one-month range one month at a time. A start
-month without data begins at the next month with data, so a named range
-never shrinks to the default (`tests/summary-default-range.test.mjs`).
+no range bounds still covers the 12 months ending the anchor month
+(`SUMMARY_DEFAULT_RANGE_MONTHS`), so Money insights, the pace ("If this
+keeps up") and Ask's brief keep their history, and it carries `focusMonth`,
+its last month. The lead (and the over-plan line) shows that month alone:
+`focusLeadInputs` builds its cards from the page's month rows with the
+range's sums (`summary-metric-cards.ts`), equal to a one-month range's lead
+(`tests/summary-focus-month.test.mjs`); its change note is left out. A
+range the person picks is written to the URL (`summary_start`,
+`summary_end`), wins and has no focus; seeding a pinned page from a default
+one drops `focusMonth` and `overPlan` (`seedPinnedSummaryPage`). A start
+month without data begins at the next month with data
+(`tests/summary-default-range.test.mjs`). The phone month control names
+the month of a one-month range in place of All months.
 
 The route may include view, scope and range parameters (`summary_focus`, the
 old Spending mix month chip, is ignored). `App.jsx` reads
@@ -106,11 +112,12 @@ the note. Every figure is the summary DTO's month row
 money shows dots with only the bar's track
 (`tests/e2e/summary-month-lsd.spec.js`).
 
-Under the lead, a one-month Summary in Plan names its categories over plan
-(at most 3, rose, each an openable `plan` figure) from the DTO's optional
-`overPlan` (`summary-over-plan.ts`, the Month page's plan rows and the
-`budgetLinesOverPlan` rule; left out for a longer range or with nothing
-over). It reuses the plan rows the planned months already read
+Under the lead, when it shows one month (the default's focus month or a
+one-month range) in Plan, Summary names its categories over plan (at most
+3, rose, each an openable `plan` figure) from the DTO's optional `overPlan`
+(`summary-over-plan.ts`, the Month page's plan rows and the
+`budgetLinesOverPlan` rule; left out for a named longer range or with
+nothing over). It reuses the plan rows the planned months already read
 (`loadPlannedSummaryMonthsWithRows`), so no read is added
 (`tests/summary-over-plan.test.mjs`; design.md "Summary lead").
 

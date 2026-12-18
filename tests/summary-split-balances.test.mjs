@@ -90,3 +90,34 @@ test("the household's Splits balance names both people and a settle-up either wa
   // A person's balance is theirs: no `between`.
   assert.equal("between" in (await read("person-tim")), false);
 });
+
+test("the Splits page's household balance, read on its own: a first-person settle-up raises what the second owes", async (t) => {
+  const app = await openSeededDatabase(t, template);
+  const { db } = app;
+  const group = "split-group-direct-household";
+  await db.batch([
+    db.prepare("INSERT INTO split_groups (id, household_id, group_name, currency) VALUES (?, 'household-1', 'Direct household', 'SGD')").bind(group),
+    // Tim paid $100 shared half each: Joyce owes Tim $50.
+    db.prepare("INSERT INTO split_expenses (id, household_id, split_group_id, expense_date, description, payer_person_id, total_amount_minor, currency) VALUES ('direct-exp', 'household-1', ?, '2026-08-02', 'Dinner', 'person-tim', 10000, 'SGD')").bind(group),
+    // The shares stored Joyce first: the balance must not depend on their order.
+    db.prepare("INSERT INTO split_expense_shares (id, split_expense_id, person_id, ratio_basis_points, amount_minor, created_at) VALUES ('direct-s1', 'direct-exp', 'person-joyce', 5000, 5000, '2026-08-02 10:00:00'), ('direct-s2', 'direct-exp', 'person-tim', 5000, 5000, '2026-08-02 10:00:01')")
+  ]);
+  const household = async () => {
+    const response = await app.api("/api/splits-page?view=household&month=2026-08");
+    assert.equal(response.status, 200);
+    return response.payload.splitsPage.groups.find((candidate) => candidate.id === group);
+  };
+  const before = await household();
+  assert.deepEqual([before.balanceMinor, before.summaryText], [5000, "Joyce owes Tim $50.00"]);
+
+  // Tim (the first person) pays Joyce $20: Joyce now owes Tim $70. The old
+  // household reading took every settle-up off the balance ($30 here).
+  await db.prepare("INSERT INTO split_settlements (id, household_id, split_group_id, from_person_id, to_person_id, settlement_date, amount_minor, currency, payment_method) VALUES ('direct-settle-1', 'household-1', ?, 'person-tim', 'person-joyce', '2026-08-03', 2000, 'SGD', 'cash')").bind(group).run();
+  const afterTimPays = await household();
+  assert.deepEqual([afterTimPays.balanceMinor, afterTimPays.summaryText], [7000, "Joyce owes Tim $70.00"]);
+
+  // Joyce pays Tim $70: settled.
+  await db.prepare("INSERT INTO split_settlements (id, household_id, split_group_id, from_person_id, to_person_id, settlement_date, amount_minor, currency, payment_method) VALUES ('direct-settle-2', 'household-1', ?, 'person-joyce', 'person-tim', '2026-08-04', 7000, 'SGD', 'cash')").bind(group).run();
+  const settled = await household();
+  assert.deepEqual([settled.balanceMinor, settled.summaryText], [0, "Settled up"]);
+});

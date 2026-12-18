@@ -23,29 +23,78 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test.describe("Summary opens on this month", () => {
-  test("a fresh visit shows one month; a range in the URL wins and ‹ steps one month", async ({ page }) => {
-    await reseedDemo(page);
-    await page.goto("/summary");
-    // The demo's latest month with data is May 2026: the range is that month alone.
-    await expect(page.locator(".summary-lead-spent")).toBeVisible({ timeout: 30_000 });
-    const pageResponse = page.waitForResponse((response) => response.url().includes("/api/summary-page"));
-    await page.reload();
-    const { summaryPage } = await (await pageResponse).json();
-    expect(summaryPage.rangeMonths).toEqual([MAY]);
-    expect(summaryPage.rangeStartMonth).toBe(MAY);
-    await expect(page.locator(".summary-lead-group").first()).toContainText(/May 2026/i);
-    await expect(page.locator(".summary-lead-group").first()).not.toContainText(/Jun 2025/i);
+// The pace spec's fixture (pace-line.spec.js): 3 complete months of everyday
+// spending, a salary, Netflix, and two entries this month, placed relative
+// to the household's real today.
+const TODAY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Singapore" });
+const THIS_MONTH = TODAY.slice(0, 7);
+const QUIET = Number(TODAY.slice(8, 10)) <= 5;
+function monthsAgo(count) {
+  const [year, month] = THIS_MONTH.split("-").map(Number);
+  const at = new Date(Date.UTC(year, month - 1 - count, 1));
+  return `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+const monthName = (month) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+async function addHistory(page) {
+  const expense = (date, description, amountMinor, categoryName = "Food & Drinks") => postJson(page, "/api/entries/create", {
+    date, description, accountName: "UOB One", categoryName, entryType: "expense", ownershipType: "direct", ownerName: "Tim", amountMinor
+  });
+  const shops = ["KOPI CORNER", "TOAST HOUSE", "NOODLE BAR", "RICE STALL"];
+  for (let back = 3; back >= 1; back -= 1) {
+    for (const [index, day] of [3, 10, 17, 24].entries()) await expense(`${monthsAgo(back)}-${String(day).padStart(2, "0")}`, `${shops[index]} ${back}`, 25_000);
+  }
+  for (let back = 5; back >= 1; back -= 1) await expense(`${monthsAgo(back)}-28`, "NETFLIX.COM 866-579-7172", 1_998, "Entertainment");
+  for (const back of [2, 1]) {
+    await postJson(page, "/api/entries/create", {
+      date: `${monthsAgo(back)}-25`, description: "ACME PTE LTD SALARY", accountName: "UOB One", categoryName: "Salary", entryType: "income", ownershipType: "direct", ownerName: "Tim", amountMinor: 600_000
+    });
+  }
+  await expense(`${THIS_MONTH}-01`, "BAKERY ONE", 10_000);
+  await expense(TODAY, "BAKERY TWO", 10_000);
+}
 
-    // A range the URL names still wins, whatever the default.
+test.describe("Summary opens on this month", () => {
+  // The owner wants Summary to open on this month without losing its
+  // history: a default visit keeps 12 months (the pace, the history-based
+  // Money insights, Ask's brief) and its lead shows this month alone.
+  test("a default visit: the lead is this month, and the pace and the history-based insights stay", async ({ page }) => {
+    await reseedDemo(page);
+    await addHistory(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const pageResponse = page.waitForResponse((response) => response.url().includes("/api/summary-page"));
+    await page.goto("/?view=household");
+    const { summaryPage } = await (await pageResponse).json();
+    expect(summaryPage.rangeMonths.length).toBeGreaterThanOrEqual(4);
+    expect(summaryPage.focusMonth).toBe(THIS_MONTH);
+    expect(summaryPage.rangeEndMonth).toBe(THIS_MONTH);
+
+    // The lead: this month alone, its figure this month's spending.
+    const lead = page.locator(".summary-lead-group").first();
+    await expect(lead).toContainText(new RegExp(monthName(THIS_MONTH), "i"), { timeout: 30_000 });
+    await expect(lead).not.toContainText(new RegExp(monthName(monthsAgo(3)), "i"));
+    const thisMonthRow = summaryPage.months.find((month) => month.month === THIS_MONTH);
+    await expect(lead.locator(".summary-lead-spent")).toBeVisible();
+    expect(thisMonthRow.realExpensesMinor).toBeLessThan(summaryPage.metricCards.find((card) => card.label === "Actual spend").amountMinor);
+
+    // The month chart and the pace stay, from the history.
+    await expect(page.locator("[data-earned-spent-chart]")).toBeVisible({ timeout: 30_000 });
+    if (QUIET) {
+      await expect(page.locator("[data-pace-quiet]")).toBeVisible({ timeout: 30_000 });
+    } else {
+      await expect(page.locator(".pace-line")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".pace-line [data-fig='pace']")).toContainText("If this keeps up");
+    }
+
+    // Money insights read the same 12 months (which lines the history makes
+    // possible is proved in tests/summary-focus-month.test.mjs).
+    await expect(page.locator(".financial-insight-summary .checkin-fact")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("a range in the URL wins and has no focus: the lead is the range", async ({ page }) => {
+    await reseedDemo(page);
     await page.goto(`/summary?summary_start=2025-06&summary_end=${MAY}`);
     await expect(page.locator(".summary-lead-group").first()).toContainText(/Jun 2025/i, { timeout: 30_000 });
-
-    // ‹ on a one-month range moves to the month before, still one month.
-    await page.goto("/summary");
-    await expect(page.locator(".summary-lead-spent")).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Previous period" }).first().click();
-    await expect(page).toHaveURL(/summary_start=2025-10&summary_end=2025-10/);
+    await expect(page.locator("[data-summary-over-plan]")).toHaveCount(0);
   });
 });
 
@@ -149,5 +198,34 @@ test.describe("Entries keeps its one search in view", () => {
       await expectFits(page, { ignore, mustSee: [".entries-search-row .search-filter-input"] });
       await setKeyboard(page, 0);
     }
+  });
+});
+
+test.describe("A one-month Summary on a phone and a settle-up being changed", () => {
+  test("the phone month control names the one month instead of All months", async ({ page }) => {
+    await reseedDemo(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/summary?view=household&summary_start=${MAY}&summary_end=${MAY}`);
+    const control = page.locator(".mobile-month-choice-all");
+    await expect(control).toHaveText(/May 2026/, { timeout: 30_000 });
+    await expect(control).not.toContainText("All months");
+    // A longer range still offers All months.
+    await page.goto(`/summary?view=household&summary_start=2025-06&summary_end=${MAY}`);
+    await expect(control).toContainText("All months", { timeout: 30_000 });
+  });
+
+  test("changing a recorded settle-up says Save, not Settle up, and does not describe a new payment", async ({ page }) => {
+    await reseedDemo(page);
+    // A phone opens a recorded settle-up in the sheet (a wide screen edits it
+    // in the list, whose button already says Save).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/splits?view=person-tim&month=2026-05");
+    await page.locator(".split-activity-card").filter({ hasText: "Joyce paid Tim" }).first().click({ timeout: 30_000 });
+    const editor = page.getByRole("dialog", { name: "Edit split" });
+    await expect(editor).toBeVisible();
+    await expect(editor).toContainText("Change who paid, how much or when for this settle-up.");
+    await expect(editor).not.toContainText("only. This closes its current batch");
+    await expect(editor.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+    await expect(editor.getByRole("button", { name: "Settle up", exact: true })).toHaveCount(0);
   });
 });

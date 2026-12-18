@@ -1487,8 +1487,10 @@ export interface MonthWrapUpDto {
   changed: { baseMonth: string; rowCount: number; rows: MonthWrapUpChangedRowDto[] } | null;
   // Expenses still in Other (no category), and foreign currency estimates no
   // statement has confirmed yet, at the view's amounts.
-  other: { ids: string[]; amountMinor: number };
-  estimates: { ids: string[]; amountMinor: number };
+  // In the page's scope (the openable figures); `allScopesCount`, only when
+  // it differs, is how many the done rule counts as Direct + Shared.
+  other: { ids: string[]; amountMinor: number; allScopesCount?: number };
+  estimates: { ids: string[]; amountMinor: number; allScopesCount?: number };
   // The Import inbox's expected statements for the month, among the view's
   // active bank and card accounts; for a month that has ended, `waiting`
   // names the accounts whose statement for it is not out from the bank yet
@@ -1528,9 +1530,12 @@ export interface SummaryPageDto {
   // Each split group's open balance for the Splits tile, largest first; left
   // out when no group has been used.
   splitBalances?: SummarySplitBalanceDto[];
-  // A one-month range's category budgets over plan, furthest over first (at
-  // most 3; summary-over-plan.ts); left out when none is, or the range has
-  // several months.
+  // The month a range nobody named opens on (its last): the lead and the
+  // over-plan line show it alone, the rest of the page keeps the range.
+  focusMonth?: string;
+  // The lead month's category budgets over plan (the focus month, or a
+  // one-month range), furthest over first, at most 3 (summary-over-plan.ts);
+  // left out when none is, or a named range has several months.
   overPlan?: SummaryOverPlanDto[];
   notes: string[];
 }

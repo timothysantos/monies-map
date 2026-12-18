@@ -96,12 +96,19 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     .filter((row) => biggest.has(row.category))
     .map((row) => ({ category: row.category, direction: row.direction, diffMinor: row.diffMinor, amountMinor: row.amountMinor, ids: row.ids }));
 
-  // Other and estimates are blockers: read as Direct + Shared whatever the
-  // page's scope (What changed above follows the page).
-  const expenses = (facts.doneEntries ?? facts.entries).filter(inMonth(month)).filter((entry) => entry.entryType === "expense");
-  const other = expenses.filter(isLeftInOther);
+  // Other and estimates: the rows show the page's scope, so each openable
+  // figure equals what View entries lists in that scope, to the cent
+  // (design.md "Openable figures"). The done rule counts them as Direct +
+  // Shared whatever the page shows, as To do does (month-done.ts); when the
+  // two counts differ the row also says how many the rule counts.
   const estimateIds = new Set(facts.estimateIds);
+  const expensesOf = (entries: UsualEntry[]) => entries.filter(inMonth(month)).filter((entry) => entry.entryType === "expense");
+  const expenses = expensesOf(facts.entries);
+  const other = expenses.filter(isLeftInOther);
   const estimates = expenses.filter((entry) => estimateIds.has(entry.id));
+  const doneExpenses = facts.doneEntries ? expensesOf(facts.doneEntries) : expenses;
+  const doneOtherCount = doneExpenses.filter(isLeftInOther).length;
+  const doneEstimateCount = doneExpenses.filter((entry) => estimateIds.has(entry.id)).length;
 
   // Statements: the Import inbox's expected statements for this month. For
   // the month in progress the inbox is asked as on the 1st of the next
@@ -174,8 +181,8 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     today,
     statementAccountCount: counted.length,
     statementsMissingCount: withoutMonth.length,
-    otherCount: other.length,
-    estimateCount: estimates.length,
+    otherCount: doneOtherCount,
+    estimateCount: doneEstimateCount,
     splitsOpenCount
   });
 
@@ -184,8 +191,8 @@ export function buildMonthWrapUp(facts: MonthWrapUpFacts): MonthWrapUpDto | null
     scope: facts.scope,
     month,
     changed: changedRows.length && card ? { baseMonth: card.baseMonth, rowCount: card.rows.length, rows: changedRows } : null,
-    other: { ids: other.map((entry) => entry.id).sort(), amountMinor: total(other) },
-    estimates: { ids: estimates.map((entry) => entry.id).sort(), amountMinor: total(estimates) },
+    other: { ids: other.map((entry) => entry.id).sort(), amountMinor: total(other), ...(doneOtherCount !== other.length ? { allScopesCount: doneOtherCount } : {}) },
+    estimates: { ids: estimates.map((entry) => entry.id).sort(), amountMinor: total(estimates), ...(doneEstimateCount !== estimates.length ? { allScopesCount: doneEstimateCount } : {}) },
     statements: { accountCount: counted.length, missing, ...(waiting.length ? { waiting } : {}) },
     splits: { balances, usuallySharedIds },
     done
