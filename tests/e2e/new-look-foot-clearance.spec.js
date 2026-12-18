@@ -212,6 +212,11 @@ function auditInPage({ state, keyboard }) {
         say(`${name}'s words "${node.textContent.trim().slice(0, 20)}" run off the screen's side (${round(text.left)}–${round(text.right)} of ${width})`);
         break;
       }
+      // Or out of its own button, over whatever is beside it.
+      if (text.width > 2 && (text.left < box.left - 1 || text.right > box.right + 1)) {
+        say(`${name}'s words "${node.textContent.trim().slice(0, 20)}" run out of it (${round(text.left)}–${round(text.right)}, its box ${round(box.left)}–${round(box.right)})`);
+        break;
+      }
     }
     if (box.bottom > height + 0.5) say(`${name} runs off the bottom of the screen (${round(box.bottom)} > ${height})`);
     if (!element.matches(".nl-foot") && footInSight && intersects(box, footBox) && !element.contains(foot) && !foot.contains(element)) {
