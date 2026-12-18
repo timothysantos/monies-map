@@ -265,7 +265,7 @@ test.describe("mobile sheet focus after a tap", { tag: "@webkit" }, () => {
       }, { once: true });
     });
     await settle.tap();
-    await expect(page.getByRole("dialog")).toContainText("Record payment for this group only");
+    await expect(page.getByRole("dialog")).toContainText("Settle up this group only");
     // @ts-ignore test hook
     expect(await page.evaluate(() => window.__focusAtTapEnd)).toContain("lsd-amount-input");
     await expect(page.locator("input.lsd-amount-input")).toBeFocused();

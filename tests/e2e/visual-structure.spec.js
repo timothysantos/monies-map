@@ -155,7 +155,8 @@ test.describe("desktop chrome tokens", () => {
       const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-strong").trim());
       expect(await selected.evaluate((element) => getComputedStyle(element).color), where).not.toBe(await computedColour(page, accent));
 
-      await openPage(page, "/summary?view=person-tim&month=2026-05", layout);
+      // A named range: a one-month Summary has no month row (2026-12-18).
+      await openPage(page, "/summary?view=person-tim&month=2026-05&summary_start=2025-06&summary_end=2026-05", layout);
       const row = page.locator(".summary-focus-button.is-active");
       await expect(row, where).toHaveCount(1);
       await expect(row, where).toHaveCSS("background-color", WHITE);

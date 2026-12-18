@@ -225,7 +225,7 @@ test.describe("phone fit", () => {
     await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
     await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click();
     const sheet = page.getByRole("dialog");
-    await expect(sheet).toContainText("Record payment for this group only");
+    await expect(sheet).toContainText("Settle up this group only");
     // The sheet's body is a form, not a list to pick from.
     await expectFitsOnPhones(page, { typing: () => sheet.locator("input.lsd-amount-input"), notChoosers: [".split-dialog-scroll"] });
   });
@@ -275,7 +275,7 @@ test.describe("phone fit", () => {
     await page.goto("/splits?view=person-tim&month=2025-10&split_group=split-group-none");
     await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click({ timeout: 60_000 });
     const sheet = page.getByRole("dialog");
-    await expect(sheet).toContainText("Record payment for this group only");
+    await expect(sheet).toContainText("Settle up this group only");
     await check(() => sheet.locator("input.lsd-amount-input"), { notChoosers: [".split-dialog-scroll"], shot: "F11-settlement" });
     await page.keyboard.press("Escape");
 

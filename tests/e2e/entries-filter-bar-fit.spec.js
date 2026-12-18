@@ -78,7 +78,10 @@ test.describe("Entries filter bar on a desktop", () => {
       const m = await measure(page);
       const min = MIN_WIDTHS[width];
 
-      expect(m.search, "search box is narrower than before From and To").toBeGreaterThanOrEqual(min.search);
+      // The search left the bar for the title row (2026-12-18): it keeps at
+      // least the widest room it had in the bar (224 px) and its placeholder
+      // reads whole (below); the bar's own controls keep their minimums.
+      expect(m.search, "search box is narrower than it was in the bar").toBeGreaterThanOrEqual(Math.min(min.search, 224));
       for (const name of ["wallet", "category", "type", "trip"]) {
         expect(m[name], `${name} is narrower than before From and To`).toBeGreaterThanOrEqual(min.control);
       }
