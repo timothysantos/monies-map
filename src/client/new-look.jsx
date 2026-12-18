@@ -17,3 +17,4 @@ export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";
 export { NewLookStrip } from "./new-look-strip";
 export { NewLookFilterWords, NewLookStripFilter } from "./new-look-strip-filter";
+export { UndoBarHost } from "./undo-bar";
