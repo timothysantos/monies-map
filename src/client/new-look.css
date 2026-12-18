@@ -598,6 +598,24 @@ html[data-new-look-ask] body {
   border-top: 1px solid var(--nl-line2);
 }
 
+/* The handle: a short line at the card's top, a finger-high strip to pull
+   down. */
+.nl-card-handle {
+  display: flex;
+  justify-content: center;
+  height: 20px;
+  margin-top: -10px;
+  touch-action: none;
+}
+
+.nl-card-handle span {
+  width: 36px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--nl-line2);
+}
+
 .nl-card p,
 .nl-card h2 {
   margin: 0;
@@ -701,6 +719,13 @@ html[data-new-look-ask] body {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+}
+
+/* A save that did not go through: plain ink, said in words, never a
+   money colour. */
+.nl-done.is-error {
+  color: var(--nl-ink);
+  font-weight: 800;
 }
 
 .nl-link {

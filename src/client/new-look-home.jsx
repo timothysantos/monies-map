@@ -65,7 +65,9 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
             </p>
           ) : null}
           {state === "cards" ? (
-            <article className="nl-card" aria-label={copy.card.label} data-card-kind={card.kind} data-card-group={card.group ? card.count : undefined} {...deck.cardTouch}>
+            <article className="nl-card" aria-label={copy.card.label} data-card-kind={card.kind} data-card-group={card.group ? card.count : undefined}>
+              {/* Pull the handle down to fold the cards ("later" does the same). */}
+              <div className="nl-card-handle" aria-hidden="true" {...deck.handleTouch}><span /></div>
               <p className="nl-card-tag">
                 {copy.card.position(deck.position.index, deck.position.total)} · {cardWhoseLine(card)}
               </p>
