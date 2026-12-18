@@ -214,9 +214,20 @@ html[data-new-look] .cash-pad.is-type-first .cash-pad-line {
   padding: 0;
   border: 0;
   background: none;
+  flex-wrap: nowrap;
+  overflow: hidden;
   color: var(--nl-soft);
   font-size: 15px;
   text-transform: lowercase;
+  white-space: nowrap;
+}
+
+/* One line: a long name ends in an ellipsis rather than a second row. */
+html[data-new-look] .cash-pad.is-type-first .cash-pad-line > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* With Type it instead in the head the line takes its own row. */
@@ -288,8 +299,8 @@ html[data-new-look] .cash-pad.is-type-first .cash-pad-what {
 
 html[data-new-look] .cash-pad.is-type-first .cash-pad-where {
   display: grid;
-  gap: 2px;
-  padding: 6px 0 4px;
+  gap: 0;
+  padding: 2px 0 0;
   border-bottom: var(--nl-field-line);
 }
 
@@ -303,7 +314,7 @@ html[data-new-look] .cash-pad.is-type-first .cash-pad-where-label {
 }
 
 html[data-new-look] .cash-pad.is-type-first .cash-pad-shop {
-  min-height: 32px;
+  min-height: 40px;
   padding: 0;
   border: 0;
   background: none;
@@ -411,4 +422,39 @@ html[data-new-look] .cash-pad.is-type-first .cash-pad-save {
   min-height: var(--nl-action-h);
   font-size: 19px;
   text-transform: none;
+}
+
+/* A short phone (an SE, or a 375 with the browser's bars): the keys and the
+   head give up a little height so the middle (amount, where, the rows)
+   keeps room to show and scroll. */
+@media (max-height: 700px) {
+  html[data-new-look] .cash-pad.is-type-first {
+    gap: 2px;
+    padding-top: 4px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-key {
+    min-height: 42px;
+    font-size: 24px;
+  }
+
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-save {
+    min-height: 48px;
+  }
+
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-amount :is(.cash-pad-amount-sign, .cash-pad-amount-figure) {
+    font-size: var(--nl-amount-size);
+  }
+
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-line {
+    top: 4px;
+  }
+}
+
+/* Typing where with the phone keyboard up: the number keys and the quiet
+   line step aside (the keyboard is in their place), so where, the rows and
+   save stay in sight. */
+html[data-new-look] .cash-pad.is-type-first[data-keyboard] :is(.cash-pad-grid, .cash-pad-line) {
+  display: none;
 }
