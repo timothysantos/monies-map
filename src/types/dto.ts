@@ -1530,9 +1530,12 @@ export interface SummaryPageDto {
   // Each split group's open balance for the Splits tile, largest first; left
   // out when no group has been used.
   splitBalances?: SummarySplitBalanceDto[];
-  // A one-month range's category budgets over plan, furthest over first (at
-  // most 3; summary-over-plan.ts); left out when none is, or the range has
-  // several months.
+  // The month a range nobody named opens on (its last): the lead and the
+  // over-plan line show it alone, the rest of the page keeps the range.
+  focusMonth?: string;
+  // The lead month's category budgets over plan (the focus month, or a
+  // one-month range), furthest over first, at most 3 (summary-over-plan.ts);
+  // left out when none is, or a named range has several months.
   overPlan?: SummaryOverPlanDto[];
   notes: string[];
 }

@@ -2,6 +2,7 @@ import { flowTone, headroomTone, signTone, spendTone } from "../domain/money-ton
 import { isInvestmentsCategoryName, isSavingsCategoryName } from "../domain/money-jobs";
 import { formatMonthLabel } from "./formatters";
 import { splitMoneyUse } from "./money-jobs-model";
+import { buildSummaryMetricCards } from "../domain/summary-metric-cards";
 
 // The Summary top in the Lead · Support · Detail language (design.md): one
 // lead card for spend against plan over the range, and two Support pills,
@@ -128,5 +129,30 @@ export function buildLeadChangeNote(spendChange, { hidden = false } = {}) {
     // Spending that went up is rose, down is mint.
     tone: up ? "rose" : "mint",
     words: `vs the ${spendChange.months === 1 ? "month" : `${spendChange.months} months`} before${spendChange.partial ? " (full months only)" : ""}`
+  };
+}
+
+/**
+ * What the lead reads on a Summary nobody chose a range for: the page keeps
+ * 12 months for Money insights, the pace and Ask's brief, but opens on its
+ * answer, the server's `focusMonth` (2026-12-18). The lead's cards, category
+ * share and investment moves are that month's own, built from the page's
+ * month rows by the range's sums (summary-metric-cards.ts), so they equal
+ * the lead of a one-month range (tests/summary-focus-month.test.mjs).
+ * Null on a named range.
+ * @param {any} page the Summary page DTO
+ */
+export function focusLeadInputs(page) {
+  const month = page?.focusMonth;
+  const row = month ? (page.months ?? []).find((item) => item.month === month) : null;
+  if (!row) return null;
+  const plannedInvestMinor = (page.plannedInvestByMonth ?? []).find((item) => item.month === month)?.plannedInvestMinor ?? 0;
+  const moves = (page.investmentMovesByMonth ?? []).find((item) => item.month === month);
+  const investmentMoves = moves ? Object.fromEntries(Object.entries(moves).filter(([key]) => key !== "month")) : null;
+  return {
+    month,
+    metricCards: buildSummaryMetricCards([row], plannedInvestMinor),
+    categoryShare: (page.categoryShareByMonth ?? []).find((item) => item.month === month)?.data ?? [],
+    investmentMoves
   };
 }

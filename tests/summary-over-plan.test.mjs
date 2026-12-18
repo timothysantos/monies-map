@@ -28,7 +28,7 @@ test("a one-month Summary names its category budgets over plan, furthest over fi
     expense("e5", "2026-12-07", "Transport", 2_000), // under plan
     expense("e6", "2026-11-30", "Transport", 90_000) // another month: not counted
   ];
-  const over = buildSummaryOverPlan(["2026-12"], rows, entries, "household");
+  const over = buildSummaryOverPlan("2026-12", rows, entries, "household");
   assert.equal(SUMMARY_OVER_PLAN_LIMIT, 3);
   assert.deepEqual(over, [
     { id: "p-shop", name: "Shopping", plannedMinor: 5_000, actualMinor: 25_000 },
@@ -37,14 +37,14 @@ test("a one-month Summary names its category budgets over plan, furthest over fi
   ]);
 });
 
-test("nothing over plan, no plan, or a range of several months: no line and no field", () => {
+test("nothing over plan, no plan, or only a dated payment over: no line and no field", () => {
   const rows = [planRow("p-food", "Food", 10_000)];
-  assert.equal(buildSummaryOverPlan(["2026-12"], rows, [expense("e1", "2026-12-03", "Food", 9_000)], "household"), undefined);
-  assert.equal(buildSummaryOverPlan(["2026-12"], [], [expense("e1", "2026-12-03", "Food", 9_000)], "household"), undefined);
+  assert.equal(buildSummaryOverPlan("2026-12", rows, [expense("e1", "2026-12-03", "Food", 9_000)], "household"), undefined);
+  assert.equal(buildSummaryOverPlan("2026-12", [], [expense("e1", "2026-12-03", "Food", 9_000)], "household"), undefined);
   // A dated payment (planned_items) is not a category budget.
-  assert.equal(buildSummaryOverPlan(["2026-12"], [planRow("p-rent", "Housing", 100, "planned_items")], [expense("e1", "2026-12-03", "Housing", 9_000)], "household"), undefined);
-  assert.equal(buildSummaryOverPlan(["2026-11", "2026-12"], rows, [expense("e1", "2026-12-03", "Food", 90_000)], "household"), undefined);
-  assert.equal(buildSummaryOverPlan([], rows, [], "household"), undefined);
+  assert.equal(buildSummaryOverPlan("2026-12", [planRow("p-rent", "Housing", 100, "planned_items")], [expense("e1", "2026-12-03", "Housing", 9_000)], "household"), undefined);
+  // Spending in another month does not count.
+  assert.equal(buildSummaryOverPlan("2026-12", rows, [expense("e1", "2026-11-03", "Food", 90_000)], "household"), undefined);
 });
 
 let template;
@@ -86,7 +86,8 @@ test("Summary's categories over plan are the Month page's, in every view, for ev
   assert.ok(without >= 1, `months with none: ${without}`);
   assert.ok(cut >= 1, "a month with more than 3 over plan is cut to the 3 furthest over");
 
-  // A range of several months carries no line.
+  // A named range of several months carries no line and no focus.
   const { summaryPage: wide } = await get(`/api/summary-page?view=household&month=${trackedMonths.at(-1)}&scope=direct_plus_shared&summary_start=${trackedMonths[0]}&summary_end=${trackedMonths.at(-1)}`);
   assert.equal("overPlan" in wide, false);
+  assert.equal("focusMonth" in wide, false);
 });

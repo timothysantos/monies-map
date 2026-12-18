@@ -7,6 +7,7 @@ import { messages } from "./copy/en-SG";
 import { entriesMessages } from "./copy/en-SG-entries";
 import { entryTypeLabel } from "./enum-labels";
 import { selectAllOnFocus } from "./focus-utils";
+import { showsPostDateField } from "./entry-helpers";
 import { moniesClient } from "./monies-client-service";
 import { TotalsVisibilityToggle } from "./money-privacy";
 import { PickerRow } from "./detail-field-rows";
@@ -72,6 +73,10 @@ export function EntryEditorFields({
   const [quickSaveCategoryName, setQuickSaveCategoryName] = useState("");
   const quickSaveCategoryNameRef = useRef("");
   const bankFactsLockMessage = getBankFactsLockMessage(entry);
+  // Posted date shows only for a draft that carries one, and then stays, so
+  // clearing it mid-edit never takes the field away (2026-12-18).
+  const [showsPostDate, setShowsPostDate] = useState(() => showsPostDateField(false, entry.postDate));
+  if (showsPostDateField(showsPostDate, entry.postDate) !== showsPostDate) setShowsPostDate(true);
 
   useEffect(() => {
     setAmountDraft(resolvedAmountInput);
@@ -219,9 +224,10 @@ export function EntryEditorFields({
         </label>
         {/* The posted date is the bank's (when the charge settles): a new
             entry typed by hand has none, and the statement fills it in. Only
-            a draft that already carries one shows it (2026-12-18); the
-            entry's card can still set it once saved. */}
-        {entry.postDate ? (
+            a draft that carries one shows it, and keeps showing it once
+            cleared (2026-12-18); the entry's card can still set it once
+            saved. */}
+        {showsPostDate ? (
           <label>
             <span>{entriesMessages.editPostDate}</span>
             <input
