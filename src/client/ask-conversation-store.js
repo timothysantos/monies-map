@@ -44,6 +44,11 @@ const SETTLED_TURN_STATUS = {
 };
 const DROPPED_KEYS = new Set(["url", "image", "photo", "blob", "file", "audio", "clip", "dataUrl", "receiptImage", "thumbUrl"]);
 
+/** The store key of a way in's conversation. */
+export function askConversationKey(intent) {
+  return `${intent.mode}|${intent.from}|${intent.savedEntryId}|${intent.splitGroupId}`;
+}
+
 function isObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -103,12 +108,31 @@ function withoutMedia(value) {
   }));
 }
 
+function settleItem(item) {
+  const plan = item.kind === "plan-draft" && SETTLED_PLAN_STATUS[item.status] ? { ...item, status: SETTLED_PLAN_STATUS[item.status] } : item;
+  const turn = SETTLED_TURN_STATUS[plan.kind]?.[plan.status] ? { ...plan, status: SETTLED_TURN_STATUS[plan.kind][plan.status] } : plan;
+  return turn.text === undefined ? turn : { ...turn, text: clampText(turn.text) };
+}
+
+/**
+ * A conversation's thread items as an Ask thread keeps them on the device
+ * (ask-threads.js): the same kinds, settled statuses and media rules as the
+ * tab's mirror, the newest MAX_THREAD_ITEMS.
+ * @param {any[]} thread
+ */
+export function storableThreadItems(thread) {
+  const kept = (Array.isArray(thread) ? thread : []).filter((item) => isObject(item) && STORED_KINDS.has(item.kind)).map(settleItem);
+  return withoutMedia(kept.slice(Math.max(0, kept.length - MAX_THREAD_ITEMS)));
+}
+
+/** Stored thread items read back; anything that cannot be read is dropped. */
+export function readStoredThreadItems(items) {
+  return (Array.isArray(items) ? items : []).map(readThreadItem).filter(Boolean);
+}
+
 function toStored(conversation) {
   const kept = filterThread(conversation, (item) => STORED_KINDS.has(item.kind));
-  const thread = kept.thread
-    .map((item) => (item.kind === "plan-draft" && SETTLED_PLAN_STATUS[item.status] ? { ...item, status: SETTLED_PLAN_STATUS[item.status] } : item))
-    .map((item) => (SETTLED_TURN_STATUS[item.kind]?.[item.status] ? { ...item, status: SETTLED_TURN_STATUS[item.kind][item.status] } : item))
-    .map((item) => (item.text === undefined ? item : { ...item, text: clampText(item.text) }));
+  const thread = kept.thread.map(settleItem);
   const overflow = Math.max(0, thread.length - MAX_THREAD_ITEMS);
   const card = isObject(conversation.card)
     ? { ...conversation.card, status: conversation.card.status === "saving" ? "draft" : conversation.card.status }
@@ -116,6 +140,8 @@ function toStored(conversation) {
   return withoutMedia({
     key: conversation.key,
     intent: conversation.intent,
+    // The Ask thread this conversation is recorded as (ask-threads.js).
+    ...(typeof conversation.threadId === "string" && conversation.threadId ? { threadId: conversation.threadId } : {}),
     thread: thread.slice(overflow),
     card,
     cardSlot: Math.max(0, kept.cardSlot - overflow),
@@ -188,6 +214,7 @@ export function parseStoredConversations(text) {
         return {
           key: slot.key,
           intent: slot.intent,
+          ...(typeof slot.threadId === "string" && slot.threadId ? { threadId: slot.threadId } : {}),
           thread,
           card,
           cardSlot: Math.min(thread.length, Math.max(0, Number(slot.cardSlot) || 0)),
