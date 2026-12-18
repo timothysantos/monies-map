@@ -3170,11 +3170,12 @@ Direct + Shared view the Month insights' facts use his $120.00, the same as
 his `Actual spend` card, and switching to `Shared` makes both use $20.00.
 
 In a person view on a computer or tablet, Summary shows a small switch under
-its `Summary` title: `Direct`, `Shared` and `Both` (Direct + Shared), with the
+its `Summary` title: `Direct`, `Shared` and `Direct + Shared` (the same words
+as every other screen), with the
 active one highlighted. Hovering an option says what it counts (for example
 "Joyce's share of split expenses."), and one click reloads Summary for that
 scope, as the pills do on Month. On a phone, Summary has no switch of its
-own: the floating View and scope bar above the bottom navigation, the same
+own: the View and scope bar sitting on the bottom navigation, the same
 one Month and Entries use, shows the person and the scope (for example
 `Joyce · Shared`), and tapping it opens a sheet with the view and scope
 choices and a line saying what the scope counts. The household view always

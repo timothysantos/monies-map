@@ -592,7 +592,7 @@ app, and a link that names a range opens on that range.
 - **Range** (top right): the months included, 12 by default. Use **‹** and
   **›** to move the whole range, or select the start or end month to pick one.
   ![Selecting the start of the range opens a month picker](/faq/guide/desktop/thumbs/summary-range-picker.webp)
-- **Scope** (person views only): the small **Direct / Shared / Both** switch
+- **Scope** (person views only): the small **Direct / Shared / Direct + Shared** switch
   above the **Income** and **Saved** cards on a computer. Hover an option to
   see what it counts; one click switches
   ([Scopes](#scopes-direct-shared-direct-shared)).
@@ -654,8 +654,9 @@ there to reach other months.
   amount in red with "over". The month you are on has an orange border and a
   tick. **Change range** takes you to the range at the top.
   ![Pick a month on a phone: All months, then each month with what was spent against its plan](/faq/guide/phone/thumbs/phone-month-picker.webp)
-- With a month picked, **‹** and **›** beside its name step to the month
-  before or after, within the range.
+- With a month picked, the button shows its name; tap it to pick another
+  month of the range. (On a computer, **‹** and **›** beside the month in
+  the floating bar step to the month before or after.)
 - The **Summary** button in the navigation always goes back to All months.
 
 With totals hidden, the amounts show as dots, the bar turns grey and shows
@@ -699,7 +700,7 @@ while its entries add up to the refund.
 
 Spent sits on top, with Income and Saved side by side under it. The range
 sits at the top. The person and scope
-live in the floating **View and scope** bar above the navigation; tap it to
+live in the **View and scope** bar on the navigation; tap it to
 change either. The month button beside it picks a month
 ([Pick a month](#pick-a-month)).
 
@@ -753,9 +754,9 @@ Summary.
   entries), and **Plan this month** switches back to Plan to set monthly budgets
   and dated payments. Spending mix shows where the money went in both.
   Month opens in Simple until you choose Plan.
-- **Month**: the row of months under the top bar (on a phone, **‹**, the
-  month's name and **›** beside the View and scope bar) moves to another
-  month of the range, or **All months** back to Summary.
+- **Month**: the row of months under the top bar (on a phone, the month's
+  name beside the View and scope bar, which opens **Pick a month**) moves to
+  another month of the range, or **All months** back to Summary.
 - **Select a row** (anywhere outside its buttons) to edit it in place:
   category, item name, planned amount and note. **Save** keeps it, **Cancel**
   discards, **Delete** removes the row.
@@ -825,10 +826,10 @@ money hidden it shows counts and names only. The month card in Ask
 
 Rows open in an edit sheet that leads with the planned amount (see
 [On your phone](#on-your-phone)). The view and scope live in the floating **View
-and scope** bar. Beside it, **‹** and **›** step through the range's months,
-and the month's name opens **Pick a month**.
+and scope** bar, which sits on the navigation. Beside it, the month's name
+opens **Pick a month**, where you choose another month of the range.
 
-![Month on a phone, with the View and scope bar above the navigation](/faq/guide/phone/thumbs/phone-month.webp)
+![Month on a phone, with the View and scope bar on the navigation](/faq/guide/phone/thumbs/phone-month.webp)
 
 ## Entries
 
@@ -934,8 +935,9 @@ date, the wallet or the person to change them (a small arrow marks the ones
 you can tap; a lock means the bank statement has fixed it). Long lists of
 wallets or categories scroll. **Save** is at the bottom, with **Cancel** (or **Close**) beside it and
 **Delete entry** apart on the left. The eye at the top shows or hides the
-amounts. The **View and scope** bar and month buttons float above the
-navigation.
+amounts. The **View and scope** bar sits on the navigation, with the round
+**+** beside it; the month and its **‹** **›** buttons are at the top of the
+page.
 
 ![Entries on a phone](/faq/guide/phone/thumbs/phone-entries.webp)
 
@@ -1880,7 +1882,8 @@ when you have signal.
 
 With money totals hidden, an answer in Ask says "The amounts are hidden."
 Tap **Show money totals** right there to see them (it shows them across the
-app, like the eye at the top of other pages).
+app, like the eye at the top of other pages on a computer, or **Show money
+totals** in the **•••** menu on a phone).
 
 ### To do
 
