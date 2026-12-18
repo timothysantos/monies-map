@@ -528,7 +528,8 @@ function EntryRow({
         // so a quick tap lands on this outer box, not the row's button: pass
         // it on, or the tap would do nothing.
         if (event.target === event.currentTarget) {
-          event.currentTarget.querySelector(":scope > .entry-row-main")?.click();
+          const main = event.currentTarget.querySelector(":scope > .entry-row-main");
+          if (main instanceof HTMLElement) main.click();
         }
       }}
     >
