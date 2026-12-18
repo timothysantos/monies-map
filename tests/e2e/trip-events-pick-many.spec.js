@@ -151,8 +151,8 @@ test.describe("desktop", () => {
     const categoryOf = (text) => page.locator(".entry-row").filter({ hasText: text }).locator(".entry-row-category-label strong");
     await expect(categoryOf(`Kopi ${stamp}`)).toHaveText("Food & Drinks");
 
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Pick", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Pick several", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(bar(page)).toContainText("0 picked");
     await expect(bar(page).getByRole("button", { name: /Put on a trip or event/ })).toBeDisabled();
     // A click on the category label while picking picks the row, it does not open the list.
@@ -205,7 +205,7 @@ test.describe("desktop", () => {
     expect(ids.length).toBe(201);
     await openEntries(page, stamp, `Bulk 000 ${stamp}`);
     await expect(page.locator(".entry-row")).toHaveCount(201);
-    await page.getByRole("button", { name: "Pick", exact: true }).click();
+    await page.getByRole("button", { name: "Pick several", exact: true }).click();
     await page.locator(`[data-pick-day="${MONTH}-20"]`).click();
     await expect(bar(page)).toContainText("201 picked");
     await bar(page).getByRole("button", { name: /Put on a trip or event/ }).click();
