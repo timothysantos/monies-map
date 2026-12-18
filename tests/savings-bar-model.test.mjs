@@ -255,9 +255,15 @@ test("beside the Saved figure an investing period's sentence names the investing
   assert.equal(model.sentenceFig, "invested");
 });
 
-test("beside the Saved figure spending past the income keeps its sentence, and hidden money is unchanged", () => {
+test("beside the Saved figure spending past the income keeps its sentence, and hidden money matches shown money", () => {
   const over = build({ incomeMinor: 100_000, spentMinor: 150_000 }, { keptShownApart: true });
   assert.equal(over.sentence, "You spent $500 more than you earned");
+  // A plain saving: no sentence shown, none hidden either.
   const hidden = buildSavingsBarModel({ figures: splitMoneyUse({ incomeMinor: 24_700_000, spentMinor: 20_900_000 }), hidden: true, keptShownApart: true, formatMoney: noFormatting });
-  assert.equal(hidden.sentence, "Spent and kept, as a share of what you earned");
+  assert.equal(hidden.sentence, null);
+  // With investing both have one.
+  const investing = buildSavingsBarModel({ figures: splitMoneyUse({ incomeMinor: 24_700_000, spentMinor: 23_500_000, investedMinor: 800_000 }), hidden: true, keptShownApart: true, formatMoney: noFormatting });
+  assert.equal(investing.sentence, "Spent, invested and kept, as shares of income");
+  // Without the Saved figure hidden money keeps its share sentence.
+  assert.equal(buildSavingsBarModel({ figures: splitMoneyUse({ incomeMinor: 24_700_000, spentMinor: 20_900_000 }), hidden: true, formatMoney: noFormatting }).sentence, "Spent and kept, as a share of what you earned");
 });

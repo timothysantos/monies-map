@@ -384,7 +384,8 @@ test.describe("phone", () => {
     await expect(lead.locator(".summary-lead-spent")).toHaveText("••••");
     const bar = lead.locator("[data-savings-bar]");
     await expect(bar.locator("[data-segment]")).toHaveCount(2);
-    await expect(bar.locator("[data-savings-sentence]")).toHaveText("Spent and kept, as a share of what you earned");
+    // Beside the Saved figure a plain saving has no sentence, hidden or shown.
+    await expect(bar.locator("[data-savings-sentence]")).toHaveCount(0);
     await expect(bar.locator("[data-savings-plan]")).toHaveCount(0);
     await expect(bar.locator(".savings-bar-plan")).toHaveCount(0);
     // Labels and shares, even on a phone; the plan is not drawn, so it is not named.
@@ -521,7 +522,8 @@ test.describe("desktop", () => {
     const figures = await expectedFigures(page, "summary");
     const lead = await openLead(page, "summary");
     const bar = lead.locator("[data-savings-bar]");
-    await expect(bar.locator("[data-savings-sentence]")).toHaveText("Spent and kept, as a share of what you earned");
+    // Beside the Saved figure a plain saving has no sentence, hidden or shown.
+    await expect(bar.locator("[data-savings-sentence]")).toHaveCount(0);
     await expect(bar.locator("[data-savings-plan]")).toHaveCount(0);
     await expect(legendItem(bar, "spent")).toHaveText(`Spent · ${100 - figures.keptShare}%`);
     await expect(legendItem(bar, "kept")).toHaveText(`Kept · ${figures.keptShare}%`);

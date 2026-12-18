@@ -37,7 +37,8 @@ const earnedWord = messages.summary.lead.earned;
 // shown once): the Kept legend line keeps its name and share without the
 // amount, and the sentence leaves the kept amount out (none at all when it
 // would say only that; "You invested $x of the $y you earned" with
-// investing). Spending past the income still has its sentence.
+// investing), hidden money alike. Spending past the income still has its
+// sentence.
 //
 // Each part, legend line and the sentence names the money figure it opens
 // (`fig`, `sentenceFig`; src/domain/money-figures.ts, design.md "Openable
@@ -121,7 +122,8 @@ export function buildSavingsBarModel({ figures, hidden = false, withPlan = true,
       segments.push(keptPart);
     }
     if (hidden) {
-      sentence = invested > 0 ? copy.hiddenSentenceInvested : copy.hiddenSentence;
+      // Beside the Saved figure a plain saving has no sentence, hidden or not.
+      sentence = invested > 0 ? copy.hiddenSentenceInvested : keptShownApart ? null : copy.hiddenSentence;
     } else if (keptShownApart) {
       sentenceFig = "invested";
       sentence = invested > 0 ? copy.investedOf(formatMoney(invested), formatMoney(income)) : null;
