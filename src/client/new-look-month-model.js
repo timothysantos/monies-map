@@ -60,3 +60,18 @@ export function buildMonthGauge({ plannedMinor, spentMinor, month, today }) {
           : { verdict: "in_step", points: Math.abs(points) }
   };
 }
+
+/**
+ * Which words the month's number takes. With money hidden one neutral label
+ * and the days left, whatever the money did: "over the plan" against "left
+ * to spend", or an amount a day against none, would show the sign.
+ * @returns {{ label: "left" | "over" | "spent" | "hidden", sub: "perDay" | "daysLeft" | "" }}
+ */
+export function monthGaugeWords(gauge, { moneyShown }) {
+  const daysOnly = gauge.daysLeft > 0 ? "daysLeft" : "";
+  if (!moneyShown) return { label: "hidden", sub: daysOnly };
+  return {
+    label: !gauge.hasPlan ? "spent" : gauge.isOver ? "over" : "left",
+    sub: gauge.hasPlan && gauge.perDayMinor !== null ? "perDay" : daysOnly
+  };
+}

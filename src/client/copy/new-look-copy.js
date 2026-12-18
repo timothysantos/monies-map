@@ -21,6 +21,8 @@ export const newLookCopy = {
     leftToSpend: "left to spend",
     overPlan: "over the plan",
     spentNoPlan: "spent this month",
+    // With money hidden: the same words over or under the plan.
+    hiddenMoney: "this month",
     perDay: (amount, days) => `about ${amount} a day for ${days === 1 ? "1 day" : `${days} days`}`,
     daysLeft: (days) => (days === 1 ? "1 day left" : `${days} days left`),
     monthRail: "the month",

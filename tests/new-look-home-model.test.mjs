@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildMonthGauge, daysInMonth } from "../src/client/new-look-month-model.js";
+import { buildMonthGauge, daysInMonth, monthGaugeWords } from "../src/client/new-look-month-model.js";
 import { STRIP_TOP, WORD_SIZE, WORD_WEIGHT, buildStrip, segmentIndexAt, stripShareNumber, stripShareText, stripWordStyle } from "../src/client/new-look-strip-model.js";
 
 test("left to spend is the plan minus what was spent, with an amount a day and the days left", () => {
@@ -132,4 +132,17 @@ test("each word is sized and weighted by its share on a square-root scale, with 
   const strip = buildStrip(share([["Bills", 32_000], ["Food", 8_000], ["Fun", 60_000], ["Tiny", 1]]));
   assert.deepEqual(strip.segments.map((item) => [item.label, item.shareNumber, item.word.size, item.word.weight]), [["Fun", "60", 28, 500], ["Bills", "32", 24, 500], ["Food", "8", 20, 300], ["Tiny", "<1", 15, 300]]);
   assert.equal(stripShareNumber(0, 100), "");
+});
+
+test("with money hidden the month's words are the same over or under the plan", () => {
+  const under = buildMonthGauge({ plannedMinor: 440_000, spentMinor: 316_000, month: "2026-12", today: "2026-12-17" });
+  const over = buildMonthGauge({ plannedMinor: 100_000, spentMinor: 112_345, month: "2026-12", today: "2026-12-17" });
+  const noPlan = buildMonthGauge({ plannedMinor: 0, spentMinor: 5_000, month: "2026-12", today: "2026-12-17" });
+  assert.deepEqual(monthGaugeWords(under, { moneyShown: false }), { label: "hidden", sub: "daysLeft" });
+  assert.deepEqual(monthGaugeWords(over, { moneyShown: false }), monthGaugeWords(under, { moneyShown: false }), "nothing shows the sign");
+  assert.deepEqual(monthGaugeWords(noPlan, { moneyShown: false }), monthGaugeWords(under, { moneyShown: false }));
+  // Shown, each says what happened.
+  assert.deepEqual(monthGaugeWords(under, { moneyShown: true }), { label: "left", sub: "perDay" });
+  assert.deepEqual(monthGaugeWords(over, { moneyShown: true }), { label: "over", sub: "daysLeft" });
+  assert.deepEqual(monthGaugeWords(noPlan, { moneyShown: true }), { label: "spent", sub: "daysLeft" });
 });

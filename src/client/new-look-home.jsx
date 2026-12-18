@@ -5,7 +5,7 @@ import { todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { useHomeDeck } from "./new-look-deck";
 import { cardWhoseLine } from "./new-look-deck-model";
-import { buildMonthGauge } from "./new-look-month-model";
+import { buildMonthGauge, monthGaugeWords } from "./new-look-month-model";
 import { NewLookStrip } from "./new-look-strip";
 
 const copy = newLookCopy;
@@ -59,7 +59,7 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
       {state === "idle" && !done ? null : (
         <div className="nl-thumb" data-no-page-swipe="">
           {done ? (
-            <p className={`nl-done${done.tone ? ` ${toneClass(done.tone)}` : ""}`} role="status">
+            <p className={`nl-done${done.error ? " is-error" : ""}`} role="status" data-done-error={done.error ? "" : undefined}>
               <span>{done.text}</span>
               {done.undo ? <button type="button" className="nl-link" onClick={deck.undo}>{copy.done.undo}</button> : null}
             </p>
@@ -101,9 +101,11 @@ function MonthBlock({ gauge, amount, moneyShown }) {
   const big = gauge.hasPlan
     ? amount(Math.abs(over ? Math.ceil(-gauge.leftMinor / 100) * 100 : Math.floor(gauge.leftMinor / 100) * 100))
     : amount(gauge.spentMinor);
-  const sub = gauge.hasPlan && gauge.perDayMinor !== null
+  const words = monthGaugeWords(gauge, { moneyShown });
+  const sub = words.sub === "perDay"
     ? homeCopy.perDay(amount(gauge.perDayMinor), gauge.daysLeft)
-    : gauge.daysLeft > 0 ? homeCopy.daysLeft(gauge.daysLeft) : "";
+    : words.sub === "daysLeft" ? homeCopy.daysLeft(gauge.daysLeft) : "";
+  const label = { left: homeCopy.leftToSpend, over: homeCopy.overPlan, spent: homeCopy.spentNoPlan, hidden: homeCopy.hiddenMoney }[words.label];
   const tone = !moneyShown ? "hidden" : over ? "over" : gauge.hasPlan ? "left" : "plain";
   const sentence = gauge.pace?.verdict === "ahead"
     ? homeCopy.ahead(gauge.pace.points)
@@ -114,7 +116,7 @@ function MonthBlock({ gauge, amount, moneyShown }) {
   const moneyPercent = gauge.spentShare === null ? null : Math.round(gauge.spentShare * 100);
   return (
     <div className="nl-month">
-      <span className="nl-fill-top">{gauge.hasPlan ? (over ? homeCopy.overPlan : homeCopy.leftToSpend) : homeCopy.spentNoPlan}</span>
+      <span className="nl-fill-top">{label}</span>
       <span
         className="nl-fillnum"
         data-tone={tone}
