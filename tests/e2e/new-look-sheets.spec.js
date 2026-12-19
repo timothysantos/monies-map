@@ -261,10 +261,11 @@ test("delete asks in the same frame on a phone: the rose word, a plain Cancel, n
   expect(await style(confirm, "color")).toBe(await token(page, "--nl-red"));
   expect(await style(dialog.getByRole("button", { name: "Cancel" }), "background-color")).toBe(TRANSPARENT);
   expect(await filledInside(dialog)).toEqual([]);
-  // The name light and large, the amount heavy, no icon disc.
-  expect(Number(await style(dialog.locator(".lsd-title"), "font-weight"))).toBeLessThanOrEqual(200);
-  expect(Number(await style(dialog.locator(".lsd-amount"), "font-weight"))).toBeGreaterThanOrEqual(800);
-  await expect(dialog.locator(".lsd-bubble")).toBeHidden();
+  // The type-first lead (undo-bar package): the name light and large, the
+  // amount heavy, no icon disc.
+  expect(Number(await style(dialog.locator(".nl-delete-lead-name"), "font-weight"))).toBeLessThanOrEqual(300);
+  expect(Number(await style(dialog.locator(".nl-delete-lead-amount"), "font-weight"))).toBeGreaterThanOrEqual(700);
+  await expect(dialog.locator(".lsd-bubble, .lsd-icon")).toHaveCount(0);
   const deleted = page.waitForResponse((response) => response.url().includes("/api/entries/delete") && response.ok());
   await confirm.click();
   await deleted;
@@ -278,7 +279,7 @@ test("with money hidden the delete question shows no amount and no money tone", 
   await openEntrySheet(page, description);
   await page.getByRole("button", { name: "Delete entry" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete entry?" });
-  const amount = dialog.locator(".lsd-amount");
+  const amount = dialog.locator(".nl-delete-lead-amount");
   await expect(amount).toBeVisible();
   await expect(amount).not.toContainText(/\d/);
   expect(await style(amount, "color")).not.toBe(await token(page, "--nl-red"));
