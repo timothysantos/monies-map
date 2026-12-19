@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { useHomeDeck } from "./new-look-deck";
+import { useDeskSideSlot } from "./new-look-desk";
 import { cardWhoseLine } from "./new-look-deck-model";
 import { buildMonthGauge, monthGaugeWords, msUntilNextAppDay } from "./new-look-month-model";
 import { HomeFigures } from "./new-look-home-figures";
@@ -70,7 +72,10 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
   const today = useAppToday();
   const gauge = useMemo(() => buildMonthGauge({ plannedMinor, spentMinor, month, today }), [month, plannedMinor, spentMinor, today]);
   const deck = useHomeDeck({ month, today, enabled, fetchRequiredQuery });
-  const { card, state, remaining, done } = deck;
+  const { card, state, remaining, done, upcoming } = deck;
+  // On the desk the cards are the right column (design.md "New Look",
+  // "Desktop"): "for either of you · N", the card, then the ones after it.
+  const sideSlot = useDeskSideSlot();
   const amount = (minor, { cents = false } = {}) => {
     if (!areTotalsVisible) return "••••";
     return cents ? withCents.format(minor / 100) : wholeDollars.format(minor / 100);
@@ -93,49 +98,75 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
     ? card.kind === "files" ? `${copy.card.files(card.fileCount)} · ${card.yesWords}` : card.yesWords
     : `${amount(card.amountMinor, { cents: true })} · ${card.yesWords}`;
 
+  const thumb = (
+    <>
+      {done ? (
+        <p className={`nl-done${done.error ? " is-error" : ""}`} role="status" data-done-error={done.error ? "" : undefined}>
+          <span>{done.text}</span>
+          {done.undo ? <button type="button" className="nl-link" onClick={deck.undo}>{copy.done.undo}</button> : null}
+        </p>
+      ) : null}
+      {state === "cards" ? (
+        <article className="nl-card" aria-label={copy.card.label} data-card-kind={card.kind} data-card-group={card.group ? card.count : undefined}>
+          {/* Pull the handle down to fold the cards ("later" does the same). */}
+          <div className="nl-card-handle" aria-hidden="true" {...deck.handleTouch}><span /></div>
+          <p className="nl-card-tag">
+            {copy.card.position(deck.position.index, deck.position.total)} · {cardWhoseLine(card)}
+          </p>
+          <h2 className="nl-card-title">{card.title}</h2>
+          <p className="nl-card-line">{cardLine}</p>
+          {card.detail ? <p className="nl-card-sub">{card.detail}</p> : null}
+          {card.note ? <p className="nl-card-sub" data-card-note="">{card.note}</p> : null}
+          <div className="nl-card-actions">
+            <button type="button" className="nl-card-yes-button" disabled={deck.busy} onClick={() => void deck.yes()}>{card.yesButton}</button>
+            <button type="button" className="nl-card-word" data-card-action="other" onClick={deck.other}>{copy.card.other}</button>
+            <button type="button" className="nl-card-word" data-card-action="later" onClick={deck.fold}>{copy.card.later}</button>
+          </div>
+        </article>
+      ) : state === "folded" ? (
+        <button type="button" className="nl-folded" onClick={deck.unfold}>
+          <strong>{copy.card.folded(remaining)}</strong> <span>{copy.card.open}</span>
+        </button>
+      ) : state === "clear" ? (
+        <div className="nl-clear" role="status">
+          <p className="nl-clear-big">{copy.home.allClear}</p>
+          <p className="nl-clear-sub">{copy.home.allClearSub}</p>
+        </div>
+      ) : null}
+    </>
+  );
+
   return (
     <section className="nl-home" data-home-state={state} aria-label={copy.home.label}>
       <div className="nl-month-block">
         <MonthBlock gauge={gauge} amount={amount} moneyShown={areTotalsVisible} />
         <NewLookStrip share={categoryShare} categories={categories} onPick={pickCategory} zoomFrom={null} onZoom={openSmaller} areTotalsVisible={areTotalsVisible} compact />
       </div>
-      {state === "idle" && !done ? null : (
+      {sideSlot || (state === "idle" && !done) ? null : (
         <div className="nl-thumb" data-no-page-swipe="" ref={pageFlagRef(PAGE_FLAG.pageActionBar)}>
-          {done ? (
-            <p className={`nl-done${done.error ? " is-error" : ""}`} role="status" data-done-error={done.error ? "" : undefined}>
-              <span>{done.text}</span>
-              {done.undo ? <button type="button" className="nl-link" onClick={deck.undo}>{copy.done.undo}</button> : null}
-            </p>
-          ) : null}
-          {state === "cards" ? (
-            <article className="nl-card" aria-label={copy.card.label} data-card-kind={card.kind} data-card-group={card.group ? card.count : undefined}>
-              {/* Pull the handle down to fold the cards ("later" does the same). */}
-              <div className="nl-card-handle" aria-hidden="true" {...deck.handleTouch}><span /></div>
-              <p className="nl-card-tag">
-                {copy.card.position(deck.position.index, deck.position.total)} · {cardWhoseLine(card)}
-              </p>
-              <h2 className="nl-card-title">{card.title}</h2>
-              <p className="nl-card-line">{cardLine}</p>
-              {card.detail ? <p className="nl-card-sub">{card.detail}</p> : null}
-              {card.note ? <p className="nl-card-sub" data-card-note="">{card.note}</p> : null}
-              <div className="nl-card-actions">
-                <button type="button" className="nl-card-yes-button" disabled={deck.busy} onClick={() => void deck.yes()}>{card.yesButton}</button>
-                <button type="button" className="nl-card-word" data-card-action="other" onClick={deck.other}>{copy.card.other}</button>
-                <button type="button" className="nl-card-word" data-card-action="later" onClick={deck.fold}>{copy.card.later}</button>
-              </div>
-            </article>
-          ) : state === "folded" ? (
-            <button type="button" className="nl-folded" onClick={deck.unfold}>
-              <strong>{copy.card.folded(remaining)}</strong> <span>{copy.card.open}</span>
-            </button>
-          ) : state === "clear" ? (
-            <div className="nl-clear" role="status">
-              <p className="nl-clear-big">{copy.home.allClear}</p>
-              <p className="nl-clear-sub">{copy.home.allClearSub}</p>
-            </div>
-          ) : null}
+          {thumb}
         </div>
       )}
+      {sideSlot ? createPortal(
+        state === "idle" && !done ? null : (
+          <div className="nl-desk-cards">
+            {remaining ? <p className="nl-desk-cards-label">{copy.desk.cardsFor(remaining)}</p> : null}
+            {thumb}
+            {upcoming.length ? (
+              <ul className="nl-desk-next" aria-label={copy.desk.cardNext}>
+                {upcoming.slice(0, 6).map((next) => (
+                  <li key={next.key} className="nl-desk-next-row">
+                    <span className="nl-desk-next-title">{next.title}</span>
+                    <span className="nl-desk-next-whose">{cardWhoseShort(next)} · {copy.desk.cardNext}</span>
+                    {next.amountMinor != null && !next.group ? <span className="nl-desk-next-amount">{amount(next.amountMinor, { cents: true })}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ),
+        sideSlot
+      ) : null}
       <HomeFigures
         page={page}
         leadFor={leadFor}
@@ -149,6 +180,12 @@ export function NewLookHome({ month, plannedMinor, spentMinor, categoryShare, ca
       />
     </section>
   );
+}
+
+// Whose a card is, short, for the desk's list of the next ones.
+function cardWhoseShort(card) {
+  const owner = card?.owner ? `${card.owner}'s` : "";
+  return [owner, card?.accountName ?? ""].filter(Boolean).join(" ") || "the household's";
 }
 
 function MonthBlock({ gauge, amount, moneyShown }) {
