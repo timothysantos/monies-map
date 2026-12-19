@@ -38,6 +38,16 @@
     padding-inline: var(--nl-page-pad);
   }
 
+  /* The route grid's one column never grows past the page column for a
+     wide child's own minimum (it would run under the right column). */
+  html[data-new-look] .shell.is-new-look .app-route-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-new-look] .shell.is-new-look .app-route-grid > * {
+    min-width: 0;
+  }
+
   html[data-new-look] .nl-top {
     padding: 28px 0 6px;
   }
@@ -112,30 +122,29 @@
     font-weight: 700;
   }
 
-  /* The ask field at the page's foot, over an opaque band of the page
-     colour (the rail's ::after), so no row shows under or beside it. */
-  html[data-new-look] .nl-ask-field {
-    position: fixed;
-    bottom: 20px;
-    left: var(--nl-page-left);
-    width: var(--nl-page-w);
-    background: var(--page);
-  }
-
-  html[data-new-look] .nl-foot::after {
-    content: "";
+  /* The ask field at the page's foot (the shell's .nl-page-foot), in an
+     opaque band of the page colour across the page column, so no row shows
+     under or beside it. The band's height is --nl-foot-h. */
+  .nl-page-foot {
     position: fixed;
     right: var(--nl-side-w);
     bottom: 0;
     left: calc(var(--nl-rail-w) + 1px);
-    z-index: -1;
-    height: calc(var(--nl-foot-h) + 8px);
+    z-index: 70;
+    box-sizing: border-box;
+    padding: 8px 0 20px calc(var(--nl-page-pad) - 1px);
     background: var(--page);
-    pointer-events: none;
+    font-family: var(--nl-font);
+    font-variant-numeric: tabular-nums;
+    color: var(--nl-ink);
   }
 
-  html[data-new-look] .nl-foot[data-ask-page]::after {
-    display: none;
+  .nl-page-foot button {
+    font-family: inherit;
+  }
+
+  .nl-page-foot .nl-ask-field {
+    width: var(--nl-page-w);
   }
 
   /* Ask's layer over the page (from 1100 px it is the right column): it
@@ -161,6 +170,12 @@
 
   html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
     right: calc(100vw - var(--nl-page-left) - var(--nl-page-w) + var(--nl-add-expense-w) + 8px);
+  }
+
+  /* Entries' picked-rows bar: on the page column, never over the rail. */
+  html[data-new-look] .entries-pick-bar {
+    left: var(--nl-page-left);
+    max-width: var(--nl-page-w);
   }
 
   html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
@@ -226,10 +241,13 @@
 
 /* ---- The desk: the right column ----------------------------------------- */
 @media (min-width: 1100px) {
+  /* The page keeps about 620 px of content where it can (the pages were
+     drawn for the 760 px column before): the right column takes what is
+     left, between 340 and 560 px (the mock's). */
   html[data-new-look] {
-    --nl-rail-w: 220px;
-    --nl-side-w: clamp(420px, 34vw, 560px);
-    --nl-page-pad: 40px;
+    --nl-rail-w: 200px;
+    --nl-page-pad: 28px;
+    --nl-side-w: clamp(340px, calc(100vw - var(--nl-rail-w) - 2 * var(--nl-page-pad) - 620px), 560px);
   }
 
   /* With nothing open: a quiet note. Home's cards fill the slot above it
@@ -246,7 +264,7 @@
     gap: 14px;
     width: var(--nl-side-w);
     box-sizing: border-box;
-    padding: 30px 32px 26px;
+    padding: 30px 24px 26px;
     overflow-y: auto;
     overscroll-behavior: contain;
     border-left: var(--nl-rule);
@@ -261,6 +279,12 @@
 
   .nl-side-slot:not(:empty) + .nl-side-note {
     display: none;
+  }
+
+  /* Something is open in the column (page-flags.js deskColumn): the note
+     under it is not there for a reader either. */
+  body[data-desk-column] .nl-side-note {
+    visibility: hidden;
   }
 
   .nl-side-empty {
@@ -356,7 +380,7 @@
     height: 100dvh;
     max-height: none;
     margin: 0;
-    padding: 26px 32px 0;
+    padding: 26px 24px 0;
     box-sizing: border-box;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -396,7 +420,7 @@
     max-width: none;
     height: 100dvh;
     max-height: none;
-    padding: 26px 32px;
+    padding: 26px 24px;
     border: 0;
     border-left: var(--nl-rule);
   }
@@ -436,8 +460,20 @@
   }
 
   /* ---- Settings: an open section is the column -------------------------- */
+  /* The open section must be placed on the screen, so nothing around it
+     may be the box a fixed child is placed in: not the page's size
+     container (styles.css's `container: shell`, whose queries start at
+     725 px and never match a page column of 720 px or less) and not the
+     panel's blur. */
+  html[data-new-look] .shell.is-new-look {
+    container-type: normal;
+  }
+
+  /* No blur behind the panel either. */
   html[data-new-look] .shell .settings-page.panel {
     grid-template-columns: minmax(0, 1fr);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   html[data-new-look] .shell .settings-page .settings-section.is-open > .settings-section-body {
@@ -446,13 +482,30 @@
     right: 0;
     bottom: 0;
     z-index: 61;
+    grid-row: auto;
+    grid-column: auto;
+    /* Its rows keep their own height in the screen-tall column, and it
+       scrolls (a row never shrinks under the next). */
+    grid-auto-rows: max-content;
+    align-content: start;
     width: var(--nl-side-w);
+    height: 100dvh;
     max-height: none;
     box-sizing: border-box;
     margin: 0;
-    padding: 30px 32px 26px;
+    padding: 30px 24px 26px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-top: 0;
     border-left: var(--nl-rule);
     background: var(--page);
+  }
+}
+
+/* A wide desk: the mock's rail and margins. */
+@media (min-width: 1440px) {
+  html[data-new-look] {
+    --nl-rail-w: 220px;
+    --nl-page-pad: 40px;
   }
 }
