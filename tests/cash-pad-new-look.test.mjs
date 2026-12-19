@@ -44,6 +44,10 @@ test("save is the plain word with nothing typed or with money hidden", () => {
 
 test("the + marks the history entry with Ask's own pad-shown key, so Type it instead lands on the entry", async () => {
   const { PAD_SHOWN_STATE } = await import("../src/client/new-entry-pad.js");
+  // The + and its pad live in just-paid-host.jsx (App.jsx only renders the
+  // host and needs nothing of new-entry-pad, tests/new-entry-pad.test.mjs).
+  const host = readFileSync(new URL("../src/client/just-paid-host.jsx", import.meta.url), "utf8");
+  assert.match(host, new RegExp(`JUST_PAID_SHOWN_STATE = Object\\.freeze\\(\\{ ${PAD_SHOWN_STATE}: true \\}\\)`));
   const app = readFileSync(new URL("../src/client/App.jsx", import.meta.url), "utf8");
-  assert.match(app, new RegExp(`const PAD_SHOWN_STATE = "${PAD_SHOWN_STATE}";`));
+  assert.match(app, /"entries", JUST_PAID_SHOWN_STATE\)/);
 });
