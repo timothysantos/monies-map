@@ -70,10 +70,14 @@ async function expectThreeColumns(page, size) {
     expect(part.x).toBeGreaterThanOrEqual(rail.x + rail.width);
     expect(part.x + part.width).toBeLessThanOrEqual(side.x);
   }
-  expect(field.x - (rail.x + rail.width)).toBeLessThanOrEqual(48);
+  // At most 880 px of content, centred in the page column: the room left
+  // and right of the ask field is even.
+  expect(field.width).toBeLessThanOrEqual(882);
+  const leftRoom = field.x - (rail.x + rail.width);
+  const rightRoom = side.x - (field.x + field.width);
+  expect(Math.abs(leftRoom - rightRoom)).toBeLessThanOrEqual(3);
   // The page keeps its room: about 620 px of content where the screen has it.
   expect(field.width).toBeGreaterThanOrEqual(Math.min(620, size.width - rail.width - side.width - 80));
-  expect(field.width).toBeLessThanOrEqual(722);
   // The ask field is at the page's foot, not in the rail.
   expect(field.y + field.height).toBeGreaterThan(size.height - 40);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
@@ -114,8 +118,21 @@ for (const size of DESKS) {
       const second = await box(words.nth(1));
       expect(second.y).toBeGreaterThan(first.y + first.height - 1);
       expect(Math.abs(second.x - first.x)).toBeLessThan(2);
-      await expect(page.locator(".nl-word.is-current")).toHaveAttribute("data-word", "home");
-      expect(Number(await page.locator(".nl-word.is-current").evaluate((item) => getComputedStyle(item).fontWeight))).toBe(800);
+      const current = page.locator(".nl-word.is-current");
+      await expect(current).toHaveAttribute("data-word", "home");
+      // Metro type, no box: heavy, no fill, a short accent bar at its left.
+      const look = await current.evaluate((item) => ({
+        weight: getComputedStyle(item).fontWeight,
+        fill: getComputedStyle(item).backgroundColor,
+        bar: getComputedStyle(item, "::before").width,
+        barColour: getComputedStyle(item, "::before").backgroundColor,
+        colour: getComputedStyle(item).color
+      }));
+      expect(Number(look.weight)).toBe(800);
+      expect(look.fill).toBe("rgba(0, 0, 0, 0)");
+      expect(look.bar).toBe("3px");
+      expect(look.barColour).toBe(look.colour);
+      expect(Number(await words.nth(1).evaluate((item) => getComputedStyle(item).fontWeight))).toBe(300);
       // No word bar at the foot: every word sits in the rail's top half.
       for (const word of await words.all()) expect((await box(word)).y).toBeLessThan(size.height / 1.5);
       await page.locator(".nl-word[data-word='entries']").click();
@@ -244,6 +261,61 @@ for (const size of DESKS) {
       await done.getByRole("button").click();
       await expect(side.locator(".nl-done")).toContainText(/undone|back/i);
       await expect(card).toBeVisible();
+    });
+
+    test("Home starts with the month: no empty room above it, and the big number grows with the column", async ({ page }) => {
+      await start(page, { size });
+      await open(page, `/summary?view=household&month=${MONTH}`);
+      const top = await box(page.locator(".nl-top"));
+      const label = await box(page.locator(".nl-fill-top"));
+      expect(label.y - (top.y + top.height)).toBeLessThan(60);
+      const numberSize = Number.parseFloat(await page.locator(".nl-fillnum").evaluate((element) => getComputedStyle(element).fontSize));
+      expect(numberSize).toBeGreaterThanOrEqual(118 * 0.99);
+      if (size.width >= 1900) expect(numberSize).toBeGreaterThanOrEqual(150);
+      expect(numberSize).toBeLessThanOrEqual(160);
+    });
+
+    test("the Ask page names itself once: the shell's title, its own kept for screen readers", async ({ page }) => {
+      await start(page, { size });
+      await open(page, "/ask?view=household");
+      const own = page.locator(".ask-page .ask-head > h2");
+      await expect(own).toHaveCount(1);
+      expect((await own.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
+      await expect(page.locator(".nl-title")).toHaveText("ask");
+    });
+
+    test("a Settings section in the right column takes focus, and Escape closes it back to its row", async ({ page }) => {
+      await start(page, { size });
+      await open(page, "/settings");
+      const accounts = page.locator(".settings-section-toggle").filter({ hasText: /accounts/i }).first();
+      await accounts.click();
+      const body = page.locator(".settings-section.is-open > .settings-section-body");
+      await expect(body).toBeVisible();
+      await expectInColumn(page, body);
+      await expect(body).toBeFocused();
+      await expect(page.locator(".nl-side-note")).toBeHidden();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".settings-section.is-open")).toHaveCount(0);
+      await expect(accounts).toBeFocused();
+      await expect(page.locator(".nl-side-note")).toBeVisible();
+    });
+
+    test("View and scope opens from Entries' Filters row in the right column, the list beside it", async ({ page }) => {
+      await start(page, { size });
+      await open(page, ENTRIES);
+      const filters = page.locator("[data-row='filters']");
+      await filters.click();
+      const dialog = page.getByRole("dialog", { name: "View and scope" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute("data-desk-column", "");
+      await expectInColumn(page, dialog);
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+      // Its filters are there; the page has none of its own on the desk.
+      await expect(dialog.locator(".entries-filter-bar, .entries-filter-stack").first()).toBeVisible();
+      await expectPageUsable(page, page.locator(".entry-row").first());
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(filters).toBeFocused();
     });
 
     test("with money hidden nothing in the right column shows an amount", async ({ page }) => {
