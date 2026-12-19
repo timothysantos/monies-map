@@ -481,11 +481,15 @@ html[data-new-look] .sheet-discard-scrim {
 /* ---- With the keyboard up (use-keyboard-inset.js) a sheet keeps its room
    for the form: the title and the name step down, the line under the title
    goes, and the bar's buttons take the smallest tap size. */
-html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-title, .lsd-title-input) {
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content)[data-keyboard] :is(.lsd-title, .lsd-title-input) {
   max-height: 3.3em;
   overflow-y: auto;
   font-size: 26px;
   letter-spacing: -0.8px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content)[data-keyboard] .lsd-amount {
+  font-size: min(40px, 11vw);
 }
 
 html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy > p {
