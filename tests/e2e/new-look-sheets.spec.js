@@ -16,7 +16,9 @@ import { postJson, reseedDemo } from "./helpers";
 // first field. Enter saves. With the switch off the frames are as they were.
 
 const PHONE = { width: 390, height: 844 };
-const DESK = { width: 1280, height: 900 };
+// A wide screen below the desk, where a dialog is centred (from 1100 px it
+// is the right column: new-look-desktop.spec.js).
+const DESK = { width: 1000, height: 900 };
 const PHONES = [
   { width: 320, height: 568, keyboard: 260 },
   { width: 375, height: 557, keyboard: 291 },

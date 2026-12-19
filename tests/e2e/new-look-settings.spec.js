@@ -277,7 +277,7 @@ test("every colour preset still works from the new look's Colours, in light and 
   await modes.nth(0).click();
 });
 
-test("on a desk an open section sits beside the rows, one at a time, and stays in sight as the rows scroll", async ({ page }) => {
+test("on a desk an open section is the right column beside the rows, one at a time, and stays in sight as the rows scroll", async ({ page }) => {
   await start(page, { size: DESKTOP });
   await openSettings(page);
   const accounts = toggle(page, "Accounts");
@@ -286,8 +286,11 @@ test("on a desk an open section sits beside the rows, one at a time, and stays i
   await expect(body).toBeVisible();
   const row = await accounts.boundingBox();
   const panel = await body.boundingBox();
+  const side = await page.locator(".nl-side").boundingBox();
   expect(panel.x).toBeGreaterThan(row.x + row.width);
-  expect(panel.y).toBeLessThan(row.y + row.height);
+  // The desk's right column (design.md "New Look", "Desktop"), top to bottom.
+  expect(Math.round(panel.x)).toBe(Math.round(side.x));
+  expect(Math.round(panel.y)).toBe(0);
   // Opening another closes the first.
   const colours = toggle(page, "Colours");
   await colours.click();

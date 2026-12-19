@@ -536,7 +536,9 @@ test("Back then Next after a save sends nothing again, even before the plan is r
 });
 
 test("an entry changed in Entries shows on Month when the person comes back", async ({ page }) => {
-  await start(page, { size: DESKTOP, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
+  // Below the desk, where Entries edits a row in place (from 1100 px it is
+  // the right column's sheet: new-look-desktop.spec.js).
+  await start(page, { size: { width: 1000, height: 900 }, seed: async (current) => { await reseedDemo(current); await seedPlan(current); await seedFunding(current); } });
   await openMonth(page);
   const before = await spendPlan(page);
   await expect(page.locator(".nlm-fillnum")).toHaveText(`$${Math.floor(before.rails.leftMinor / 100).toLocaleString("en-SG")}`);

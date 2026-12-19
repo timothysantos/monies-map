@@ -63,7 +63,7 @@ async function expectThreeColumns(page, size) {
   expect(rail.width).toBeGreaterThanOrEqual(200);
   expect(Math.round(side.x + side.width)).toBe(size.width);
   expect(Math.round(side.height)).toBe(size.height);
-  expect(side.width).toBeGreaterThanOrEqual(420);
+  expect(side.width).toBeGreaterThanOrEqual(340);
   expect(side.width).toBeLessThanOrEqual(560);
   // The page's top and its ask field sit between them, left-aligned.
   for (const part of [top, field]) {
@@ -71,6 +71,8 @@ async function expectThreeColumns(page, size) {
     expect(part.x + part.width).toBeLessThanOrEqual(side.x);
   }
   expect(field.x - (rail.x + rail.width)).toBeLessThanOrEqual(48);
+  // The page keeps its room: about 620 px of content where the screen has it.
+  expect(field.width).toBeGreaterThanOrEqual(Math.min(620, size.width - rail.width - side.width - 80));
   expect(field.width).toBeLessThanOrEqual(722);
   // The ask field is at the page's foot, not in the rail.
   expect(field.y + field.height).toBeGreaterThan(size.height - 40);
