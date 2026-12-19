@@ -4748,19 +4748,25 @@ never what it records.
     800 in the accent on the card tone, Ask's thread count beside "ask").
     The page sits beside it, left-aligned, its content at most 720 px
     (`--nl-page-w`); the people row and month are its top and the ask
-    field its foot, over an opaque band of the page colour (the rail's
-    `::after`). `--nl-foot-h` is then the ask field and the gap under it
-    (the shell measures `.nl-ask-field`), so every page, shelf and float
-    ends above it as on a phone; the shelf, the + and the group bar span
-    the page column only. Sheets and Ask open over the page as before
-    (Ask's layer reaches the screen's foot).
-  - From 1100 px (`NEW_LOOK_DESK_MIN_WIDTH`), the desk: a right column,
-    `clamp(420px, 34vw, 560px)` (`--nl-side-w`), the page's colour behind a
-    rule. The shell portals `.nl-side` there: a slot for the page
+    field its foot, in a band of its own across the page column
+    (`.nl-page-foot`, portalled by the shell, opaque in the page colour).
+    `--nl-foot-h` is then that band's height (the shell measures it), so
+    every page, shelf and float ends above it as on a phone; the shelf,
+    the +, the group bar and the picked-rows bar keep to the page column.
+    The route grid's one column is `minmax(0, 1fr)`, so a wide child never
+    widens the page under the right column. Sheets and Ask open over the
+    page as before (Ask's layer reaches the screen's foot).
+  - From 1100 px (`NEW_LOOK_DESK_MIN_WIDTH`), the desk: a right column
+    (`--nl-side-w`) that takes what is left once the page has about 620 px
+    of content, between 340 and 560 px (the mock's 560 from about 1,500
+    px; the rail is 200 px with 28 px margins, and the mock's 220 and 40
+    from 1440 px), the page's colour behind a rule. The shell portals `.nl-side` there: a slot for the page
     (`setDeskSideSlot`, `useDeskSideSlot`) and, while the slot is empty, a
     quiet note in the mock's words ("open something on the left to see it
     here" and its line). Whatever opens shows in that rectangle, above the
-    note, while the page stays visible, scrollable and usable:
+    note (which is hidden while `body[data-desk-column]`, the page flag
+    held by whatever is open there), while the page stays visible,
+    scrollable and usable:
     - EntryMobileSheet is the column (`useNewLookDesk`): no backdrop, no
       scroll lock, nothing hidden from screen readers (`hideOthers` off),
       focus moved in but not trapped, `aria-modal` off,
@@ -4773,7 +4779,8 @@ never what it records.
       desk (`entryEditorInSheet`), not in place; Splits opens a split and a
       settlement as its dialog (`splitEditorInSheet`), and Splits' group,
       split and settlement dialogs are not modal there (`modal={false}`, no
-      overlay, the dialog focused on open).
+      overlay, the dialog focused on open and focus given back to what had
+      it on close, `useDeskReturnFocus`).
     - The category list (a popover from 761 px; package C's
       `category-picker-host.jsx` is untouched) is placed as the column by
       its popper wrapper (`:has(> .category-popover)`, a child `:has()`).
@@ -4784,7 +4791,11 @@ never what it records.
       round button closes it, Escape closes it and focus returns to the ask
       field; the page's floats stay.
     - Settings: an open section's body is the column (the 761 px grid's
-      second column folds into it).
+      second column folds into it; its rows keep their height and it
+      scrolls). For a fixed child to reach the screen, the desk drops the
+      shell's size container (styles.css `container: shell`, whose queries
+      start at 725 px and never match a page column of 720 px or less) and
+      the Settings panel's blur.
     - Home: the decision cards are the column (`new-look-home.jsx` portals
       them into the slot): "for either of you · N", the card with its yes,
       other and later, the done line with Undo, then up to six next ones as
