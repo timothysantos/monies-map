@@ -93,7 +93,8 @@ test("the list in the new look: the shell says who and when, figures and rows on
   expect(await style(group, "border-top-left-radius")).toBe("0px");
   const row = page.locator(".entry-row-main").first();
   expect(Number(await style(row.locator(".entry-row-description > strong"), "font-weight"))).toBeLessThanOrEqual(300);
-  expect(Number(await style(row.locator(".entry-row-amount > strong"), "font-weight"))).toBeGreaterThanOrEqual(700);
+  // The amount's dollars heavy, its cents light (the Metro row, 2026-12-19).
+  expect(Number(await style(row.locator(".entry-row-amount .entry-row-dollars"), "font-weight"))).toBeGreaterThanOrEqual(700);
   expect(await style(row, "border-left-style")).toBe("solid");
   expect(await style(row, "border-left-color")).not.toBe(TRANSPARENT);
   // A phone row is two lines: the category label sits under the shop.
@@ -202,9 +203,15 @@ test("the category label opens the one category list in the calm style and chang
   await openNewLookEntries(page);
   const row = page.locator(".entry-row").filter({ hasText: description });
   const changed = page.waitForResponse((response) => response.url().includes("/api/entries/update") && response.ok());
+  const guessed = page.waitForResponse((response) => response.url().includes("/api/entries/category-guess"));
   await row.locator(".entry-row-category-button").click();
   const sheet = page.locator(".is-category-sheet");
   await expect(sheet).toBeVisible();
+  // The new look draws the list at once and settles the best guess's place
+  // when the answer comes (design.md "Category list"); pick after that, as a
+  // person would.
+  await guessed;
+  await page.waitForTimeout(100);
   expect(await style(sheet.locator(".category-pick-search"), "border-top-width")).toBe("0px");
   expect(await style(sheet.locator(".category-pick-row").nth(1), "background-color")).toBe(TRANSPARENT);
   await categoryOption(page, "Bills").click();
