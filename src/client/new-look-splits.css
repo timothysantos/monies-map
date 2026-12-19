@@ -641,16 +641,31 @@ html[data-new-look] .shell.is-new-look .panel-splits .splits-strip-half span {
   white-space: nowrap;
 }
 
-/* ---- Add expense: a plain word above the ask field --------------------- */
+/* ---- Add expense: the one round add button, like Entries' + ------------
+   Floating alone above the foot with nothing behind it (owner report,
+   2026-12-19: it was a word on an opaque band that hid the rows under it).
+   It adds an expense to the open split group; the receipt says what it
+   adds, and its name ("Add expense") is the button's own label for a
+   screen reader. Where it sits: new-look.css. */
 html[data-new-look] .entries-fab.splits-fab {
+  gap: 0;
+  width: var(--nl-fab-w);
+  height: var(--nl-fab-w);
+  padding: 0;
   border: 0;
-  border-radius: 0;
-  background: var(--page);
-  box-shadow: none;
-  color: var(--nl-teal);
-  font-family: var(--nl-font);
-  font-weight: 600;
-  text-transform: lowercase;
+  border-radius: 50%;
+  background: var(--nl-gold-fill);
+  box-shadow: var(--chrome-shadow);
+  color: var(--nl-on-fill);
+}
+
+html[data-new-look] .entries-fab.splits-fab svg {
+  width: 24px;
+  height: 24px;
+}
+
+html[data-new-look] .entries-fab.splits-fab .splits-fab-label {
+  display: none;
 }
 
 /* ---- Sheets and dialogs: Splits' and the trip page's own ---------------

@@ -1466,7 +1466,10 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         selectedMode={selectedMode}
         isHousehold={isHouseholdView}
         readOnly={isHouseholdView}
-        hideBar={Boolean(inlineSplitDraft)}
+        // The new look floats nothing over the list but its add button
+        // (owner report, 2026-12-19): the open group stays in the page, in
+        // the strip just above its name ("all" opens All groups).
+        hideBar={Boolean(inlineSplitDraft) || newLook}
         searchQuery={splitSearchQuery}
         archivedBatchCount={archivedBatches.length}
         onClearSearch={() => updateSplitSearch("")}
