@@ -4735,6 +4735,69 @@ never what it records.
   marked with an accent edge; the spend bars and legend are not drawn).
   Money hidden: no tone, as before. `tests/e2e/new-look-settings.spec.js`.
 
+- Desktop (owner decision via the canvas, 2026-12-19; the V8desk mocks,
+  `Screen.dc.html`'s desk grid `220px | 1fr | 560px`; `new-look-desk.css`
+  loaded last with `new-look.jsx`, `new-look-desk.js` in the chunk,
+  `useNewLookDesk` in `new-look-switch.js` for the sheets outside it;
+  `tests/e2e/new-look-desktop.spec.js`). A phone (up to 760 px) is
+  unchanged.
+  - From 761 px, the rail: the foot (`.nl-foot`) is a column at the left,
+    `--nl-rail-w` wide and the screen's height: "monies map", then the word
+    bar's words one under another (`railWords`: the seven in their fixed
+    order, then ask, check my books and help; 17 px, 300, the current one
+    800 in the accent on the card tone, Ask's thread count beside "ask").
+    The page sits beside it, left-aligned, its content at most 720 px
+    (`--nl-page-w`); the people row and month are its top and the ask
+    field its foot, over an opaque band of the page colour (the rail's
+    `::after`). `--nl-foot-h` is then the ask field and the gap under it
+    (the shell measures `.nl-ask-field`), so every page, shelf and float
+    ends above it as on a phone; the shelf, the + and the group bar span
+    the page column only. Sheets and Ask open over the page as before
+    (Ask's layer reaches the screen's foot).
+  - From 1100 px (`NEW_LOOK_DESK_MIN_WIDTH`), the desk: a right column,
+    `clamp(420px, 34vw, 560px)` (`--nl-side-w`), the page's colour behind a
+    rule. The shell portals `.nl-side` there: a slot for the page
+    (`setDeskSideSlot`, `useDeskSideSlot`) and, while the slot is empty, a
+    quiet note in the mock's words ("open something on the left to see it
+    here" and its line). Whatever opens shows in that rectangle, above the
+    note, while the page stays visible, scrollable and usable:
+    - EntryMobileSheet is the column (`useNewLookDesk`): no backdrop, no
+      scroll lock, nothing hidden from screen readers (`hideOthers` off),
+      focus moved in but not trapped, `aria-modal` off,
+      `data-desk-column`. Focus returns to its opener on close; Escape
+      closes it; a click on the page closes it, as a tap on the backdrop
+      does. SheetDialog uses it on the desk, so every confirmation and
+      small dialog goes there too; a sheet row's picker (`ResponsiveSelect`
+      with `hideMobileTrigger`) opens the picker sheet over it.
+    - Entries opens the entry's editor and Add entry as that sheet on the
+      desk (`entryEditorInSheet`), not in place; Splits opens a split and a
+      settlement as its dialog (`splitEditorInSheet`), and Splits' group,
+      split and settlement dialogs are not modal there (`modal={false}`, no
+      overlay, the dialog focused on open).
+    - The category list (a popover from 761 px; package C's
+      `category-picker-host.jsx` is untouched) is placed as the column by
+      its popper wrapper (`:has(> .category-popover)`, a child `:has()`).
+    - Every other `.note-dialog-content` is placed in the column too; one
+      still modal keeps a transparent backdrop for a click outside.
+    - Ask's layer is the column, not modal: the page is not inert, the
+      grabber and "back to" row step aside (the page is in sight), the
+      round button closes it, Escape closes it and focus returns to the ask
+      field; the page's floats stay.
+    - Settings: an open section's body is the column (the 761 px grid's
+      second column folds into it).
+    - Home: the decision cards are the column (`new-look-home.jsx` portals
+      them into the slot): "for either of you · N", the card with its yes,
+      other and later, the done line with Undo, then up to six next ones as
+      hairline rows (title light, whose and "next" soft, amount heavy;
+      dots while money is hidden; `upcoming` from `useHomeDeck`). With no
+      card the note shows.
+  - Notices in the page from 761 px: App's import banner
+    (`.import-banner-slot`; `StateBanner` is package C's) is drawn as the
+    page's words on a hairline with no box: title, its line soft, the
+    action a teal word.
+  - Month keeps its own two columns inside the page column; its "how it's
+    going" is not moved into the right column yet.
+
 ## Transfer purpose row ("What is this for?")
 
 A transfer out to someone else in the household (DOMAIN.md "Transfer

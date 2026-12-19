@@ -373,6 +373,17 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   **subscriptions and bills**, **check my books** and **help** open those
   pages. On a phone, Ask keeps the words at the bottom, with "ask" after
   settings, so any page is one tap away.
+- **On a computer**: the page words run down the left side instead of
+  along the bottom (home to settings, then ask, check my books and help),
+  with the one you are on in bold. "ask about this…" sits at the bottom of
+  the page. On a wide screen a third column on the right shows whatever
+  you open, beside the page instead of over it: an entry, a split, settle
+  up, the category list, Ask's conversation or a Settings section. The
+  list stays where it is, so you can keep scrolling it or click another
+  row. **close**, Escape or a click on the page puts it away. On Home the
+  right column shows the things to decide ("for either of you · 3"), the
+  first one as a card and the next ones under it. With nothing open it
+  just says that things you open show there.
 
 # The screens
 
