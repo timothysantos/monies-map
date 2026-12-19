@@ -5,8 +5,8 @@
 // (Entries, Ask, Splits) they are asked for once the page is usable, from
 // the same moment the shell's overlays load (use-route-warmup.js): the
 // sheet and the list on a phone, the popover and the list on a wide
-// screen, through the picker's own preloadable lazy components
-// (preloadable-lazy.js), so the first open neither fetches nor suspends. Never on the first screen's path, never with the switch off, never
+// screen, through the picker's module loaders (category-picker-parts.js,
+// loaded-module.js), so the first open neither fetches nor waits. Never on the first screen's path, never with the switch off, never
 // with Save-Data or offline, and once a visit. A failed load is forgotten,
 // so the list's own open tries again.
 

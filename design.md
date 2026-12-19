@@ -4799,8 +4799,8 @@ searched.
   (`chooser-warmup.js`, from `use-route-warmup.js` beside the shell's
   overlays, with the parts in `category-picker-parts.js` so the first
   screen never imports the host; never with the switch off, Save-Data or
-  offline), and the picker's lazy components are `preloadableLazy`
-  (`preloadable-lazy.js`),
+  offline), and the picker's lazy parts are module loaders
+  (`loaded-module.js`, shared with the sheets' package),
   so a loaded list renders without suspending: React's fallback throttle
   had added ~450 ms to the first open. First open at a 4x slower CPU went
   from ~950 ms to ~170 ms (`tests/performance/category-list-open.spec.js`).

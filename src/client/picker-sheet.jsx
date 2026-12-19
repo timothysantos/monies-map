@@ -1,10 +1,10 @@
 import "./picker-sheet.css";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 
+import { moduleLoader } from "./loaded-module";
 import { paletteColour } from "./palette-colour";
-import { preloadableLazy } from "./preloadable-lazy";
 import { SheetSwipeDismiss } from "./sheet-swipe";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { BottomActions } from "./ui-components";
@@ -21,10 +21,11 @@ import { BottomActions } from "./ui-components";
 // - Several choices (`multiple`): options toggle; the bar has Clear and Done.
 // - A category list (`categoryPick`): the same sheet holds the shared category
 //   list (search, best guess first) in place of the plain options. The list is
-//   its own chunk, fetched only when a category list opens.
-const CategoryPickList = preloadableLazy(() => import("./category-pick-list"));
-// Loads the list ahead (category-picker-host.jsx, chooser-warmup.js).
-export const preloadCategoryPickList = CategoryPickList.preload;
+//   its own chunk, fetched only when a category list opens (or warmed with
+//   `preloadCategoryPickList`), and drawn the moment it is in: not through
+//   React.lazy, whose Suspense reveal React holds back 300 ms (loaded-module.js).
+const categoryPickList = moduleLoader(() => import("./category-pick-list"));
+export const preloadCategoryPickList = categoryPickList.preload;
 
 export default function PickerSheet({
   title,
@@ -43,6 +44,7 @@ export default function PickerSheet({
   // result count. Other pickers have no field and need nothing.
   const [sheet, setSheet] = useState(/** @type {HTMLElement | null} */ (null));
   useKeyboardInset(categoryPick ? sheet : null, { scrollFocused: false });
+  const CategoryPickList = categoryPickList.useLoadedModule(Boolean(categoryPick))?.default ?? null;
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="note-dialog-overlay" />
@@ -64,8 +66,9 @@ export default function PickerSheet({
             <X size={16} />
           </button>
         </div>
-        {categoryPick ? (
-          <Suspense fallback={<div className="mobile-select-options" data-sheet-body aria-busy="true" />}>
+        {categoryPick && !CategoryPickList ? (
+          <div className="mobile-select-options" data-sheet-body aria-busy="true" />
+        ) : categoryPick ? (
             <CategoryPickList
               variant="sheet"
               options={options}
@@ -78,7 +81,6 @@ export default function PickerSheet({
               onChoose={onChoose}
               onClose={onClose}
             />
-          </Suspense>
         ) : (
         <div className="mobile-select-options" data-sheet-body>
           {options.map((option) => {
