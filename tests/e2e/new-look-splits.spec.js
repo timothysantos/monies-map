@@ -65,22 +65,73 @@ async function seedTrip(page) {
   return tripEvent;
 }
 
-for (const size of [PHONE, { width: 320, height: 568 }]) {
-  test(`the scroll shortcut covers neither the group bar nor the foot at ${size.width}x${size.height}`, async ({ page }) => {
-    // A dozen more splits, so the page is long enough for the shortcut.
-    await start(page, {
-      size,
-      seed: async (current) => {
-        await reseedDemo(current);
-        for (let index = 0; index < 12; index += 1) {
-          await postJson(current, "/api/splits/expenses/create", {
-            groupId: null, date: `2025-10-${String(index + 2).padStart(2, "0")}`, description: `Shortcut dinner ${index + 1}`,
-            categoryName: "Food & Drinks", payerPersonName: "Tim", amountMinor: 4_000 + index, splitBasisPoints: 5000,
-            splitAmountMinor: 2_000, currency: "SGD", paymentMethod: "cash", paymentStatus: "recorded"
-          });
-        }
-      }
+async function seedLongSplits(current, label = "Round add dinner") {
+  await reseedDemo(current);
+  for (let index = 0; index < 12; index += 1) {
+    await postJson(current, "/api/splits/expenses/create", {
+      groupId: null, date: `2025-10-${String(index + 2).padStart(2, "0")}`, description: `${label} ${index + 1}`,
+      categoryName: "Food & Drinks", payerPersonName: "Tim", amountMinor: 4_000 + index, splitBasisPoints: 5000,
+      splitAmountMinor: 2_000, currency: "SGD", paymentMethod: "cash", paymentStatus: "recorded"
     });
+  }
+}
+
+test("on a phone the first expense is in sight much sooner, with the balance's size and 44 px targets kept (owner report, 2026-12-19)", async ({ page }) => {
+  // Before the tightening the first expense began at 708 px of a 390x844
+  // screen (the demo's Non-group expenses), under the foot's edge.
+  await start(page);
+  await openSplits(page);
+  const row = await page.locator(".split-activity-card").first().boundingBox();
+  expect(row.y, "the first expense starts at least 80 px higher than it did").toBeLessThanOrEqual(708 - 80);
+  expect(await style(page.locator(".splits-lead .lsd-amount").first(), "font-size")).toBe("52px");
+  for (const selector of [".splits-lead-settle", ".splits-lead-history", ".splits-lead-simplify-row", ".splits-search .search-filter-control", ".split-checks > summary"]) {
+    const control = page.locator(`article.panel-splits ${selector}`).first();
+    if (await control.count()) expect((await control.boundingBox()).height, selector).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("add expense is the one round button, floating alone; no group bar floats over the list; it adds to the open group", async ({ page }) => {
+  // Owner report, 2026-12-19: add expense and the group bar sat on an
+  // opaque band that hid the rows under it.
+  await start(page, { seed: (current) => seedLongSplits(current) });
+  await openSplits(page);
+  const add = page.locator(".splits-fab");
+  await expect(add).toBeVisible();
+  await expect(page.locator(".nl-shelf")).toHaveCount(0);
+  const box = await add.boundingBox();
+  const plus = { width: 52, height: 52 };
+  expect({ width: box.width, height: box.height }, "the same size as Entries' +").toEqual(plus);
+  expect(await style(add, "border-top-left-radius")).toBe("50%");
+  await expect(add).toHaveAccessibleName(/add expense/i);
+  await expect(add.locator(".splits-fab-label")).toBeHidden();
+  // Scrolled past the group strip: still no group bar, and the list shows
+  // beside the button and passes under it.
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await page.waitForTimeout(300);
+  await expect(page.locator(".splits-group-bar")).toHaveCount(0);
+  const at = (x, y) => page.evaluate(([px, py]) => document.elementsFromPoint(px, py).map((node) => (node.closest(".splits-fab") ? "fab" : node.closest(".split-list-section") ? "list" : node.closest(".nl-band, .nl-foot") ? "band" : "other")), [x, y]);
+  expect((await at(box.x - 30, box.y + box.height / 2))[0], "the list beside the button, not a band").toBe("list");
+  const under = await at(box.x + box.width / 2, box.y + box.height / 2);
+  expect(under[0]).toBe("fab");
+  expect(under.includes("list")).toBe(true);
+  // At the end the last expense scrolls wholly clear of the button and the foot.
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const last = await page.locator(".split-activity-card").last().boundingBox();
+    expect(last.y + last.height).toBeLessThanOrEqual(box.y);
+  }).toPass({ timeout: 10_000 });
+  // It adds an expense to the open split group, on Ask.
+  await add.click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/ask");
+  const params = new URL(page.url()).searchParams;
+  expect([params.get("mode"), params.get("from"), params.get("split_group")]).toEqual(["expense", "splits", "split-group-none"]);
+});
+
+for (const size of [PHONE, { width: 320, height: 568 }]) {
+  test(`the scroll shortcut covers neither add expense nor the foot at ${size.width}x${size.height}`, async ({ page }) => {
+    // A dozen more splits, so the page is long enough for the shortcut.
+    await start(page, { size, seed: (current) => seedLongSplits(current, "Shortcut dinner") });
     await openSplits(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expectShortcutClear(page);

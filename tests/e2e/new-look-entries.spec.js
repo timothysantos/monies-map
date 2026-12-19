@@ -154,6 +154,44 @@ test("the + sits over the foot: clear of the strip at rest and of the last row a
   expect(await style(pad.locator(".cash-pad-save"), "background-color")).toBe(await token(page, "--nl-gold-fill"));
 });
 
+test("on a phone the first entry is in sight much sooner, with the type and the 44 px targets kept (owner report, 2026-12-19)", async ({ page }) => {
+  // Before the tightening the first row began at 631 px of a 390x844
+  // screen (the demo's May), under the + and just above the foot.
+  await start(page);
+  await openNewLookEntries(page);
+  const row = await page.locator(".entry-row").first().boundingBox();
+  const plus = await page.locator(".entries-fab:not(.splits-fab)").boundingBox();
+  expect(row.y, "the first row starts at least 90 px higher than it did").toBeLessThanOrEqual(631 - 90);
+  expect(row.y + row.height, "the whole first row is above the +").toBeLessThanOrEqual(plus.y);
+  // Spent keeps its size, and every word and figure row keeps its 44 px reach.
+  expect(await style(page.locator(".entries-totals-lead .lsd-amount").first(), "font-size")).toBe("44px");
+  const reaches = await page.locator(".entries-panel-new-look-strip .nl-strip-word, .entries-totals-rows .lsd-row, .entries-search-top .search-filter-control").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+  expect(reaches.length).toBeGreaterThan(3);
+  for (const height of reaches) expect(height).toBeGreaterThanOrEqual(44);
+});
+
+test("the + floats alone: no band behind it, the rows show beside it and pass under it", async ({ page }) => {
+  // Owner report, 2026-12-19: the opaque shelf behind the + hid the rows.
+  await start(page);
+  await openNewLookEntries(page);
+  const fab = page.locator(".entries-fab:not(.splits-fab)");
+  await expect(fab).toBeVisible();
+  await expect(page.locator(".nl-shelf")).toHaveCount(0);
+  const plus = await fab.boundingBox();
+  expect(plus.width).toBe(52);
+  expect(plus.height).toBe(52);
+  // Mid-list: left of the + at its height is the list, and under the + too.
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.waitForTimeout(250);
+  const at = (x, y) => page.evaluate(([px, py]) => document.elementsFromPoint(px, py).map((node) => (node.closest(".entries-fab") ? "fab" : node.closest(".entries-date-groups") ? "list" : node.closest(".nl-band, .nl-foot") ? "band" : "other")), [x, y]);
+  const beside = await at(plus.x - 30, plus.y + plus.height / 2);
+  expect(beside[0], "the list is drawn beside the +, not a band").toBe("list");
+  const under = await at(plus.x + plus.width / 2, plus.y + plus.height / 2);
+  expect(under[0]).toBe("fab");
+  expect(under.includes("list"), "the list passes under the +").toBe(true);
+  expect(under.includes("band")).toBe(false);
+});
+
 for (const size of [PHONE, { width: 320, height: 568 }]) {
   test(`the scroll shortcut covers neither the +, the strip nor the foot at ${size.width}x${size.height}`, async ({ page }) => {
     await start(page, { size });
