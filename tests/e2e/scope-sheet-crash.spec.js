@@ -52,9 +52,10 @@ test.describe("View and scope sheet on a phone", () => {
 
   test("a View and scope sheet that cannot load leaves the app standing and leaves a crash report", async ({ page }) => {
     const reports = watchCrashReports(page);
-    await openSummary(page);
-    // The sheet's chunk fails to download.
+    // The sheet's chunk fails to download: when it loads with the shell's
+    // overlays once the page is usable, and again when the sheet opens.
     await page.route("**/mobile-context-sheet.jsx*", (route) => route.abort());
+    await openSummary(page);
     await page.locator(".mobile-context-trigger").tap();
 
     const sheet = page.getByRole("dialog", { name: "View and scope" });
