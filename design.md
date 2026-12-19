@@ -4951,10 +4951,14 @@ never what it records.
     scrollable and usable:
     - EntryMobileSheet is the column (`useNewLookDesk`): no backdrop, no
       scroll lock, nothing hidden from screen readers (`hideOthers` off),
-      focus moved in but not trapped, `aria-modal` off,
-      `data-desk-column`. Focus returns to its opener on close; Escape
-      closes it; a click on the page closes it, as a tap on the backdrop
-      does. SheetDialog uses it on the desk, so every confirmation and
+      focus moved in but neither trapped nor looped (Tab walks on to the
+      page, and focus there never closes it), `aria-modal` off,
+      `data-desk-column`. Focus returns to its opener on close. With
+      nothing changed, Escape closes it and a click on the page closes it,
+      as a tap on the backdrop does; with changes (`isDirty`), a click on
+      the page leaves it open beside the page and Escape asks "Discard
+      changes?" (`useSheetSwipeDismiss` with `deskColumn`; Splits' dialogs
+      the same), so work is never dropped. SheetDialog uses it on the desk, so every confirmation and
       small dialog goes there too; a sheet row's picker (`ResponsiveSelect`
       with `hideMobileTrigger`) opens the picker sheet over it.
     - Entries opens the entry's editor and Add entry as that sheet on the

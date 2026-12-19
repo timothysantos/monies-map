@@ -136,7 +136,8 @@ export function EntryMobileSheet({
         )}
         <FocusScope
           asChild
-          loop
+          // The desk column neither traps nor loops: Tab walks on to the page.
+          loop={!inDeskColumn}
           trapped={!inDeskColumn}
           onMountAutoFocus={(event) => {
             // Focus the sheet itself, not its first field, so opening a sheet

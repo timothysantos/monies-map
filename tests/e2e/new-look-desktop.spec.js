@@ -468,3 +468,20 @@ test("a Settle up with an amount typed stays when the page is pressed, and Escap
   await ask.getByRole("button", { name: "Discard" }).click();
   await expect(sheet).toBeHidden();
 });
+
+test("Tab walks out of the right column to the page: no loop, no trap", async ({ page }) => {
+  await start(page);
+  await open(page, ENTRIES);
+  await page.locator(".entry-row .entry-row-amount").first().click();
+  const sheet = page.getByRole("dialog", { name: "Edit entry" });
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  let left = false;
+  for (let step = 0; step < 80 && !left; step += 1) {
+    await page.keyboard.press("Tab");
+    left = await sheet.evaluate((element) => !element.contains(document.activeElement));
+  }
+  expect(left, "focus reached the page").toBe(true);
+  // Focus on the page never closes the column.
+  await expect(sheet).toBeVisible();
+});
