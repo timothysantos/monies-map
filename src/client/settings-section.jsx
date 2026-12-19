@@ -58,11 +58,12 @@ export function SettingsSection({ id, title, value = null, valueTone = undefined
       {isOpen ? (
         <div
           className="settings-section-body"
-          ref={flagRef}
+          // Only the desk column holds the page's desk-column flag.
+          ref={inDeskColumn ? flagRef : bodyRef}
           tabIndex={inDeskColumn ? -1 : undefined}
           aria-label={inDeskColumn ? title : undefined}
           role={inDeskColumn ? "region" : undefined}
-          onKeyDown={closeOnEscape}
+          onKeyDown={inDeskColumn ? closeOnEscape : undefined}
         >
           {children}
         </div>

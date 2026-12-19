@@ -485,3 +485,15 @@ test("Tab walks out of the right column to the page: no loop, no trap", async ({
   // Focus on the page never closes the column.
   await expect(sheet).toBeVisible();
 });
+
+test("with the switch off an open Settings section on a desk holds no desk-column flag", async ({ page }) => {
+  await start(page, { size: DESKS[1], newLook: false });
+  await open(page, "/settings?view=household");
+  await page.locator(".settings-section-toggle").first().click();
+  await expect(page.locator(".settings-section.is-open .settings-section-body")).toBeVisible();
+  expect(await page.evaluate(() => document.body.hasAttribute("data-desk-column"))).toBe(false);
+  // The body is a plain block, as before: no region, no focus stop.
+  const body = page.locator(".settings-section.is-open .settings-section-body");
+  expect(await body.getAttribute("tabindex")).toBeNull();
+  expect(await body.getAttribute("role")).toBeNull();
+});
