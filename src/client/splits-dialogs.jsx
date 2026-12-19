@@ -10,12 +10,15 @@ import { InlineError } from "./ui-states";
 import { SettlementLockNotice } from "./settlement-lock-notice";
 import { SheetDiscardConfirm, SheetDragHandle, useSheetSwipeDismiss } from "./sheet-swipe";
 import { ConfirmLead, SheetDialog } from "./sheet-dialog";
+import { SheetPrimaryButton } from "./sheet-frame";
 import { SplitExpenseCard } from "./split-expense-card";
 import { SplitGroupCard } from "./split-group-card";
 import { SplitSettlementCard } from "./split-settlement-card";
 import { BottomActions } from "./ui/lead-support-detail";
 import { useDraftChanged } from "./use-draft-changed";
 import { useKeyboardInset } from "./use-keyboard-inset";
+import { useNewLookDesk } from "./new-look-switch";
+import { focusDeskColumn, useDeskReturnFocus } from "./desk-column";
 import { useIsMobileLayout } from "./use-viewport";
 
 // The fields the group dialog edits: a change to any of them makes a swipe
@@ -27,6 +30,8 @@ function pickGroupFields(dialog) {
 // SplitsPanel owns the draft state; these dialogs keep the long JSX out of the panel body.
 export function SplitGroupDialog({ dialog, formError, isSubmitting, readOnly = false, onChange, onClose, onSave }) {
   const isMobileLayout = useIsMobileLayout();
+  const inDeskColumn = useNewLookDesk();
+  const returnFocus = useDeskReturnFocus(dialog, inDeskColumn);
   const [content, setContent] = useState(null);
   // On a phone the dialog is a bottom sheet and swipes down to close,
   // asking first once a field changed.
@@ -35,12 +40,15 @@ export function SplitGroupDialog({ dialog, formError, isSubmitting, readOnly = f
   const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, onClose });
 
   return (
-    <Dialog.Root open={Boolean(dialog)} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
+    <Dialog.Root open={Boolean(dialog)} modal={!inDeskColumn} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="note-dialog-overlay" />
+        {inDeskColumn ? null : <Dialog.Overlay className="note-dialog-overlay" />}
         <Dialog.Content
           ref={setContent}
           className="note-dialog-content split-dialog-content split-group-dialog split-expense-card-dialog"
+          onOpenAutoFocus={inDeskColumn ? (event) => focusDeskColumn(event, true) : undefined}
+          onCloseAutoFocus={returnFocus}
+          data-desk-column={inDeskColumn ? "" : undefined}
           {...swipe.contentProps}
         >
           {isMobileLayout ? <SheetDragHandle /> : null}
@@ -84,6 +92,8 @@ export function SplitGroupDialog({ dialog, formError, isSubmitting, readOnly = f
 
 export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptions, categories = [], formError, settlementLock = null, isUndoingSettlementLock = false, onUndoSettlementLock, isSubmitting, isSaveDisabled = false, readOnly = false, lockedBySettlement = false, onChange, onClose, onCloseAutoFocus = undefined, onSave, onViewLinkedEntry, onRequestDelete }) {
   const isMobileLayout = useIsMobileLayout();
+  const inDeskColumn = useNewLookDesk();
+  const returnFocus = useDeskReturnFocus(dialog, inDeskColumn, onCloseAutoFocus);
   const [content, setContent] = useState(null);
   // New, edit and view all use the split expense card (design.md, "Lead ·
   // Support · Detail"), on a phone and on a wide screen.
@@ -101,14 +111,15 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
   const groupName = groupOptions.find((group) => group.id === dialog?.groupId)?.name ?? "";
 
   return (
-    <Dialog.Root open={Boolean(dialog)} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
+    <Dialog.Root open={Boolean(dialog)} modal={!inDeskColumn} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="note-dialog-overlay" />
+        {inDeskColumn ? null : <Dialog.Overlay className="note-dialog-overlay" />}
         <Dialog.Content
           ref={setContent}
           className={`note-dialog-content split-dialog-content split-expense-card-dialog${dialog?.id ? "" : " split-expense-create"}`}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={onCloseAutoFocus}
+          onOpenAutoFocus={(event) => focusDeskColumn(event, inDeskColumn)}
+          onCloseAutoFocus={returnFocus}
+          data-desk-column={inDeskColumn ? "" : undefined}
           {...swipe.contentProps}
         >
           {isMobileLayout ? <SheetDragHandle /> : null}
@@ -178,9 +189,8 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
                   </button>
                 )}
                 primary={readOnly ? null : (
-                  <button type="submit" className="lsd-primary" disabled={isSubmitting || isSaveDisabled}>
-                    {isSubmitting ? messages.common.saving : splitsMessages.saveExpense}
-                  </button>
+                  // isSaveDisabled is "nothing changed": the new look reads Done and closes.
+                  <SheetPrimaryButton className="lsd-primary" label={isSubmitting ? messages.common.saving : splitsMessages.saveExpense} disabled={isSaveDisabled} busy={isSubmitting} isDirty={!isSaveDisabled} onDone={onClose} />
                 )}
               />
             </div>
@@ -194,6 +204,8 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
 
 export function SplitSettlementDialog({ dialog, groupOptions, people, formError, settlementLock = null, isUndoingSettlementLock = false, onUndoSettlementLock, isSubmitting, isSaveDisabled = false, readOnly = false, onChange, onClose, onSave, onViewLinkedEntry, onRequestDelete }) {
   const isMobileLayout = useIsMobileLayout();
+  const inDeskColumn = useNewLookDesk();
+  const returnFocus = useDeskReturnFocus(dialog, inDeskColumn);
   const [content, setContent] = useState(null);
   // On a phone the dialog is a bottom sheet (Settle up, Record
   // settlement) and swipes down to close, asking first when the draft
@@ -203,13 +215,15 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
   const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, onClose });
 
   return (
-    <Dialog.Root open={Boolean(dialog)} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
+    <Dialog.Root open={Boolean(dialog)} modal={!inDeskColumn} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="note-dialog-overlay" />
+        {inDeskColumn ? null : <Dialog.Overlay className="note-dialog-overlay" />}
         <Dialog.Content
           ref={setContent}
           className="note-dialog-content split-dialog-content split-settlement-dialog split-expense-card-dialog"
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => focusDeskColumn(event, inDeskColumn)}
+          onCloseAutoFocus={returnFocus}
+          data-desk-column={inDeskColumn ? "" : undefined}
           {...swipe.contentProps}
         >
           {isMobileLayout ? <SheetDragHandle /> : null}
@@ -263,9 +277,7 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
                   </button>
                 )}
                 primary={readOnly ? null : (
-                  <button type="submit" className="lsd-primary" disabled={isSubmitting || isSaveDisabled}>
-                    {isSubmitting ? messages.common.saving : dialog?.id ? splitsMessages.saveSettlementEdit : splitsMessages.saveSettlement}
-                  </button>
+                  <SheetPrimaryButton className="lsd-primary" label={isSubmitting ? messages.common.saving : dialog?.id ? splitsMessages.saveSettlementEdit : splitsMessages.saveSettlement} disabled={isSaveDisabled} busy={isSubmitting} isDirty={!isSaveDisabled} onDone={onClose} />
                 )}
               />
             </div>

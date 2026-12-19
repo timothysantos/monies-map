@@ -1,6 +1,7 @@
 import { use, useSyncExternalStore } from "react";
 
 import { deviceStorage } from "./device-storage";
+import { useMediaQuery } from "./use-viewport";
 
 // Settings > "Try the new look" (owner decision, 2026-12-18; design.md "New
 // look"): one switch per device, off unless the person turned it on here.
@@ -111,6 +112,26 @@ const serverSnapshot = () => false;
 /** Whether this device shows the new look. */
 export function useNewLook() {
   return useSyncExternalStore(newLookStore.subscribe, newLookStore.getSnapshot, serverSnapshot);
+}
+
+// ---- The desk ------------------------------------------------------------
+// From this width the new look is three columns (design.md "New Look",
+// "Desktop"): the word rail, the page, and the right column where sheets,
+// dialogs and Ask open beside the page instead of over it. The same number
+// is in new-look-desk.css and new-look-desk.js (the new look's chunk imports
+// no first-screen module).
+export const NEW_LOOK_DESK_MIN_WIDTH = 1100;
+export const NEW_LOOK_DESK_QUERY = `(min-width: ${NEW_LOOK_DESK_MIN_WIDTH}px)`;
+
+/**
+ * Whether a sheet or dialog opens in the desk's right column: the new look
+ * is on and the screen is desk wide. Such a sheet takes no backdrop and no
+ * scroll lock, so the page beside it stays usable.
+ */
+export function useNewLookDesk() {
+  const on = useNewLook();
+  const wide = useMediaQuery(NEW_LOOK_DESK_QUERY);
+  return on && wide;
 }
 
 // ---- Page-group styles that pages ask for ---------------------------------

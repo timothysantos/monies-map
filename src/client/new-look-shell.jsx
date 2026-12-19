@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { APP_TIME_ZONE, todayInAppTimeZone } from "./app-dates";
 import { newLookCopy } from "./copy/new-look-copy";
 import { setNewLookActions, setNewLookAskOrigin } from "./new-look-bridge";
+import { setDeskSideSlot, useDeskLayout } from "./new-look-desk";
 import { useHold } from "./new-look-hold";
 import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 import {
@@ -19,6 +20,7 @@ import {
   scopeSuffix,
   stepPage,
   pageTitleWord,
+  railWords,
   wordBarScrollLeft,
   wordBarWords
 } from "./new-look-model";
@@ -209,6 +211,9 @@ export function NewLookShell({
   }));
   const threads = useAskThreadsHere(pageKey);
   const insights = usePageInsights();
+  // Phone, rail (761 px and up) or desk (1100 px and up: the right column).
+  const layout = useDeskLayout();
+  const onDesk = layout === "desk";
   const askOpenRef = useRef(false);
   askOpenRef.current = askOpen;
   const askViewRef = useRef(askView);
@@ -228,6 +233,8 @@ export function NewLookShell({
     if (askOpen) document.documentElement.dataset.newLookAsk = "";
     else delete document.documentElement.dataset.newLookAsk;
   }, [askOpen]);
+  // On the desk the layer is the right column: its note steps aside.
+  useEffect(() => (askOpen && onDesk ? holdPageFlag(PAGE_FLAG.deskColumn) : undefined), [askOpen, onDesk]);
   const goToPage = useCallback((page) => {
     if (page === "trips") {
       // The trips list the Entries picker reads, through its one owner
@@ -320,14 +327,16 @@ export function NewLookShell({
       return undefined;
     }
     wasOpenRef.current = true;
-    const page = headerRef.current?.closest("main") ?? null;
+    // On the desk the layer is the right column beside the page, which
+    // stays usable; elsewhere it covers the page, which is inert meanwhile.
+    const page = onDesk ? null : headerRef.current?.closest("main") ?? null;
     page?.setAttribute("inert", "");
     const layer = layerRef.current;
     if (layer && !layer.contains(document.activeElement)) layer.focus({ preventScroll: true });
     return () => {
       page?.removeAttribute("inert");
     };
-  }, [askOpen]);
+  }, [askOpen, onDesk]);
   // With the phone keyboard up the layer rests on it (--keyboard-inset,
   // new-look.css), so its way back stays in sight above and the message box
   // below. The helper comes with Ask's chunk, which the layer loads anyway.
@@ -409,7 +418,8 @@ export function NewLookShell({
   const canScope = Boolean(current && current.id !== "household" && scopeChoices.length > 1);
   const suffix = canScope ? scopeSuffix(scope.selectedKey) : "";
   const nameHold = useHold({ onHold: () => setScopeOpen(true), disabled: !canScope });
-  const words = wordBarWords(tabId);
+  // The rail has room for ask, check my books and help after the seven.
+  const words = layout === "phone" ? wordBarWords(tabId) : railWords(tabId);
   // The bar keeps its order; it scrolls only to keep the current word in
   // view, as little as it can (wordBarScrollLeft).
   const wordsRef = useRef(/** @type {HTMLElement | null} */ (null));
@@ -431,8 +441,12 @@ export function NewLookShell({
   // text size, the Ask page's foot without the field or a wrapped chip
   // never leave a page's last row under it.
   const footRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  // With the rail the foot is the rail (the page's whole height); what a
+  // page ends above is the ask field's band at the page's foot.
+  const pageFootRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const hasAskField = !(askOpen || tabId === "ask");
   useLayoutEffect(() => {
-    const foot = footRef.current;
+    const foot = layout === "phone" ? footRef.current : pageFootRef.current;
     if (!foot) return undefined;
     const root = document.documentElement;
     const publish = () => {
@@ -443,10 +457,10 @@ export function NewLookShell({
     publish();
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
     observer?.observe(foot);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty("--nl-foot-h");
-    };
+    return () => observer?.disconnect();
+  }, [layout, hasAskField]);
+  useLayoutEffect(() => () => {
+    document.documentElement.style.removeProperty("--nl-foot-h");
   }, []);
   // A pull down on the layer's top (its grabber and back row) closes it.
   const pullRef = useRef(/** @type {{ x: number, y: number } | null} */ (null));
@@ -464,6 +478,37 @@ export function NewLookShell({
   const backWord = pageTitleWord(tabId) || copy.ask.thePage;
   const monthPicker = !onOpenMonth && renderMonthPicker ? renderMonthPicker(title) : null;
   const chipLabel = threads.parked ? askThreadChipLabel(threads.parked, { moneyHidden }) : "";
+
+  // The ask field: in the foot above the word bar on a phone; with the
+  // rail, at the page's foot in a band of its own (.nl-page-foot). The Ask
+  // page's own message box stands in for it, and the open layer hides it.
+  const askField = askOpen || tabId === "ask" ? null : (
+    <div className="nl-ask-field">
+      {insights.entry ? (
+        <button
+          type="button"
+          className="nl-ask-insights"
+          aria-label={insights.isNew ? `${copy.ask.insights}. ${copy.ask.insightsNew}` : copy.ask.insights}
+          data-new={insights.isNew ? "" : undefined}
+          onClick={() => openAsk("insights")}
+        >
+          <AskSpark />
+          {insights.isNew ? <span className="nl-ask-dot" aria-hidden="true" /> : null}
+        </button>
+      ) : null}
+      <button ref={askFieldRef} type="button" className={`nl-ask-open${insights.entry ? " has-insights" : ""}`} aria-label={copy.ask.open} onClick={() => openAsk()}>
+        {insights.entry ? null : <AskSpark />}
+        <span className="nl-ask-placeholder">{copy.ask.placeholder}</span>
+      </button>
+      {chipLabel ? (
+        <button type="button" className="nl-ask-chip" aria-label={copy.ask.reopen(chipLabel.replace(/^↩ /, ""))} onClick={reopenParked}>{chipLabel}</button>
+      ) : null}
+      <button type="button" className="nl-ask-threads" aria-label={copy.ask.threads(threads.count)} onClick={() => openAsk("threads")}>
+        {threads.count ? <span>{threads.count}</span> : null}
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+      </button>
+    </div>
+  );
 
   return (
     <>
@@ -530,7 +575,7 @@ export function NewLookShell({
         </div>
       </header>
       {askOpen ? createPortal(
-        <section ref={layerRef} className="nl-ask-layer" role="dialog" aria-modal="true" aria-label={copy.ask.layerLabel} tabIndex={-1}>
+        <section ref={layerRef} className="nl-ask-layer" role="dialog" aria-modal={onDesk ? undefined : "true"} aria-label={copy.ask.layerLabel} tabIndex={-1} data-desk-column={onDesk ? "" : undefined}>
           <div className="nl-ask-grab" aria-hidden="true" onTouchStart={onPullStart} onTouchEnd={onPullEnd} />
           <button type="button" className="nl-where" aria-label={copy.ask.backTo(backWord)} onClick={closeAsk} onTouchStart={onPullStart} onTouchEnd={onPullEnd}>
             <span className="nl-where-back" aria-hidden="true">‹</span>
@@ -570,34 +615,9 @@ export function NewLookShell({
       {/* The Ask page is Ask: its own message box stands in for the ask
           field, above the word bar, which stays the way to every page. */}
       {createPortal(
-        <div ref={footRef} className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined}>
-          {askOpen || tabId === "ask" ? null : (
-            <div className="nl-ask-field">
-              {insights.entry ? (
-                <button
-                  type="button"
-                  className="nl-ask-insights"
-                  aria-label={insights.isNew ? `${copy.ask.insights}. ${copy.ask.insightsNew}` : copy.ask.insights}
-                  data-new={insights.isNew ? "" : undefined}
-                  onClick={() => openAsk("insights")}
-                >
-                  <AskSpark />
-                  {insights.isNew ? <span className="nl-ask-dot" aria-hidden="true" /> : null}
-                </button>
-              ) : null}
-              <button ref={askFieldRef} type="button" className={`nl-ask-open${insights.entry ? " has-insights" : ""}`} aria-label={copy.ask.open} onClick={() => openAsk()}>
-                {insights.entry ? null : <AskSpark />}
-                <span className="nl-ask-placeholder">{copy.ask.placeholder}</span>
-              </button>
-              {chipLabel ? (
-                <button type="button" className="nl-ask-chip" aria-label={copy.ask.reopen(chipLabel.replace(/^↩ /, ""))} onClick={reopenParked}>{chipLabel}</button>
-              ) : null}
-              <button type="button" className="nl-ask-threads" aria-label={copy.ask.threads(threads.count)} onClick={() => openAsk("threads")}>
-                {threads.count ? <span>{threads.count}</span> : null}
-                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
-              </button>
-            </div>
-          )}
+        <div ref={footRef} className="nl-foot" data-ask-page={tabId === "ask" ? "" : undefined} data-layout={layout}>
+          {layout === "phone" ? null : <p className="nl-rail-brand">{copy.desk.brand}</p>}
+          {layout === "phone" ? askField : null}
           <nav ref={wordsRef} className="nl-words" aria-label={copy.pagesLabel} data-no-page-swipe="">
             {words.map((item) => (item.page === "trips" ? (
               <button key={item.page} type="button" className={`nl-word${item.current ? " is-current" : ""}`} aria-current={item.current ? "page" : undefined} aria-busy={tripsLoading || undefined} data-word={item.page} onClick={() => goToPage("trips")}>{item.word}</button>
@@ -612,12 +632,28 @@ export function NewLookShell({
                 {...(PAGE_TARGETS[item.page] ? getNavIntentProps(PAGE_TARGETS[item.page].id) : {})}
               >
                 {item.word}
+                {/* The rail's count beside a word: Ask's threads. */}
+                {layout !== "phone" && item.page === "ask" && threads.count ? <span className="nl-word-count" aria-hidden="true">{threads.count}</span> : null}
               </Link>
             )))}
           </nav>
         </div>,
         document.body
       )}
+      {layout !== "phone" && askField ? createPortal(
+        <div ref={pageFootRef} className="nl-page-foot" data-no-page-swipe="">{askField}</div>,
+        document.body
+      ) : null}
+      {onDesk ? createPortal(
+        <aside className="nl-side" aria-label={copy.desk.sideLabel} data-no-page-swipe="">
+          <div className="nl-side-slot" ref={setDeskSideSlot} />
+          <div className="nl-side-note">
+            <p className="nl-side-empty">{copy.desk.sideEmpty}</p>
+            <p className="nl-side-hint">{copy.desk.sideNote}</p>
+          </div>
+        </aside>,
+        document.body
+      ) : null}
       {/* Opaque bands, no controls (new-look.css "Foot and edges"): the page
           scrolls under the status bar's band, and under the shelf a page's
           own floating actions sit on above the foot. */}

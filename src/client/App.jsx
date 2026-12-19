@@ -55,7 +55,7 @@ import { askConversationPresence } from "./ask-conversation-presence";
 import { useRemindersCue } from "./reminders-cue";
 import { AskDock, openAskDock } from "./ask-dock";
 import { PeriodMonthPicker } from "./app-shell-period-pickers";
-import { useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
+import { mobileContextSheet, useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
 import { slugify } from "./category-utils";
 import { formatMonthLabel } from "./formatters";
 import { TotalsVisibilityToggle, useMoneyPrivacy } from "./money-privacy";
@@ -124,11 +124,12 @@ import { useLiveSearchParams } from "./use-live-search-params";
 import { leadViewStore, useLeadView } from "./lead-view";
 import { LeadViewSwitch } from "./lead-view-switch";
 import { publishAppShell } from "./app-shell-watch";
-import { isNewLook, useNewLook } from "./new-look-switch";
+import { isNewLook, useNewLook, useNewLookDesk } from "./new-look-switch";
 
 const AskPanel = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskPanel })));
 const EntriesPanel = lazy(() => loadRouteModule("entries").then((module) => ({ default: module.EntriesPanel })));
-const MobileContextSheet = lazy(() => import("./mobile-context-sheet.jsx"));
+// Loaded with the shell's overlays on a phone, so View and scope opens at once.
+const MobileContextSheet = mobileContextSheet.Lazy;
 const CheckPanel = lazy(() => loadRouteModule("check").then((module) => ({ default: module.CheckPanel })));
 const TripPanel = lazy(() => loadRouteModule("trip").then((module) => ({ default: module.TripPanel })));
 const FaqPanel = lazy(() => loadRouteModule("faq").then((module) => ({ default: module.FaqPanel })));
@@ -344,6 +345,8 @@ export function App() {
   // loaded with Ask); the shell only reads whether one is in progress, for
   // the Ask tab's dot and the way back in.
   const newLook = useNewLook();
+  // The new look's desk: View and scope opens as its right column.
+  const newLookDesk = useNewLookDesk();
   const askConversation = useSyncExternalStore(askConversationPresence.subscribe, askConversationPresence.getSnapshot, askConversationPresence.getSnapshot);
   // New reminders for this view, from the answer Ask already kept (no request
   // of its own): the Ask tab's dot and the desktop Ask field's.
@@ -3326,7 +3329,7 @@ export function App() {
     // The dialog loads after the first screen (shell-overlays-loader.js).
     if (!shellOverlays) return trigger;
     return (
-      <shellOverlays.MobileContextDialog open={mobileContextOpen} onOpenChange={handleMobileContextOpenChange} trigger={trigger}>
+      <shellOverlays.MobileContextDialog open={mobileContextOpen} onOpenChange={handleMobileContextOpenChange} trigger={trigger} deskColumn={newLookDesk}>
         {/* The inside (and the swipe-down code) loads with the sheet, not the first screen. */}
         <ScreenErrorBoundary level="section">
           <Suspense fallback={null}>
@@ -3598,9 +3601,12 @@ export function App() {
         ) : null}
         {/* Route panels can hydrate lazily, so the fallback stays inside the
             routed region instead of replacing the whole shell. */}
-        {showImportInboxBanner || (!importBannerKnown && importBannerReserve > 0 && ["summary", "month"].includes(renderedTabId)) ? (
+        {/* The new look keeps no empty room for the banner while it is
+            unknown: its notice is one quiet line, and Home's top is the
+            month (design.md "New Look", "Desktop"). */}
+        {showImportInboxBanner || (!newLook && !importBannerKnown && importBannerReserve > 0 && ["summary", "month"].includes(renderedTabId)) ? (
           <ImportInboxBannerSlot
-            reserve={importBannerReserve}
+            reserve={newLook ? 0 : importBannerReserve}
             inbox={showImportInboxBanner ? importInboxBanner : null}
             onOpenImports={() => navigate(buildTabPath("imports", {
               viewId: selectedViewId,

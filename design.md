@@ -1961,6 +1961,10 @@ actions; it gives them the layout:
 - Wide screen: a centred Radix dialog (520 px, `wide` 720 px) with the same
   head, lead, rows and bar (`is-dialog-bar`, Cancel at the start, primary at
   the end). The first field takes focus, so the close button shows no ring.
+- In the new look both take its one sheet frame ("New Look", "Sheets,
+  dialogs and buttons"): "close" as a word at the top left instead of the
+  round ×, the accent button reading Done until something changes, and on
+  a phone a creating dialog's first field focused on open.
 - Fits the window: every desktop dialog (`.note-dialog-content`) is at most
   `min(86vh, 100dvh - 48px)` tall (a `vh` line first for browsers without
   `dvh`) and centred, so its top is never above the window. In `SheetDialog`
@@ -4557,6 +4561,56 @@ never what it records.
   no money rail, the name bars not filled at all (nothing shows a category
   at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
+- Sheets, dialogs and buttons (component pass, 2026-12-19; the owner's v10
+  mock): one frame and one button set for every sheet and dialog, keyed by
+  the components' own classes, never a page, so a portalled or new
+  overlay takes it wherever it opens (`new-look-sheet.css`, loaded with
+  `new-look.jsx`; `sheet-frame.jsx`). The frames: `.entry-mobile-sheet`
+  (EntryMobileSheet, SheetDialog on a phone), `.note-dialog-content`
+  (SheetDialog on a wide screen, the picker sheet, View and scope, Pick a
+  month and every Radix dialog built on it, Splits' included) and
+  `.shell-popover`. A sheet is the page colour, square, flat (no radius,
+  no shadow), a rule on top (on every side as a wide screen's dialog), the
+  scrim flat with no blur; a 40 x 4 grab handle; "close" as a word at the
+  top left in place of the round × (its name stays the frame's close
+  label, which starts with the word: `SheetCloseWord`), the title light
+  beside it and its line under it soft; the lead's name light and large
+  (`--nl-title-size`/`--nl-title-weight`, as typed) and its amount heavy
+  and huge (`--nl-amount-size`, shrinking with a 320 px phone; a typed
+  amount takes the same size), no icon disc (a caller's own control in its
+  place, the category's appearance, stays as a plain mark); hairline rows,
+  the label soft and small, the value 19/600. The bar: plain words, then
+  the one accent button, 56 px, naming the action (on a wide screen at its
+  own width at the end). The accent button is always the accent
+  (`SheetPrimaryButton`, `sheetPrimaryState`): while nothing has changed
+  it reads Done and only closes the sheet (no request; Enter does the
+  same); once something changes it names the act ("Save", "Settle up");
+  while saving it stays the accent, not pressable. Only what cannot be
+  saved yet (or a dialog that does not track changes, such as a typed
+  confirmation, while it is not ready) looks disabled, with a plain
+  reason under it. One button set, anywhere in the new look: primary the
+  accent; secondary a teal word; danger a rose word, never a fill (a
+  confirmation's action too); disabled one look in every preset and mode
+  (no fill, a hairline frame, the words in the soft ink, AA on the page);
+  an icon action in a sheet the mark alone in teal. Keyboard
+  focus is a 2 px accent outline, square, on buttons, links and options,
+  never the browser's blue ring (fields mark focus with their own line);
+  the frame itself never shows one. A chooser's options are words on
+  hairlines (21/300, the chosen one 800 with the accent tick), no colour
+  disc. Behaviour, new look only (the old look as it was): a sheet that
+  creates something (`focusOnOpen="first-field"`: Add entry, Create
+  account, a new category or match rule) focuses its first field on open
+  (`data-autofocus`, else the first text field, number or note; never a
+  choice, a date, a search in a list, a read-only bank fact or a field in
+  a closed fold), so typing starts at once; a sheet that shows or edits
+  what is there (the entry sheet, a split) focuses nothing, so no
+  keyboard rises (owner decision, 2026-12-19). Enter in a one-line field
+  saves the sheet (its form's submit), in a note it starts a new line.
+  Pickers and View and scope are choosers and focus nothing. Nothing animates a sheet in; it opens in one frame.
+  Pages keep only what is their own (Splits' orange save, the Imports desk
+  panel, lowercase fixed titles, the editor in place on a wide screen).
+  `tests/new-look-sheet.test.mjs`, `tests/e2e/new-look-sheets.spec.js`;
+  timings in `docs/audits/new-look-sheets.md`.
 - Entries (phase 4, `new-look-entries.css`, loaded with `new-look.jsx`;
   CSS only, over the same components, controls and test ids). The shell's
   people row and month say who and when, so the page's "Entries" title and
@@ -4574,13 +4628,13 @@ never what it records.
   the accent, over the foot at the right; the list ends with room for it,
   so the last row scrolls clear, and the up/down shortcut is a plain mark
   (where it sits: the shell above). Pick several marks a row by a heavy name and the tick, its
-  bar sits on the ask field. The entry sheet (and the desktop editor in
-  place), the delete question, View and scope, the cash pad and the one
-  category list (everywhere it opens in the new look) share the sheet
-  language: page colour, a light lowercase title, hairline rows, chips and
-  segments as words (the chosen one heavy), plain words for Close, Cancel
-  and Reset, Delete in rose ink, and one accent button that saves. With
-  the keyboard up the entry sheet's title and foot step down to one line.
+  bar sits on the ask field. The entry sheet, the delete question, View
+  and scope and the category list take the one sheet frame (above); the
+  desktop editor in place and the cash pad keep the same language here:
+  page colour, a light lowercase title, hairline rows, chips and segments
+  as words (the chosen one heavy), plain words for Close and Cancel,
+  Delete in rose ink, and one accent button that saves. With the keyboard
+  up a sheet's name and foot step down.
   A wide screen keeps the editor in place in the list (the shell's 760 px
   column leaves no room for a second one).
 - Splits and trips (`new-look-splits.css`, CSS only, loaded with
@@ -4680,6 +4734,96 @@ never what it records.
   the months as rows (name light, amount heavy in its tone, the chosen one
   marked with an accent edge; the spend bars and legend are not drawn).
   Money hidden: no tone, as before. `tests/e2e/new-look-settings.spec.js`.
+
+- Desktop (owner decision via the canvas, 2026-12-19; the V8desk mocks,
+  `Screen.dc.html`'s desk grid `220px | 1fr | 560px`; `new-look-desk.css`
+  loaded last with `new-look.jsx`, `new-look-desk.js` in the chunk,
+  `useNewLookDesk` in `new-look-switch.js` for the sheets outside it;
+  `tests/e2e/new-look-desktop.spec.js`). A phone (up to 760 px) is
+  unchanged.
+  - From 761 px, the rail: the foot (`.nl-foot`) is a column at the left,
+    `--nl-rail-w` wide and the screen's height: "monies map", then the word
+    bar's words one under another (`railWords`: the seven in their fixed
+    order, then ask, check my books and help; 17 px, 300, the current one
+    800 in the accent with a short accent bar at its left and no box, Metro
+    type; Ask's thread count beside "ask", the only count). The page sits
+    beside it with at most 880 px of content (`--nl-page-w`), centred in
+    its column when there is more room (`--nl-page-gap`), Home's big
+    number growing with it up to 160 px; the people row and month are its top and the ask
+    field its foot, in a band of its own across the page column
+    (`.nl-page-foot`, portalled by the shell, opaque in the page colour).
+    `--nl-foot-h` is then that band's height (the shell measures it), so
+    every page, shelf and float ends above it as on a phone; the shelf,
+    the +, the group bar and the picked-rows bar keep to the page column.
+    The route grid's one column is `minmax(0, 1fr)`, so a wide child never
+    widens the page under the right column. Sheets and Ask open over the
+    page as before (Ask's layer reaches the screen's foot).
+  - From 1100 px (`NEW_LOOK_DESK_MIN_WIDTH`), the desk: a right column
+    (`--nl-side-w`) that takes what is left once the page has about 620 px
+    of content, between 340 and 560 px (the mock's 560 from about 1,500
+    px; the rail is 200 px with 28 px margins, and the mock's 220 and 40
+    from 1440 px), the page's colour behind a rule. The shell portals `.nl-side` there: a slot for the page
+    (`setDeskSideSlot`, `useDeskSideSlot`) and, while the slot is empty, a
+    quiet note in the mock's words ("open something on the left to see it
+    here" and its line). Whatever opens shows in that rectangle, above the
+    note (which is hidden while `body[data-desk-column]`, the page flag
+    held by whatever is open there), while the page stays visible,
+    scrollable and usable:
+    - EntryMobileSheet is the column (`useNewLookDesk`): no backdrop, no
+      scroll lock, nothing hidden from screen readers (`hideOthers` off),
+      focus moved in but not trapped, `aria-modal` off,
+      `data-desk-column`. Focus returns to its opener on close; Escape
+      closes it; a click on the page closes it, as a tap on the backdrop
+      does. SheetDialog uses it on the desk, so every confirmation and
+      small dialog goes there too; a sheet row's picker (`ResponsiveSelect`
+      with `hideMobileTrigger`) opens the picker sheet over it.
+    - Entries opens the entry's editor and Add entry as that sheet on the
+      desk (`entryEditorInSheet`), not in place; Splits opens a split and a
+      settlement as its dialog (`splitEditorInSheet`), and Splits' group,
+      split and settlement dialogs are not modal there (`modal={false}`, no
+      overlay, the dialog focused on open and focus given back to what had
+      it on close, `useDeskReturnFocus` in `desk-column.js`).
+    - The category list (a popover from 761 px; package C's
+      `category-picker-host.jsx` is untouched) is placed as the column by
+      its popper wrapper (`:has(> .category-popover)`, a child `:has()`).
+    - Every other `.note-dialog-content` is placed in the column too; one
+      still modal keeps a transparent backdrop for a click outside.
+    - Ask's layer is the column, not modal: the page is not inert, the
+      grabber and "back to" row step aside (the page is in sight), the
+      round button closes it, Escape closes it and focus returns to the ask
+      field; the page's floats stay.
+    - Settings: an open section's body is the column (the 761 px grid's
+      second column folds into it; its rows keep their height and it
+      scrolls). For a fixed child to reach the screen, the desk drops the
+      shell's size container (styles.css `container: shell`, whose queries
+      start at 725 px and never match a page column of 720 px or less) and
+      the Settings panel's blur.
+    - Home: the decision cards are the column (`new-look-home.jsx` portals
+      them into the slot): "for either of you · N", the card with its yes,
+      other and later, the done line with Undo, then up to six next ones as
+      hairline rows (title light, whose and "next" soft, amount heavy;
+      dots while money is hidden; `upcoming` from `useHomeDeck`). With no
+      card the note shows.
+  - The new look keeps no empty room for App's import banner while the
+    Imports answer is unknown (the old look reserves the last visit's
+    height): Home's top is the month, with no gap under it.
+  - The Ask page's own title is kept for screen readers only from 761 px:
+    the shell's title names the page.
+  - Settings' open section in the column takes focus as it opens (a named
+    region), and Escape from inside it closes it and gives focus back to
+    its row (`settings-section.jsx`).
+  - View and scope: on the desk Entries' filters are View and scope's, as
+    on a phone (the mock's desk "show only" panel): the Filters row opens
+    it in the right column, not modal (`shell-overlays.jsx`, told by App's
+    `deskColumn`: that chunk imports nothing more, since an import there
+    split a first-screen file in two), and the page has no filter bar of
+    its own there.
+  - Notices in the page from 761 px: App's import banner
+    (`.import-banner-slot`; `StateBanner` is package C's) is drawn as the
+    page's words on a hairline with no box: title, its line soft, the
+    action a teal word.
+  - Month keeps its own two columns inside the page column; its "how it's
+    going" is not moved into the right column yet.
 
 ## Transfer purpose row ("What is this for?")
 

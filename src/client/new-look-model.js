@@ -40,6 +40,24 @@ export function wordBarWords(tabId) {
   return other ? [...words, { page: tabId, word: other, current: true }] : words;
 }
 
+// The rail on a computer (design.md "New Look", "Desktop") has room for the
+// pages reached from elsewhere too: after the seven, always in this order.
+const RAIL_EXTRA_PAGES = Object.freeze(["ask", "check", "faq"]);
+
+/**
+ * The word bar turned into the desk's rail: the seven in their fixed order,
+ * then ask, check my books and help, the current page marked.
+ * @returns {Array<{ page: string, word: string, current: boolean }>}
+ */
+export function railWords(tabId) {
+  const page = pageOfTab(tabId) ?? tabId;
+  return [...NEW_LOOK_PAGES, ...RAIL_EXTRA_PAGES].map((item) => ({
+    page: item,
+    word: OTHER_PAGE_WORDS[item] ?? item,
+    current: item === page
+  }));
+}
+
 /** The title word for a page with no month: its own word in the bar ("settings", "help"). */
 export function pageTitleWord(tabId) {
   return wordBarWords(tabId).find((item) => item.current)?.word ?? "";

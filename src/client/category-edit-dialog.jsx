@@ -29,6 +29,7 @@ export function CategoryEditDialog({
 
   return (
     <SheetDialog
+      focusOnOpen={isCreate ? "first-field" : undefined}
       className="settings-account-dialog settings-category-dialog"
       title={title}
       description={isCreate ? settingsMessages.createCategoryDetail : settingsMessages.editCategoryDetail}

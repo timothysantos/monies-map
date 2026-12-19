@@ -12,7 +12,9 @@ import { categoryOption, openJustPaid, postJson, reseedDemo } from "./helpers";
 // switch off Entries is as it was.
 
 const PHONE = { width: 390, height: 844 };
-const DESKTOP = { width: 1100, height: 900 };
+// A wide screen below the desk (from 1100 px an entry opens in the right
+// column instead: new-look-desktop.spec.js).
+const DESKTOP = { width: 1000, height: 900 };
 const NEW_LOOK_KEY = "monies.newLook.v1";
 const MONTH = "2026-05";
 const ENTRIES = `/entries?view=household&month=${MONTH}`;

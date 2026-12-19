@@ -249,6 +249,15 @@ measure browser cohorts with `D1_COUNTER_LATENCY_MS=100` on the wrapped
 copy; with that, Summary's handler went from ~1,040 ms to ~280 ms and the
 pills from ~860 ms to ~150 ms.
 
+A sheet opens in 120 ms or less (the new look's rule). Its inside must not
+be a `React.lazy` under a Suspense boundary that shows a fallback on the
+first open: React holds that boundary's content back 300 ms after the
+fallback (even when the chunk is already in), so the sheet waits about
+300 ms. Use `moduleLoader` (`src/client/loaded-module.js`): `useLoadedModule`
+draws a placeholder and then the module with no Suspense, or `Lazy` with a
+`preload()` that runs before the first open. Measured with
+`tests/performance/sheet-open.spec.js` (`docs/audits/new-look-sheets.md`).
+
 ### Performance gate for redesign PRs
 
 Every redesign PR (and any PR that touches a first-screen file, a page DTO

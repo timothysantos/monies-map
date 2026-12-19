@@ -1,9 +1,12 @@
 import "./picker-sheet.css";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 
+import { useNewLook } from "./new-look-switch";
+import { moduleLoader } from "./loaded-module";
 import { paletteColour } from "./palette-colour";
+import { SheetCloseWord } from "./sheet-frame";
 import { SheetSwipeDismiss } from "./sheet-swipe";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { BottomActions } from "./ui-components";
@@ -20,8 +23,11 @@ import { BottomActions } from "./ui-components";
 // - Several choices (`multiple`): options toggle; the bar has Clear and Done.
 // - A category list (`categoryPick`): the same sheet holds the shared category
 //   list (search, best guess first) in place of the plain options. The list is
-//   its own chunk, fetched only when a category list opens.
-const CategoryPickList = lazy(() => import("./category-pick-list"));
+//   its own chunk, fetched only when a category list opens (or warmed with
+//   `preloadCategoryPickList`), and drawn the moment it is in: not through
+//   React.lazy, whose Suspense reveal React holds back 300 ms (loaded-module.js).
+const categoryPickList = moduleLoader(() => import("./category-pick-list"));
+export const preloadCategoryPickList = categoryPickList.preload;
 
 export default function PickerSheet({
   title,
@@ -39,7 +45,11 @@ export default function PickerSheet({
   // sized to the visible area above it (picker-sheet.css), whatever the
   // result count. Other pickers have no field and need nothing.
   const [sheet, setSheet] = useState(/** @type {HTMLElement | null} */ (null));
+  // The new look (sheet-frame.jsx): the way out is a word at the top left,
+  // and an option is a word with no colour disc (new-look-sheet.css).
+  const newLook = useNewLook();
   useKeyboardInset(categoryPick ? sheet : null, { scrollFocused: false });
+  const CategoryPickList = categoryPickList.useLoadedModule(Boolean(categoryPick))?.default ?? null;
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="note-dialog-overlay" />
@@ -50,19 +60,23 @@ export default function PickerSheet({
       >
         <SheetSwipeDismiss onClose={onClose} />
         <div className="note-dialog-head mobile-select-head">
+          {newLook ? <SheetCloseWord className="mobile-select-close" label={closeLabel} onClose={onClose} /> : null}
           <Dialog.Title>{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{description}</Dialog.Description>
-          <button
-            type="button"
-            className="icon-action subtle-cancel mobile-select-close"
-            aria-label={closeLabel}
-            onClick={onClose}
-          >
-            <X size={16} />
-          </button>
+          {newLook ? null : (
+            <button
+              type="button"
+              className="icon-action subtle-cancel mobile-select-close"
+              aria-label={closeLabel}
+              onClick={onClose}
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
-        {categoryPick ? (
-          <Suspense fallback={<div className="mobile-select-options" data-sheet-body aria-busy="true" />}>
+        {categoryPick && !CategoryPickList ? (
+          <div className="mobile-select-options" data-sheet-body aria-busy="true" />
+        ) : categoryPick ? (
             <CategoryPickList
               variant="sheet"
               options={options}
@@ -75,7 +89,6 @@ export default function PickerSheet({
               onChoose={onChoose}
               onClose={onClose}
             />
-          </Suspense>
         ) : (
         <div className="mobile-select-options" data-sheet-body>
           {options.map((option) => {
@@ -89,7 +102,7 @@ export default function PickerSheet({
                 onClick={() => onChoose(option.value)}
               >
                 <span className="mobile-select-option-main">
-                  {option.iconKey ? (
+                  {option.iconKey && !newLook ? (
                     <span
                       className="mobile-select-option-icon"
                       style={{ "--category-color": paletteColour(option.colorHex) ?? "rgb(var(--accent-strong-rgb) / 0.16)" }}

@@ -192,6 +192,8 @@ export function EntryComposerMobileSection({
   return (
     <EntryMobileSheet
       title="Add entry"
+      // Creates an entry: its first field takes focus (the new look).
+      focusOnOpen="first-field"
       description="Create a ledger row without leaving the Entries page."
       errorMessage={errorMessage}
       saveLabel={saveLabel}

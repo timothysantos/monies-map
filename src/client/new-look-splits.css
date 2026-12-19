@@ -588,23 +588,11 @@ html[data-new-look] .entries-fab.splits-fab {
 }
 
 /* ---- Sheets and dialogs: Splits' and the trip page's own ---------------
-   Only the dialogs these pages open (the shared pickers, the month sheet
-   and the shell's overlays keep their look): a light title, hairline rows,
-   plain words, and the one accent button that names the action. */
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) {
-  border: 1px solid var(--nl-line);
-  border-radius: 0;
-  background: var(--page);
-  box-shadow: none;
-  color: var(--nl-ink);
-  font-family: var(--nl-font);
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(button, input, select, textarea) {
-  font-family: inherit;
-}
-
+   The frame, the lead, the rows, the bar and the words are the one sheet
+   frame and button set (new-look-sheet.css). What is here is these pages'
+   own: their heads and list rows, the amount field's line, the chips, the
+   Splits orange on the button that saves, and the open row on a wide
+   screen, which is a card on the page, not a sheet. */
 html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.note-dialog-head, .splits-sheet-head) {
   border-bottom: 0;
 }
@@ -623,18 +611,11 @@ html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-g
   font-weight: 300;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.icon-action, .splits-sheet-close, .totals-visibility-toggle--form) {
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.splits-sheet-close, .totals-visibility-toggle--form) {
   border: 0;
   background: none;
   box-shadow: none;
   color: var(--nl-soft);
-}
-
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .dialog-actions,
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-bottom.is-sheet-bar {
-  border-top: 1px solid var(--nl-line);
-  background: var(--page);
-  box-shadow: none;
 }
 
 /* Fixed app titles only: a title carrying a name the person typed (an
@@ -643,8 +624,7 @@ html[data-new-look] :is(.split-expense-card-dialog, .split-history-dialog, .spli
   text-transform: lowercase;
 }
 
-/* ---- The lead inside a split's sheet, and the open row on a wide screen */
-html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-card,
+/* ---- The open row on a wide screen: the same lead, as a card on the page */
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-card {
   padding: 0;
   border: 0;
@@ -653,12 +633,10 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-ca
   box-shadow: none;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-bubble,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-bubble {
   display: none;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-title,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-title {
   color: var(--nl-ink);
   font-size: 22px;
@@ -666,15 +644,12 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-ti
   letter-spacing: -0.5px;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-subtitle,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-subtitle {
   color: var(--nl-soft);
   font-size: 14px;
   font-weight: 300;
 }
 
-html[data-new-look] .split-expense-card-dialog .lsd-amount,
-html[data-new-look] .split-expense-card-dialog .lsd-amount-input,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-amount-input {
   font-family: var(--nl-font);
@@ -729,8 +704,8 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-ch
   font-weight: 600;
 }
 
-/* Detail rows: hairlines, the label light, the value strong. */
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-rows, .splits-sheet-list),
+/* Rows: the sheets' own list rows, and the open row's Detail rows. */
+html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-list,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-rows {
   border: 0;
   border-top: 1px solid var(--nl-line);
@@ -739,7 +714,7 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-ro
   box-shadow: none;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-row, .splits-sheet-row),
+html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-row,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-row {
   /* A sheet's rows keep the old 48px, so a phone with the keyboard up
      still shows as many of them. */
@@ -750,18 +725,17 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-ro
   color: var(--nl-ink);
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .splits-sheet-row + .splits-sheet-row {
+html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-row + .splits-sheet-row {
   border-top: 0;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-row-label,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-row-label {
   color: var(--nl-ink);
   font-size: 16px;
   font-weight: 300;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-row-value, .lsd-row-text, .lsd-row-input),
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-row-input,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card :is(.lsd-row-value, .lsd-row-text, .lsd-row-input) {
   color: var(--nl-ink);
   font-weight: 600;
@@ -791,8 +765,8 @@ html[data-new-look] :is(.split-list-sheet, .splits-groups-sheet) .splits-sheet-c
   font-weight: 600;
 }
 
-/* Buttons: other actions are plain words; the one that saves is the accent. */
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-quiet, .subtle-action, .dialog-secondary, .subtle-cancel:not(.icon-action)),
+/* Buttons: the open row's words, and the Splits orange on the one button
+   that saves (a disabled one takes the one disabled look). */
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card :is(.lsd-quiet, .subtle-action) {
   border: 0;
   border-radius: 0;
@@ -803,49 +777,16 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card :is(.ls
   font-weight: 600;
 }
 
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-primary, .dialog-primary):not(.is-danger),
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-primary:not(.is-danger) {
-  min-height: 56px;
-  border: 0;
-  border-radius: 0;
+html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-primary, .dialog-primary):not(.is-danger, :disabled),
+html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-primary:not(.is-danger, :disabled) {
   background: var(--nls-fill);
-  box-shadow: none;
   color: var(--nls-on-fill);
-  font-size: 18px;
-  font-weight: 800;
-}
-
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .splits-groups-sheet, .split-linked-entry-dialog, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) :is(.lsd-primary, .dialog-primary):disabled,
-html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-primary:disabled {
-  opacity: 0.5;
-}
-
-html[data-new-look] :is(.split-expense-card-dialog, .split-list-sheet, .trip-edit-sheet, .trip-review-sheet, .trip-sheet) .lsd-primary.is-danger {
-  border-radius: 0;
-  box-shadow: none;
-}
-
-html[data-new-look] .shell.is-new-look .panel-splits .split-inline-editor-card {
-  border: 0;
-  border-top: 1px solid var(--nl-line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
 }
 
 html[data-new-look] .split-expense-card-dialog .lsd-title-input::placeholder,
 html[data-new-look] .shell.is-new-look .panel-splits .split-expense-card .lsd-title-input::placeholder {
   color: var(--nl-soft);
   font-weight: 300;
-}
-
-/* Settle up reads as one sentence: who pays whom, then the amount under it. */
-html[data-new-look] .split-settlement-card:is(.is-sheet, .is-dialog) .lsd-hero {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-html[data-new-look] .split-settlement-card:is(.is-sheet, .is-dialog) .lsd-title {
-  font-size: 26px;
 }
 
 /* Usually shared and refunds: the callout's button is a plain word; the

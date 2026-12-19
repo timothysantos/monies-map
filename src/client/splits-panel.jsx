@@ -69,6 +69,7 @@ import { useRouteWorkReport } from "./use-route-work-status";
 import { useHashTarget } from "./use-hash-target";
 import { useAskReturn } from "./use-ask-origin";
 import { todayInAppTimeZone } from "./app-dates";
+import { useNewLookDesk } from "./new-look-switch";
 import { useIsMobileLayout } from "./use-viewport";
 import { splitCardLock } from "./split-card-lock";
 import { useSplitCorrection } from "./use-split-correction";
@@ -98,6 +99,10 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
   const location = useLocation();
   const [showBreakdown, setShowBreakdown] = useState(false);
   const useMobileSplitSheet = useIsMobileLayout();
+  // On the new look's desk a split opens in the right column beside the
+  // list (design.md "New Look", "Desktop"), as on a phone, not in place.
+  const splitInDeskColumn = useNewLookDesk();
+  const splitEditorInSheet = useMobileSplitSheet || splitInDeskColumn;
   const [archiveDialog, setArchiveDialog] = useState(null);
   // The settlements whose collapsed section at the end of the list is open.
   const [openSettlementIds, setOpenSettlementIds] = useState([]);
@@ -378,12 +383,12 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
   }, [resetForViewChange, splitsPage.month, view.id]);
 
   useEffect(() => {
-    if (!useMobileSplitSheet) {
+    if (!splitEditorInSheet) {
       return;
     }
 
     clearInlineSplitDraft();
-  }, [clearInlineSplitDraft, useMobileSplitSheet]);
+  }, [clearInlineSplitDraft, splitEditorInSheet]);
 
   useEffect(() => {
     const targetSplitExpenseId = searchParams.get("editing_split_expense");
@@ -426,7 +431,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
       return;
     }
 
-    if (isHouseholdView || useMobileSplitSheet) {
+    if (isHouseholdView || splitEditorInSheet) {
       returnToSplitIdRef.current = targetSplitExpenseId;
       openExpenseEditor(targetExpense);
     } else {
@@ -1497,8 +1502,8 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         onConfirmMatch={confirmMatch}
         onOpenArchive={openArchiveList}
         readOnly={isHouseholdView}
-        onEditExpense={isHouseholdView || useMobileSplitSheet ? openExpenseEditor : openInlineExpenseEditor}
-        onEditSettlement={isHouseholdView ? openSettlementEditor : (useMobileSplitSheet ? openSettlementEditor : openInlineSettlementEditor)}
+        onEditExpense={isHouseholdView || splitEditorInSheet ? openExpenseEditor : openInlineExpenseEditor}
+        onEditSettlement={isHouseholdView ? openSettlementEditor : (splitEditorInSheet ? openSettlementEditor : openInlineSettlementEditor)}
         onChangeInlineSplitDraft={setInlineSplitDraft}
         onCancelInlineSplit={() => {
           setInlineSplitDraft(null);

@@ -7,11 +7,16 @@
 // by the switch at boot), so it changes nothing while the switch is off. All
 // four land with the shell, so no page draws a frame in the old look first:
 // Entries' and Splits' come in this chunk; Imports' and Settings' the switch
-// starts beside it (new-look-switch.js).
+// starts beside it (new-look-switch.js). The component layers (sheets and
+// buttons, ...) come after the pages', which keep only what is their own.
 import "./new-look.css";
 import "./new-look-entries.css";
 import "./new-look-splits.css";
 import "./new-look-strip.css";
+import "./new-look-sheet.css";
+// The desk (rail, page and right column) comes last: it places the frames
+// above, never restyles them.
+import "./new-look-desk.css";
 
 export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";

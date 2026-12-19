@@ -122,8 +122,10 @@ test("dialog overlays and the mobile sheet are portalled straight into <body>", 
 
   const sheet = readFileSync(new URL("entry-mobile-sheet.jsx", clientDir), "utf8");
   // Inside the portal: the backdrop (RemoveScroll forwards its props, no
-  // wrapper) and the FocusScope with asChild around Dialog.Content.
-  assert.match(sheet, /<Dialog\.Portal>\s*<RemoveScroll forwardProps[^>]*>\s*<div className="entry-composer-overlay"(?: \{\.\.\.eventGuards\})? \/>\s*<\/RemoveScroll>\s*<FocusScope\s+asChild/);
+  // wrapper) and the FocusScope with asChild around Dialog.Content. On the
+  // new look's desk the backdrop is left out (the sheet is a column beside
+  // the page), so it may sit in that one condition.
+  assert.match(sheet, /<Dialog\.Portal>\s*(?:\{inDeskColumn \? null : \(\s*)?<RemoveScroll forwardProps[^>]*>\s*<div className="entry-composer-overlay"(?: \{\.\.\.eventGuards\})? \/>\s*<\/RemoveScroll>\s*(?:\)\}\s*)?<FocusScope\s+asChild/);
 });
 
 // Returns the argument of every :has() in a stylesheet (balanced parentheses).

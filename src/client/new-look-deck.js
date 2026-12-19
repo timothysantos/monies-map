@@ -265,6 +265,8 @@ export function useHomeDeck({ month, today, enabled, fetchRequiredQuery }) {
   return {
     state,
     card,
+    // The decisions after this one, for the desk's list beside the card.
+    upcoming: card ? cards.slice(1) : [],
     remaining,
     position: { index: decided + 1, total: decided + remaining },
     done,

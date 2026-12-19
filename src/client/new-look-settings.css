@@ -384,77 +384,17 @@ html[data-new-look] .settings-colour-preset.is-selected::after {
   font-weight: 800;
 }
 
-/* ---- Settings dialogs: the same language in the sheet ------------------- */
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) {
-  font-family: var(--nl-font);
-  color: var(--nl-ink);
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) :is(button, input, textarea, select) {
-  font-family: inherit;
-}
-
+/* ---- Settings dialogs ------------------------------------------------------
+   The frame, lead, rows, bar and buttons are the one sheet frame and button
+   set (new-look-sheet.css); here only their fixed titles in lowercase and a
+   category's appearance button without its disc. */
 html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) .sheet-dialog-head :is(h2, h3) {
-  font-size: 24px;
-  font-weight: 300;
-  letter-spacing: -0.8px;
   text-transform: lowercase;
 }
 
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) :is(.lsd-card, .lsd-rows) {
-  border: 0;
-  border-top: 1px solid var(--nl-line2);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) .lsd-card {
-  padding: 12px 0 4px;
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) .lsd-row {
-  padding-inline: 0;
-  border-bottom: 1px solid var(--nl-line);
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) .lsd-title {
-  font-size: 22px;
-  font-weight: 300;
-  letter-spacing: -0.6px;
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) :is(.lsd-bubble, .lsd-bubble-slot > .category-icon) {
+html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) .lsd-bubble-slot > .category-icon {
   border: 0;
   background: transparent;
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) :is(.lsd-primary, .dialog-primary) {
-  border: 0;
-  border-radius: 0;
-  background: var(--nl-gold-fill);
-  box-shadow: none;
-  color: var(--nl-on-fill);
-  font-size: 18px;
-  font-weight: 800;
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) :is(.lsd-primary, .dialog-primary).is-danger {
-  border: 2px solid var(--nl-red);
-  background: transparent;
-  color: var(--nl-red);
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) :is(.lsd-quiet, .subtle-action) {
-  border-radius: 0;
-  background: transparent;
-  color: var(--nl-teal);
-  font-weight: 600;
-}
-
-html[data-new-look] :is(.settings-account-dialog, .login-registration-dialog, .settings-reconciliation-dialog, .statement-checkpoint-dialog) .lsd-bottom.is-sheet-bar {
-  border-top: 1px solid var(--nl-line);
-  background: var(--page);
 }
 
 /* ---- Help: two tabs as a segmented row, the guide in plain type --------- */
@@ -1005,16 +945,8 @@ html[data-new-look] .ask-thread-action {
   font-weight: 600;
 }
 
-/* ---- Pick a month: rows of months, the chosen one in ink ---------------- */
-html[data-new-look] .summary-month-sheet {
-  font-family: var(--nl-font);
-  color: var(--nl-ink);
-}
-
-html[data-new-look] .summary-month-sheet :is(button, h2, h3) {
-  font-family: inherit;
-}
-
+/* ---- Pick a month: rows of months, the chosen one in ink ----------------
+   (its frame is the one sheet frame, new-look-sheet.css) */
 html[data-new-look] .summary-month-sheet .mobile-context-dialog-head :is(h2, h3) {
   font-size: 24px;
   font-weight: 300;

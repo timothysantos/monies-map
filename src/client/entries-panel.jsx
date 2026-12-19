@@ -34,12 +34,13 @@ import { figureCopy } from "./copy/figure-copy";
 import { splitShareCopy } from "./copy/split-share-copy";
 import { EntriesDateGroups } from "./entries-list";
 import { describeTopShares, EntriesBreakdownPanel, EntriesTotals, useEntriesBreakdownShown } from "./entries-overview";
-import { useNewLook } from "./new-look-switch";
+import { useNewLook, useNewLookDesk } from "./new-look-switch";
 import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 import { spendingCategoryShare } from "../domain/money-jobs";
 import { buildEntriesIslandContext } from "./entries-island-context";
 import { buildEntriesTotalsModel, describeEntryFilters } from "./entries-totals-model";
 import { EntriesFilterStack, SearchFilterInput } from "./entries-filter-stack";
+import { SheetPrimaryButton } from "./sheet-frame";
 import { EntryMobileSheet, EntrySplitGroupPickerFooter } from "./entry-mobile-sheet";
 import { useAskOriginSheet, useAskReturn } from "./use-ask-origin";
 import { applyCheckInAction, isCheckInActionApplied } from "./check-in-action";
@@ -178,6 +179,15 @@ export function EntriesPanel({
   const newLook = useNewLook();
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const useMobileEntrySheet = useIsMobileLayout();
+  // The entry's editor and Add entry open as the sheet on a phone, and on
+  // the new look's desk as its right column beside the list (design.md "New
+  // Look", "Desktop"); elsewhere the editor opens in place in the list.
+  const entryEditorInDeskColumn = useNewLookDesk();
+  const entryEditorInSheet = useMobileEntrySheet || entryEditorInDeskColumn;
+  // The filters too: on the desk they are View and scope's, in the right
+  // column, reached from the Filters row as on a phone (the mock's desk
+  // "show only" panel).
+  const filtersInSheet = entryEditorInSheet;
   const [isQuickExpenseSaving, setIsQuickExpenseSaving] = useState(false);
   const [quickExpensePendingKey, setQuickExpensePendingKey] = useState("");
   const [quickExpenseWarning, setQuickExpenseWarning] = useState("");
@@ -402,11 +412,11 @@ export function EntriesPanel({
   }, [entryView]);
 
   useLayoutEffect(() => {
-    if (!useMobileEntrySheet) {
+    if (!filtersInSheet) {
       return;
     }
     setShowMobileFilters(mobileContextOpen);
-  }, [mobileContextOpen, useMobileEntrySheet]);
+  }, [mobileContextOpen, filtersInSheet]);
 
   const wallets = useMemo(
     () => getEntryWalletFilterOptions(accounts),
@@ -1624,15 +1634,15 @@ export function EntriesPanel({
     entryCategoryOptions,
     searchSuggestions: entrySearchSuggestions,
     hideSearch: true,
-    hideToggle: useMobileEntrySheet,
-    hideRefresh: useMobileEntrySheet,
+    hideToggle: filtersInSheet,
+    hideRefresh: filtersInSheet,
     onToggleMobileFilters: toggleMobileFilters,
     onChangeFilter: updateEntryFilter,
     onChangeDays: updateEntryDays,
     onChangeSearch: updateEntrySearch,
     onResetFilters: resetEntryFilters,
     onRefresh: refreshEntriesFilters,
-    onDone: useMobileEntrySheet ? onCloseMobileContext : undefined
+    onDone: filtersInSheet ? onCloseMobileContext : undefined
   }), [
     openTripsSheet,
     tripName,
@@ -1650,7 +1660,7 @@ export function EntriesPanel({
     updateEntryDays,
     updateEntryFilter,
     updateEntrySearch,
-    useMobileEntrySheet,
+    filtersInSheet,
     wallets
   ]);
 
@@ -1659,7 +1669,7 @@ export function EntriesPanel({
       return undefined;
     }
 
-    if (!useMobileEntrySheet) {
+    if (!filtersInSheet) {
       onMobileFilterStateChange(null);
       return undefined;
     }
@@ -1667,7 +1677,7 @@ export function EntriesPanel({
     // On mobile the parent context owns the filter controls, so this effect
     // exports the current filter-stack props upward.
     onMobileFilterStateChange(filterStackProps);
-  }, [filterStackProps, onMobileFilterStateChange, useMobileEntrySheet]);
+  }, [filterStackProps, onMobileFilterStateChange, filtersInSheet]);
 
   useEffect(() => {
     if (!onMobileFilterStateChange) {
@@ -1804,7 +1814,7 @@ export function EntriesPanel({
                 <NewLookFilterWords share={stripBreakdown} filter={entryFilters.categories} activeFilterCount={activeEntryFilterCount} fallback={describeEntryFilters(activeEntryFilterCount)} />
               </Suspense>
             ) : describeEntryFilters(activeEntryFilterCount)}
-            onOpenFilters={useMobileEntrySheet ? onOpenMobileContext : undefined}
+            onOpenFilters={filtersInSheet ? onOpenMobileContext : undefined}
             onClearCategory={newLook && entryFilters.categories.length ? () => updateEntryFilter("category", []) : undefined}
             hideBreakdownRow={newLook}
           />
@@ -1856,7 +1866,7 @@ export function EntriesPanel({
         />
       ) : null}
 
-      {!useMobileEntrySheet && !entriesLoadError ? (
+      {!filtersInSheet && !entriesLoadError ? (
         <EntriesFilterStack {...filterStackProps} isPicking={pick.picking} onTogglePicking={togglePicking} />
       ) : null}
 
@@ -1869,7 +1879,7 @@ export function EntriesPanel({
         document.querySelector(".app-route-grid") ?? document.body
       ) : null}
 
-      {showEntryComposer && !useMobileEntrySheet ? (
+      {showEntryComposer && !entryEditorInSheet ? (
         <EntryComposerInlineSection
           warningMessage={quickExpenseWarning}
           errorMessage={entrySubmitError}
@@ -1892,7 +1902,7 @@ export function EntriesPanel({
         />
       ) : null}
 
-      {showEntryComposer && canPortalEntryComposer && useMobileEntrySheet ? createPortal(
+      {showEntryComposer && canPortalEntryComposer && entryEditorInSheet ? createPortal(
         <EntryComposerMobileSection
           errorMessage={entrySubmitError || quickExpenseWarning}
           saveLabel={isSavingEntryDraft || isQuickExpenseSaving ? "Saving..." : "Save"}
@@ -1916,7 +1926,7 @@ export function EntriesPanel({
         document.body
       ) : null}
 
-      {activeEditingEntry && canPortalEntryComposer && useMobileEntrySheet ? createPortal(
+      {activeEditingEntry && canPortalEntryComposer && entryEditorInSheet ? createPortal(
         <EntryMobileSheet
           title="Edit entry"
           description={entriesMessages.editCard.sheetContext(
@@ -1970,13 +1980,15 @@ export function EntriesPanel({
                       </button>
                     )}
                     primary={(
-                      <button
-                        type="submit"
+                      // The new look: Done (closes, no request) until something changes.
+                      <SheetPrimaryButton
                         className="lsd-primary"
-                        disabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !editingEntryCanSave}
-                      >
-                        {savingEntryId === activeEditingEntry.id ? messages.common.saving : "Save"}
-                      </button>
+                        label={savingEntryId === activeEditingEntry.id ? messages.common.saving : "Save"}
+                        disabled={Boolean(deletingEntryId) || !editingEntryCanSave}
+                        busy={Boolean(savingEntryId)}
+                        isDirty={hasEditingEntryChanges}
+                        onDone={closeEntryEditSheet}
+                      />
                     )}
                   />
                 </div>
@@ -2111,7 +2123,7 @@ export function EntriesPanel({
           isUndoingEntrySettlementLock={isUndoingEntrySettlementLock}
           onUndoEntrySettlementLock={() => void undoEntrySettlementLock()}
           hasEditingChanges={editingEntryCanSave}
-          renderInlineEditor={!useMobileEntrySheet}
+          renderInlineEditor={!entryEditorInSheet}
           getTripChip={getTripChip}
           onOpenTripPicker={(entry, element) => openTripPicker([entry], element)}
           onAcceptTripSuggestion={acceptTripSuggestion}

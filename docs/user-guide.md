@@ -356,12 +356,34 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   asks you to check it.
 - **A month that has ended**: what you kept (or how far over you went),
   and each category under or over its plan.
+- **Sheets and boxes that open over a page** (an entry, a split, settle
+  up, a question before deleting, a list to choose from): all look the
+  same. **close** at the top left puts it away (so does pulling it down).
+  The one coloured button at the bottom says what it does: **Done** while
+  you have changed nothing (it just closes), then **Save** (or "settle
+  up") once you change something. Everything else is a word, and delete
+  is in red. If something you typed cannot be saved yet, the button has
+  no colour and a short line under it says why. A sheet for something new
+  (a new entry or account) is ready for typing as it opens; one that
+  shows what is there opens without the keyboard. Pressing Enter in a
+  one-line box saves (in a note it starts a new line).
 - **Settings, Help and Ask**: the same pages and buttons in the new
   look's plainer style. On a computer, Settings opens a section in the
   column beside the list, one section at a time. At the top of Settings,
   **subscriptions and bills**, **check my books** and **help** open those
   pages. On a phone, Ask keeps the words at the bottom, with "ask" after
   settings, so any page is one tap away.
+- **On a computer**: the page words run down the left side instead of
+  along the bottom (home to settings, then ask, check my books and help),
+  with the one you are on in bold. "ask about this…" sits at the bottom of
+  the page. On a wide screen a third column on the right shows whatever
+  you open, beside the page instead of over it: an entry, a split, settle
+  up, the category list, Ask's conversation or a Settings section. The
+  list stays where it is, so you can keep scrolling it or click another
+  row. **close**, Escape or a click on the page puts it away. On Home the
+  right column shows the things to decide ("for either of you · 3"), the
+  first one as a card and the next ones under it. With nothing open it
+  just says that things you open show there.
 
 # The screens
 

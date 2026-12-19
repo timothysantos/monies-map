@@ -1,0 +1,537 @@
+/* The new look's one frame for sheets and dialogs and its one button set
+   (design.md "New look", "Sheets, dialogs and buttons"; the owner's v10
+   mock). Keyed by the components' own classes, never a page root, so every
+   sheet, dialog, picker and popover takes it wherever it opens, portalled to
+   <body> or not:
+   - .entry-mobile-sheet: EntryMobileSheet, and SheetDialog on a phone;
+   - .note-dialog-content: SheetDialog on a wide screen, the picker sheet,
+     View and scope, and every Radix dialog built on it (Splits' sheets);
+   - .shell-popover: the shell's popovers.
+   A sheet: a grab handle, the "close" word at the top left (sheet-frame.jsx),
+   the title light, the thing's name light and large, its amount heavy,
+   hairline rows, and one accent button that names the action; every other
+   action is a word, delete in the rose ink. No rounded corners, shadows,
+   icon discs or blue rings. Page stylesheets add only what is their own
+   (Splits' orange). Loaded with new-look.jsx, never on the first screen. */
+
+/* ---- The scrim: flat, no blur (a blur repaints the page on open) -------- */
+html[data-new-look] :is(.note-dialog-overlay, .entry-composer-overlay) {
+  background: rgba(18, 12, 8, 0.35);
+  backdrop-filter: none;
+}
+
+html[data-new-look][data-mode="dark"] :is(.note-dialog-overlay, .entry-composer-overlay) {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* ---- The frame ------------------------------------------------------------ */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) {
+  --bottom-actions-bleed: var(--nl-sheet-pad);
+  border: 0;
+  border-top: var(--nl-rule);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] .entry-mobile-sheet {
+  padding-inline: var(--nl-sheet-pad);
+}
+
+@media (max-width: 760px) {
+  html[data-new-look] .note-dialog-content {
+    padding-inline: var(--nl-sheet-pad);
+  }
+}
+
+/* A centred dialog or a popover floats over the page: a rule on every side. */
+html[data-new-look] .shell-popover {
+  border: var(--nl-rule);
+}
+
+@media (min-width: 761px) {
+  html[data-new-look] .note-dialog-content:not(.entry-mobile-sheet) {
+    border: var(--nl-rule);
+  }
+}
+
+html[data-new-look] .shell-popover .category-popover-arrow {
+  display: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+/* The frame takes focus only when it has no field; it is not a control. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover):focus {
+  outline: none;
+}
+
+/* The grab handle: a short bar in the strong line colour. */
+html[data-new-look] .sheet-drag-handle-bar {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--nl-line2);
+}
+
+/* ---- The head: "close" at the top left, the title beside it, light ------
+   (the copy wrapper steps out of the way so the title and its line under
+   it are laid out by the head itself). */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.entry-composer-head, .sheet-dialog-head, .mobile-select-head, .mobile-context-dialog-head) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px 16px;
+  min-height: var(--nl-target);
+  margin-bottom: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.entry-composer-copy, .sheet-dialog-copy) {
+  display: contents;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .nl-sheet-close {
+  order: 0;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  min-width: var(--nl-target);
+  min-height: var(--nl-target);
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-size: 15px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.entry-composer-head, .sheet-dialog-head, .mobile-select-head, .mobile-context-dialog-head) :is(h2, h3, [data-radix-dialog-title], .entry-composer-copy > strong) {
+  order: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 20px;
+  font-weight: 300;
+  letter-spacing: -0.4px;
+  line-height: 1.15;
+}
+
+html[data-new-look] .entry-mobile-sheet .entry-composer-head-actions {
+  order: 2;
+  gap: 4px;
+}
+
+/* The line under the title: a soft sentence across the sheet. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.entry-composer-head, .sheet-dialog-head) :is(.entry-composer-copy > p, .sheet-dialog-copy > p) {
+  order: 3;
+  flex: 1 0 100%;
+  margin: 2px 0 0;
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.35;
+}
+
+/* ---- The lead: the thing's name light and large, its amount heavy --------
+   No card and no icon disc; a caller's own control in the bubble's place
+   (a category's appearance) stays. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-card {
+  gap: 10px;
+  padding: 0 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble {
+  display: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero > .lsd-heading {
+  flex: 0 0 auto;
+}
+
+/* A caller's control in the disc's place (the entry's category, which opens
+   its list) stays, as a plain mark beside the name. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero:has(> .lsd-bubble-slot) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero:has(> .lsd-bubble-slot) > :is(.lsd-amount, .lsd-amount-column) {
+  grid-column: 1 / -1;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble-slot {
+  width: var(--nl-target);
+  height: var(--nl-target);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble-slot > .category-icon {
+  width: var(--nl-target);
+  height: var(--nl-target);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.lsd-title, .lsd-title-input) {
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: var(--nl-title-size);
+  font-weight: var(--nl-title-weight);
+  letter-spacing: -1.6px;
+  line-height: 1.05;
+}
+
+/* The name as a field: no box when it has focus, the accent line under it
+   (the frame focuses it on open, so it must not draw a ring). */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-title-input {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-title-input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--nl-gold-fill);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-subtitle {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* The amount under the name, at the left; a long one ($123,456.78) shrinks
+   with a 320 px phone rather than leaving the sheet. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero > :is(.lsd-amount, .lsd-amount-column) {
+  margin-left: 0;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-amount-column {
+  justify-items: start;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-amount {
+  justify-self: start;
+  font-size: min(var(--nl-amount-size), 15vw);
+  font-weight: var(--nl-amount-weight);
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-align: left;
+}
+
+/* A typed amount reads as the figure: the field takes the lead's size. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-amount :is(input, .lsd-amount-field) {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-amount-caption {
+  color: var(--nl-soft);
+  font-size: 14px;
+  font-weight: 300;
+}
+
+/* ---- Rows: hairlines, the label soft and small, the value in ink -------- */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-rows {
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-row {
+  min-height: var(--nl-row-min);
+  padding: 8px 0;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-row-label {
+  color: var(--nl-soft);
+  font-size: var(--nl-label-size);
+  font-weight: 400;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-row-text {
+  color: var(--nl-ink);
+  font-size: var(--nl-value-size);
+  font-weight: var(--nl-value-weight);
+}
+
+/* ---- The bar: plain words, then the one accent button --------------------- */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions, .entry-mobile-sheet-actions, .entry-edit-sheet-actions, .mobile-select-actions) {
+  gap: 18px;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+}
+
+/* A bar inside a bar (a dialog's actions around its BottomActions): one rule. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.dialog-actions, .entry-edit-sheet-actions) .lsd-bottom {
+  border-top: 0;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bottom.is-sheet-bar {
+  padding-inline: max(var(--nl-sheet-pad), env(safe-area-inset-right, 0px)) max(var(--nl-sheet-pad), env(safe-area-inset-left, 0px));
+}
+
+/* ---- The one button set -----------------------------------------------------
+   Primary: the accent, 56 px, naming the action. Anywhere in the new look;
+   in a sheet's bar it takes the room the words leave. */
+html[data-new-look] :is(.lsd-primary, .dialog-primary):not(.is-danger) {
+  min-height: var(--nl-action-h);
+  border: 0;
+  border-radius: 0;
+  background: var(--nl-gold-fill);
+  box-shadow: none;
+  color: var(--nl-on-fill);
+  font-family: var(--nl-font);
+  font-size: 19px;
+  font-weight: 800;
+  opacity: 1;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions, .entry-mobile-sheet-actions, .entry-mobile-sheet-confirm-buttons, .sheet-discard-actions) :is(.lsd-primary, .dialog-primary) {
+  flex: 1 1 auto;
+  max-width: none;
+  /* Room for "delete" and "close" beside it on a 320 px phone. */
+  min-width: 96px;
+  min-height: var(--nl-action-h);
+  border-radius: 0;
+}
+
+/* A wide screen's dialog: the button sits at the end at its own width. */
+@media (min-width: 761px) {
+  html[data-new-look] .note-dialog-content:not(.entry-mobile-sheet) :is(.lsd-bottom, .dialog-actions) :is(.lsd-primary, .dialog-primary) {
+    flex: 0 1 auto;
+    min-width: 200px;
+    padding-inline: 28px;
+  }
+}
+
+/* Disabled: one look, readable in light and dark. The fill goes; a hairline
+   keeps the button's place and its words stay in the soft ink (AA on the
+   page in every preset, tests/new-look-sheet-tokens.test.mjs). */
+html[data-new-look] :is(.lsd-primary, .dialog-primary):disabled,
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-primary, .dialog-primary):disabled {
+  border: var(--nl-rule);
+  background: none;
+  color: var(--nl-soft);
+  opacity: 1;
+  cursor: default;
+}
+
+/* Under way (Saving...): still the accent, just not pressable again. */
+html[data-new-look] :is(.lsd-primary, .dialog-primary).is-busy:disabled,
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-primary, .dialog-primary).is-busy:disabled {
+  border: 0;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  cursor: progress;
+}
+
+/* What cannot be saved yet: the disabled button with a plain reason under
+   it, taking the button's place in the bar. */
+html[data-new-look] .nl-sheet-primary.is-blocked {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 96px;
+}
+
+html[data-new-look] .nl-sheet-blocked-reason {
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: var(--nl-label-size);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+/* Secondary: a word in the link colour, never a box. */
+html[data-new-look] :is(.lsd-quiet, .lsd-secondary, .dialog-secondary),
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.subtle-cancel:not(.icon-action), .subtle-action:not(.icon-action)) {
+  min-height: var(--nl-target);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font-family: var(--nl-font);
+  font-size: var(--nl-word-size);
+  font-weight: var(--nl-word-weight);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions, .entry-mobile-sheet-actions, .entry-mobile-sheet-confirm-buttons, .sheet-discard-actions) :is(.lsd-quiet, .lsd-secondary, .dialog-secondary, .subtle-cancel, .subtle-action) {
+  min-width: 0;
+  padding-inline: 0;
+}
+
+html[data-new-look] :is(.lsd-quiet, .lsd-secondary, .dialog-secondary, .subtle-cancel, .subtle-action):disabled {
+  color: var(--nl-soft);
+  opacity: 1;
+}
+
+/* Danger: a word in the rose ink, never a fill; as the action of a
+   confirmation it keeps the primary's size. */
+html[data-new-look] :is(.lsd-quiet, .subtle-action, .subtle-cancel).is-danger,
+html[data-new-look] .subtle-action.subtle-danger,
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.subtle-remove, .is-danger:is(button)) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-red);
+}
+
+html[data-new-look] :is(.lsd-primary, .dialog-primary).is-danger,
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions) :is(.lsd-primary, .dialog-primary).is-danger {
+  min-height: var(--nl-action-h);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-red);
+  font-family: var(--nl-font);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.lsd-primary, .dialog-primary).is-danger:disabled {
+  color: var(--nl-soft);
+}
+
+/* An icon action in a sheet or dialog (the hide-money eye, a row's pencil):
+   the mark alone, in the link colour, at a full tap size. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) .icon-action {
+  min-width: var(--nl-target);
+  min-height: var(--nl-target);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+}
+
+/* ---- Focus: the accent outline, square, never a blue ring -------------------
+   Fields mark their focus with their own underline (new-look-fields.css). */
+html[data-new-look] :is(button, a, summary, [role="button"], [role="option"], [role="tab"], [role="menuitem"], [role="switch"], [role="radio"], [role="checkbox"]):focus-visible {
+  outline: 2px solid var(--nl-gold-fill);
+  outline-offset: 2px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ---- A chooser's options (the picker sheet): words on hairlines, the
+   chosen one heavy with the accent tick; no box and no colour disc. */
+html[data-new-look] .is-picker-sheet .mobile-select-options {
+  gap: 0;
+}
+
+html[data-new-look] .mobile-select-option {
+  min-height: 52px;
+  padding: 0 2px;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: var(--nl-option-size);
+  font-weight: 300;
+}
+
+html[data-new-look] .mobile-select-option.is-selected {
+  font-weight: 800;
+}
+
+html[data-new-look] .mobile-select-option > svg {
+  color: var(--nl-gold-fill);
+}
+
+/* ---- "Discard changes?" at the sheet's foot: the same bar ------------------ */
+html[data-new-look] .sheet-discard-confirm {
+  border: 0;
+  border-top: var(--nl-rule);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .sheet-discard-title {
+  font-size: 20px;
+  font-weight: 300;
+}
+
+html[data-new-look] .sheet-discard-scrim {
+  border-radius: 0;
+}
+
+/* ---- With the keyboard up (use-keyboard-inset.js) a sheet keeps its room
+   for the form: the title and the name step down, the line under the title
+   goes, and the bar's buttons take the smallest tap size. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content)[data-keyboard] :is(.lsd-title, .lsd-title-input) {
+  max-height: 3.3em;
+  overflow-y: auto;
+  font-size: 26px;
+  letter-spacing: -0.8px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content)[data-keyboard] .lsd-amount {
+  font-size: min(40px, 11vw);
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy > p {
+  display: none;
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-bottom, .entry-edit-sheet-actions, .entry-mobile-sheet-actions) :is(.lsd-primary, .dialog-primary, .lsd-quiet, .subtle-cancel:not(.icon-action)) {
+  min-height: var(--nl-target);
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-bottom, .entry-edit-sheet-actions) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* ---- Speed: nothing animates in; the swipe's own settle stays ------------- */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .note-dialog-overlay, .entry-composer-overlay) {
+  animation: none;
+}

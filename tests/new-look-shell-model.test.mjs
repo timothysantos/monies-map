@@ -11,13 +11,15 @@ import {
   monthTitleWords,
   msUntilNextAppDay,
   overlayAboveAskLayer,
+  railWords,
   readSwipe,
   scopeSuffix,
   stepPage,
   wordBarScrollLeft,
   wordBarWords
 } from "../src/client/new-look-model.js";
-import { NEW_LOOK_STORAGE_KEY, createNewLookStore, readNewLook, writeNewLook } from "../src/client/new-look-switch.js";
+import { NEW_LOOK_DESK_MIN_WIDTH, NEW_LOOK_STORAGE_KEY, createNewLookStore, readNewLook, writeNewLook } from "../src/client/new-look-switch.js";
+import { DESK_QUERY, RAIL_QUERY, deskLayoutFor } from "../src/client/new-look-desk.js";
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -119,6 +121,29 @@ test("the word bar keeps one fixed order on every page and marks only the curren
   assert.deepEqual(check[7], { page: "check", word: "check my books", current: true });
   assert.equal(wordBarWords("nowhere").length, 7, "an unknown page adds nothing");
   assert.equal(pageOfTab("ask"), null);
+});
+
+test("the desk's rail keeps the seven in order, then ask, check my books and help, one current", () => {
+  const order = ["home", "entries", "splits", "month", "imports", "trips", "settings", "ask", "check", "faq"];
+  const words = { check: "check my books", faq: "help" };
+  for (const [tab, page] of Object.entries({ summary: "home", entries: "entries", trip: "trips", ask: "ask", check: "check", faq: "faq" })) {
+    const rail = railWords(tab);
+    assert.deepEqual(rail.map((item) => item.page), order, `${tab}: the same order`);
+    assert.deepEqual(rail.map((item) => item.word), order.map((item) => words[item] ?? item));
+    assert.deepEqual(rail.filter((item) => item.current).map((item) => item.page), [page], `${tab}: only its own word is current`);
+  }
+  // A page in neither list marks nothing and adds nothing.
+  assert.equal(railWords("nowhere").length, order.length);
+  assert.equal(railWords("nowhere").some((item) => item.current), false);
+});
+
+test("the layout by width: phone up to 760 px, the rail from 761, the right column from 1100", () => {
+  assert.equal(deskLayoutFor({ rail: false, desk: false }), "phone");
+  assert.equal(deskLayoutFor({ rail: true, desk: false }), "rail");
+  assert.equal(deskLayoutFor({ rail: true, desk: true }), "desk");
+  assert.equal(RAIL_QUERY, "(min-width: 761px)");
+  // The chunk's query and the switch's number are one breakpoint.
+  assert.equal(DESK_QUERY, `(min-width: ${NEW_LOOK_DESK_MIN_WIDTH}px)`);
 });
 
 test("a sideways swipe follows the fixed order and stops at both ends", () => {

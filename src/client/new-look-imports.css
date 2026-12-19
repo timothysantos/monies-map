@@ -211,9 +211,10 @@ html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .
 }
 
 /* ---- Actions ----------------------------------------------------------- */
-/* The one thing to do: the accent, square, heavy, and named for the act. */
-html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
-  :is(.import-commit-button, .dialog-primary, .lsd-primary, .check-fix.is-primary) {
+/* The one thing to do: the accent, square, heavy, and named for the act.
+   A sheet's own buttons are the one button set (new-look-sheet.css). */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card)
+  :is(.import-commit-button, .dialog-primary, .lsd-primary, .check-fix.is-primary):not(:disabled) {
   min-height: 52px;
   padding: 0 20px;
   border: 0;
@@ -226,14 +227,22 @@ html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .
   letter-spacing: -0.2px;
 }
 
-html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
-  :is(.import-commit-button, .dialog-primary, .lsd-primary, .check-fix.is-primary):disabled {
-  background: color-mix(in srgb, var(--nl-gold-fill) 22%, transparent);
+/* Disabled: the new look's one disabled look (new-look-sheet.css). */
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card)
+  :is(.import-commit-button, .check-fix.is-primary):disabled {
+  min-height: 52px;
+  padding: 0 20px;
+  border: var(--nl-rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   color: var(--nl-soft);
+  font-size: 17px;
+  font-weight: 800;
 }
 
 /* Every other action is a plain word in the sky ink, at a thumb's height. */
-html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card)
   :is(
     .subtle-action,
     .lsd-quiet,
@@ -260,16 +269,16 @@ html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .
   text-decoration: none;
 }
 
-html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card)
   :is(.subtle-action, .lsd-quiet, .import-outline-button, .check-fix, .check-again, .inline-link):disabled {
   color: var(--nl-soft);
 }
 
-html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet) .subtle-action.subtle-danger {
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card) .subtle-action.subtle-danger {
   color: var(--nl-red);
 }
 
-html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card, .nl-imports-sheet)
+html[data-new-look] :is(.import-panel, .check-panel, .wrapup-card, .subs-card)
   :is(button, a, summary):focus-visible {
   outline: 2px solid var(--nl-gold);
   outline-offset: 2px;
@@ -717,27 +726,16 @@ html[data-new-look] .subs-card .subs-tab[aria-selected="true"] {
 
 /* ===================================================== Sheets and dialogs */
 /* Imports' and the checks' own dialogs (the locked statement, link the
-   pairs, link two, the statement check, a repeating charge): a light title,
-   hairline rows, one accent button named for its act, the rest words. */
-html[data-new-look] .nl-imports-sheet :is(.note-dialog-head, .entry-composer-head) :is(h2, h3, .entry-composer-copy > strong) {
-  color: var(--nl-ink);
-  font-size: 26px;
-  font-weight: 300;
-  letter-spacing: -0.8px;
-}
-
+   pairs, link two, the statement check, a repeating charge) take the one
+   sheet frame and button set (new-look-sheet.css). Their own: no rule at
+   the top (on a desk the panel's left rule is its edge) and the lead's words
+   soft. */
 html[data-new-look] .nl-imports-sheet.note-dialog-content,
 html[data-new-look] .nl-imports-sheet.entry-mobile-sheet {
   border: 0;
-  border-radius: 0;
-  background: var(--page);
-  box-shadow: none;
 }
 
 html[data-new-look] .nl-imports-sheet .sheet-dialog-lead {
-  border: 0;
-  border-radius: 0;
-  background: none;
   color: var(--nl-soft);
 }
 
@@ -757,19 +755,6 @@ html[data-new-look] .nl-imports-sheet .sheet-dialog-lead {
     transform: none;
     translate: none;
   }
-}
-
-/* The bar under a sheet is the page; Cancel and the other words stay words. */
-html[data-new-look] .nl-imports-sheet .lsd-bottom {
-  border-top: 1px solid var(--nl-line);
-  background: var(--page);
-  box-shadow: none;
-}
-
-html[data-new-look] .nl-imports-sheet .entry-composer-close,
-html[data-new-look] .nl-imports-sheet .note-dialog-head .icon-action {
-  background: none;
-  color: var(--nl-soft);
 }
 
 html[data-new-look] .nl-imports-sheet .lsd-row:focus-within {

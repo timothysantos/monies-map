@@ -134,9 +134,16 @@ html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .nl-shelf {
 /* Ask's layer covers the page: its floats, the scroll shortcut and the
    shelf step aside, and with the keyboard up the word bar does too (it is
    under the keyboard; the layer rests on the keyboard). */
-html[data-new-look-ask] :is(.nl-shelf, .entries-fab, .splits-group-bar, .scroll-direction-fab),
 html[data-new-look-ask] body[data-ask-keyboard] .nl-foot {
   display: none;
+}
+
+/* On the desk the layer is a column beside the page, which keeps its floats
+   (new-look-desk.css). */
+@media (max-width: 1099px) {
+  html[data-new-look-ask] :is(.nl-shelf, .entries-fab, .splits-group-bar, .scroll-direction-fab) {
+    display: none;
+  }
 }
 
 /* On the shelf, centred in it, over it and clear of the screen's sides. */
@@ -197,8 +204,12 @@ html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar
   left: auto;
 }
 
-html[data-new-look-ask] body {
-  overflow: hidden;
+/* The layer covers the page, which keeps still beneath it; on the desk the
+   layer is a column beside the page, which still scrolls. */
+@media (max-width: 1099px) {
+  html[data-new-look-ask] body {
+    overflow: hidden;
+  }
 }
 
 .nl-sr-only {

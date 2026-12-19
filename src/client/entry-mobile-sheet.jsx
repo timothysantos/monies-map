@@ -6,11 +6,14 @@ import { X } from "lucide-react";
 import { RemoveScroll } from "react-remove-scroll";
 import { ResponsiveSelect } from "./responsive-select";
 import { SplitShareChoices } from "./split-share-choices";
+import { useNewLook, useNewLookDesk } from "./new-look-switch";
 import { findSheetOpener, returnFocusFromSheet } from "./sheet-focus-return";
+import { focusFirstField, SheetCloseWord, SheetPrimaryButton } from "./sheet-frame";
 import { SheetDiscardConfirm, SheetDragHandle, useSheetSwipeDismiss } from "./sheet-swipe";
 import { InlineError } from "./ui-states";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { lockPageKeyboardScroll } from "./page-scroll-lock";
+import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 
 // The mobile bottom sheet shared by Entries and Month. It behaves like the
 // modal desktop dialogs: focus moves into the sheet on open and stays inside
@@ -40,6 +43,16 @@ import { lockPageKeyboardScroll } from "./page-scroll-lock";
 //   unchanged, the swipe closes it; changed, it springs back and asks
 //   "Discard changes?". The body is `data-sheet-body`: a drag starts there
 //   only while it is scrolled to its top.
+// On the new look's desk (design.md "New Look", "Desktop") the sheet is the
+// right column beside the page, not over it: no backdrop, no scroll lock,
+// nothing hidden from screen readers and focus not trapped, so the list on
+// the left stays visible, scrollable and usable. Focus still moves into the
+// sheet on open and back to its opener on close, Escape still closes it,
+// and a click on the page closes it as a tap on the backdrop does.
+// In the new look (sheet-frame.jsx) the way out is a word at the top left,
+// a sheet that creates something (`focusOnOpen="first-field"`) focuses its
+// first field on open so typing starts at once, and with nothing changed
+// the accent button reads Done and closes.
 export function EntryMobileSheet({
   title,
   description,
@@ -62,7 +75,11 @@ export function EntryMobileSheet({
   cancelLabel = "Cancel",
   isSaveDisabled = false,
   isSubmitting = false,
-  isDirty = false,
+  // Undefined: the sheet does not track changes (the accent button never
+  // turns into Done).
+  isDirty = undefined,
+  // "first-field" for a sheet that creates something (new look only).
+  focusOnOpen = undefined,
   secondaryAction = null,
   footerContent = null,
   onClose,
@@ -78,13 +95,16 @@ export function EntryMobileSheet({
   // The portal attaches the sheet after the first commit, so the node is
   // state rather than a ref read in a mount effect.
   const [sheet, setSheet] = useState(null);
-  useEffect(() => (sheet ? hideOthers(sheet) : undefined), [sheet]);
+  const inDeskColumn = useNewLookDesk();
+  useEffect(() => (sheet && !inDeskColumn ? hideOthers(sheet) : undefined), [inDeskColumn, sheet]);
   // Touch and wheel scrolling stay allowed inside the sheet.
   const scrollShards = useMemo(() => (sheet ? [sheet] : []), [sheet]);
-  usePageKeyboardScrollLock();
+  usePageKeyboardScrollLock(!inDeskColumn);
+  useEffect(() => (inDeskColumn ? holdPageFlag(PAGE_FLAG.deskColumn) : undefined), [inDeskColumn]);
   useKeyboardInset(sheet);
-  const swipe = useSheetSwipeDismiss({ sheet, isDirty, isSubmitting, onClose });
+  const swipe = useSheetSwipeDismiss({ sheet, isDirty: Boolean(isDirty), isSubmitting, onClose });
   const isTopSheet = useSheetStack();
+  const newLook = useNewLook();
   const eventGuards = isolateEvents ? {
     onSubmit: (event) => event.stopPropagation(),
     onClick: (event) => event.stopPropagation(),
@@ -102,20 +122,29 @@ export function EntryMobileSheet({
       }}
     >
       <Dialog.Portal>
-        <RemoveScroll forwardProps removeScrollBar={false} allowPinchZoom shards={scrollShards}>
-          <div className="entry-composer-overlay" {...eventGuards} />
-        </RemoveScroll>
+        {inDeskColumn ? null : (
+          <RemoveScroll forwardProps removeScrollBar={false} allowPinchZoom shards={scrollShards}>
+            <div className="entry-composer-overlay" {...eventGuards} />
+          </RemoveScroll>
+        )}
         <FocusScope
           asChild
           loop
-          trapped
+          trapped={!inDeskColumn}
           onMountAutoFocus={(event) => {
             // Focus the sheet itself, not its first field, so opening a sheet
             // does not pop the phone keyboard. Editors that focus a field on
-            // purpose still do so (then this does not run).
+            // purpose still do so (then this does not run). The new look
+            // focuses the first field of a sheet that creates something
+            // (owner decision, 2026-12-19); one that edits focuses nothing.
             event.preventDefault();
             const container = event.currentTarget;
-            if (container instanceof HTMLElement) {
+            if (!(container instanceof HTMLElement)) {
+              return;
+            }
+            if (newLook && focusOnOpen === "first-field") {
+              focusFirstField(container, container.querySelector("[data-sheet-body]"));
+            } else {
               container.focus({ preventScroll: true });
             }
           }}
@@ -128,7 +157,8 @@ export function EntryMobileSheet({
             ref={setSheet}
             className={`entry-composer entry-mobile-sheet${className ? ` ${className}` : ""}`}
             aria-label={title}
-            aria-modal="true"
+            aria-modal={inDeskColumn ? undefined : "true"}
+            data-desk-column={inDeskColumn ? "" : undefined}
             // The FocusScope above owns focus on open and close.
             onOpenAutoFocus={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}
@@ -153,18 +183,24 @@ export function EntryMobileSheet({
                 event.preventDefault();
                 if (!isSaveDisabled) {
                   onSave();
+                } else if (newLook && isDirty === false && !isSubmitting) {
+                  // Nothing changed: Enter is Done, as the button says.
+                  onClose();
                 }
               }}
             >
             <div className="entry-mobile-sheet-scroll" data-sheet-body>
               <div className="note-dialog-head split-dialog-head entry-composer-head">
+                {newLook && !hideClose ? (
+                  <SheetCloseWord className="entry-composer-close" label={closeLabel ?? `Close ${title.toLowerCase()}`} onClose={onClose} />
+                ) : null}
                 <div className="entry-composer-copy">
                   <Dialog.Title asChild><strong>{title}</strong></Dialog.Title>
                   <Dialog.Description asChild><p className={descriptionClassName || undefined}>{description}</p></Dialog.Description>
                 </div>
                 <div className="entry-composer-head-actions">
                   {headerAction}
-                  {hideClose ? null : (
+                  {hideClose || newLook ? null : (
                     <button
                       type="button"
                       className="icon-action subtle-cancel entry-composer-close"
@@ -183,7 +219,7 @@ export function EntryMobileSheet({
               <div className="entry-inline-actions entry-mobile-sheet-actions">
                 {secondaryAction}
                 <button type="button" className="subtle-cancel" onClick={onClose}>{cancelLabel}</button>
-                <button type="submit" className="dialog-primary" disabled={isSaveDisabled}>{saveLabel}</button>
+                <SheetPrimaryButton className="dialog-primary" label={saveLabel} disabled={isSaveDisabled} isDirty={isDirty} onDone={onClose} />
               </div>
             )}
             </form>
@@ -219,8 +255,8 @@ function useSheetStack() {
 // `overflow: hidden` on <html> while any sheet is open; counted across nested
 // sheets (page-scroll-lock.js), so sheets closing together in any order give
 // the page its scrolling back.
-function usePageKeyboardScrollLock() {
-  useEffect(() => lockPageKeyboardScroll(), []);
+function usePageKeyboardScrollLock(enabled = true) {
+  useEffect(() => (enabled ? lockPageKeyboardScroll() : undefined), [enabled]);
 }
 
 // While Add to splits asks which group, the sheet's bottom bar becomes the
