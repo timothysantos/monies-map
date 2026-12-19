@@ -39,6 +39,7 @@ export const cashPadCopy = Object.freeze({
     recentShops: "Recent shops",
     save: (amount) => `save ${amount}`,
     saveBare: "save",
+    close: "close",
     saving: "saving…"
   },
   keys: { back: "Delete last digit", thousand: "Three zeros", point: "Decimal point" },

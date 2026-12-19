@@ -458,3 +458,44 @@ html[data-new-look] .cash-pad.is-type-first .cash-pad-save {
 html[data-new-look] .cash-pad.is-type-first[data-keyboard] :is(.cash-pad-grid, .cash-pad-line) {
   display: none;
 }
+
+/* Close at the thumb (owner decision, 2026-12-19): on a phone a plain
+   "close" word sits left of save in the bottom bar, and the head's close
+   goes; a wide screen keeps the head's. */
+html[data-new-look] .cash-pad.is-type-first .cash-pad-keys {
+  grid-template-columns: auto 1fr;
+  column-gap: 18px;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-grid {
+  grid-column: 1 / -1;
+}
+
+html[data-new-look] .cash-pad.is-type-first .cash-pad-close-word {
+  min-width: var(--nl-target);
+  min-height: var(--nl-target);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: var(--nl-word-size);
+  font-weight: var(--nl-word-weight);
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-head .cash-pad-close {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) {
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-close-word {
+    display: none;
+  }
+
+  html[data-new-look] .cash-pad.is-type-first .cash-pad-save {
+    grid-column: 1 / -1;
+  }
+}

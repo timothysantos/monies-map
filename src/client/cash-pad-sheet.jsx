@@ -304,6 +304,10 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
       }
       setTap(null);
       setAskWallet(false);
+      // The new look starts the next pad on the wallet this person just
+      // paid from (owner decision, 2026-12-19): kept on this device, per
+      // person, and only ever one of their own or a joint wallet.
+      if (newLook && !card && !asTap) rememberLastWallet(pickedWalletId || chosenWallet?.id || defaults?.wallet?.id || "");
       reportSent(result.entry);
       // The wallet picked to answer "Which wallet did the cash come from?":
       // offer to keep it, never set by itself.
@@ -343,6 +347,13 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
     else if (event.key === "Enter") void save();
     else return;
     event.preventDefault();
+  }
+
+  function rememberLastWallet(id) {
+    if (!id || !personAccounts.some((account) => account.id === id)) return;
+    setWalletId(id);
+    const stored = readStored(WALLET_KEY) ?? {};
+    writeStored(WALLET_KEY, { ...stored, [personId]: id });
   }
 
   function chooseWallet(id) {
@@ -948,6 +959,9 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                   <Delete size={24}/>
                 </button>
               </div>}
+              {/* The new look's close is at the thumb, left of save, on a
+                  phone (owner decision, 2026-12-19); the head's goes. */}
+              {newLook ? <Dialog.Close className="cash-pad-close-word" aria-label={copy.close}>{copy.newLook.close}</Dialog.Close> : null}
               <button type="button" className="cash-pad-save" disabled={!canSave} onClick={() => void save()}>
                 {newLook
                   ? (saving ? copy.newLook.saving : padSaveLabel({ padText, currency: activeCurrency, areTotalsVisible }))
