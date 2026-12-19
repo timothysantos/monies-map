@@ -503,3 +503,20 @@ for (const size of [{ width: 320, height: 568 }, PHONE]) {
     await expect(pad).toBeHidden();
   });
 }
+
+test("Remove from Splits whose refresh fails is still done: the undo line and the refresh notice, never the question", async ({ page }) => {
+  await start(page);
+  const description = `Refresh fails ${Date.now()}`;
+  const { entryId, splitExpenseId } = await createEntry(page, description, { linked: true });
+  const editor = await openEditor(page, entryId);
+  await page.route("**/api/entries-page**", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{\"ok\":false}" }));
+  await editor.locator("[data-row='splits']").click();
+  const removed = page.waitForResponse((response) => response.url().includes("/api/splits/expenses/delete") && response.ok());
+  await page.getByRole("menu", { name: "Splits" }).getByRole("menuitem", { name: "Remove from Splits" }).click();
+  await removed;
+  await expect(page.getByText(`took ${description} off splits`)).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".refresh-failure-notice")).not.toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Remove from Splits?" })).toHaveCount(0);
+  await page.unroute("**/api/entries-page**");
+  expect(await splitRowOf(page, splitExpenseId)).toBeNull();
+});

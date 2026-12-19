@@ -1348,7 +1348,10 @@ export function EntriesPanel({
     );
   }
 
-  async function handleDeleteCreatedSplit(entryId, splitExpenseId) {
+  // `refreshInBackground` (the new look's remove with Undo): once the split
+  // is deleted it is done, so a failed refresh after it keeps the result and
+  // shows the refresh notice instead of failing the remove.
+  async function handleDeleteCreatedSplit(entryId, splitExpenseId, { refreshInBackground = false } = {}) {
     if (!splitExpenseId) {
       return false;
     }
@@ -1369,7 +1372,11 @@ export function EntriesPanel({
         invalidateMonth: true,
         invalidateSummary: true
       });
-      await refreshEntriesPage({ bypassCache: true });
+      if (refreshInBackground) {
+        void runBackgroundRefresh(() => refreshEntriesPage({ bypassCache: true }));
+      } else {
+        await refreshEntriesPage({ bypassCache: true });
+      }
       return true;
     } catch (error) {
       setCreatedSplitActionError(error instanceof Error ? error.message : "Failed to delete split expense.");
@@ -1439,7 +1446,7 @@ export function EntriesPanel({
 
   async function removeFromSplitsWithUndo(entryId, splitExpenseId, entry) {
     const link = splitLinkOf(entry);
-    const removed = await handleDeleteCreatedSplit(entryId, splitExpenseId);
+    const removed = await handleDeleteCreatedSplit(entryId, splitExpenseId, { refreshInBackground: true });
     if (!removed) {
       setDeleteConfirmation({ kind: "created-split", entryId, splitExpenseId, entry });
       return;
