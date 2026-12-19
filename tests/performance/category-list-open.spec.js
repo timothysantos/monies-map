@@ -50,9 +50,10 @@ test("the new look's category list opens without fetching its files on the tap",
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.goto(ENTRIES_URL);
     await page.locator(".entry-row-category-button").nth(1).waitFor({ state: "visible", timeout: 90_000 });
-    // The warmup starts when the page is usable; let the page go quiet.
+    // The list loads ahead once the page is usable and quiet (the warmup
+    // scheduler's quiet period is 2 s on a phone); let it go quiet.
     await page.waitForLoadState("networkidle").catch(() => {});
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(3000);
     const first = await openOnce(page);
     const second = await openOnce(page);
     runs.push({ first, second });

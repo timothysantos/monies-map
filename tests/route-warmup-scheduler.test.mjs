@@ -606,3 +606,64 @@ test("an editor open before launch prevents data; one opened during a request ca
   await host.clock.advanceTo(30_000);
   assert.equal(host.dataStarts.length, 1, "no new work while busy");
 });
+
+// A screen's own lazy file asked for ahead (offerChunk: the new look's
+// category list, View and scope's inside) is optional work like the rest.
+test("C01: a screen file offered when usable starts after the quiet period, once, and before any route module", async () => {
+  const host = createHost();
+  const chunk = deferred();
+  const started = [];
+  host.update();
+  host.scheduler.offerChunk({ key: "category-list", start: () => { started.push(host.clock.now()); return chunk.promise; } });
+  host.scheduler.offerChunk({ key: "category-list", start: () => { started.push("again"); return chunk.promise; } });
+  await host.clock.advanceTo(1_999);
+  assert.deepEqual(started, []);
+  await host.clock.advanceTo(2_000);
+  assert.deepEqual(started, [2_000]);
+  // Nothing else loads beside it.
+  await host.clock.advanceTo(5_000);
+  assert.deepEqual(host.loads, []);
+  chunk.resolve();
+  await host.clock.advanceTo(5_001);
+  assert.equal(host.loads.length, 1, "the route module follows once the file is in");
+  // Asked again (a new visit, the same page): never started twice.
+  host.scheduler.offerChunk({ key: "category-list", start: () => { started.push("again"); return chunk.promise; } });
+  await host.clock.advanceTo(30_000);
+  assert.deepEqual(started, [2_000]);
+});
+
+for (const [gate, change] of [
+  ["hidden", (state) => { state.page = { ...state.page, visible: false }; }],
+  ["offline", (state) => { state.page = { ...state.page, online: false }; }],
+  ["save-data", (state) => { state.page = { ...state.page, saveData: true }; }],
+  ["slow connection", (state) => { state.page = { ...state.page, effectiveType: "3g" }; }],
+  ["busy", (state) => { state.work = { ...state.work, busy: true }; }],
+  ["required reads", (state) => { state.work = { ...state.work, requiredCount: 1 }; }],
+  ["warmup off", (state) => { state.warmupMode = "off"; }],
+  ["intent only", (state) => { state.warmupMode = "intent-only"; }]
+]) {
+  test(`C02: a screen file waits while ${gate}`, async () => {
+    const host = createHost();
+    change(host.state);
+    const started = [];
+    host.update();
+    host.scheduler.offerChunk({ key: "view-and-scope", start: () => { started.push(host.clock.now()); return Promise.resolve(); } });
+    await host.clock.advanceTo(20_000);
+    assert.deepEqual(started, []);
+  });
+}
+
+test("C03: a start that no longer applies fetches nothing and may be offered again", async () => {
+  const host = createHost();
+  const started = [];
+  host.update();
+  host.scheduler.offerChunk({ key: "category-list", start: () => { started.push("declined"); return null; } });
+  await host.clock.advanceTo(2_000);
+  assert.deepEqual(started, ["declined"]);
+  // The pass went on to the route module; once it is in, the file's turn.
+  await host.clock.advanceTo(2_001);
+  await host.resolve(host.loads[0].routeId);
+  host.scheduler.offerChunk({ key: "category-list", start: () => { started.push("loaded"); return Promise.resolve(); } });
+  await host.clock.advanceTo(10_000);
+  assert.deepEqual(started, ["declined", "loaded"]);
+});

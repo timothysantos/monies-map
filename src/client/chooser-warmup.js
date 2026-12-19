@@ -2,8 +2,9 @@
 // category list; "Category list" for its chunks). Its files are lazy
 // chunks fetched only when a list opens, which made the first open about
 // 930 ms at a 4x slower CPU. On the pages where a category is chosen most
-// (Entries, Ask, Splits) they are asked for once the page is usable, from
-// the same moment the shell's overlays load (use-route-warmup.js): the
+// (Entries, Ask, Splits) they are asked for once the page is usable and
+// quiet, as optional work through the warmup scheduler's gates
+// (use-route-warmup.js, route-warmup-scheduler.js offerChunk): the
 // sheet and the list on a phone, the popover and the list on a wide
 // screen, through the picker's module loaders (category-picker-parts.js,
 // loaded-module.js), so the first open neither fetches nor waits. Never on the first screen's path, never with the switch off, never
@@ -39,6 +40,11 @@ export function warmChoosers(context, loaders) {
     warming = null;
   });
   return true;
+}
+
+/** The load warmChoosers started (null before, or after a failure). */
+export function chooserWarmup() {
+  return warming;
 }
 
 /** Tests only: forget that a visit warmed the lists. */

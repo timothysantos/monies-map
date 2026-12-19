@@ -415,7 +415,8 @@ test("View and scope opens without waiting for its chunk: the frame, Done the on
   page.on("request", (request) => { if (request.url().includes("mobile-context-sheet")) asked.push(request.url()); });
   await start(page);
   await openEntries(page);
-  // Its inside loads with the shell's overlays once the page is usable.
+  // Its inside loads ahead once the page is usable and quiet (the warmup
+  // scheduler's optional work).
   await expect.poll(() => asked.some((url) => url.includes(".css")) && asked.some((url) => !url.includes(".css")), { timeout: 30_000 }).toBe(true);
   const late = [];
   page.on("request", (request) => { if (request.url().includes("mobile-context-sheet")) late.push(request.url()); });

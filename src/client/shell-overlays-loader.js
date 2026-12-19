@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import { moduleLoader } from "./loaded-module";
-import { isMobileLayout } from "./use-viewport";
 
 // The shell's popovers and its View and scope dialog (Radix Popover, Dialog
 // and their positioning and focus code, about a seventh of the first
@@ -17,14 +16,15 @@ let overlays = null;
 let pending = null;
 const listeners = new Set();
 
-// View and scope's inside (App.jsx renders `mobileContextSheet.Lazy`). On a
-// phone, where the floating bar offers it, it loads with the overlays, so
-// its first open draws at once instead of waiting for the chunk and React's
-// 300 ms Suspense hold (loaded-module.js; about 400 ms at 4x CPU before).
+// View and scope's inside (App.jsx renders `mobileContextSheet.Lazy`). With
+// the new look on a phone, where the floating bar offers it, it is asked for
+// ahead as optional work (use-route-warmup.js, through the warmup scheduler),
+// so its first open draws at once instead of waiting for the chunk and
+// React's 300 ms Suspense hold (loaded-module.js; about 400 ms at 4x CPU
+// before). With the switch off it loads on first use, as it always did.
 export const mobileContextSheet = moduleLoader(() => import("./mobile-context-sheet.jsx"));
 
 export function loadShellOverlays() {
-  if (!pending && isMobileLayout()) mobileContextSheet.preload().catch(() => {});
   pending ??= import("./shell-overlays.jsx").then(
     (module) => {
       overlays = module;

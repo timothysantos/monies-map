@@ -5077,9 +5077,11 @@ searched.
   underline (the accent while typing), the rows light at the option size
   with no icon discs, the guess and the current one heavy, the current with
   the accent ✓; the wide screen's popover is flat with a hairline and no
-  shadow. Its files load ahead once Entries, Ask or Splits is usable
-  (`chooser-warmup.js`, from `use-route-warmup.js` beside the shell's
-  overlays, with the parts in `category-picker-parts.js` so the first
+  shadow. Its files load ahead once Entries, Ask or Splits is usable and
+  quiet, as optional work through the warmup scheduler's gates
+  (`chooser-warmup.js`, offered by `use-route-warmup.js` to
+  `route-warmup-scheduler.js` `offerChunk`, as is View and scope's inside
+  on a phone; with the parts in `category-picker-parts.js` so the first
   screen never imports the host; never with the switch off, Save-Data or
   offline), and the picker's lazy parts are module loaders
   (`loaded-module.js`, shared with the sheets' package),

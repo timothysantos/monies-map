@@ -54,7 +54,7 @@ function isValidInput(input) {
     && input.visit
     && Array.isArray(input.recentModuleStarts)
     && input.candidate
-    && (input.candidate.kind === "module" || input.candidate.kind === "data")
+    && (input.candidate.kind === "module" || input.candidate.kind === "data" || input.candidate.kind === "chunk")
     && TRIGGERS.has(input.candidate.trigger)
     && typeof input.candidate.routeId === "string"
   );
@@ -83,6 +83,17 @@ export function evaluateWarmup(input) {
   if (candidate.alreadyLoaded) return deny("already-loaded");
 
   const isQuiet = now - quietSince >= limits.quietMs;
+
+  // 4b: a screen's own lazy file asked for ahead (the new look's category
+  // list, View and scope's inside): the safety gates above, a quiet page,
+  // and never beside another module load. It is not a route, so it has no
+  // route budget; its caller asks once a visit.
+  if (candidate.kind === "chunk") {
+    if (candidate.trigger !== "auto") return deny("chunk-needs-auto");
+    if (!isQuiet) return deny("quiet-period");
+    if (input.moduleInFlight) return deny("module-in-flight");
+    return { allowed: true, reason: "ok" };
+  }
 
   if (candidate.kind === "module") {
     if (candidate.trigger !== "auto") {

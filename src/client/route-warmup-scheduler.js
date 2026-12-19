@@ -39,6 +39,10 @@ export function createRouteWarmupScheduler({
   // outcome, until the visit changes.
   let attemptedDataKeys = new Set();
   const pendingRoutes = new Set();
+  // Screen files asked for ahead (offerChunk): waiting, and already started.
+  /** @type {Map<string, () => unknown>} */
+  const pendingChunks = new Map();
+  const startedChunks = new Set();
   let timer = null;
   let idleHandle = null;
   let disposed = false;
@@ -166,12 +170,59 @@ export function createRouteWarmupScheduler({
     }
   }
 
+  // A screen file first: it is asked for by the page on screen, a route
+  // module only guessed. Started through the same gates; a module load runs
+  // while it loads, so nothing else starts beside it.
+  function startChunk(input) {
+    const [key, start] = pendingChunks.entries().next().value;
+    const decision = evaluate(policyInput(input, {
+      kind: "chunk",
+      routeId: key,
+      trigger: "auto",
+      alreadyLoaded: false,
+      missingBytes: null,
+      admission: null
+    }));
+    if (decision.reason === "quiet-period") {
+      schedule(QUIET_RETRY_MIN_DELAY_MS);
+      return true;
+    }
+    if (!decision.allowed) {
+      return true;
+    }
+    pendingChunks.delete(key);
+    let loading;
+    try {
+      loading = start();
+    } catch {
+      loading = null;
+    }
+    // A start that declined (null) may be offered again later.
+    if (!loading) {
+      schedule();
+      return true;
+    }
+    startedChunks.add(key);
+    const startedGeneration = generation;
+    moduleInFlight = true;
+    Promise.resolve(loading).catch(() => undefined).then(() => {
+      moduleInFlight = false;
+      if (!disposed && startedGeneration === generation) {
+        schedule();
+      }
+    });
+    return true;
+  }
+
   function runAutomatic(runGeneration) {
     if (disposed || runGeneration !== generation) {
       return;
     }
     const input = currentInput();
     if (!input || input.warmupMode === "intent-only") {
+      return;
+    }
+    if (pendingChunks.size && !moduleInFlight && startChunk(input)) {
       return;
     }
     let modulesBlocked = false;
@@ -277,6 +328,20 @@ export function createRouteWarmupScheduler({
       schedule();
     },
 
+    // A screen's own lazy file, asked for ahead: `start()` returns its load
+    // (a promise), or null when it no longer applies. It runs at most once
+    // per key, after the page is quiet and only through the same gates as
+    // other optional work (never hidden, offline, with Save-Data, a slow
+    // phone connection, busy or with required reads). Kept across visits
+    // until it starts: `start` re-checks whether it still applies.
+    offerChunk({ key, start }) {
+      if (disposed || startedChunks.has(key) || pendingChunks.has(key)) {
+        return;
+      }
+      pendingChunks.set(key, start);
+      schedule();
+    },
+
     // Exact link intent. Returns the policy decision for diagnostics.
     offerIntent({ routeId, trigger }) {
       if (disposed) {
@@ -312,6 +377,7 @@ export function createRouteWarmupScheduler({
         moduleInFlight,
         dataInFlight: dataAttempt !== null,
         pendingRoutes: [...pendingRoutes],
+        pendingChunks: [...pendingChunks.keys()],
         hasTimer: timer !== null,
         hasIdle: idleHandle !== null,
         disposed

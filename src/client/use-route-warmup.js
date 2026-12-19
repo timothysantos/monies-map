@@ -4,10 +4,11 @@ import { createWarmupDataAdapter } from "./route-warmup-data.js";
 import { requiredTiming } from "./query-leases.js";
 import { ROUTE_IDS, getRouteModuleState, loadRouteModule } from "./route-modules.js";
 import { MOBILE_LAYOUT_QUERY } from "./use-viewport.js";
-import { loadShellOverlays } from "./shell-overlays-loader.js";
-import { warmChoosers } from "./chooser-warmup.js";
+import { loadShellOverlays, mobileContextSheet } from "./shell-overlays-loader.js";
+import { chooserWarmup, shouldWarmChoosers, warmChoosers } from "./chooser-warmup.js";
 import { preloadCategoryPicker } from "./category-picker-parts.js";
 import { isNewLook } from "./new-look-switch.js";
+import { isMobileLayout } from "./use-viewport.js";
 
 // First-screen half of route warmup: the stable per-route handlers for the
 // tab links, and the effect that loads the engine. The engine itself (policy,
@@ -42,6 +43,12 @@ export function useRouteWarmupEngine(context) {
   const latestRef = useRef(context);
   latestRef.current = context;
   const engineRef = useRef(null);
+  // Screen files asked for before the engine arrived (offerChunk below).
+  const chunkOffersRef = useRef(/** @type {Array<{ key: string, start: () => unknown }>} */ ([]));
+  const offerChunk = useCallback((task) => {
+    if (engineRef.current) engineRef.current.offerChunk(task);
+    else chunkOffersRef.current.push(task);
+  }, []);
 
   useEffect(() => {
     if (!armed) return undefined;
@@ -59,6 +66,7 @@ export function useRouteWarmupEngine(context) {
         initial: latestRef.current,
         onIntent: (offer) => { warmupBridge.offerIntent = offer; }
       });
+      for (const task of chunkOffersRef.current.splice(0)) engineRef.current.offerChunk(task);
     }, () => {});
     return () => {
       cancelled = true;
@@ -71,19 +79,34 @@ export function useRouteWarmupEngine(context) {
     engineRef.current?.update({ routeIdentity, routeWork, queryEpoch, availableMonths, summaryRange });
   }, [routeIdentity, routeWork, queryEpoch, availableMonths, summaryRange]);
 
-  // The new look's category list, late but not optional on the pages that
-  // choose categories (chooser-warmup.js): once the page is usable.
+  // The new look's own lazy files, asked for ahead as optional work through
+  // the engine's scheduler (its gates and quiet period): the category list
+  // on the pages that choose categories (chooser-warmup.js), and View and
+  // scope's inside on a phone (shell-overlays-loader.js). With the switch
+  // off neither is asked for. Each start re-reads the page, so a file that
+  // no longer applies when its turn comes is not fetched.
   const tabId = routeIdentity?.tabId ?? "";
+  const tabIdRef = useRef(tabId);
+  tabIdRef.current = tabId;
   useEffect(() => {
-    if (!armed || !routeWork.usable) return;
-    warmChoosers({
-      routeId: tabId,
+    if (!armed || !routeWork.usable || !isNewLook()) return;
+    const chooserContext = () => ({
+      routeId: tabIdRef.current,
       newLook: isNewLook(),
       phone: window.matchMedia?.(MOBILE_LAYOUT_QUERY).matches === true,
       saveData: Boolean(/** @type {any} */ (navigator).connection?.saveData),
       online: navigator.onLine !== false
-    }, { sheet: () => preloadCategoryPicker(true), popover: () => preloadCategoryPicker(false) });
-  }, [armed, routeWork.usable, tabId]);
+    });
+    if (shouldWarmChoosers(chooserContext())) {
+      offerChunk({
+        key: "category-list",
+        start: () => (warmChoosers(chooserContext(), { sheet: () => preloadCategoryPicker(true), popover: () => preloadCategoryPicker(false) }) ? chooserWarmup() : null)
+      });
+    }
+    if (isMobileLayout()) {
+      offerChunk({ key: "view-and-scope", start: () => (isNewLook() && isMobileLayout() ? mobileContextSheet.preload() : null) });
+    }
+  }, [armed, offerChunk, routeWork.usable, tabId]);
 }
 
 export function useRouteWarmup() {

@@ -193,6 +193,11 @@ export function createRouteWarmupEngine({ routeModules, phoneLayoutQuery, dataFo
         notify({ newGeneration: true });
       }
     },
+    // A screen's own lazy file asked for ahead, through the same gates
+    // (route-warmup-scheduler.js offerChunk).
+    offerChunk(task) {
+      scheduler.offerChunk(task);
+    },
     dispose() {
       scheduler.dispose();
       for (const type of INTERACTION_EVENTS) {
