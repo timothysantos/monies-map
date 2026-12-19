@@ -34,7 +34,7 @@ import { figureCopy } from "./copy/figure-copy";
 import { splitShareCopy } from "./copy/split-share-copy";
 import { EntriesDateGroups } from "./entries-list";
 import { describeTopShares, EntriesBreakdownPanel, EntriesTotals, useEntriesBreakdownShown } from "./entries-overview";
-import { useNewLook } from "./new-look-switch";
+import { useNewLook, useNewLookDesk } from "./new-look-switch";
 import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 import { spendingCategoryShare } from "../domain/money-jobs";
 import { buildEntriesIslandContext } from "./entries-island-context";
@@ -179,6 +179,11 @@ export function EntriesPanel({
   const newLook = useNewLook();
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const useMobileEntrySheet = useIsMobileLayout();
+  // The entry's editor and Add entry open as the sheet on a phone, and on
+  // the new look's desk as its right column beside the list (design.md "New
+  // Look", "Desktop"); elsewhere the editor opens in place in the list.
+  const entryEditorInDeskColumn = useNewLookDesk();
+  const entryEditorInSheet = useMobileEntrySheet || entryEditorInDeskColumn;
   const [isQuickExpenseSaving, setIsQuickExpenseSaving] = useState(false);
   const [quickExpensePendingKey, setQuickExpensePendingKey] = useState("");
   const [quickExpenseWarning, setQuickExpenseWarning] = useState("");
@@ -1870,7 +1875,7 @@ export function EntriesPanel({
         document.querySelector(".app-route-grid") ?? document.body
       ) : null}
 
-      {showEntryComposer && !useMobileEntrySheet ? (
+      {showEntryComposer && !entryEditorInSheet ? (
         <EntryComposerInlineSection
           warningMessage={quickExpenseWarning}
           errorMessage={entrySubmitError}
@@ -1893,7 +1898,7 @@ export function EntriesPanel({
         />
       ) : null}
 
-      {showEntryComposer && canPortalEntryComposer && useMobileEntrySheet ? createPortal(
+      {showEntryComposer && canPortalEntryComposer && entryEditorInSheet ? createPortal(
         <EntryComposerMobileSection
           errorMessage={entrySubmitError || quickExpenseWarning}
           saveLabel={isSavingEntryDraft || isQuickExpenseSaving ? "Saving..." : "Save"}
@@ -1917,7 +1922,7 @@ export function EntriesPanel({
         document.body
       ) : null}
 
-      {activeEditingEntry && canPortalEntryComposer && useMobileEntrySheet ? createPortal(
+      {activeEditingEntry && canPortalEntryComposer && entryEditorInSheet ? createPortal(
         <EntryMobileSheet
           title="Edit entry"
           description={entriesMessages.editCard.sheetContext(
@@ -2114,7 +2119,7 @@ export function EntriesPanel({
           isUndoingEntrySettlementLock={isUndoingEntrySettlementLock}
           onUndoEntrySettlementLock={() => void undoEntrySettlementLock()}
           hasEditingChanges={editingEntryCanSave}
-          renderInlineEditor={!useMobileEntrySheet}
+          renderInlineEditor={!entryEditorInSheet}
           getTripChip={getTripChip}
           onOpenTripPicker={(entry, element) => openTripPicker([entry], element)}
           onAcceptTripSuggestion={acceptTripSuggestion}
