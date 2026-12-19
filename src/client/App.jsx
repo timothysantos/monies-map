@@ -2,7 +2,7 @@
 // share it; as its own chunk it stops the bundler merging React and the copy
 // into the entry, which adds two first-screen files (check:bundle fails).
 import "./account-display";
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import { createPortal, flushSync } from "react-dom";
 import {
@@ -56,6 +56,7 @@ import { useRemindersCue } from "./reminders-cue";
 import { AskDock, openAskDock } from "./ask-dock";
 import { PeriodMonthPicker } from "./app-shell-period-pickers";
 import { mobileContextSheet, useOverlayTriggerFallback, useShellOverlays } from "./shell-overlays-loader";
+import { JUST_PAID_SHOWN_STATE, JustPaidHost, openJustPaid, preloadJustPaid } from "./just-paid-host";
 import { slugify } from "./category-utils";
 import { formatMonthLabel } from "./formatters";
 import { TotalsVisibilityToggle, useMoneyPrivacy } from "./money-privacy";
@@ -145,18 +146,6 @@ const NewLookShell = lazy(() => loadNewLook().then((module) => ({ default: modul
 // The new look's one notice line (undo-bar.jsx): the refresh notice and
 // every undo go there instead of a banner.
 const NewLookUndoBar = lazy(() => loadNewLook().then((module) => ({ default: module.UndoBarHost })));
-// Just paid on its own (design.md "Cash pad"): the new look's + on a phone
-// opens the pad over Entries, loading only the pad's chunk, not Ask's. It
-// opens once the chunk is here, not through Suspense, whose reveal React
-// holds back for up to 300 ms.
-let LoadedCashPad = null;
-const loadCashPad = () => import("./cash-pad-sheet").then((module) => {
-  LoadedCashPad = module.default;
-  return LoadedCashPad;
-});
-// Ask's mark that the + already showed the pad (new-entry-pad.js
-// PAD_SHOWN_STATE), so Type it instead lands on the new entry, not the pad.
-const PAD_SHOWN_STATE = "newEntryPadShown";
 // With the switch on, the shell and every page group's styles (new-look.jsx
 // starts them all) load at boot, beside the app's first reads, so no page
 // draws in the old look while they arrive. A failed load is left to the
@@ -3670,14 +3659,14 @@ export function App() {
 
       {renderedTabId === "entries" && typeof document !== "undefined"
         ? createPortal(
-            <button type="button" className="entries-fab" onPointerDown={newLook ? () => void loadCashPad().catch(() => undefined) : undefined} onClick={() => {
+            <button type="button" className="entries-fab" onPointerDown={newLook ? preloadJustPaid : undefined} onClick={() => {
               // The + button opens Ask's new entry card: on a phone the Ask
               // page, on a wide screen in the Ask panel beside Entries,
               // which stays. The Entries composer stays on "+ Add entry"
               // and the card's "Edit in form".
               // The new look on a phone opens Just paid right here.
               if (newLook && isMobileLayout()) {
-                openNewLookPad();
+                openJustPaid();
               } else if (isMobileLayout()) {
                 openAskFromPage(buildAskLocation(searchParams, { mode: "add", from: "entries" }), "entries");
               } else {
@@ -3691,12 +3680,12 @@ export function App() {
         : null}
 
       {newLook && appShell ? (
-        <NewLookPadHost
+        <JustPaidHost
           people={appShell.household.people}
           accounts={accounts}
           categories={categories}
           viewId={pageView?.id ?? "household"}
-          onTypeInstead={() => openAskFromPage(buildAskLocation(searchParams, { mode: "add", from: "entries" }), "entries", { [PAD_SHOWN_STATE]: true })}
+          onTypeInstead={() => openAskFromPage(buildAskLocation(searchParams, { mode: "add", from: "entries" }), "entries", JUST_PAID_SHOWN_STATE)}
           onEntryMutation={broadcastEntryMutation}
           onSplitMutation={broadcastSplitMutation}
         />
@@ -3746,55 +3735,6 @@ export function App() {
     </main>
   );
 }
-
-// The new look's Just paid host. The + opens it through this small store,
-// so opening the pad re-renders only the host, never the whole shell.
-let newLookPadOpenNow = false;
-const newLookPadListeners = new Set();
-function setNewLookPadOpen(open) {
-  newLookPadOpenNow = open;
-  for (const listener of [...newLookPadListeners]) listener();
-}
-function openNewLookPad() {
-  if (LoadedCashPad) {
-    setNewLookPadOpen(true);
-    return;
-  }
-  loadCashPad().then(() => setNewLookPadOpen(true), () => undefined);
-}
-function subscribeNewLookPad(listener) {
-  newLookPadListeners.add(listener);
-  return () => newLookPadListeners.delete(listener);
-}
-const readNewLookPad = () => newLookPadOpenNow;
-
-/**
- * @param {{ people: any[], accounts: any[], categories: any[], viewId: string, onTypeInstead: () => void, onEntryMutation: (change: any) => void, onSplitMutation: (change: any) => void }} props
- */
-function NewLookPadHostView({ people, accounts, categories, viewId, onTypeInstead, onEntryMutation, onSplitMutation }) {
-  const open = useSyncExternalStore(subscribeNewLookPad, readNewLookPad, readNewLookPad);
-  const CashPadSheet = LoadedCashPad;
-  if (!open || !CashPadSheet) return null;
-  return (
-    <CashPadSheet
-      open
-      onOpenChange={setNewLookPadOpen}
-      people={people}
-      accounts={accounts}
-      categories={categories}
-      viewId={viewId}
-      onTypeInstead={() => {
-        setNewLookPadOpen(false);
-        onTypeInstead();
-      }}
-      onChanged={(month) => {
-        onEntryMutation({ month, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
-        onSplitMutation({ month, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
-      }}
-    />
-  );
-}
-const NewLookPadHost = memo(NewLookPadHostView);
 
 // A background refresh after a save failed: the saved result stays on
 // screen, and the person can refresh again without losing their place.
