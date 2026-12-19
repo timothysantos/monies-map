@@ -428,3 +428,76 @@ test("timing: the + opens Just paid within the budget at CPU 4x", async ({ page,
   expect(cold, "first open").toBeLessThan(600);
   expect(warm, "second open").toBeLessThan(300);
 });
+
+// The pad starts on the wallet this person last paid from (owner decision,
+// 2026-12-19), kept on this device per person: never another person's,
+// and "Choose a wallet" with no history.
+const WALLET_KEY = "monies.cashWallet.v1";
+const walletLine = (pad) => pad.locator(".cash-pad-line");
+
+async function openPadFor(page, view = "person-tim") {
+  await page.goto(`/entries?view=${view}&month=${MONTH}`);
+  await expect(page.locator(".nl-words")).toBeVisible({ timeout: 60_000 });
+  await page.locator(".entries-fab:not(.splits-fab)").click();
+  const pad = page.getByRole("dialog", { name: "Just paid" });
+  await expect(pad.locator(".cash-pad-key").first()).toBeVisible({ timeout: 30_000 });
+  return pad;
+}
+
+test("the pad starts on the wallet this person last paid from, one tap from changing", async ({ page }) => {
+  await start(page);
+  await postJson(page, "/api/accounts/create", { name: "Tim's cash", institution: "Cash", kind: "cash", currency: "SGD", openingBalanceMinor: 0, ownerPersonId: "person-tim", isJoint: false });
+  let pad = await openPadFor(page);
+  await expect(walletLine(pad)).toHaveAttribute("aria-label", /Choose a wallet/);
+  await walletLine(pad).click();
+  await pad.locator("[data-choice='wallet'] .cash-pad-chip", { hasText: "Tim's cash" }).click();
+  await pad.getByRole("button", { name: "Done", exact: true }).click();
+  for (const key of ["4", "2"]) await pad.getByRole("button", { name: key, exact: true }).click();
+  const saved = page.waitForResponse((response) => response.url().includes("/api/cash-entries/create") && response.ok());
+  await pad.locator(".cash-pad-save").click();
+  await saved;
+  await pad.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(pad).toBeHidden();
+
+  // Next time, after a reload: that wallet, on the line.
+  pad = await openPadFor(page);
+  await expect(walletLine(pad)).toHaveAttribute("aria-label", /: Tim's cash, SGD/);
+  await expect(pad.locator(".cash-pad-line-ask")).toHaveCount(0);
+  // One tap on the line opens the wallets with it chosen.
+  await walletLine(pad).click();
+  await expect(pad.locator("[data-choice='wallet'] .cash-pad-chip", { hasText: "Tim's cash" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("another person's wallet is never chosen, and no history keeps Choose a wallet", async ({ page }) => {
+  await start(page);
+  const { accountId } = await postJson(page, "/api/accounts/create", { name: "Joyce's purse", institution: "Cash", kind: "cash", currency: "SGD", openingBalanceMinor: 0, ownerPersonId: "person-joyce", isJoint: false });
+  // A device note that points Tim at Joyce's wallet (tampered or stale).
+  await page.addInitScript(({ key, id }) => window.localStorage.setItem(key, JSON.stringify({ "person-tim": id })), { key: WALLET_KEY, id: accountId });
+  const pad = await openPadFor(page);
+  await expect(walletLine(pad)).toHaveAttribute("aria-label", /Choose a wallet/);
+  await expect(walletLine(pad)).not.toContainText("Joyce's purse");
+  await walletLine(pad).click();
+  await expect(pad.locator("[data-choice='wallet'] .cash-pad-chip", { hasText: "Joyce's purse" })).toHaveCount(0);
+});
+
+for (const size of [{ width: 320, height: 568 }, PHONE]) {
+  test(`close is at the thumb, left of save, at ${size.width}x${size.height}`, async ({ page }) => {
+    await start(page, { size });
+    const pad = await openPadFor(page);
+    // One close, in the bottom bar; the head's is gone on a phone.
+    const close = pad.getByRole("button", { name: "Close", exact: true });
+    await expect(close).toHaveCount(1);
+    await expect(close).toHaveText("close");
+    await expect(pad.locator(".cash-pad-head .cash-pad-close")).toBeHidden();
+    await expect(pad.getByRole("button", { name: "Type it instead" })).toBeVisible();
+    const closeBox = await close.boundingBox();
+    const saveBox = await pad.locator(".cash-pad-save").boundingBox();
+    expect(closeBox.y, "close is in the bottom quarter").toBeGreaterThanOrEqual(size.height * 0.75);
+    expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(saveBox.x);
+    expect(Math.abs((closeBox.y + closeBox.height / 2) - (saveBox.y + saveBox.height / 2))).toBeLessThanOrEqual(2);
+    expect(closeBox.height).toBeGreaterThanOrEqual(44);
+    await expectFits(page, { mustSee: [".cash-pad-save"] });
+    await close.click();
+    await expect(pad).toBeHidden();
+  });
+}
