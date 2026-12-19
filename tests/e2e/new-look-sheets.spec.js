@@ -151,6 +151,8 @@ for (const mode of ["dark", "light"]) {
       expect(await style(word, "border-top-width"), name).toBe("0px");
     }
     expect(await style(sheet.getByRole("button", { name: "Delete entry" }), "color")).toBe(await token(page, "--nl-red"));
+    // One set: the other word is in the link colour here as on every page.
+    expect(await style(sheet.getByRole("button", { name: "Close", exact: true }), "color")).toBe(await token(page, "--nl-teal"));
     // A changed amount: Save is now the one accent fill in the sheet, 56 px.
     const amount = sheet.getByRole("textbox", { name: "Amount" });
     await amount.fill("91.20");

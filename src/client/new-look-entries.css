@@ -705,10 +705,12 @@ html[data-new-look] .entries-panel-root .entries-filter-bar :is(.subtle-action, 
   font-weight: 600;
 }
 
-/* ---- Sheets: the entry, add, delete, View and scope, the category list ---
-   One language: the page colour, a light title, hairline rows, plain words
-   for the other actions and one accent button that names the action. */
-html[data-new-look] :is(.entry-mobile-sheet, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) {
+/* ---- The inline editor on a wide screen and the Just paid pad -------------
+   Every sheet and dialog (the entry sheet, delete, View and scope, the
+   category list) takes the one frame and button set in new-look-sheet.css;
+   what is here is Entries' own: the editor that opens in place on a wide
+   screen, the pad's parts, and the fixed sheet titles in lowercase. */
+html[data-new-look] .cash-pad {
   border: 0;
   background: var(--page);
   box-shadow: none;
@@ -717,14 +719,12 @@ html[data-new-look] :is(.entry-mobile-sheet, .mobile-context-dialog, .is-categor
   font-variant-numeric: tabular-nums;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(button, input, textarea, select) {
+html[data-new-look] :is(.entry-edit-card.is-inline, .cash-pad) :is(button, input, textarea, select) {
   font-family: var(--nl-font);
 }
 
-/* The sheet titles: large and light. */
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .entry-composer-copy strong,
-html[data-new-look] .mobile-context-dialog .mobile-context-dialog-head h2,
-html[data-new-look] .is-category-sheet .mobile-select-head h2,
+/* The titles: large and light. */
+html[data-new-look] .entry-edit-card.is-inline .entry-composer-copy strong,
 html[data-new-look] .cash-pad .cash-pad-title {
   color: var(--nl-ink);
   font-family: var(--nl-font);
@@ -735,27 +735,30 @@ html[data-new-look] .cash-pad .cash-pad-title {
   text-transform: lowercase;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .entry-composer-copy p {
+/* The sheets' fixed titles in lowercase, as the shell's words. */
+html[data-new-look] .entry-mobile-sheet .entry-composer-copy strong,
+html[data-new-look] .mobile-context-dialog .mobile-context-dialog-head h2,
+html[data-new-look] .is-category-sheet .mobile-select-head h2 {
+  text-transform: lowercase;
+}
+
+html[data-new-look] .entry-edit-card.is-inline .entry-composer-copy p {
   color: var(--nl-soft);
   font-size: 14px;
   font-weight: 600;
 }
 
-/* Close and the hide-money eye: plain marks, no round buttons. */
-html[data-new-look] :is(.entry-edit-card.is-inline .totals-visibility-toggle, .entry-mobile-sheet .entry-composer-close, .entry-mobile-sheet .totals-visibility-toggle--form, .is-category-sheet .mobile-select-close, .cash-pad .cash-pad-close) {
+/* The hide-money eye and the pad's close: plain marks, no round buttons. */
+html[data-new-look] :is(.entry-edit-card.is-inline .totals-visibility-toggle, .entry-mobile-sheet .totals-visibility-toggle--form, .cash-pad .cash-pad-close) {
   border: 0;
   background: none;
   box-shadow: none;
   color: var(--nl-ink);
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet) .sheet-drag-handle-bar {
-  background: var(--nl-line2);
-}
-
 /* The entry's lead: the shop as a light title, the amount heavy in its
    money tone, the date, wallet and owner as quiet words. */
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-card {
+html[data-new-look] .entry-edit-card.is-inline .lsd-card {
   gap: 10px;
   padding: 4px 0 12px;
   border: 0;
@@ -764,13 +767,13 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-ca
   box-shadow: none;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot,
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot > .category-icon {
+html[data-new-look] .entry-edit-card.is-inline .lsd-bubble-slot,
+html[data-new-look] .entry-edit-card.is-inline .lsd-bubble-slot > .category-icon {
   width: 40px;
   height: 40px;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bubble-slot > .category-icon {
+html[data-new-look] .entry-edit-card.is-inline .lsd-bubble-slot > .category-icon {
   border: 0;
 }
 
@@ -779,20 +782,20 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-bu
   height: 20px;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-title {
+html[data-new-look] .entry-edit-card.is-inline .lsd-title {
   color: var(--nl-ink);
   font-size: 26px;
   font-weight: 300;
   letter-spacing: -0.8px;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-subtitle {
+html[data-new-look] .entry-edit-card.is-inline .lsd-subtitle {
   color: var(--nl-soft);
   font-size: 14px;
   font-weight: 300;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-hero .lsd-amount {
+html[data-new-look] .entry-edit-card.is-inline .lsd-hero .lsd-amount {
   font-size: 34px;
   font-weight: 800;
   letter-spacing: -1.2px;
@@ -829,7 +832,7 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .lsd-ch
 }
 
 /* The detail rows: hairlines, the label light, the value in ink. */
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-rows {
+html[data-new-look] .entry-edit-card.is-inline .lsd-rows {
   gap: 0;
   border: 0;
   border-top: 1px solid var(--nl-line);
@@ -838,7 +841,7 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile
   box-shadow: none;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row {
+html[data-new-look] .entry-edit-card.is-inline .lsd-row {
   min-height: 48px;
   padding: 8px 0;
   border: 0;
@@ -848,13 +851,13 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile
   box-shadow: none;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row-label {
+html[data-new-look] .entry-edit-card.is-inline .lsd-row-label {
   color: var(--nl-soft);
   font-size: 15px;
   font-weight: 300;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog) .lsd-row-text {
+html[data-new-look] .entry-edit-card.is-inline .lsd-row-text {
   color: var(--nl-ink);
   font-size: 16px;
   font-weight: 600;
@@ -890,9 +893,10 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) .entry-
   text-align: left;
 }
 
-/* The foot of every sheet: plain words, then the one accent button. */
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) .lsd-bottom,
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline) :is(.entry-edit-sheet-actions, .entry-mobile-sheet-actions),
+/* The foot of the editor and the pad: plain words, then the one accent
+   button. */
+html[data-new-look] :is(.entry-edit-card.is-inline, .cash-pad) .lsd-bottom,
+html[data-new-look] .entry-edit-card.is-inline .entry-edit-sheet-actions,
 html[data-new-look] .entries-panel-root .entry-edit-inline-actions {
   border: 0;
   border-top: 1px solid var(--nl-line);
@@ -901,7 +905,7 @@ html[data-new-look] .entries-panel-root .entry-edit-inline-actions {
   box-shadow: none;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(.lsd-quiet, .lsd-secondary, .subtle-cancel:not(.icon-action)) {
+html[data-new-look] :is(.entry-edit-card.is-inline, .cash-pad) :is(.lsd-quiet, .lsd-secondary, .subtle-cancel:not(.icon-action)) {
   min-height: 48px;
   border: 0;
   border-radius: 0;
@@ -912,20 +916,13 @@ html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile
   font-weight: 600;
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .entry-delete-dialog) .lsd-quiet.is-danger,
-html[data-new-look] .entry-delete-dialog .lsd-primary.is-danger {
+html[data-new-look] .entry-edit-card.is-inline .lsd-quiet.is-danger {
   color: var(--nl-red);
 }
 
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(.lsd-primary, .dialog-primary):not(.is-danger) {
+html[data-new-look] .cash-pad :is(.lsd-primary, .dialog-primary):not(.is-danger, :disabled) {
   min-height: 52px;
-  border: 0;
-  border-radius: 0;
-  background: var(--nl-gold-fill);
-  box-shadow: none;
-  color: var(--nl-on-fill);
   font-size: 18px;
-  font-weight: 800;
 }
 
 /* The desktop editor's foot: plain words, delete in rose. */
@@ -941,21 +938,6 @@ html[data-new-look] .entries-panel-root .entry-edit-inline-actions button:not(.l
 html[data-new-look] .entries-panel-root .entry-edit-card.is-inline .lsd-rows {
   column-gap: 28px;
   column-rule-color: var(--nl-line);
-}
-
-/* Delete is a word in rose ink, never a filled button. */
-html[data-new-look] .entry-delete-dialog .lsd-primary.is-danger {
-  min-height: 52px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-html[data-new-look] :is(.entry-mobile-sheet, .entry-edit-card.is-inline, .mobile-context-dialog, .is-category-sheet, .entry-delete-dialog, .cash-pad) :is(.lsd-primary, .dialog-primary):disabled {
-  opacity: 0.45;
 }
 
 /* ---- View and scope --------------------------------------------------------- */
@@ -1210,23 +1192,4 @@ html[data-new-look] .cash-pad .cash-pad-save:disabled {
   html[data-new-look] .entries-panel-root .entry-row-main.has-owner-cue {
     padding-left: 12px;
   }
-}
-
-/* With the keyboard up (use-keyboard-inset.js) a sheet keeps its room for
-   the form: the title and the foot step down to one line each. */
-html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy strong {
-  font-size: 22px;
-}
-
-html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy p {
-  display: none;
-}
-
-html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-primary, .dialog-primary, .lsd-quiet, .subtle-cancel:not(.icon-action)) {
-  min-height: 44px;
-}
-
-html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-bottom, .entry-edit-sheet-actions) {
-  padding-top: 6px;
-  padding-bottom: 6px;
 }

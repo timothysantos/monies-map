@@ -280,7 +280,7 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-row-text
 }
 
 /* ---- The bar: plain words, then the one accent button --------------------- */
-html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions, .entry-mobile-sheet-actions, .mobile-select-actions) {
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions, .entry-mobile-sheet-actions, .entry-edit-sheet-actions, .mobile-select-actions) {
   gap: 18px;
   border: 0;
   border-top: var(--nl-hairline);
@@ -457,6 +457,29 @@ html[data-new-look] .sheet-discard-title {
 
 html[data-new-look] .sheet-discard-scrim {
   border-radius: 0;
+}
+
+/* ---- With the keyboard up (use-keyboard-inset.js) a sheet keeps its room
+   for the form: the title and the name step down, the line under the title
+   goes, and the bar's buttons take the smallest tap size. */
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-title, .lsd-title-input) {
+  max-height: 3.3em;
+  overflow-y: auto;
+  font-size: 26px;
+  letter-spacing: -0.8px;
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] .entry-composer-copy > p {
+  display: none;
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-bottom, .entry-edit-sheet-actions, .entry-mobile-sheet-actions) :is(.lsd-primary, .dialog-primary, .lsd-quiet, .subtle-cancel:not(.icon-action)) {
+  min-height: var(--nl-target);
+}
+
+html[data-new-look] .entry-mobile-sheet[data-keyboard] :is(.lsd-bottom, .entry-edit-sheet-actions) {
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 
 /* ---- Speed: nothing animates in; the swipe's own settle stays ------------- */
