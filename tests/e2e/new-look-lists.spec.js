@@ -208,6 +208,47 @@ test("desk: the category list is a flat popover with a hairline and no shadow", 
   await page.screenshot({ path: `${SHOTS}/category-list-desk-dark.png` });
 });
 
+test("desk: a guess that arrives while a search is typed puts no row above the results, and Enter picks the highlighted row", async ({ page }) => {
+  await start(page, { size: DESK });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route("**/api/entries/category-guess", async (route) => {
+    await held;
+    await route.fulfill({ json: { ok: true, guess: { categoryName: "Groceries" } } });
+  });
+  await open(page, `/entries?view=household&month=${MONTH}`);
+  await page.locator(".entry-row-category-button").nth(1).click();
+  const popover = page.locator(".category-popover");
+  const search = popover.getByRole("combobox");
+  await search.click();
+  await search.fill("e");
+  await search.press("ArrowDown");
+  await search.press("ArrowDown");
+  const highlighted = async () => {
+    const id = await search.getAttribute("aria-activedescendant");
+    return id ? page.locator(`[id="${id}"]`).getAttribute("data-category-option") : null;
+  };
+  const picked = await highlighted();
+  expect(picked).toBeTruthy();
+  const first = popover.locator(".category-pick-row").first();
+  const firstName = await first.getAttribute("data-category-option");
+  const firstBox = await first.boundingBox();
+
+  const answered = page.waitForResponse((response) => response.url().includes("/api/entries/category-guess"));
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  // Nothing was put above the results: the same first row, where it was,
+  // and the highlight still on the row the keys reached.
+  await expect(first).toHaveAttribute("data-category-option", firstName);
+  expect(Math.abs((await first.boundingBox()).y - firstBox.y)).toBeLessThan(1);
+  expect(await highlighted()).toBe(picked);
+
+  const saved = page.waitForRequest((request) => /\/api\/entries\/update/.test(request.url()));
+  await search.press("Enter");
+  expect((await saved).postData()).toContain(`"categoryName":"${picked}"`);
+});
+
 // ---- The Entries row ---------------------------------------------------------
 
 for (const mode of ["light", "dark"]) {

@@ -1,6 +1,6 @@
 import "./category-pick.css";
 import { Check, Search, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { requestCategoryGuess } from "./category-guess-api";
 import { useNewLook } from "./new-look-switch";
@@ -31,7 +31,9 @@ import { CategoryGlyph } from "./ui-components";
 //   so nothing below it moves. No guess: the place closes only when that
 //   answer came within GUESS_SETTLE_MS of opening and the list was not
 //   touched (too soon for a finger to be on its way); otherwise it stays
-//   an empty row, so a row never moves under a finger.
+//   an empty row, so a row never moves under a finger. With a search typed
+//   no row is ever put above the results: the guess stays in its place
+//   among them, and the keyboard's highlight follows its row, not a place.
 
 export const GUESS_WAIT_MS = 350;
 export const GUESS_SLOT_MS = 2500;
@@ -42,6 +44,17 @@ export function canFocusSearchOnOpen() {
   return typeof window !== "undefined"
     && typeof window.matchMedia === "function"
     && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
+// A row's key: which part of the list it is in and its category, so the
+// guess's own row and its A to Z place are told apart. "" past the end.
+function rowKey(list, index) {
+  const pinnedCount = list.pinned.length;
+  if (index < pinnedCount) return `pinned:${list.pinned[index].value}`;
+  const bestCount = list.best ? 1 : 0;
+  if (index < pinnedCount + bestCount) return `best:${list.best.value}`;
+  const row = list.rest[index - pinnedCount - bestCount];
+  return row ? `row:${row.value}` : "";
 }
 
 function useBestGuess(description, waitMs = GUESS_WAIT_MS) {
@@ -99,7 +112,9 @@ export default function CategoryPickList({
   const listId = useId();
   const inputRef = useRef(null);
   const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(-1);
+  // The keyboard's highlight is a row's key (rowKey below), not its place,
+  // so a row that arrives later never moves the highlight to another row.
+  const [activeKey, setActiveKey] = useState("");
   const [pendingValue, setPendingValue] = useState("");
   const [error, setError] = useState("");
   const newLook = useNewLook();
@@ -117,11 +132,19 @@ export default function CategoryPickList({
   }
   const holdsGuessPlace = newLook && guessState.asked && !query.trim();
 
-  const list = useMemo(
-    () => buildCategoryList({ options, value, bestGuess: guess, query, pinned, keepGuessInList: newLook }),
-    [options, value, guess, query, pinned, newLook]
-  );
+  // With a search typed, the new look never puts a row above the person's
+  // results after they are drawn: the guess keeps its place among them (it
+  // is always there, keepGuessInList), with no row of its own on top.
+  const listFor = useCallback((text) => {
+    const built = buildCategoryList({ options, value, bestGuess: guess, query: text, pinned, keepGuessInList: newLook });
+    return newLook && text.trim() ? { ...built, best: null } : built;
+  }, [options, value, guess, pinned, newLook]);
+  const list = useMemo(() => listFor(query), [listFor, query]);
   const rows = useMemo(() => flattenCategoryList(list), [list]);
+  const bestIndex = list.pinned.length;
+  const restStart = bestIndex + (list.best ? 1 : 0);
+  const keyAt = (index) => rowKey(list, index);
+  const activeIndex = activeKey ? rows.findIndex((_, index) => keyAt(index) === activeKey) : -1;
   const isBusy = pendingValue !== "";
 
   useEffect(() => {
@@ -133,7 +156,7 @@ export default function CategoryPickList({
   // Typing starts at the first result, so Enter picks the top match.
   function changeQuery(next) {
     setQuery(next);
-    setActiveIndex(next.trim() ? 0 : -1);
+    setActiveKey(next.trim() ? rowKey(listFor(next), 0) : "");
   }
 
   function move(step) {
@@ -141,7 +164,7 @@ export default function CategoryPickList({
       return;
     }
     const next = activeIndex < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, activeIndex + step));
-    setActiveIndex(next);
+    setActiveKey(keyAt(next));
     document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -188,7 +211,7 @@ export default function CategoryPickList({
     const colour = paletteColour(row.colorHex);
     return (
       <button
-        key={`${row.value}-${index}`}
+        key={keyAt(index) || index}
         id={`${listId}-${index}`}
         type="button"
         role="option"
@@ -200,7 +223,7 @@ export default function CategoryPickList({
         // The list is for pointing at: keep the search focused (and the touch
         // keyboard where it is) while a row is pressed.
         onMouseDown={(event) => event.preventDefault()}
-        onMouseMove={() => (isActive ? undefined : setActiveIndex(index))}
+        onMouseMove={() => (isActive ? undefined : setActiveKey(keyAt(index)))}
         onClick={() => void choose(row)}
       >
         <span className="category-pick-row-main">
@@ -217,8 +240,6 @@ export default function CategoryPickList({
     );
   }
 
-  const bestIndex = list.pinned.length;
-  const restStart = bestIndex + (list.best ? 1 : 0);
   return (
     <div className={`category-pick is-${variant}`} aria-busy={!ready || isBusy}>
       <div className="category-pick-search">

@@ -5065,7 +5065,10 @@ searched.
   over a held place of one row's height (a hairline bar), then "a to z"
   with every category, the guess in its place too (`keepGuessInList`). The
   guess drops into the held place when it arrives (up to 2.5 s), so no row
-  below moves. With no guess the place closes if the person has not
+  below moves. With a search typed no row is ever put above the results
+  (the guess keeps its place among them, untagged), and the keyboard's
+  highlight follows its row, not a position, so Enter picks the row it
+  shows. With no guess the place closes if the person has not
   touched the list yet, and otherwise stays an empty row. The search is an
   underline (the accent while typing), the rows light at the option size
   with no icon discs, the guess and the current one heavy, the current with
