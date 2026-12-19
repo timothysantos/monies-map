@@ -1,6 +1,6 @@
 import "./figure-menu.css";
 import { figureCopy } from "./copy/figure-copy";
-import { figureMenu } from "./figure-menu-model";
+import { figureAmount, figureMenu } from "./figure-menu-model";
 import { INSIGHT_LINE_ASK_EVENT } from "./insight-ask-event";
 
 // Openable figures (design.md "Openable figures"): every figure on a card
@@ -76,6 +76,16 @@ export const MONEY_ACTION_EVENT = "monies:money-action";
 
 let open = null;
 
+// The new look (design.md "New look", the figure menu): on a phone the menu
+// is a sheet from the bottom (the figure's name and period, Close, the
+// figure large, then its places as rows), over a scrim that closes it; on a
+// wide screen it is the same as a flat popover under the figure. Read from
+// the page, so this module stays free of React.
+function newLookSheet() {
+  const root = document.documentElement;
+  return root.hasAttribute("data-new-look") && window.matchMedia?.("(max-width: 760px)").matches === true;
+}
+
 function close({ restoreFocus = false } = {}) {
   if (!open) {
     return;
@@ -136,7 +146,12 @@ function place(menu, trigger, point, host = null) {
   const viewport = document.documentElement.clientWidth;
   const left = Math.max(16, Math.min(rect.left, viewport - width - 16));
   const below = rect.bottom + 6;
-  const top = below + height > window.innerHeight - 8 && rect.top - height - 6 > 8 ? rect.top - height - 6 : below;
+  let top = below + height > window.innerHeight - 8 && rect.top - height - 6 > 8 ? rect.top - height - 6 : below;
+  // The new look's taller popover, with room neither below nor above,
+  // stays on the screen (over the figure's edge if it must).
+  if (document.documentElement.hasAttribute("data-new-look")) {
+    top = Math.max(8, Math.min(top, window.innerHeight - 8 - height));
+  }
   if (host) {
     // Inside a dialog: placed against the dialog, not the page.
     const hostRect = host.getBoundingClientRect();
@@ -160,7 +175,7 @@ export function toggleFigureMenu(trigger) {
     // A menu a resting pointer opened stays open for the click that follows.
     if (open.byHover) {
       open.byHover = false;
-      open.menu.querySelector("button")?.focus({ preventScroll: true });
+      /** @type {HTMLElement | null} */ (open.menu.querySelector("button.money-action"))?.focus({ preventScroll: true });
       return;
     }
     close({ restoreFocus: true });
@@ -212,6 +227,43 @@ export function openFigureMenu(trigger, { point = undefined, focus = true } = {}
   if (view.title.name) {
     menu.appendChild(title);
   }
+  const host = trigger.closest?.("[role='dialog']") ?? null;
+  const isNewLook = document.documentElement.hasAttribute("data-new-look");
+  // A menu a resting pointer opened (a donut slice) stays a popover by it.
+  const asSheet = focus && !point && newLookSheet();
+  if (isNewLook) {
+    menu.classList.add(asSheet ? "is-sheet" : "is-popover");
+    // The figure itself, large: the one amount its text holds (none when it
+    // holds none, or two), the hidden mark with money hidden.
+    const amount = figureAmount({ fig: trigger.getAttribute("data-fig") ?? "", text: trigger.textContent ?? "", hidden: document.documentElement.dataset.moneyPrivacy === "hidden" });
+    if (amount) {
+      const figure = document.createElement("div");
+      figure.className = "figure-menu-amount";
+      figure.textContent = amount;
+      // Long figures step down so they stay on one line (new-look-lists.css).
+      figure.style.setProperty("--figure-chars", String(amount.length));
+      menu.appendChild(figure);
+    }
+  }
+  if (asSheet) {
+    // A sheet over a scrim: a modal dialog for assistive tech and the fit check.
+    menu.setAttribute("role", "dialog");
+    menu.setAttribute("aria-modal", "true");
+    const grab = document.createElement("div");
+    grab.className = "figure-menu-grab";
+    grab.setAttribute("aria-hidden", "true");
+    menu.insertBefore(grab, menu.firstChild);
+    const closeWord = document.createElement("button");
+    closeWord.type = "button";
+    closeWord.className = "figure-menu-close";
+    closeWord.textContent = figureCopy.close;
+    closeWord.setAttribute("aria-label", figureCopy.closeMenu);
+    closeWord.addEventListener("click", () => close({ restoreFocus: true }));
+    title.appendChild(closeWord);
+    if (!view.title.name) {
+      menu.insertBefore(title, grab.nextSibling);
+    }
+  }
   markListRow(trigger);
   // The figure's explanation or quick facts, one per line.
   const note = trigger.getAttribute("data-fig-note");
@@ -247,20 +299,23 @@ export function openFigureMenu(trigger, { point = undefined, focus = true } = {}
   }
   // In the slider plan an outside press is dismissal, never a plan edit.
   // Other routes retain their existing figure-menu interaction.
-  const shield = document.querySelector("[data-plan-studio]:not([hidden])")
+  // A phone sheet in the new look has its scrim, which is the same shield.
+  const shield = asSheet || document.querySelector("[data-plan-studio]:not([hidden])")
     ? document.createElement("button") : null;
   if (shield) {
     shield.type = "button";
-    shield.className = "figure-menu-shield";
+    shield.className = asSheet ? "figure-menu-shield is-scrim" : "figure-menu-shield";
+    shield.tabIndex = -1;
     shield.setAttribute("aria-label", figureCopy.closeMenu);
     shield.addEventListener("click", () => close({ restoreFocus: true }));
     document.body.appendChild(shield);
   }
   // A figure inside a dialog (a tile's card on Summary) opens its menu inside
   // the dialog, which traps focus and ignores presses outside it.
-  const host = trigger.closest?.("[role='dialog']") ?? null;
   (host ?? document.body).appendChild(menu);
-  place(menu, trigger, point, host);
+  if (!asSheet) {
+    place(menu, trigger, point, host);
+  }
   trigger.setAttribute("aria-expanded", "true");
 
   const onKey = (event) => {
@@ -302,7 +357,7 @@ export function openFigureMenu(trigger, { point = undefined, focus = true } = {}
     }
   };
   if (focus) {
-    menu.querySelector("button")?.focus({ preventScroll: true });
+    /** @type {HTMLElement | null} */ (menu.querySelector("button.money-action"))?.focus({ preventScroll: true });
   }
 }
 

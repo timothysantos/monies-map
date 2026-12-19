@@ -28,6 +28,8 @@ const names = {
 
 export const figureCopy = {
   closeMenu: "Close figure actions",
+  // The new look's phone sheet: its word to close it.
+  close: "Close",
   names,
   // The Entries lead: "Invested · Jun 2025 – May 2026".
   eyebrow: (figure, periodLabel) => `${names[figure] ?? names.spent} · ${periodLabel}`,
