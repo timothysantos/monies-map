@@ -229,7 +229,7 @@ export function EntryMobileSheet({
               <div className="entry-inline-actions entry-mobile-sheet-actions">
                 {secondaryAction}
                 <button type="button" className="subtle-cancel" onClick={onClose}>{cancelLabel}</button>
-                <SheetPrimaryButton className="dialog-primary" label={saveLabel} disabled={isSaveDisabled} isDirty={isDirty} onDone={onClose} />
+                <SheetPrimaryButton className="dialog-primary" label={saveLabel} disabled={isSaveDisabled} busy={newLook && isSubmitting} isDirty={isDirty} onDone={onClose} />
               </div>
             )}
             </form>

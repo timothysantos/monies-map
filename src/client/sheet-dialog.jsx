@@ -153,6 +153,9 @@ export function SheetDialog({
       className={`lsd-primary dialog-primary${isDanger ? " is-danger" : ""}`}
       label={primaryLabel}
       disabled={primaryDisabled}
+      // A save under way reads as the act in progress, never Done or the
+      // reason it is blocked (the old look keeps its plain button).
+      busy={newLook && isSubmitting}
       isDirty={isDirty}
       blockedReason={primaryBlockedReason}
       onDone={close}

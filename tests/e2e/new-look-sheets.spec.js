@@ -217,6 +217,28 @@ test("a sheet that creates something focuses its first field: Create account", a
   await expect(surface).toBeHidden();
 });
 
+test("while a save runs the accent reads Saving..., is not pressable, and shows no blocked reason or Done", async ({ page }) => {
+  await start(page);
+  await page.goto("/settings?view=person-tim");
+  await page.getByRole("button", { name: /Accounts/ }).first().click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add account" }).first().click();
+  const surface = page.getByRole("dialog", { name: "Create account" });
+  await surface.getByLabel("Display name").fill(`Busy account ${Date.now()}`);
+  await surface.getByLabel("Institution").fill("Sheet Bank");
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route("**/api/accounts/create", async (route) => { await held; await route.continue(); });
+  await surface.locator(".lsd-bottom").getByRole("button", { name: "Create account" }).click();
+  const accent = surface.locator(".lsd-bottom .lsd-primary");
+  await expect(accent).toHaveText("Saving...");
+  await expect(accent).toBeDisabled();
+  await expect(accent).toHaveClass(/is-busy/);
+  await expect(surface.locator(".nl-sheet-blocked-reason")).toHaveCount(0);
+  await expect(surface.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
+  release();
+  await expect(surface).toBeHidden({ timeout: 30_000 });
+});
+
 test("Enter in the note starts a new line and saves nothing", async ({ page }) => {
   const description = `NL SHEETS NOTE ${Date.now()}`;
   await start(page, { seed: (current) => seedEntry(current, description) });
