@@ -12,6 +12,8 @@ import "./new-look.css";
 import "./new-look-entries.css";
 import "./new-look-splits.css";
 import "./new-look-strip.css";
+// Lists, menus and states (figure menu, choosers, empty and loading).
+import "./new-look-lists.css";
 
 export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";

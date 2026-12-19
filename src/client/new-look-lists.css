@@ -1,0 +1,654 @@
+/* The new look's lists, menus and states (design.md "New look",
+   components; the owner's v10 mock): the figure menu, every chooser's list
+   (the one category list, the picker sheet's options, the filter's pick
+   several), the ••• menus, the pick-several sheet, and the empty, loading
+   and error states. Scoped to the components' own classes under
+   html[data-new-look], never a page root, so a list or state looks the same
+   wherever it is drawn (a portalled popover too). Loaded with the new look
+   (new-look.jsx); with the switch off nothing here applies. Colours and
+   sizes are the new look's tokens (new-look.css). */
+
+/* ---- The figure menu (figure-menu.js) ------------------------------------
+   A phone: a sheet from the bottom over a scrim, the figure's name and
+   period with Close, the figure large and heavy, then its places as
+   hairline rows with ›. A wide screen: the same as a flat popover with a
+   hairline and no shadow. */
+html[data-new-look] .figure-menu.is-sheet,
+html[data-new-look] .figure-menu.is-popover {
+  display: block;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] .figure-menu.is-sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 96;
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  padding: 10px var(--nl-sheet-pad) calc(20px + env(safe-area-inset-bottom, 0px));
+  border-top: var(--nl-rule);
+}
+
+html[data-new-look] .figure-menu.is-popover {
+  width: min(340px, calc(100vw - 32px));
+  max-width: none;
+  padding: 6px 16px 8px;
+  border: var(--nl-rule);
+}
+
+html[data-new-look] .figure-menu-shield.is-scrim {
+  z-index: 95;
+  background: color-mix(in srgb, var(--text) 38%, transparent);
+}
+
+html[data-new-look] .figure-menu .figure-menu-grab {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 10px;
+  border-radius: 2px;
+  background: var(--nl-line2);
+}
+
+/* The name and period, soft, with Close at the right on the phone. */
+html[data-new-look] .figure-menu .figure-menu-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  min-height: var(--nl-target);
+  margin: 0;
+  color: var(--nl-soft);
+  font-size: 15px;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .figure-menu .figure-menu-title strong {
+  flex: 0 1 auto;
+  color: var(--nl-soft);
+  font-weight: 400;
+}
+
+html[data-new-look] .figure-menu .figure-menu-title > span:not(.figure-menu-dot) {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--nl-soft);
+  font-size: 15px;
+}
+
+html[data-new-look] .figure-menu .figure-menu-close {
+  flex: none;
+  min-width: var(--nl-target);
+  min-height: var(--nl-target);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nl-ink);
+  font: 600 15px/1 var(--nl-font);
+  text-align: right;
+  text-transform: lowercase;
+  cursor: pointer;
+}
+
+html[data-new-look] .figure-menu .figure-menu-amount {
+  margin: 2px 0 14px;
+  overflow: hidden;
+  color: var(--nl-ink);
+  /* One line: a long figure steps down to the sheet's width (about 0.62em
+     a character at this weight). */
+  font-size: min(var(--nl-amount-size), calc((100vw - 2 * var(--nl-sheet-pad)) / (var(--figure-chars, 6) * 0.62)));
+  white-space: nowrap;
+  font-weight: var(--nl-amount-weight);
+  letter-spacing: -3px;
+  line-height: 1;
+}
+
+html[data-new-look] .figure-menu.is-popover .figure-menu-amount {
+  font-size: min(var(--nl-title-size), calc(300px / (var(--figure-chars, 6) * 0.62)));
+  letter-spacing: -1.6px;
+}
+
+html[data-new-look] .figure-menu .figure-menu-note {
+  margin: 0 0 12px;
+  color: var(--nl-soft);
+  font-size: 14px;
+}
+
+html[data-new-look] .figure-menu .figure-menu-note p:first-child {
+  color: var(--nl-ink);
+}
+
+/* The places: hairline rows, the word light, a soft › at the end. */
+html[data-new-look] .figure-menu .money-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--nl-row-min);
+  padding: 0;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: var(--nl-option-size);
+  font-weight: 300;
+  text-align: left;
+  text-transform: lowercase;
+  white-space: normal;
+}
+
+html[data-new-look] .figure-menu.is-popover .money-action {
+  min-height: var(--nl-target);
+  font-size: 17px;
+}
+
+html[data-new-look] .figure-menu .money-action::after {
+  content: "\203A";
+  margin-left: 12px;
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] .figure-menu .money-action:hover,
+html[data-new-look] .figure-menu .money-action:focus-visible {
+  border-color: var(--nl-line);
+  outline: none;
+  text-decoration: underline;
+  text-decoration-color: var(--nl-gold-fill);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+html[data-new-look] .is-figure-open {
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 3px 0 0 var(--nl-gold-fill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-new-look] .figure-menu.is-sheet {
+    animation: nl-list-rise var(--nl-open-ms) ease-out;
+  }
+}
+
+@keyframes nl-list-rise {
+  from { transform: translateY(16px); opacity: 0.6; }
+}
+
+/* ---- The one category list (category-pick-list.jsx) -----------------------
+   The mock's chooser: the search an underline (the accent while typing),
+   "best guess" and "a to z" as soft labels, the options light hairline
+   rows with no icons, the current one heavy with the accent ✓. */
+html[data-new-look] .category-pick {
+  gap: 0;
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .category-pick .category-pick-search {
+  min-height: var(--nl-target);
+  padding: 0 0 0 2px;
+  border: 0;
+  border-bottom: var(--nl-field-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .category-pick .category-pick-search:focus-within {
+  border-bottom: var(--nl-field-focus);
+  box-shadow: none;
+}
+
+html[data-new-look] .category-pick .category-pick-search input {
+  padding: 0 6px;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 22px;
+  font-weight: 300;
+  caret-color: var(--nl-gold-fill);
+}
+
+html[data-new-look] .category-pick .category-pick-search input::placeholder {
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .category-pick .category-pick-clear {
+  border-radius: 0;
+  color: var(--nl-ink);
+}
+
+html[data-new-look] .category-pick .category-pick-listbox,
+html[data-new-look] .category-pick.is-sheet .category-pick-listbox {
+  display: block;
+}
+
+html[data-new-look] .category-pick .category-pick-label {
+  margin: 16px 0 2px;
+  color: var(--nl-soft);
+  font-size: var(--nl-label-size);
+  font-weight: 400;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .category-pick .category-pick-row,
+html[data-new-look] .category-pick.is-sheet .category-pick-row {
+  min-height: 52px;
+  padding: 0 2px;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: var(--nl-option-size);
+  font-weight: 300;
+}
+
+html[data-new-look] .category-pick.is-popover .category-pick-row {
+  min-height: var(--nl-target);
+  font-size: 17px;
+}
+
+html[data-new-look] .category-pick .category-pick-row.is-active {
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--nl-line2);
+  text-underline-offset: 6px;
+}
+
+html[data-new-look] .category-pick .category-pick-row.is-selected,
+html[data-new-look] .category-pick.is-sheet .category-pick-row.is-selected,
+html[data-new-look] .category-pick .category-pick-row.is-guess {
+  border-color: var(--nl-line);
+  background: none;
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+html[data-new-look] .category-pick .category-pick-row > svg {
+  flex: none;
+  color: var(--nl-gold-fill);
+  stroke-width: 3;
+}
+
+html[data-new-look] .category-pick .category-pick-row-icon {
+  display: none;
+}
+
+/* The best guess's place while it is on its way: a hairline row of the
+   same height, so it drops in without moving a row under the thumb. */
+html[data-new-look] .category-pick .category-pick-slot {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  border-top: var(--nl-hairline);
+}
+
+html[data-new-look] .category-pick.is-popover .category-pick-slot {
+  min-height: var(--nl-target);
+}
+
+html[data-new-look] .category-pick .category-pick-slot::before {
+  content: "";
+  width: 40%;
+  height: 12px;
+  background: var(--nl-line);
+}
+
+html[data-new-look] .category-pick .category-pick-slot.is-empty::before {
+  display: none;
+}
+
+html[data-new-look] .category-pick .category-pick-empty {
+  padding: 16px 2px;
+  color: var(--nl-soft);
+  font-size: 17px;
+  font-weight: 300;
+}
+
+html[data-new-look] .category-pick .category-pick-empty .subtle-action {
+  color: var(--nl-teal);
+  font: var(--nl-word-weight) var(--nl-word-size)/1 var(--nl-font);
+  text-transform: lowercase;
+}
+
+html[data-new-look] .category-pick .category-pick-error {
+  color: var(--nl-red);
+  font-size: 15px;
+}
+
+/* The wide screen's list: a flat popover with a hairline and no shadow. */
+html[data-new-look] .category-popover {
+  padding: 8px 16px;
+  border: var(--nl-rule);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .category-popover-actions {
+  border-top: var(--nl-hairline);
+}
+
+html[data-new-look] :is(.category-popover-actions, .entries-filter-multiselect-actions) .subtle-action {
+  color: var(--nl-teal);
+  font: var(--nl-word-weight) var(--nl-word-size)/1 var(--nl-font);
+  text-transform: lowercase;
+}
+
+/* ---- Every other chooser's list --------------------------------------------
+   The picker sheet's options (wallet, owner, type, group, currency; trips
+   and the pick-several groups), and the filter's pick several on a wide
+   screen: the same light hairline rows, the chosen one heavy with ✓, no
+   icon discs. The sheet around them is the sheet's own (new-look-sheet). */
+html[data-new-look] .is-picker-sheet .mobile-select-options {
+  display: block;
+  gap: 0;
+}
+
+html[data-new-look] :is(.mobile-select-option, .entry-split-group-choice) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: var(--nl-option-size);
+  font-weight: 300;
+  text-align: left;
+}
+
+html[data-new-look] :is(.mobile-select-option, .entry-split-group-choice).is-selected {
+  border-color: var(--nl-line);
+  background: none;
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.mobile-select-option, .entry-split-group-choice) > svg {
+  flex: none;
+  color: var(--nl-gold-fill);
+  stroke-width: 3;
+}
+
+html[data-new-look] .mobile-select-option .mobile-select-option-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-new-look] .mobile-select-option .mobile-select-option-icon,
+html[data-new-look] .entry-split-group-choice .entry-split-group-choice-mark {
+  display: none;
+}
+
+html[data-new-look] .entries-filter-multiselect-popover {
+  padding: 8px 16px;
+  border: var(--nl-rule);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .entries-filter-multiselect-option {
+  min-height: var(--nl-target);
+  padding: 0 2px;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-filter-multiselect-option:has(> input:checked) {
+  font-weight: 800;
+}
+
+html[data-new-look] .entries-filter-multiselect-option input {
+  accent-color: var(--nl-gold-fill);
+}
+
+/* ---- The ••• menus and other small menus ----------------------------------
+   Plan Studio's row menu, an entry's Splits menu, Month's actions and the
+   tab bar's more menu: a flat box with a hairline, the items light hairline
+   rows, a removal in the red ink. */
+html[data-new-look] :is(.ps-menu, .entry-splits-menu, .month-actions-popover, .tab-overflow-popover) {
+  padding: 4px 14px;
+  border: var(--nl-rule);
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] :is(.ps-menu-item, .entry-splits-menu-item, .month-actions-item, .tab-overflow-link) {
+  min-height: var(--nl-target);
+  padding: 0 2px;
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: 17px;
+  font-weight: 300;
+  text-transform: lowercase;
+}
+
+html[data-new-look] :is(.ps-menu-item, .entry-splits-menu-item, .month-actions-item, .tab-overflow-link):first-child {
+  border-top: 0;
+}
+
+html[data-new-look] :is(.ps-menu-item, .entry-splits-menu-item, .month-actions-item, .tab-overflow-link):is(:hover, :focus-visible) {
+  background: none;
+  outline: none;
+  text-decoration: underline;
+  text-decoration-color: var(--nl-gold-fill);
+  text-underline-offset: 5px;
+}
+
+html[data-new-look] .tab-overflow-link.is-active {
+  background: none;
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.ps-menu-item.is-danger, .entry-splits-menu-item.is-danger, .month-actions-item-danger) {
+  color: var(--nl-red);
+  font-weight: 600;
+}
+
+html[data-new-look] .month-actions-divider {
+  display: none;
+}
+
+/* ---- Empty, error and loading (ui-states.jsx, app-shell-status.jsx) ---------
+   Empty: one light sentence and one action word, no card, no disc, no
+   fill. Error: the same calm shape with one retry word. Loading: flat
+   hairline-colour bars in the boxes the page will fill (each box keeps its
+   height, so nothing jumps when the page lands); no slabs, no shimmer, no
+   spinner. */
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) {
+  gap: 6px;
+  padding: 18px 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .state-bubble {
+  display: none;
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]).has-icon .state-head {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .state-title {
+  color: var(--nl-ink);
+  font-size: var(--nl-title-size);
+  font-weight: var(--nl-title-weight);
+  letter-spacing: -1.6px;
+  line-height: 1.05;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .state-detail {
+  color: var(--nl-soft);
+  font-size: var(--nl-word-size);
+  font-weight: 400;
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .lsd-bottom {
+  justify-content: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .lsd-bottom-end {
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  gap: 18px;
+}
+
+/* The one action as a word (›: it goes somewhere), any other quieter. */
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) :is(.lsd-primary, .lsd-quiet) {
+  width: auto;
+  min-height: var(--nl-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-teal);
+  font: var(--nl-word-weight) var(--nl-word-size)/1 var(--nl-font);
+  text-transform: lowercase;
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .lsd-primary::after {
+  content: "\00a0\203A";
+  font-weight: 300;
+}
+
+html[data-new-look] .state-card:is([data-state="empty"], [data-state="error"]) .lsd-quiet {
+  color: var(--nl-soft);
+}
+
+html[data-new-look] .state-card[data-state="error"] .app-loading-issue-inline {
+  color: var(--nl-soft);
+  font-size: var(--nl-label-size);
+  opacity: 1;
+}
+
+html[data-new-look] .state-card[data-state="error"] .app-loading-diagnosis {
+  border: 0;
+  border-top: var(--nl-hairline);
+  border-radius: 0;
+  background: none;
+}
+
+html[data-new-look] .state-card.is-screen {
+  width: calc(100% - 2 * var(--nl-sheet-pad));
+  min-height: 0;
+}
+
+/* A compact empty line and a bare one. */
+html[data-new-look] .state-note .state-title {
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  font-size: var(--nl-option-size);
+  font-weight: 300;
+}
+
+html[data-new-look] .state-note .state-detail,
+html[data-new-look] p.empty-state {
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: var(--nl-word-size);
+  font-weight: 300;
+}
+
+html[data-new-look] p.empty-state {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* A failure read in place: soft words, one retry word. */
+html[data-new-look] .inline-error {
+  color: var(--nl-red);
+  font-family: var(--nl-font);
+  font-size: 15px;
+}
+
+html[data-new-look] .inline-error.has-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+html[data-new-look] .inline-error .subtle-action {
+  min-height: var(--nl-target);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nl-teal);
+  font: var(--nl-word-weight) var(--nl-word-size)/1 var(--nl-font);
+  text-transform: lowercase;
+}
+
+/* A route fetching the latest while the page stays: one quiet word on the
+   page colour under a hairline, no pill and no spinner. */
+html[data-new-look] .state-pill {
+  min-height: 0;
+  padding: 4px 0 6px;
+  border: 0;
+  border-bottom: var(--nl-rule);
+  border-radius: 0;
+  background: var(--page);
+  color: var(--nl-soft);
+  font: 400 14px/1.2 var(--nl-font);
+  text-transform: lowercase;
+}
+
+html[data-new-look] .state-pill .app-spinner {
+  display: none;
+}

@@ -340,3 +340,60 @@
   .sk-panel { padding: 16px; border-inline: 0; border-radius: 0; }
   .sk-lead { height: 210px; }
 }
+
+/* The new look's loading (design.md "New look", loading): flat hairline
+   bars in the boxes the page will fill, no slabs, no shimmer. Here, not in
+   the new look's own sheet, because the first screen's loading is drawn
+   before that sheet arrives (so its tokens are the page's own); scoped to html[data-new-look], so nothing
+   changes with the switch off. */
+html[data-new-look] .state-skeleton {
+  gap: 0;
+  font-family: var(--nl-font, inherit);
+}
+
+html[data-new-look] .state-skeleton .sk,
+html[data-new-look] .state-skeleton .sk-lead {
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 70% 12px no-repeat;
+  box-shadow: none;
+}
+
+html[data-new-look] .state-skeleton .sk:nth-of-type(even) {
+  background-size: 40% 12px;
+}
+
+html[data-new-look] .state-skeleton .sk::after {
+  display: none;
+}
+
+html[data-new-look] .state-skeleton .sk-bar {
+  background: none;
+}
+
+html[data-new-look] .state-skeleton .sk-panel {
+  padding: 0 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] .state-skeleton .sk-title {
+  width: min(220px, 60%);
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 24px no-repeat;
+}
+
+html[data-new-look] .state-skeleton .sk-panel > .state-detail {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  text-transform: lowercase;
+}
+
+html[data-new-look] .state-skeleton .app-loading-issue-inline {
+  color: var(--muted);
+}
+
