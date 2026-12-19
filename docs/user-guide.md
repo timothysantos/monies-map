@@ -301,7 +301,9 @@ starts Off, and takes effect at once; turn it Off to go straight back.
 - **Just paid**: on a phone the + opens the number pad straight over
   Entries. Type the amount, say **where** (your recent shops are one tap
   away and bring their category), and the button says what it will save
-  ("save $84.20").
+  ("save $84.20"). It starts on the wallet you last paid from; tap the
+  line at the top to change it. **close** is next to save, under your
+  thumb.
 - **Money insights**: on Home, Entries, Splits and Month the insights are
   no longer on the page. When the page has some, the ✦ at the start of the ask field
   opens them over the page, in the same words; a small dot on it means

@@ -772,8 +772,18 @@ re-renders only the host, and the chunk loaded before it renders, not
 through Suspense, whose reveal React holds back up to 300 ms; the load
 starts on the +'s pointer down). Ask's code is not loaded. **Type it
 instead** opens Ask's new entry with `newEntryPadShown` already set, so
-the pad does not open again there. The screen: close as a word top left
-and the quiet line top right (never rose when no wallet is chosen); the
+the pad does not open again there. The pad starts on the wallet this
+person last paid from (owner decision, 2026-12-19): a save remembers the
+wallet it used on this device, per person (`monies.cashWallet.v1`, as a
+wallet picked in the change panel already was), and the pad shows it on
+the quiet line, one tap from the wallet choices. Only the person's own or
+a joint active wallet is ever taken (a remembered id that is anyone
+else's falls back to the Payment ways wallet or "Choose a wallet"); with
+no history it stays "Choose a wallet". Close is at the thumb on a phone
+(owner decision, 2026-12-19): a plain "close" word left of save in the
+bottom bar; the head's close is hidden there (a wide screen keeps it),
+and **Type it instead** stays in the head. The screen: the quiet line top
+right (never rose when no wallet is chosen); the
 amount at `--nl-amount-big`, heavy, with an accent caret; **where** as a
 label over an underline (the shop box; Enter saves) with the recent shops
 under it as teal words (`recentShopWords`: the shops of the pad's own Again
