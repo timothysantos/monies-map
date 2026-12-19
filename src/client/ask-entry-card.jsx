@@ -19,6 +19,7 @@ import { LimitHint } from "./limit-hint";
 import { ENTRY_DESCRIPTION_MAX, ENTRY_NOTE_MAX } from "./input-limits";
 import { limitsCopy } from "./copy/limits-copy";
 import { useFitHeight } from "./use-fit-height";
+import { amountFieldProps, finishOnEnter } from "./field-keys";
 
 // The Ask page's entry card (design.md "Ask page"): the hero card with the
 // category bubble, what it was, the amount and its date, wallet and person
@@ -165,9 +166,9 @@ export function AskEntryCard({
             id={amountId}
             ref={amountRef}
             className="ask-card-amount-input"
-            inputMode="decimal"
+            {...amountFieldProps("done")}
             placeholder="0.00"
-            autoComplete="off"
+            onKeyDown={finishOnEnter}
             style={{ width: `${Math.max(3, (amountFocused ? card.fields.amountInput : formatAmountForDisplay(card.fields.amountInput) || "0.00").length) + 0.4}ch` }}
             value={amountFocused ? card.fields.amountInput : formatAmountForDisplay(card.fields.amountInput)}
             onFocus={() => setAmountFocused(true)}

@@ -1,0 +1,422 @@
+/* Fields and choices in the new look (design.md "New look", "Fields and
+   choices"): one look for every field, amount, choice and switch, keyed by
+   the component's own class so it reaches every page and every portalled
+   sheet, never by a page root. Loaded with new-look.jsx only while
+   Settings' "Try the new look" is on; with the switch off nothing here
+   applies. Colours and sizes come from the tokens in new-look.css.
+   - A field is a soft label over a light value on an underline; focused,
+     the underline turns to the accent. No box, radius or shadow.
+   - An amount being typed is heavy and large, on the left.
+   - A select shows its value with a soft ›; a date shows its value and the
+     whole field opens the phone's (or browser's) date picker.
+   - A choice is a row of words: the picked one heavy and underlined.
+   - A switch is "on · off" in words, the picked one heavy; it stays a
+     role=switch button with aria-checked, so taps, Space and screen
+     readers work as before. */
+
+/* ---- Labels: soft, light, as typed (never small bold capitals) ---------- */
+html[data-new-look] :is(
+  .trip-form-label,
+  .entries-filter-label,
+  .mobile-context-group-title,
+  .sheet-dialog-field > span:first-child
+) {
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: var(--nl-label-size);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: lowercase;
+}
+
+/* ---- Text fields: a label over an underline ----------------------------- */
+html[data-new-look] :is(
+  .trip-form-input,
+  .sheet-dialog-field :is(input, select, textarea),
+  .table-edit-input:not(td *, th *)
+) {
+  min-height: var(--nl-target);
+  padding: 6px 0 8px;
+  border: 0;
+  border-bottom: var(--nl-field-line);
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+  /* The mock's field value (comp.py .fld .v): light and a size up from a
+     row's value. */
+  font-size: 22px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-new-look] :is(
+  .trip-form-input,
+  .sheet-dialog-field :is(input, select, textarea),
+  .table-edit-input:not(td *, th *)
+):focus {
+  padding-bottom: 7.5px;
+  border-bottom: var(--nl-field-focus);
+  outline: none;
+}
+
+html[data-new-look] :is(.trip-form-input, .sheet-dialog-field :is(input, textarea), .table-edit-input)::placeholder {
+  color: var(--nl-soft);
+  font-weight: 300;
+  opacity: 1;
+}
+
+/* A field inside a Detail row keeps the row's label on the left and its
+   hairline; only its underline shows, and only while it has the focus. */
+html[data-new-look] .lsd-row-input {
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-family: var(--nl-font);
+}
+
+html[data-new-look] .lsd-row-input:focus {
+  border-bottom: var(--nl-field-focus);
+  outline: none;
+}
+
+/* View and scope's filters (entries-filter-stack.jsx) as a form: each
+   label over its field, the two days side by side. */
+html[data-new-look] .mobile-context-filters .entries-filter {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+  min-height: 0;
+  padding-top: 14px;
+  border-top: 0;
+}
+
+html[data-new-look] .mobile-context-filters .entries-filter-target {
+  border: 0;
+}
+
+html[data-new-look] .mobile-context-filters .entries-filter-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+html[data-new-look] .mobile-context-filters .entries-filter .table-edit-input {
+  justify-content: space-between;
+  padding: 6px 0 8px;
+  border-bottom: var(--nl-field-line);
+  font-size: 22px;
+  text-align: left;
+}
+
+html[data-new-look] .mobile-context-filters .entries-filter .table-edit-input:focus {
+  padding-bottom: 7.5px;
+  border-bottom: var(--nl-field-focus);
+}
+
+/* Trips is a button that opens its chooser: the same soft ›. */
+html[data-new-look] .entries-filter-trip-button::after {
+  content: "›" / "";
+  flex: none;
+  margin-left: 6px;
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* ---- Selects: the value and a soft › ------------------------------------ */
+/* A native select draws no chevron box; a › in the soft ink sits at its
+   end (two hairline strokes, so it needs no image or glyph). */
+html[data-new-look] :is(select.trip-form-input, .sheet-dialog-field select, select.table-edit-input:not(td *, th *)) {
+  appearance: none;
+  padding-right: 22px;
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - 0.75px), var(--nl-soft) calc(50% - 0.75px), var(--nl-soft) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    linear-gradient(135deg, transparent calc(50% - 0.75px), var(--nl-soft) calc(50% - 0.75px), var(--nl-soft) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+  background-position: right 4px top calc(50% - 3px), right 4px top calc(50% + 3px);
+  background-repeat: no-repeat;
+  background-size: 6px 6px;
+}
+
+/* The phone trigger of a select (responsive-select.jsx) and the filter
+   multiselects: the value, then a soft › in place of the chevron icon. */
+html[data-new-look] .responsive-select-trigger > svg {
+  display: none;
+}
+
+html[data-new-look] .responsive-select-trigger::after {
+  content: "›" / "";
+  flex: none;
+  margin-left: 6px;
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* ---- Dates and times: the value; a tap anywhere opens the picker -------- */
+/* The calendar glyph is not drawn: its hit area is stretched, invisible,
+   over the whole field, so a tap or click on the value opens the date
+   picker (a phone opens it from the field anyway). */
+html[data-new-look] :is(.trip-form-input, .table-edit-input, .lsd-row-input, .sheet-dialog-field input):is([type="date"], [type="time"]) {
+  position: relative;
+}
+
+html[data-new-look] :is(.trip-form-input, .table-edit-input, .lsd-row-input, .sheet-dialog-field input):is([type="date"], [type="time"])::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  background: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ---- Amounts: heavy and large, on the left ------------------------------ */
+/* An amount you type in a sheet (entry, split, settle up, a plan line)
+   takes its own line under the name, at the sheet's amount size. */
+html[data-new-look] .lsd-hero > :is(.lsd-amount.is-editable, .lsd-amount-column:has(> .lsd-amount.is-editable), .lsd-amount:has(> .ask-card-amount)) {
+  flex: 1 0 100%;
+  justify-items: start;
+  margin-left: 0;
+  text-align: left;
+}
+
+html[data-new-look] :is(.lsd-amount.is-editable, .lsd-amount > .ask-card-amount) {
+  max-width: 100%;
+  font-family: var(--nl-font);
+  /* A step down on the narrowest phones, so a long figure keeps its line. */
+  font-size: min(var(--nl-amount-size), 16vw);
+  font-weight: var(--nl-amount-weight);
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+/* Each box between the figure and the sheet may shrink, so a long figure
+   scrolls inside its field instead of running past the sheet. */
+html[data-new-look] .lsd-hero,
+html[data-new-look] .lsd-hero > .lsd-amount.is-editable,
+html[data-new-look] .lsd-amount.is-editable :is(.entry-lead-amount, .lsd-amount-field),
+html[data-new-look] .lsd-amount > .ask-card-amount > :is(.ask-card-amount-field, .ask-card-amount-tap) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+html[data-new-look] .lsd-amount.is-editable:has(> input) {
+  justify-content: flex-start;
+  border-bottom: var(--nl-field-line);
+}
+
+html[data-new-look] :is(.lsd-amount-field, .ask-card-amount-field, .ask-card-amount-tap) {
+  min-height: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-bottom: var(--nl-field-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(.lsd-amount-field, .ask-card-amount-field, .lsd-amount.is-editable:has(> input)):focus-within {
+  padding-bottom: 5.5px;
+  border-bottom: var(--nl-field-focus);
+}
+
+html[data-new-look] :is(.lsd-amount-input, .lsd-amount > input, .ask-card-amount-input, .month-plan-lead-input) {
+  max-width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+html[data-new-look] :is(.lsd-amount-input, .lsd-amount > input, .ask-card-amount-input, .month-plan-lead-input):focus-visible {
+  outline: none;
+}
+
+/* What is selected when an amount field opens reads in the accent, not
+   the system's blue. */
+html[data-new-look] :is(.lsd-amount-input, .lsd-amount > input, .ask-card-amount-input, .month-plan-lead-input)::selection {
+  background: rgb(var(--accent-strong-rgb) / 0.3);
+  color: inherit;
+}
+
+/* ---- Support chips: plain words, no icons ------------------------------- */
+html[data-new-look] .lsd-chip {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--nl-font);
+  font-weight: 600;
+}
+
+html[data-new-look] .lsd-chip > svg:not(.lsd-chip-lock) {
+  display: none;
+}
+
+/* A chip that opens a chooser ends in a soft › like a Detail row. */
+html[data-new-look] .lsd-chip.is-tappable::after {
+  content: "›" / "";
+  margin-left: 4px;
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+/* ---- Choices: words, the picked one heavy and underlined ---------------- */
+html[data-new-look] :is(
+  .lead-view-switch,
+  .scope-toggle,
+  .entry-split-share-choices,
+  .period-picker-years,
+  .split-odd-cent-actions
+) {
+  /* Their own display stays: a choice a page hides keeps hidden. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin-block: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-new-look] :is(
+  .lead-view-switch label,
+  .scope-toggle .scope-button,
+  .entry-split-share-choice,
+  .period-picker-year,
+  .split-odd-cent-actions > button
+) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--nl-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: var(--nl-option-size);
+  font-weight: 300;
+  text-decoration: none;
+  text-transform: lowercase;
+}
+
+/* Plan · Simple sits in a card's corner: the same words, a size down. */
+html[data-new-look] .lead-view-switch label {
+  font-size: var(--nl-word-size);
+}
+
+html[data-new-look] :is(
+  .lead-view-switch label:has(> input:checked),
+  .scope-toggle .scope-button.is-active,
+  .entry-split-share-choice[aria-checked="true"],
+  .period-picker-year.is-active,
+  .split-odd-cent-actions > button.is-selected
+) {
+  background: none;
+  box-shadow: none;
+  color: var(--nl-ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--nl-gold-fill);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
+}
+
+html[data-new-look] :is(
+  .lead-view-switch label,
+  .scope-toggle .scope-button,
+  .entry-split-share-choice,
+  .period-picker-year,
+  .split-odd-cent-actions > button
+):focus-visible,
+html[data-new-look] .lead-view-switch label:has(> input:focus-visible) {
+  outline: 2px solid var(--nl-gold-fill);
+  outline-offset: 2px;
+}
+
+/* ---- Switches: "on · off" in words -------------------------------------- */
+/* The drawn track and knob go; the words are generated, so the button's
+   name stays its label and its state stays aria-checked (the "/ """ keeps
+   the words out of what a screen reader says). The dot always stays soft:
+   on draws "on" heavy then "· off"; off draws "on ·" then "off" heavy. */
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  width: auto;
+  height: auto;
+  min-width: var(--nl-target);
+  min-height: var(--nl-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: 17px;
+  font-weight: 300;
+  white-space: nowrap;
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"]::before,
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"]::after {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"]::before {
+  content: "on ·" / "";
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"]::after {
+  content: "off" / "";
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"][aria-checked="true"]::before {
+  content: "on" / "";
+  color: var(--nl-ink);
+  font-weight: 800;
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"][aria-checked="true"]::after {
+  content: "· off" / "";
+  color: var(--nl-soft);
+  font-weight: 300;
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"]:disabled {
+  opacity: 0.5;
+}
+
+html[data-new-look] :is(.settings-switch, .ask-switch)[role="switch"]:focus-visible {
+  outline: 2px solid var(--nl-gold-fill);
+  outline-offset: 2px;
+}

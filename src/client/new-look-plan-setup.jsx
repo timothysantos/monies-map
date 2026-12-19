@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { newLookMonthCopy } from "./copy/new-look-month-copy";
 import { TypeBars, WordSplit, moneyText } from "./new-look-month-parts";
 import { saveFunding, savePlanChanges } from "./new-look-plan-data";
+import { advanceOnEnter, amountFieldProps, finishOnEnter } from "./field-keys";
 import {
   asideTotals,
   buildFundingChoices,
@@ -182,8 +183,8 @@ export function PlanSetup({ plan, planSections, viewId, scope, ownerName, moneyS
                 <input
                   className="nlm-field-input"
                   data-funding-typed=""
-                  inputMode="decimal"
-                  autoComplete="off"
+                  {...amountFieldProps("done")}
+                  onKeyDown={finishOnEnter}
                   autoFocus
                   disabled={!moneyShown}
                   value={moneyShown ? typedText : ""}
@@ -409,8 +410,9 @@ function AmountLine({ line, name, sub, text, invalid, moneyShown, money, onChang
           <span aria-hidden="true">$</span>
           <input
             className="nlm-amount"
-            inputMode="decimal"
-            autoComplete="off"
+            {...amountFieldProps("next")}
+            // Return goes on to the next line's amount (the last one finishes).
+            onKeyDown={(event) => advanceOnEnter(event, { scopeSelector: ".nlm-grid", selector: "input.nlm-amount" })}
             aria-label={words.amountLabel(name)}
             aria-invalid={invalid || undefined}
             value={text}
