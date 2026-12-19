@@ -2001,8 +2001,9 @@ actions; it gives them the layout:
   head, lead, rows and bar (`is-dialog-bar`, Cancel at the start, primary at
   the end). The first field takes focus, so the close button shows no ring.
 - In the new look both take its one sheet frame ("New Look", "Sheets,
-  dialogs and buttons"): "close" as a word at the top left instead of the
-  round ×, the accent button reading Done until something changes, and on
+  dialogs and buttons"): "close" as a word instead of the round × (on a
+  phone the bar's quiet Cancel is the one close, none at the top; on a wide
+  screen the word at the top left), the accent button reading Done until something changes, and on
   a phone a creating dialog's first field focused on open.
 - Fits the window: every desktop dialog (`.note-dialog-content`) is at most
   `min(86vh, 100dvh - 48px)` tall (a `vh` line first for browsers without
@@ -4656,10 +4657,19 @@ never what it records.
   month and every Radix dialog built on it, Splits' included) and
   `.shell-popover`. A sheet is the page colour, square, flat (no radius,
   no shadow), a rule on top (on every side as a wide screen's dialog), the
-  scrim flat with no blur; a 40 x 4 grab handle; "close" as a word at the
-  top left in place of the round × (its name stays the frame's close
-  label, which starts with the word: `SheetCloseWord`), the title light
-  beside it and its line under it soft; the lead's name light and large
+  scrim flat with no blur; a 40 x 4 grab handle; one close, never two
+  (owner rule, 2026-12-19): on a phone (and in the desk's right column) a
+  sheet whose bar has a word that closes it (EntryMobileSheet's own
+  Cancel/Close, `closeInBar` from a caller's bar, SheetDialog's default
+  quiet Cancel) shows nothing at the top, and a sheet whose bar had none
+  gets "close" there, left of the accent (`SheetBarClose`: the picker
+  sheet, View and scope, Pick a month, whose top Done goes); otherwise
+  (a wide screen's dialog, a bar whose quiet word does something else)
+  "close" is a word at the top left in place of the round × (its name
+  stays the frame's close label, which starts with the word:
+  `SheetCloseWord`); the title light and its line under it soft; a sheet
+  head's lead is one column, so a typed amount that asks for its own line
+  (new-look-fields.css) stays under the name; the lead's name light and large
   (`--nl-title-size`/`--nl-title-weight`, as typed) and its amount heavy
   and huge (`--nl-amount-size`, shrinking with a 320 px phone; a typed
   amount takes the same size), no icon disc (a caller's own control in its
@@ -4987,7 +4997,14 @@ never what it records.
     it in the right column, not modal (`shell-overlays.jsx`, told by App's
     `deskColumn`: that chunk imports nothing more, since an import there
     split a first-screen file in two), and the page has no filter bar of
-    its own there.
+    its own there. Its filters are the phone's form at every width (each
+    label over its line, full-width rows, From and To side by side; the
+    wide bar's columns and the days' placement are undone in
+    `new-look-fields.css`), with close beside Done in the bar.
+  - Entries' rows are the phone's Metro row at every width: the second
+    line is the category word, the wallet and its time, then the chips;
+    the old wide row's line under the wallet (the time and the owner
+    again) is not shown, since the owner chip names the owner.
   - Notices in the page from 761 px: App's import banner
     (`.import-banner-slot`; `StateBanner` is package C's) is drawn as the
     page's words on a hairline with no box: title, its line soft, the
