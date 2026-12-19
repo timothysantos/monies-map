@@ -283,9 +283,12 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   it is the month; on Home and Month, tap it to pick another month.
 - **At the bottom**: "ask about this…" opens Ask over the page. At its top,
   "‹ back to entries" (or whichever page you came from) takes you back;
-  so does the round button, or pulling the top down. The + on Entries,
-  and "add expense" and the group on Splits, sit on their own strip just
-  above the field, so they never cover what you are reading. Under the field, the pages are words, always in the
+  so does the round button, or pulling the top down. The round + on
+  Entries, and the round receipt button on Splits (add an expense to the
+  group you are looking at), float by themselves just above the field;
+  your entries scroll past under them, and at the end of the page the last
+  one stops clear of them. On Splits, the group you are in stays at the top
+  of the page: tap **all** there to switch. Under the field, the pages are words, always in the
   same order: home, entries, splits, month, imports, trips, settings. The
   page you are on is bold and underlined. Tap a word, or swipe sideways on
   the page (not from the very left edge), to move to the next or previous
@@ -320,9 +323,12 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   and where it went: a thin coloured bar with the category names under it,
   bigger for a bigger share, as many whole names as fit on one line. Tap a
   name to see those entries; "+N more" shows the entries of the smaller
-  ones. Hold the bar and slide to read each one. Tap the bar to open it
-  into a ring with every category, its share and (when money shows) its
-  amount; tap one to see its entries, or "close" to fold it back. Scroll
+  ones. Every category has its own colour in the bar, even the small ones
+  behind "+N more"; hold the bar and slide to read each one. Tap the bar
+  to open it into a ring where every category, however small, is its own
+  slice in its own colour, with its share and (when money shows) its
+  amount listed under it; tap one to see its entries, or "close" to fold
+  it back. Scroll
   down for **this month** (spent, in and kept), **the last 12 months** (the
   same three, one line a month; tap a month's name to open it) and **coming
   up · subscriptions and bills** (the next charges by week; tap to see them

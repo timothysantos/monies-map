@@ -4330,7 +4330,7 @@ never what it records.
   `main.shell.is-new-look`; routes and URLs are unchanged. The up and down
   shortcut (`scroll-direction-fab.js`) sits at the left just above the
   foot, clear of the + and Add expense; on a page with an action bar over
-  the foot (Imports' commit bar, Home's cards, a Splits group bar) it sits
+  the foot (Imports' commit bar, Home's cards) it sits
   at the top right, below a stuck day header (`--nl-stuck-head-h`); and it steps aside while it would cover a part marked
   `data-keep-clear` (the strip). On the Ask page the foot is the word bar
   only (the page's message box is the ask field) and the box sits above
@@ -4345,22 +4345,29 @@ never what it records.
   The page starts below the status bar (`env(safe-area-inset-top)`) and
   scrolls under an opaque band of the page colour there (`.nl-status-band`),
   so no title, row or stuck day header is drawn under the clock. A page's
-  own floating actions (Entries' +, Splits' add expense and group bar) sit
-  on the shelf (`.nl-shelf`, `--nl-shelf-h`), an opaque band just above
-  the foot that shows while one of them is a child of `<body>` (a child
-  `:has()`, no page search) and steps aside with Ask's layer; the page
-  then ends above the shelf too, so no row is ever drawn under the + or
-  left under add expense or the group bar (Entries' old 72 px list end for
-  the + is gone). While rows are picked the page ends above the picked
+  one add action floats alone just above the foot, with no band behind it
+  (owner report, 2026-12-19: the opaque shelf it sat on, `.nl-shelf`, hid
+  the rows under it and is gone): Entries' + and Splits' add expense are
+  the same 52 px round button (`--nl-fab-w`, the accent fill; Splits'
+  shows a receipt, is named "Add expense" for a screen reader and adds an
+  expense to the open split group). A row may pass under it while the page
+  scrolls; while it is a child of `<body>` (a child `:has()`, no page
+  search) the page ends `--nl-fab-room` (72 px) above the foot, so at the
+  end the last row is wholly clear of it, and it steps aside with Ask's
+  layer. Splits' floating group bar is not shown in the new look (owner
+  decision delegated, 2026-12-19): nothing but the add button floats over
+  the list, and the open group stays in the page, in the group strip just
+  above its name ("all" opens All groups, a tile switches), with the
+  search's own field to clear a search. While rows are picked the page ends above the picked
   rows' bar, which publishes its height (`--nl-pick-bar-h`; it wraps on a
   narrow phone). With the keyboard up Ask's layer is the visible part of
   the screen (`attachKeyboardInset` on the layer, loaded with Ask's files),
   so its way back stays in sight above and the message box below, and the
   word bar, the floats and the scroll shortcut step aside while the layer
-  is open. Add expense keeps its whole
-  word (`--nl-add-expense-w`) and the group bar ends beside it. A stuck
-  day header, the foot, the shelf and the status band are the only things
-  allowed over the page's words; nothing small that floats may be.
+  is open. A stuck day header, the foot and the status band are the only
+  opaque things allowed over the page's words; of what is small and
+  floats only the round add button may pass over a row, and never at the
+  page's end.
 - Ask layer: the ask field opens the existing Ask (`renderAskDockConversation`,
   popup placement) in a layer over the page. Its top is the way back
   (owner report 2026-12-19): a grabber, and one row "‹ back to {page}"
@@ -4458,10 +4465,14 @@ never what it records.
   dots, no tone, no sign; the section names and words stay.
 - The strip (`new-look-strip.jsx`, `new-look-strip-model.js`): a thin bar
   in category colours (`--cat-*` with the palette fallback, as
-  `paletteColour`) and the names as plain words sized by share (square
-  root, 15–28 px; 300, or 500 over 15%) with a small share number; more
-  than seven shows six and "+N more" (zooms with "all ›"); a hold on the
-  bar magnifies with a readout and picks on release. On Entries it stands
+  `paletteColour`), every category its own part in its own colour (owner
+  decision, 2026-12-19: the ones behind "+N more" are thin parts of their
+  own, `buildStrip`'s `bar`, never one hatched lump), and the names as
+  plain words sized by share (square root, 15–28 px, 15–23 px on a phone;
+  300, or 500 over 15%) with a small share number; more than seven shows
+  six words and "+N more" (zooms with "all ›"); a hold on the bar
+  magnifies with a readout of the category under the thumb, a small one
+  too, and picks it on release. On Entries it stands
   for Spending by category and sets `entry_category`, and it always changes
   what the list shows (owner decision, 2026-12-19): "+N more" filters to
   exactly those N smaller categories, a word inside the zoom narrows to
@@ -4485,17 +4496,32 @@ never what it records.
   when the font arrives.
 - A tap on the bar (not a word) opens the strip in place into a donut
   (`new-look-strip-donut.jsx`, a lazy chunk of its own loaded on the first
-  open; `buildDonut`): a large ring in the category colours, the slices in
-  the strip's order with "everything else" hatched, the total in the hole
+  open; `buildDonut`): a large ring with one slice for every category in
+  its own colour, in the strip's order (owner decision, 2026-12-19: no
+  grouped, hatched "everything else"; a tiny one keeps a least arc of 7.5
+  degrees, `flooredParts`, so it stays in sight and a tap finds it, the
+  tiny ones together never more than 30% of the ring, and the rows below
+  match the slices one for one), the total in the hole
   (not while money is hidden), and every category under it in two columns
   (name, share, amount while money shows). A slice or a category filters
   as a word does; "close" folds it back. With a category filter it shows
   the selection (owner decision, 2026-12-19): the picked slices in colour
-  and the rest faded ("everything else" picked when any category in it
-  is), picked rows heavy and the others soft, and in the hole the picked
+  and the rest faded, picked rows heavy and the others soft, and in the
+  hole the picked
   total "of" the whole, which equals the page's Spent (its share instead
   while money is hidden), so one screen never shows two "spent" figures. The hold on the bar still
   magnifies. Styles for these additions are `new-look-strip.css`.
+- A phone's spacing (owner report, 2026-12-19: Home's month block, Entries'
+  figures and strip, and Splits' group, balance and lines filled a screen
+  before the first row): `@media (max-width: 760px)` blocks at the end of
+  `new-look.css`, `new-look-entries.css`, `new-look-splits.css` and
+  `new-look-home-figures.css` shrink only gaps, margins, padding and line
+  boxes (a strip word's share number keeps a short line, so a line of
+  words is 44 px, not ~50), never the big figures' size, the colours or
+  the 44 px targets; the strip's sized words step to 15–23 px so fewer
+  lines wrap. At 390x844 with the demo data the first entry moved from
+  631 px to 524 px, Splits' first expense from 708 px to 612 px and the end
+  of Home's month block from 425 px to 394 px; the desk is unchanged.
 - Fields and choices (component pass, 2026-12-19; `new-look-fields.css`,
   loaded with `new-look.jsx`, every rule under `html[data-new-look]` and
   keyed by the component's own class, never a page root, so a portalled
@@ -4709,8 +4735,8 @@ never what it records.
 - Undo bar (owner-approved mock "no confirm · undo instead", 2026-12-19;
   `undo-bar.jsx`, `undo-bar-model.js`, `new-look-undo.css`): the new look's
   one notice line, "deleted Cold Storage · undo", on a hairline on the page
-  colour just above the foot, lifted above the shelf or the picked rows'
-  bar when one shows, so it never covers the +, Add expense or the word
+  colour just above the foot, lifted above the round add button's room
+  (`--nl-fab-room`) or the picked rows' bar when one shows, so it never covers the +, Add expense or the word
   bar. One queue for the page (`undoBar`): the newest line shows, an older
   one comes back when the newer leaves if its own time is not up (two quick
   deletes each keep their Undo), a line from the same source replaces its
@@ -4933,8 +4959,8 @@ never what it records.
     field its foot, in a band of its own across the page column
     (`.nl-page-foot`, portalled by the shell, opaque in the page colour).
     `--nl-foot-h` is then that band's height (the shell measures it), so
-    every page, shelf and float ends above it as on a phone; the shelf,
-    the +, the group bar and the picked-rows bar keep to the page column.
+    every page and float ends above it as on a phone; the round add
+    button and the picked-rows bar keep to the page column.
     The route grid's one column is `minmax(0, 1fr)`, so a wide child never
     widens the page under the right column. Sheets and Ask open over the
     page as before (Ask's layer reaches the screen's foot).
@@ -5582,13 +5608,12 @@ rules" in `docs/audits/macro-loading-baseline.md`).
 - The new look's flags, held only while the switch is on: `entriesPage`
   (a ref on the Entries panel: its up and down shortcut is a plain mark),
   `pageActionBar` (Imports while a batch is open, through a layout effect,
-  and a ref on Home's cards: the shortcut moves to the top right; a Splits
-  group bar, a direct child of `<body>`, stays `body:has(> .splits-group-bar)`)
+  and a ref on Home's cards: the shortcut moves to the top right)
   and `askKeyboard` (held by `useAskKeyboardFit` through
   `attachKeyboardInset`'s `onKeyboard` while the phone keyboard is up on the
   Ask page, and by the shell while it is up in Ask's layer: the shell's word
-  bar steps aside). The shelf's floats (Entries' +, Splits' add expense and
-  group bar) and the picked rows' bar are direct children of `<body>` and
+  bar steps aside). The round add button (Entries' +, Splits' add expense)
+  and the picked rows' bar are direct children of `<body>` and
   are read as `body:has(> …)`, no flag.
 - `tests/page-flags.test.mjs` fails on a descendant `:has()` in any
   stylesheet, on a body flag `public/styles.css` or a `new-look*.css` reads
