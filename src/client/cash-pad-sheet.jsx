@@ -28,6 +28,7 @@ import { cashPadCopy as copy } from "./copy/cash-pad-copy";
 import { addSavedEntryToSplits, rememberCashWallet, requestSplitSuggestion, undoSavedEntry, updateSavedEntryCategory } from "./ask-api";
 import { CategoryPickerHost } from "./category-picker-host";
 import { useMoneyPrivacy } from "./money-privacy";
+import { isPlainEnter } from "./field-keys";
 import { useNewLook } from "./new-look-switch";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { ENTRY_DESCRIPTION_MAX } from "./input-limits";
@@ -64,6 +65,11 @@ const Delete = ({ size = 16 }) => <Glyph size={size}><path d="M10 5a2 2 0 0 0-1.
 
 const PERSON_KEY = "monies.cashPerson.v1";
 const WALLET_KEY = "monies.cashWallet.v1";
+// The new look's "last paid from" wallet, per person (owner decision,
+// 2026-12-19): its own key, so the old look's WALLET_KEY reads exactly as
+// before. Only a wallet the person paid from that is not the server's
+// default is kept; paying from the default clears it.
+const LAST_WALLET_KEY = "monies.cashWallet.lastUsed.v1";
 // "Paid with" for the rest of the day on this device, per person: a
 // convenience only (the server checks every card).
 const WAY_KEY = "monies.padWay.v1";
@@ -136,7 +142,8 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
   const [padText, setPadText] = useState("");
   const [currency, setCurrency] = useState(/** @type {string | null} */ (null));
   const [date, setDate] = useState(today);
-  const [walletId, setWalletId] = useState(() => readStored(WALLET_KEY)?.[personId] ?? "");
+  const storedWalletFor = (id) => (newLook ? readStored(LAST_WALLET_KEY)?.[id] : undefined) ?? readStored(WALLET_KEY)?.[id] ?? "";
+  const [walletId, setWalletId] = useState(() => storedWalletFor(personId));
   // "Paid with": "" is cash, else one of the person's cards.
   const [cardId, setCardId] = useState(() => rememberedCard(personId, today));
   const [tap, setTap] = useState(/** @type {any} */ (null));
@@ -306,8 +313,9 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
       setAskWallet(false);
       // The new look starts the next pad on the wallet this person just
       // paid from (owner decision, 2026-12-19): kept on this device, per
-      // person, and only ever one of their own or a joint wallet.
-      if (newLook && !card && !asTap) rememberLastWallet(pickedWalletId || chosenWallet?.id || defaults?.wallet?.id || "");
+      // person, and only ever one of their own or a joint wallet. The
+      // server's default is never written: a pad left on it needs no note.
+      if (newLook && !card && !asTap) rememberLastWallet(pickedWalletId || chosenWallet?.id || "");
       reportSent(result.entry);
       // The wallet picked to answer "Which wallet did the cash come from?":
       // offer to keep it, never set by itself.
@@ -351,9 +359,14 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
 
   function rememberLastWallet(id) {
     if (!id || !personAccounts.some((account) => account.id === id)) return;
+    const others = { ...(readStored(LAST_WALLET_KEY) ?? {}) };
+    delete others[personId];
+    if (id === defaults?.wallet?.id) {
+      writeStored(LAST_WALLET_KEY, others);
+      return;
+    }
     setWalletId(id);
-    const stored = readStored(WALLET_KEY) ?? {};
-    writeStored(WALLET_KEY, { ...stored, [personId]: id });
+    writeStored(LAST_WALLET_KEY, { ...others, [personId]: id });
   }
 
   function chooseWallet(id) {
@@ -379,7 +392,7 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
 
   function choosePerson(id) {
     setPersonId(id);
-    setWalletId(readStored(WALLET_KEY)?.[id] ?? "");
+    setWalletId(storedWalletFor(id));
     setCardId(rememberedCard(id, today));
     setTap(null);
     setOffer(null);
@@ -743,8 +756,9 @@ export default function CashPadSheet({ open, onOpenChange, people, accounts, cat
                           autoComplete="off"
                           onChange={(event) => setShop(event.target.value)}
                           onKeyDown={(event) => {
-                            // Enter saves, as the mock's sheets do.
-                            if (event.key === "Enter" && canSave) {
+                            // Enter saves, as the mock's sheets do; never the
+                            // Enter that ends an input method's composing.
+                            if (isPlainEnter(event) && canSave) {
                               event.preventDefault();
                               void save();
                             }

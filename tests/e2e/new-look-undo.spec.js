@@ -520,3 +520,45 @@ test("Remove from Splits whose refresh fails is still done: the undo line and th
   await page.unroute("**/api/entries-page**");
   expect(await splitRowOf(page, splitExpenseId)).toBeNull();
 });
+
+const LAST_WALLET_KEY = "monies.cashWallet.lastUsed.v1";
+const storedJson = (page, key) => page.evaluate((name) => JSON.parse(window.localStorage.getItem(name) ?? "null"), key);
+
+async function payOnPad(page, pad, { wallet = null } = {}) {
+  if (wallet) {
+    await walletLine(pad).click();
+    await pad.locator("[data-choice='wallet'] .cash-pad-chip", { hasText: wallet }).click();
+    await pad.getByRole("button", { name: "Done", exact: true }).click();
+  }
+  for (const key of ["4", "2"]) await pad.getByRole("button", { name: key, exact: true }).click();
+  const saved = page.waitForResponse((response) => response.url().includes("/api/cash-entries/create") && response.ok());
+  await pad.locator(".cash-pad-save").click();
+  await saved;
+  await pad.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(pad).toBeHidden();
+}
+
+test("the pad remembers only a wallet the person chose, under its own key, and never the server's default", async ({ page }) => {
+  await start(page);
+  const { accountId: cash } = await postJson(page, "/api/accounts/create", { name: "Tim's cash", institution: "Cash", kind: "cash", currency: "SGD", openingBalanceMinor: 0, ownerPersonId: "person-tim", isJoint: false });
+  const { accountId: pocket } = await postJson(page, "/api/accounts/create", { name: "Tim's pocket", institution: "Cash", kind: "cash", currency: "SGD", openingBalanceMinor: 0, ownerPersonId: "person-tim", isJoint: false });
+  await postJson(page, "/api/settings/payment-ways/save", { personId: "person-tim", cashAccountId: cash, only: "cash" });
+
+  // The wallet line untouched: the server's default pays, and nothing is
+  // written on this device, under either key.
+  let pad = await openPadFor(page);
+  await payOnPad(page, pad);
+  expect(await storedJson(page, LAST_WALLET_KEY)).toBeNull();
+  expect(await storedJson(page, WALLET_KEY)).toBeNull();
+
+  // Another wallet chosen: kept under the new look's own key.
+  pad = await openPadFor(page);
+  await payOnPad(page, pad, { wallet: "Tim's pocket" });
+  expect((await storedJson(page, LAST_WALLET_KEY))?.["person-tim"]).toBe(pocket);
+
+  // Back to the default: the device's note is cleared.
+  pad = await openPadFor(page);
+  await expect(walletLine(pad)).toHaveAttribute("aria-label", /: Tim's pocket, SGD/);
+  await payOnPad(page, pad, { wallet: "Tim's cash" });
+  expect((await storedJson(page, LAST_WALLET_KEY))?.["person-tim"] ?? null).toBeNull();
+});
