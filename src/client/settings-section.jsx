@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { settingsMessages } from "./copy/en-SG-settings";
+import { useNewLookDesk } from "./new-look-switch";
 import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 import { ScreenErrorBoundary } from "./screen-error-boundary";
 import { MetaChip } from "./ui-components";
@@ -24,9 +26,28 @@ import { MetaChip } from "./ui-components";
  */
 export function SettingsSection({ id, title, value = null, valueTone = undefined, isOpen, onToggle, className = "", children = null }) {
   const Chevron = isOpen ? ChevronDown : ChevronRight;
+  // On the new look's desk the open body is the right column (design.md
+  // "New Look", "Desktop"): like everything there, it takes focus as it
+  // opens, and Escape closes it and gives focus back to its row.
+  const inDeskColumn = useNewLookDesk();
+  const toggleRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const bodyRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useEffect(() => {
+    if (isOpen && inDeskColumn) bodyRef.current?.focus({ preventScroll: true });
+  }, [inDeskColumn, isOpen]);
+  const closeOnEscape = (event) => {
+    // A dialog or menu opened from the section handles its own Escape.
+    // (a portalled one bubbles here through React, so only keys from the
+    // body's own elements count).
+    if (!inDeskColumn || event.key !== "Escape" || event.defaultPrevented || !bodyRef.current?.contains(event.target)) return;
+    event.preventDefault();
+    onToggle();
+    toggleRef.current?.focus({ preventScroll: true });
+  };
+  const flagRef = pageFlagRef(PAGE_FLAG.deskColumn, bodyRef);
   return (
     <section id={id} className={`settings-section${isOpen ? " is-open" : ""}${className ? ` ${className}` : ""}`}>
-      <button type="button" className="settings-section-toggle" onClick={onToggle} aria-expanded={isOpen}>
+      <button ref={toggleRef} type="button" className="settings-section-toggle" onClick={onToggle} aria-expanded={isOpen}>
         <h3 className="settings-section-title">{title}</h3>
         <span className="settings-section-value">
           {value ? (valueTone ? <MetaChip tone={valueTone}>{value}</MetaChip> : <span className="settings-section-status">{value}</span>) : null}
@@ -34,7 +55,18 @@ export function SettingsSection({ id, title, value = null, valueTone = undefined
         </span>
       </button>
       {/* On the new look's desk the open body is the right column. */}
-      {isOpen ? <div className="settings-section-body" ref={pageFlagRef(PAGE_FLAG.deskColumn)}>{children}</div> : null}
+      {isOpen ? (
+        <div
+          className="settings-section-body"
+          ref={flagRef}
+          tabIndex={inDeskColumn ? -1 : undefined}
+          aria-label={inDeskColumn ? title : undefined}
+          role={inDeskColumn ? "region" : undefined}
+          onKeyDown={closeOnEscape}
+        >
+          {children}
+        </div>
+      ) : null}
     </section>
   );
 }
