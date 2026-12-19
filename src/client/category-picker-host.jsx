@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
-import { lazy, Suspense, useRef } from "react";
+import { Suspense, useRef } from "react";
 
+import { CategoryPopoverContent, PickerSheet } from "./category-picker-parts";
 import { useRouteWorkBusy } from "./use-route-work-status";
 import { useIsMobileLayout } from "./use-viewport";
 
@@ -16,9 +17,8 @@ import { useIsMobileLayout } from "./use-viewport";
 // and may return a promise: `{ ok: false, error }` or a throw keeps the list
 // open with the error, anything else closes a single choice. Closing returns
 // focus to `returnFocusRef`'s element, else to what had focus when it opened.
-const PickerSheet = lazy(() => import("./picker-sheet"));
-const CategoryPopoverContent = lazy(() => import("./category-popover-content"));
-
+// The lazy parts live in category-picker-parts.js, so the route warmup can
+// load them ahead without importing this host.
 /**
  * @param {{
  *   open: boolean, onOpenChange: (open: boolean) => void, anchor?: any, anchorRef?: { current: any },

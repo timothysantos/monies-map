@@ -1,9 +1,10 @@
 import "./picker-sheet.css";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 
 import { paletteColour } from "./palette-colour";
+import { preloadableLazy } from "./preloadable-lazy";
 import { SheetSwipeDismiss } from "./sheet-swipe";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { BottomActions } from "./ui-components";
@@ -21,7 +22,9 @@ import { BottomActions } from "./ui-components";
 // - A category list (`categoryPick`): the same sheet holds the shared category
 //   list (search, best guess first) in place of the plain options. The list is
 //   its own chunk, fetched only when a category list opens.
-const CategoryPickList = lazy(() => import("./category-pick-list"));
+const CategoryPickList = preloadableLazy(() => import("./category-pick-list"));
+// Loads the list ahead (category-picker-host.jsx, chooser-warmup.js).
+export const preloadCategoryPickList = CategoryPickList.preload;
 
 export default function PickerSheet({
   title,
