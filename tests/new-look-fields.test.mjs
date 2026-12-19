@@ -118,7 +118,8 @@ test("every typed amount says type=text and its Return key (the decimal pad, nev
 });
 
 test("the amounts this pass fixed use the shared props and their Return rule", () => {
-  assert.match(read("ask-entry-card.jsx"), /className="ask-card-amount-input"\s+\{\.\.\.amountFieldProps\("done"\)\}[\s\S]*?onKeyDown=\{finishOnEnter\}/);
+  // The Ask card: only with the new look (the old look's field as it was).
+  assert.match(read("ask-entry-card.jsx"), /className="ask-card-amount-input"[\s\S]*?\{\.\.\.\(newLook \? amountFieldProps\("done"\) : \{ inputMode: "decimal", autoComplete: "off" \}\)\}[\s\S]*?onKeyDown=\{newLook \? finishOnEnter : undefined\}/);
   assert.match(read("month-plan-sheet.jsx"), /\{\.\.\.amountFieldProps\("done"\)\}/);
   const setup = read("new-look-plan-setup.jsx");
   assert.match(setup, /data-funding-typed=""\s+\{\.\.\.amountFieldProps\("done"\)\}\s+onKeyDown=\{finishOnEnter\}/);

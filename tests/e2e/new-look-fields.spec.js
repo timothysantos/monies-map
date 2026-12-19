@@ -371,6 +371,27 @@ test("an Ask card: its amount heavy on the left with the decimal pad, Return onl
   expect(await css(share, "content", "::before")).toBe('"on" / ""');
 });
 
+test("with the switch off an Ask card's amount is the plain decimal field it was: no Return label, Return not taken", async ({ page }) => {
+  await start(page, { newLook: false, seed: async (current) => { await reseedDemo(current); } });
+  await page.goto(`/ask?view=person-tim&month=${MONTH}`, { waitUntil: "domcontentloaded" });
+  const box = page.getByRole("textbox", { name: "Message" });
+  await expect(box).toBeVisible({ timeout: 60_000 });
+  await box.fill("coffee 5.50 at Starbucks");
+  await box.press("Enter");
+  const amount = page.locator(".ask-card").last().locator("input.ask-card-amount-input");
+  await expect(amount).toBeVisible({ timeout: 30_000 });
+  await expect(amount).toHaveAttribute("inputmode", "decimal");
+  expect(await amount.getAttribute("enterkeyhint")).toBeNull();
+  expect(await amount.getAttribute("type")).toBeNull();
+  await amount.focus();
+  const taken = await amount.evaluate((input) => {
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(taken, "the old look leaves Return to the browser").toBe(false);
+});
+
 test("Plan · Simple and the other choices are words: the picked one heavy and underlined in the accent", async ({ page }) => {
   await start(page);
   // "the full plan" opens the classic Month, with Plan · Simple in its lead.

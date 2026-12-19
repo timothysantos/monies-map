@@ -20,6 +20,7 @@ import { ENTRY_DESCRIPTION_MAX, ENTRY_NOTE_MAX } from "./input-limits";
 import { limitsCopy } from "./copy/limits-copy";
 import { useFitHeight } from "./use-fit-height";
 import { amountFieldProps, finishOnEnter } from "./field-keys";
+import { useNewLook } from "./new-look-switch";
 
 // The Ask page's entry card (design.md "Ask page"): the hero card with the
 // category bubble, what it was, the amount and its date, wallet and person
@@ -114,6 +115,7 @@ export function AskEntryCard({
   const toneClass = cardAmountToneClass(card);
   const sign = card.fields.amountMinor > 0 ? SIGNS[card.variant] : "";
   const [amountFocused, setAmountFocused] = useState(false);
+  const newLook = useNewLook();
   const amountId = useId();
   const tag = isSaved
     ? { className: "is-saved", icon: <Check size={13} aria-hidden="true" />, label: askCopy.card.saved }
@@ -166,9 +168,11 @@ export function AskEntryCard({
             id={amountId}
             ref={amountRef}
             className="ask-card-amount-input"
-            {...amountFieldProps("done")}
+            // The new look's Return finishes the amount (field-keys.js); the
+            // old look keeps the plain decimal field it had.
+            {...(newLook ? amountFieldProps("done") : { inputMode: "decimal", autoComplete: "off" })}
             placeholder="0.00"
-            onKeyDown={finishOnEnter}
+            onKeyDown={newLook ? finishOnEnter : undefined}
             style={{ width: `${Math.max(3, (amountFocused ? card.fields.amountInput : formatAmountForDisplay(card.fields.amountInput) || "0.00").length) + 0.4}ch` }}
             value={amountFocused ? card.fields.amountInput : formatAmountForDisplay(card.fields.amountInput)}
             onFocus={() => setAmountFocused(true)}
