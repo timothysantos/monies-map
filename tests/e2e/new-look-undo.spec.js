@@ -117,10 +117,11 @@ test("Remove from Splits happens at once with Undo, and Undo brings back the sam
   expect(await splitRowOf(page, splitExpenseId)).toBeNull();
 
   // The line sits in the open sheet (the page under it is inert), clear of
-  // the sheet's own buttons.
+  // the sheet's own buttons (the accent reads Done: nothing in the sheet
+  // was changed, the split went at once).
   await expect(editor.locator(".nl-undo-bar")).toHaveCount(1);
   const lineBox = await line.boundingBox();
-  for (const name of ["Save", "Delete entry"]) {
+  for (const name of ["Done", "Delete entry"]) {
     expect(boxesOverlap(lineBox, await editor.getByRole("button", { name, exact: true }).boundingBox()), `the line is clear of ${name}`).toBeFalsy();
   }
 
@@ -263,7 +264,8 @@ test("money hidden: the undo line names the shop and no amount", async ({ page }
   await actions.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(bar(page).getByRole("status")).toHaveText(`deleted ${description}`);
   await expect(bar(page)).not.toContainText("$");
-  await expect(bar(page)).not.toContainText("84");
+  // The amount ($84.20) in no form; the shop's own name carries digits.
+  await expect(bar(page)).not.toContainText(/84[.,]2/);
 });
 
 test("delete entry still asks, type first, and deletes on its button", async ({ page }) => {
