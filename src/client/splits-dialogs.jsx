@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { messages } from "./copy/en-SG";
 import { splitsMessages } from "./copy/en-SG-splits";
@@ -18,6 +18,7 @@ import { BottomActions } from "./ui/lead-support-detail";
 import { useDraftChanged } from "./use-draft-changed";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { useNewLookDesk } from "./new-look-switch";
+import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 import { useIsMobileLayout } from "./use-viewport";
 
 // The fields the group dialog edits: a change to any of them makes a swipe
@@ -38,7 +39,8 @@ function focusDeskColumn(event, inDeskColumn) {
   }
 }
 
-// What had focus as the dialog opened, to give it back as it closes on the
+// While open on the desk it marks the column as in use (its note steps
+// aside). What had focus as the dialog opened, to give it back as it closes on the
 // desk (a dialog with no Dialog.Trigger that is not modal returns focus to
 // nothing by itself). Elsewhere Radix's modal scope does it.
 function useDeskReturnFocus(open, inDeskColumn, onCloseAutoFocus = undefined) {
@@ -48,6 +50,8 @@ function useDeskReturnFocus(open, inDeskColumn, onCloseAutoFocus = undefined) {
     openerRef.current = document.activeElement;
   }
   wasOpen.current = Boolean(open);
+  const inColumnNow = Boolean(open) && inDeskColumn;
+  useEffect(() => (inColumnNow ? holdPageFlag(PAGE_FLAG.deskColumn) : undefined), [inColumnNow]);
   if (!inDeskColumn) return onCloseAutoFocus;
   return (event) => {
     onCloseAutoFocus?.(event);

@@ -13,6 +13,7 @@ import { SheetDiscardConfirm, SheetDragHandle, useSheetSwipeDismiss } from "./sh
 import { InlineError } from "./ui-states";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { lockPageKeyboardScroll } from "./page-scroll-lock";
+import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 
 // The mobile bottom sheet shared by Entries and Month. It behaves like the
 // modal desktop dialogs: focus moves into the sheet on open and stays inside
@@ -99,6 +100,7 @@ export function EntryMobileSheet({
   // Touch and wheel scrolling stay allowed inside the sheet.
   const scrollShards = useMemo(() => (sheet ? [sheet] : []), [sheet]);
   usePageKeyboardScrollLock(!inDeskColumn);
+  useEffect(() => (inDeskColumn ? holdPageFlag(PAGE_FLAG.deskColumn) : undefined), [inDeskColumn]);
   useKeyboardInset(sheet);
   const swipe = useSheetSwipeDismiss({ sheet, isDirty: Boolean(isDirty), isSubmitting, onClose });
   const isTopSheet = useSheetStack();

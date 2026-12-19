@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { settingsMessages } from "./copy/en-SG-settings";
+import { PAGE_FLAG, pageFlagRef } from "./page-flags";
 import { ScreenErrorBoundary } from "./screen-error-boundary";
 import { MetaChip } from "./ui-components";
 
@@ -32,7 +33,8 @@ export function SettingsSection({ id, title, value = null, valueTone = undefined
           <Chevron size={16} aria-hidden="true" />
         </span>
       </button>
-      {isOpen ? <div className="settings-section-body">{children}</div> : null}
+      {/* On the new look's desk the open body is the right column. */}
+      {isOpen ? <div className="settings-section-body" ref={pageFlagRef(PAGE_FLAG.deskColumn)}>{children}</div> : null}
     </section>
   );
 }

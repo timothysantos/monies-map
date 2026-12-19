@@ -30,7 +30,10 @@ export const PAGE_FLAG = Object.freeze({
   askKeyboard: "ask-keyboard",
   // A page's own action bar sits over the foot (Imports' commit bar while a
   // batch is open, Home's cards): the up and down shortcut moves to the top.
-  pageActionBar: "page-action-bar"
+  pageActionBar: "page-action-bar",
+  // Something is open in the new look's desk column (a sheet, a split, Ask,
+  // a Settings section): its quiet note steps aside (new-look-desk.css).
+  deskColumn: "desk-column"
 });
 
 const KNOWN_FLAGS = new Set(Object.values(PAGE_FLAG));
