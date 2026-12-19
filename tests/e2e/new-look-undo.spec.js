@@ -562,3 +562,24 @@ test("the pad remembers only a wallet the person chose, under its own key, and n
   await payOnPad(page, pad, { wallet: "Tim's cash" });
   expect((await storedJson(page, LAST_WALLET_KEY))?.["person-tim"] ?? null).toBeNull();
 });
+
+test("Enter that ends an input method's composing in where saves nothing; a plain Enter saves", async ({ page }) => {
+  await start(page);
+  await postJson(page, "/api/accounts/create", { name: "Tim's cash", institution: "Cash", kind: "cash", currency: "SGD", openingBalanceMinor: 0, ownerPersonId: "person-tim", isJoint: false });
+  const pad = await openPadFor(page);
+  await walletLine(pad).click();
+  await pad.locator("[data-choice='wallet'] .cash-pad-chip", { hasText: "Tim's cash" }).click();
+  await pad.getByRole("button", { name: "Done", exact: true }).click();
+  for (const key of ["4", "2"]) await pad.getByRole("button", { name: key, exact: true }).click();
+  const shop = pad.getByRole("textbox", { name: "Shop" });
+  await shop.fill("咖啡");
+  const saves = [];
+  page.on("request", (request) => { if (request.url().includes("/api/cash-entries/create")) saves.push(request.url()); });
+  await shop.dispatchEvent("keydown", { key: "Enter", code: "Enter", isComposing: true, keyCode: 229 });
+  await page.waitForTimeout(500);
+  expect(saves).toEqual([]);
+  await expect(pad.locator(".cash-pad-saved")).toHaveCount(0);
+  const saved = page.waitForResponse((response) => response.url().includes("/api/cash-entries/create") && response.ok());
+  await shop.press("Enter");
+  await saved;
+});
