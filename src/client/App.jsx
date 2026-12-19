@@ -3762,7 +3762,10 @@ function subscribeNewLookPad(listener) {
 }
 const readNewLookPad = () => newLookPadOpenNow;
 
-const NewLookPadHost = memo(function NewLookPadHost({ people, accounts, categories, viewId, onTypeInstead, onEntryMutation, onSplitMutation }) {
+/**
+ * @param {{ people: any[], accounts: any[], categories: any[], viewId: string, onTypeInstead: () => void, onEntryMutation: (change: any) => void, onSplitMutation: (change: any) => void }} props
+ */
+function NewLookPadHostView({ people, accounts, categories, viewId, onTypeInstead, onEntryMutation, onSplitMutation }) {
   const open = useSyncExternalStore(subscribeNewLookPad, readNewLookPad, readNewLookPad);
   const CashPadSheet = LoadedCashPad;
   if (!open || !CashPadSheet) return null;
@@ -3784,7 +3787,8 @@ const NewLookPadHost = memo(function NewLookPadHost({ people, accounts, categori
       }}
     />
   );
-});
+}
+const NewLookPadHost = memo(NewLookPadHostView);
 
 // A background refresh after a save failed: the saved result stays on
 // screen, and the person can refresh again without losing their place.
