@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { messages } from "./copy/en-SG";
 import { entriesMessages } from "./copy/en-SG-entries";
 import { mobileContextCopy as copy } from "./copy/mobile-context-copy";
+import { useNewLook } from "./new-look-switch";
+import { SheetBarClose } from "./sheet-frame";
 import { SheetSwipeDismiss } from "./sheet-swipe";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { BottomActions } from "./ui-components";
@@ -21,7 +23,8 @@ import { EntriesFilterStack } from "./entries-filter-stack.jsx";
 // Detail language (design.md, "Phone chrome"). Lead: who you are viewing, with the scope and
 // what it counts. Support: the view and the scope as segmented chips. Detail:
 // the Entries filters as quiet rows that open the existing pickers. Reset
-// filters and Done sit in the bottom bar. It swipes down to close
+// filters and Done sit in the bottom bar (in the new look with close beside
+// Done, the sheet's one way out at the thumb). It swipes down to close
 // (SheetSwipeDismiss lives here, so the first screen never carries the
 // gesture code). App.jsx owns the dialog (its Portal, Content and head stay
 // in the first-screen chunk so Radix is not split out of it), every choice
@@ -47,6 +50,7 @@ function MobileContextSheetBody({
   // The search field can open the phone keyboard: the sheet (this body's
   // parent, App's Dialog.Content) lifts itself above it with its bottom bar.
   const [body, setBody] = useState(/** @type {HTMLElement | null} */ (null));
+  const newLook = useNewLook();
   useKeyboardInset(body?.parentElement ?? null);
   // Opened from the island's filter summary: start at the filters.
   const filtersRef = useRef(/** @type {HTMLElement | null} */ (null));
@@ -130,6 +134,7 @@ function MobileContextSheetBody({
         className="is-sheet-bar mobile-context-actions"
         quietLabel={filterProps ? entriesMessages.resetFilters : null}
         onQuiet={filterProps?.onResetFilters}
+        secondary={newLook ? <SheetBarClose label={copy.closeLabel} onClose={onClose} /> : null}
         primaryLabel={copy.done}
         onPrimary={onClose}
       />

@@ -7,8 +7,9 @@ import { postJson, reseedDemo } from "./helpers";
 // The new look's one sheet frame and button set (design.md "New look",
 // "Sheets, dialogs and buttons"; new-look-sheet.css, sheet-frame.jsx): every
 // sheet and dialog, whichever page opens it, on a phone and as a dialog on a
-// wide screen: the page colour, square, flat, a "close" word at the top
-// left, the title light, one accent button naming the action, every other
+// wide screen: the page colour, square, flat, the title light; on a phone
+// one way out, the bar's close word at the thumb (none at the top), on a
+// wide screen's dialog a "close" word at the top left; one accent button naming the action, every other
 // action a word (delete in the rose ink), the accent outline for keyboard
 // focus. The accent button is always the accent: Done (closes, no request)
 // while nothing changed, the act once something has. A sheet that edits
@@ -118,25 +119,27 @@ test("with the switch off the sheets keep their round ×, rounded top and the sh
 });
 
 for (const mode of ["dark", "light"]) {
-  test(`the entry sheet in ${mode}: one flat frame, "close" at the top left, nothing focused, Done then Save, Enter saves`, async ({ page }) => {
+  test(`the entry sheet in ${mode}: one flat frame, one close at the thumb, nothing focused, Done then Save, Enter saves`, async ({ page }) => {
     const description = `NL SHEETS ${mode.toUpperCase()} ${Date.now()}`;
     await start(page, { mode, seed: (current) => seedEntry(current, description) });
     await openEntries(page);
     const sheet = await openEntrySheet(page, description);
     await expectFlatFrame(page, sheet);
     expect(await style(sheet, "border-top-width")).toBe("1px");
-    // The grab handle, then "close" as a word at the top left, the title
-    // light beside it; no round × anywhere.
+    // The grab handle and the title light; no round × and no close at the
+    // top: the one way out is the bar's word, at the thumb, left of the
+    // accent (owner rule: one close per sheet on a phone).
     const handle = sheet.locator(".sheet-drag-handle-bar");
     expect(await style(handle, "width")).toBe("40px");
-    const close = sheet.getByRole("button", { name: "Close edit entry" });
-    await expect(close).toHaveText("close");
-    await expect(close.locator("svg")).toHaveCount(0);
-    expect(await style(close, "background-color")).toBe(TRANSPARENT);
+    await expect(sheet.locator(".nl-sheet-close")).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "Close edit entry" })).toHaveCount(0);
+    await expect(sheet.locator(".entry-composer-head svg.lucide-x")).toHaveCount(0);
+    const close = sheet.getByRole("button", { name: /^close/i });
+    await expect(close).toHaveCount(1);
+    await expect(close).toHaveText("Close");
     const closeBox = await close.boundingBox();
-    const titleBox = await sheet.locator(".entry-composer-copy > strong").boundingBox();
-    expect(closeBox.x).toBeLessThan(titleBox.x);
-    expect(closeBox.x).toBeLessThanOrEqual(24);
+    expect(closeBox.y).toBeGreaterThan(PHONE.height * 0.75);
+    expect(closeBox.x + closeBox.width).toBeLessThanOrEqual((await sheet.getByRole("button", { name: "Done", exact: true }).boundingBox()).x);
     expect(Number(await style(sheet.locator(".entry-composer-copy > strong"), "font-weight"))).toBeLessThanOrEqual(300);
     // An entry that is there already: nothing takes focus, so no keyboard
     // rises; the name has no accent line while it is not focused.
@@ -208,7 +211,10 @@ test("a sheet that creates something focuses its first field: Create account", a
   const create = surface.locator(".lsd-bottom").getByRole("button", { name: "Create account" });
   await expect(create).toBeEnabled();
   expect(await style(create, "background-color")).toBe(await tokenFill(page, "--nl-gold-fill"));
-  await surface.getByRole("button", { name: "Close account dialog" }).click();
+  // One close, in the bar: the sheet's quiet Cancel.
+  await expect(surface.getByRole("button", { name: "Close account dialog" })).toHaveCount(0);
+  await surface.locator(".lsd-bottom").getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(surface).toBeHidden();
 });
 
 test("Enter in the note starts a new line and saves nothing", async ({ page }) => {
@@ -233,9 +239,9 @@ test("a keyboard focus ring is the accent outline, square, never a blue ring", a
   await start(page, { seed: (current) => seedEntry(current, description) });
   await openEntries(page);
   const sheet = await openEntrySheet(page, description);
-  const close = sheet.getByRole("button", { name: "Close edit entry" });
-  // Tab from the sheet (nothing is focused in it) reaches the word first.
-  for (let step = 0; step < 4 && !(await close.evaluate((element) => element === document.activeElement)); step += 1) {
+  const close = sheet.getByRole("button", { name: "Close", exact: true });
+  // Tab from the sheet (nothing is focused in it) reaches the bar's word.
+  for (let step = 0; step < 40 && !(await close.evaluate((element) => element === document.activeElement)); step += 1) {
     await page.keyboard.press("Tab");
   }
   await expect(close).toBeFocused();
@@ -255,7 +261,8 @@ test("delete asks in the same frame on a phone: the rose word, a plain Cancel, n
   const dialog = page.getByRole("dialog", { name: "Delete entry?" });
   await expect(dialog).toBeVisible();
   await expectFlatFrame(page, dialog);
-  await expect(dialog.getByRole("button", { name: "Close dialog" })).toHaveText("close");
+  // One close on a phone: the plain Cancel in the bar, none at the top.
+  await expect(dialog.locator(".nl-sheet-close")).toHaveCount(0);
   const confirm = dialog.getByRole("button", { name: "Delete entry" });
   expect(await style(confirm, "background-color")).toBe(TRANSPARENT);
   expect(await style(confirm, "color")).toBe(await token(page, "--nl-red"));
@@ -327,9 +334,12 @@ test("Settle up and a plain chooser: the frame, the amount focused, options as w
   const picker = page.locator(".is-picker-sheet");
   await expect(picker).toBeVisible();
   await expectFlatFrame(page, picker);
-  const close = picker.locator(".mobile-select-close");
+  // One close, in the bar at the thumb; none at the top.
+  await expect(picker.locator(".mobile-select-head button")).toHaveCount(0);
+  const close = picker.locator(".lsd-bottom .nl-sheet-bar-close");
   await expect(close).toHaveText("close");
   await expect(close.locator("svg")).toHaveCount(0);
+  expect((await close.boundingBox()).y).toBeGreaterThan(PHONE.height * 0.75);
   await expect(picker.locator(".mobile-select-option-icon")).toHaveCount(0);
   const options = picker.locator(".mobile-select-option");
   expect(await options.count()).toBeGreaterThanOrEqual(2);
@@ -365,6 +375,62 @@ test("View and scope opens without waiting for its chunk: the frame, Done the on
   expect(await filledInside(sheet)).toHaveLength(1);
 });
 
+// Owner rule: on a phone every sheet has one close, in its bottom bar at the
+// thumb, left of the accent; none at the top.
+async function expectOneCloseAtTheThumb(sheet, accentName) {
+  await expect(sheet.locator(".nl-sheet-close")).toHaveCount(0);
+  const close = sheet.locator(".nl-sheet-bar-close");
+  await expect(close).toHaveCount(1);
+  await expect(close).toHaveText("close");
+  expect(await style(close, "background-color")).toBe(TRANSPARENT);
+  const closeBox = await close.boundingBox();
+  const accentBox = await sheet.getByRole("button", { name: accentName, exact: true }).boundingBox();
+  expect(closeBox.y).toBeGreaterThan(PHONE.height * 0.75);
+  expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(accentBox.x);
+  expect(Math.abs((closeBox.y + closeBox.height / 2) - (accentBox.y + accentBox.height / 2))).toBeLessThanOrEqual(4);
+  return close;
+}
+
+test("View and scope: one close, in the bar left of Done, none at the top; it closes the sheet", async ({ page }) => {
+  await start(page);
+  await openEntries(page);
+  await page.locator(".entries-totals-rows .lsd-row[data-row='filters']").click();
+  const sheet = page.getByRole("dialog", { name: "View and scope" });
+  await expect(sheet).toBeVisible();
+  const close = await expectOneCloseAtTheThumb(sheet, "Done");
+  await expect(close).toHaveAccessibleName("Close view and scope");
+  await expect(sheet.locator(".mobile-context-dialog-head button")).toHaveCount(0);
+  await close.click();
+  await expect(sheet).toBeHidden();
+});
+
+test("Pick a month: one close, in the bar left of Done, none at the top; it closes the sheet", async ({ page }) => {
+  await start(page);
+  await page.goto("/summary?view=household", { waitUntil: "domcontentloaded" });
+  await page.locator(".nl-title-button").click({ timeout: 60_000 });
+  const sheet = page.getByRole("dialog", { name: "Pick a month" });
+  await expect(sheet).toBeVisible();
+  const close = await expectOneCloseAtTheThumb(sheet, "Done");
+  await expect(close).toHaveAccessibleName("Close pick a month");
+  await expect(sheet.locator(".mobile-context-dialog-head .mobile-context-dialog-close")).toHaveCount(0);
+  await close.click();
+  await expect(sheet).toBeHidden();
+  // Done is the same way out.
+  await page.locator(".nl-title-button").click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(sheet).toBeHidden();
+});
+
+test("with the switch off View and scope's bar has no close word", async ({ page }) => {
+  await start(page, { newLook: false });
+  await openEntries(page);
+  await page.locator(".mobile-context-trigger").click();
+  const sheet = page.getByRole("dialog", { name: "View and scope" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(".nl-sheet-bar-close")).toHaveCount(0);
+});
+
 test.describe("phone fit with the heavy household", () => {
   test.beforeEach(async ({ page }) => {
     test.setTimeout(300_000);
@@ -394,7 +460,7 @@ test.describe("phone fit with the heavy household", () => {
       await expectFits(page);
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
-      await sheet.getByRole("button", { name: "Close edit entry" }).click();
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
       await expect(sheet).toBeHidden();
     }
   });

@@ -137,6 +137,8 @@ export const messages = {
       allMonths: "All months",
       allMonthsDetail: "The whole range on one page",
       sheetTitle: "Pick a month",
+      // The new look's bar close (its word is the sheet frame's "close").
+      closeLabel: "Close pick a month",
       changeRange: "Change range",
       // "of $37,807.52 plan": the amount sits between, masked with money.
       planPrefix: "of",

@@ -1983,6 +1983,9 @@ export function EntriesPanel({
           isSaveDisabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !editingEntryCanSave}
           isSubmitting={Boolean(savingEntryId) || Boolean(deletingEntryId) || Boolean(addingToSplitsEntryId)}
           isDirty={hasEditingEntryChanges}
+          // Its bar's Close (Cancel once changed) is the one way out; the
+          // split chooser's bar steps back to it.
+          closeInBar
           footerContent={mobileEditExpenseFooterMode === "picker" && activeEditingEntry.entryType === "expense"
             ? (
                 <EntrySplitGroupPickerFooter

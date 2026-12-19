@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useNewLook } from "./new-look-switch";
 import { moduleLoader } from "./loaded-module";
 import { paletteColour } from "./palette-colour";
-import { SheetCloseWord } from "./sheet-frame";
+import { SheetBarClose } from "./sheet-frame";
 import { SheetSwipeDismiss } from "./sheet-swipe";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { BottomActions } from "./ui-components";
@@ -45,8 +45,9 @@ export default function PickerSheet({
   // sized to the visible area above it (picker-sheet.css), whatever the
   // result count. Other pickers have no field and need nothing.
   const [sheet, setSheet] = useState(/** @type {HTMLElement | null} */ (null));
-  // The new look (sheet-frame.jsx): the way out is a word at the top left,
-  // and an option is a word with no colour disc (new-look-sheet.css).
+  // The new look (sheet-frame.jsx): the one way out is the bar's close, at
+  // the thumb (none at the top), and an option is a word with no colour
+  // disc (new-look-sheet.css).
   const newLook = useNewLook();
   useKeyboardInset(categoryPick ? sheet : null, { scrollFocused: false });
   const CategoryPickList = categoryPickList.useLoadedModule(Boolean(categoryPick))?.default ?? null;
@@ -60,7 +61,6 @@ export default function PickerSheet({
       >
         <SheetSwipeDismiss onClose={onClose} />
         <div className="note-dialog-head mobile-select-head">
-          {newLook ? <SheetCloseWord className="mobile-select-close" label={closeLabel} onClose={onClose} /> : null}
           <Dialog.Title>{title}</Dialog.Title>
           <Dialog.Description className="sr-only">{description}</Dialog.Description>
           {newLook ? null : (
@@ -124,12 +124,15 @@ export default function PickerSheet({
             className="is-sheet-bar"
             quietLabel="Clear"
             onQuiet={onClear}
+            secondary={newLook ? <SheetBarClose label={closeLabel} onClose={onClose} /> : null}
             primary={<button type="button" className="lsd-primary" onClick={onClose}>Done</button>}
           />
         ) : (
           <BottomActions
             className="is-sheet-bar"
-            secondary={<button type="button" className="lsd-quiet" onClick={onClose}>Close</button>}
+            secondary={newLook
+              ? <SheetBarClose label={closeLabel} onClose={onClose} />
+              : <button type="button" className="lsd-quiet" onClick={onClose}>Close</button>}
           />
         )}
       </Dialog.Content>

@@ -206,3 +206,9 @@ html:not([data-money-privacy="hidden"]) .summary-month-tile-amount.money-short {
   vertical-align: 1px;
   background: var(--money-ink, color-mix(in srgb, var(--text) 55%, var(--paper)));
 }
+
+/* The new look's bar (close and Done) carries the safe area under the
+   tiles, so the tiles keep only a little room under the last one. */
+.summary-month-sheet.has-sheet-bar .summary-month-sheet-body {
+  padding-bottom: 18px;
+}

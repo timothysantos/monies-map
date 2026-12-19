@@ -49,8 +49,10 @@ import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 // the left stays visible, scrollable and usable. Focus still moves into the
 // sheet on open and back to its opener on close, Escape still closes it,
 // and a click on the page closes it as a tap on the backdrop does.
-// In the new look (sheet-frame.jsx) the way out is a word at the top left,
-// a sheet that creates something (`focusOnOpen="first-field"`) focuses its
+// In the new look (sheet-frame.jsx) a sheet has one way out, at the thumb:
+// when its bar has a close word (its own Cancel, or a caller's bar that says
+// so with `closeInBar`) there is no word at the top; otherwise the way out is
+// a word at the top left. A sheet that creates something (`focusOnOpen="first-field"`) focuses its
 // first field on open so typing starts at once, and with nothing changed
 // the accent button reads Done and closes.
 export function EntryMobileSheet({
@@ -82,6 +84,9 @@ export function EntryMobileSheet({
   focusOnOpen = undefined,
   secondaryAction = null,
   footerContent = null,
+  // Whether the bar at the bottom has a word that closes the sheet (the
+  // sheet's own bar always does). The new look then shows no close at the top.
+  closeInBar = footerContent == null,
   onClose,
   onSave,
   children
@@ -191,7 +196,7 @@ export function EntryMobileSheet({
             >
             <div className="entry-mobile-sheet-scroll" data-sheet-body>
               <div className="note-dialog-head split-dialog-head entry-composer-head">
-                {newLook && !hideClose ? (
+                {newLook && !hideClose && !closeInBar ? (
                   <SheetCloseWord className="entry-composer-close" label={closeLabel ?? `Close ${title.toLowerCase()}`} onClose={onClose} />
                 ) : null}
                 <div className="entry-composer-copy">

@@ -378,7 +378,10 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   and each category under or over its plan.
 - **Sheets and boxes that open over a page** (an entry, a split, settle
   up, a question before deleting, a list to choose from): all look the
-  same. **close** at the top left puts it away (so does pulling it down).
+  same. On a phone each has one **close**, in the bar at the bottom
+  beside the coloured button, where your thumb is (pulling it down puts it
+  away too); a box on a wider screen has **close** at its top left. View
+  and scope and Pick a month have **close** beside **Done** too.
   The one coloured button at the bottom says what it does: **Done** while
   you have changed nothing (it just closes), then **Save** (or "settle
   up") once you change something. Everything else is a word, and delete

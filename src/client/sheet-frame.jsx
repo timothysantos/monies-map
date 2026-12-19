@@ -94,6 +94,26 @@ export function SheetCloseWord({ label, disabled = false, onClose, className = "
 }
 
 /**
+ * The way out in a sheet's bar, at the thumb, left of the accent: the same
+ * word, drawn as the bar's other words. A sheet shows it or the word at the
+ * top, never both (one close).
+ * @param {{ label: string, disabled?: boolean, onClose: () => void, className?: string }} props
+ */
+export function SheetBarClose({ label, disabled = false, onClose, className = "" }) {
+  return (
+    <button
+      type="button"
+      className={`lsd-quiet nl-sheet-bar-close${className ? ` ${className}` : ""}`}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClose}
+    >
+      {copy.closeWord}
+    </button>
+  );
+}
+
+/**
  * What a sheet's accent button is now.
  * - "act": it does the sheet's act (enabled).
  * - "done": nothing changed, so it reads Done and closes (new look only).

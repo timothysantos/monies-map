@@ -5,5 +5,7 @@ export const mobileContextCopy = {
   viewGroup: "View",
   scopeGroup: "Scope",
   filtersGroup: "Filters",
-  done: "Done"
+  done: "Done",
+  // The new look's bar close (its word is the sheet frame's "close").
+  closeLabel: "Close view and scope"
 };

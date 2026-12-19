@@ -83,6 +83,7 @@ export function MonthPlanSheet({
       isDirty={isDirty}
       onClose={onClose}
       onSave={onSave}
+      closeInBar
       footerContent={(
         <BottomActions
           className="is-sheet-bar"

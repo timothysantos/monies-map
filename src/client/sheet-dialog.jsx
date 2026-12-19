@@ -191,6 +191,9 @@ export function SheetDialog({
         saveLabel={typeof primaryLabel === "string" ? primaryLabel : ""}
         isSaveDisabled={primaryDisabled || hideSubmit}
         hideClose={!dismissible}
+        // The bar's quiet word closes the sheet unless the caller gave it
+        // another job: then the close stays at the top.
+        closeInBar={dismissible && Boolean(quietLabel) && !onQuiet}
         isSubmitting={isLocked}
         isDirty={isDirty}
         focusOnOpen={focusOnOpen}

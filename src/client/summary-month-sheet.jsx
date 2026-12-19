@@ -9,7 +9,9 @@ import { buildMonthSheetModel, PLAN_TONE_CLASS } from "./summary-month-sheet-mod
 import "./mobile-sheet-head.css";
 import "./summary-month-sheet.css";
 import { shortMonthText } from "../lib/short-month";
-import { useNewLookSettingsStyles } from "./new-look-switch";
+import { useNewLook, useNewLookSettingsStyles } from "./new-look-switch";
+import { SheetBarClose } from "./sheet-frame";
+import { BottomActions } from "./ui/lead-support-detail.jsx";
 
 const copy = messages.summary.monthChoice;
 // Tiles show whole dollars so three fit across a phone; the All months card
@@ -58,6 +60,8 @@ function CheckMark() {
 // swipes down to close too (sheet-swipe.jsx; nothing to lose, so a swipe
 // always closes it). The tiles scroll in the body (`data-sheet-body`): a
 // drag there moves the sheet only while the tiles are scrolled to the top.
+// In the new look the way out is at the thumb: a bar under the tiles with
+// close beside Done (the sheet's one close), and none at the top.
 export default function SummaryMonthSheet({
   open,
   onOpenChange,
@@ -70,6 +74,7 @@ export default function SummaryMonthSheet({
 }) {
   const { areTotalsVisible } = useMoneyPrivacy();
   useNewLookSettingsStyles();
+  const newLook = useNewLook();
   const model = useMemo(() => buildMonthSheetModel(summaryPage), [summaryPage]);
   const { total } = model;
 
@@ -78,7 +83,7 @@ export default function SummaryMonthSheet({
       <Dialog.Portal>
         <Dialog.Overlay className="note-dialog-overlay" />
         <Dialog.Content
-          className="note-dialog-content split-dialog-content mobile-context-dialog summary-month-sheet"
+          className={`note-dialog-content split-dialog-content mobile-context-dialog summary-month-sheet${newLook ? " has-sheet-bar" : ""}`}
           // Focus the sheet itself rather than its first button, so Tab and
           // a screen reader start inside it without a focus ring on Done.
           onOpenAutoFocus={(event) => {
@@ -102,9 +107,11 @@ export default function SummaryMonthSheet({
                 </button>
               </Dialog.Description>
             </div>
-            <Dialog.Close asChild>
-              <button type="button" className="subtle-action mobile-context-dialog-close">{copy.done}</button>
-            </Dialog.Close>
+            {newLook ? null : (
+              <Dialog.Close asChild>
+                <button type="button" className="subtle-action mobile-context-dialog-close">{copy.done}</button>
+              </Dialog.Close>
+            )}
           </div>
 
           <div className="summary-month-sheet-body" data-sheet-body>
@@ -170,6 +177,14 @@ export default function SummaryMonthSheet({
               <span><i className="summary-month-legend-over money-short" />{copy.legendOver}</span>
             </p>
           </div>
+          {newLook ? (
+            <BottomActions
+              className="is-sheet-bar summary-month-actions"
+              secondary={<SheetBarClose label={copy.closeLabel} onClose={() => onOpenChange(false)} />}
+              primaryLabel={copy.done}
+              onPrimary={() => onOpenChange(false)}
+            />
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
