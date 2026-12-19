@@ -39,6 +39,11 @@ async function start(page, { size = PHONE, newLook = true, moneyShown = true, se
 async function openSplits(page, url = SPLITS_URL) {
   await page.goto(url);
   await expect(page.locator("article.panel-splits .splits-lead")).toBeVisible({ timeout: 60_000 });
+  // The new look's shell is a chunk of its own and can arrive a moment
+  // after the Splits panel: measure the page only once it is there.
+  if (await page.evaluate(() => document.documentElement.hasAttribute("data-new-look"))) {
+    await expect(page.locator(".nl-top")).toBeVisible({ timeout: 30_000 });
+  }
 }
 
 const style = (locator, property) => locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
