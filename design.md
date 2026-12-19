@@ -4814,8 +4814,10 @@ never what it records.
     its row (`settings-section.jsx`).
   - View and scope: on the desk Entries' filters are View and scope's, as
     on a phone (the mock's desk "show only" panel): the Filters row opens
-    it in the right column, not modal (`shell-overlays.jsx`,
-    `desk-column.js`), and the page has no filter bar of its own there.
+    it in the right column, not modal (`shell-overlays.jsx`, told by App's
+    `deskColumn`: that chunk imports nothing more, since an import there
+    split a first-screen file in two), and the page has no filter bar of
+    its own there.
   - Notices in the page from 761 px: App's import banner
     (`.import-banner-slot`; `StateBanner` is package C's) is drawn as the
     page's words on a hairline with no box: title, its line soft, the

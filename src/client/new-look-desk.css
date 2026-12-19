@@ -313,7 +313,8 @@
 
   /* Something is open in the column (page-flags.js deskColumn): the note
      under it is not there for a reader either. */
-  body[data-desk-column] .nl-side-note {
+  body[data-desk-column] .nl-side-note,
+  body:has(> .mobile-context-dialog[data-desk-column]) .nl-side-note {
     visibility: hidden;
   }
 

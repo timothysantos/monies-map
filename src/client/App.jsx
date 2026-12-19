@@ -124,7 +124,7 @@ import { useLiveSearchParams } from "./use-live-search-params";
 import { leadViewStore, useLeadView } from "./lead-view";
 import { LeadViewSwitch } from "./lead-view-switch";
 import { publishAppShell } from "./app-shell-watch";
-import { isNewLook, useNewLook } from "./new-look-switch";
+import { isNewLook, useNewLook, useNewLookDesk } from "./new-look-switch";
 
 const AskPanel = lazy(() => loadRouteModule("ask").then((module) => ({ default: module.AskPanel })));
 const EntriesPanel = lazy(() => loadRouteModule("entries").then((module) => ({ default: module.EntriesPanel })));
@@ -345,6 +345,8 @@ export function App() {
   // loaded with Ask); the shell only reads whether one is in progress, for
   // the Ask tab's dot and the way back in.
   const newLook = useNewLook();
+  // The new look's desk: View and scope opens as its right column.
+  const newLookDesk = useNewLookDesk();
   const askConversation = useSyncExternalStore(askConversationPresence.subscribe, askConversationPresence.getSnapshot, askConversationPresence.getSnapshot);
   // New reminders for this view, from the answer Ask already kept (no request
   // of its own): the Ask tab's dot and the desktop Ask field's.
@@ -3327,7 +3329,7 @@ export function App() {
     // The dialog loads after the first screen (shell-overlays-loader.js).
     if (!shellOverlays) return trigger;
     return (
-      <shellOverlays.MobileContextDialog open={mobileContextOpen} onOpenChange={handleMobileContextOpenChange} trigger={trigger}>
+      <shellOverlays.MobileContextDialog open={mobileContextOpen} onOpenChange={handleMobileContextOpenChange} trigger={trigger} deskColumn={newLookDesk}>
         {/* The inside (and the swipe-down code) loads with the sheet, not the first screen. */}
         <ScreenErrorBoundary level="section">
           <Suspense fallback={null}>
