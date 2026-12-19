@@ -303,6 +303,11 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popove
   box-shadow: none;
 }
 
+/* A bar inside a bar (a dialog's actions around its BottomActions): one rule. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.dialog-actions, .entry-edit-sheet-actions) .lsd-bottom {
+  border-top: 0;
+}
+
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bottom.is-sheet-bar {
   padding-inline: max(var(--nl-sheet-pad), env(safe-area-inset-right, 0px)) max(var(--nl-sheet-pad), env(safe-area-inset-left, 0px));
 }
