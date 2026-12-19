@@ -9,6 +9,8 @@ export const categoryPickCopy = {
   clearSearchIcon: "Clear search",
   // The small tag on the one category worth trying first.
   bestGuess: "Best guess",
+  // The new look's label over every category, in order.
+  aToZ: "A to Z",
   noMatch: (query) => `No category matches "${query}"`,
   clearSearch: "Clear search",
   saveFailed: "Could not change the category. Try again."

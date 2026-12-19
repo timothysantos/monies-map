@@ -88,3 +88,15 @@ test("several checked values (a filter) are all marked", () => {
   const list = buildCategoryList({ options, value: ["Groceries", "Taxi"] });
   assert.deepEqual(list.rest.filter((item) => item.isCurrent).map((item) => item.label), ["Groceries", "Taxi"]);
 });
+
+// The new look draws the list before the guess arrives, so the guess keeps
+// its A to Z place too: when it drops in above, no row below moves.
+test("keepGuessInList: the guess is first and also in its A to Z place, so the rest is the same list with or without it", () => {
+  const without = buildCategoryList({ options, value: "Other", keepGuessInList: true });
+  const withGuess = buildCategoryList({ options, value: "Other", bestGuess: "Groceries", keepGuessInList: true });
+  assert.equal(withGuess.best.label, "Groceries");
+  assert.deepEqual(labels(withGuess.rest), labels(without.rest));
+  assert.equal(withGuess.rest.length, options.length);
+  // Without the flag the guess leaves the rest (the old look).
+  assert.equal(buildCategoryList({ options, value: "Other", bestGuess: "Groceries" }).rest.length, options.length - 1);
+});
