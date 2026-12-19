@@ -15,14 +15,17 @@ const BAND_SIZE = 5;
 
 /**
  * The strip (design.md "New look", "The strip"; owner change 2026-12-18):
- * one thin bar in category colours, and under it the category names
+ * one thin bar in category colours, every category its own segment (also
+ * the ones behind "+N more"; owner decision 2026-12-19), and under it the
+ * category names
  * themselves as plain words in their colours, sized and weighted by share,
  * each followed by its small share number ("bills 32", "<1"). A tap on a
  * word (or a colour) shows only that category (`onPick`): on Entries the
  * word goes heavy and the rest fade to grey, a second tap clears it. More
  * than seven: the top six and "+N more", which zooms the bar and the words
  * into the rest with "all ›" to go back. A hold on the bar magnifies it
- * with a readout of the category under the thumb; letting go picks it. A
+ * with a readout of the category under the thumb, small ones too; letting
+ * go picks it. A
  * tap on the bar opens it into a donut with every category
  * (new-look-strip-donut.jsx); "close" folds it back.
  * Shares stay when money is hidden; amounts do not.
@@ -63,7 +66,7 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
     onPick(segment.categoryName);
   };
   const scrubTo = (point) => {
-    const index = segmentIndexAt(strip.segments, fractionAt(point.clientX));
+    const index = segmentIndexAt(strip.bar, fractionAt(point.clientX));
     scrubRef.current = index;
     setScrub(index);
   };
@@ -74,7 +77,7 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
       const index = scrubRef.current;
       scrubRef.current = null;
       setScrub(null);
-      if (index !== null) pick(strip.segments[index]);
+      if (index !== null) pick(strip.bar[index]);
     }
   });
 
@@ -82,11 +85,11 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
     return <p className="nl-strip-empty">{copy.empty}</p>;
   }
   const amount = (minor) => (areTotalsVisible ? money(minor) : "••••");
-  const scrubbed = scrub === null ? null : strip.segments[scrub];
-  const bandStart = scrub === null ? 0 : Math.max(0, Math.min(strip.segments.length - BAND_SIZE, scrub - 2));
-  const band = scrub === null ? [] : strip.segments.slice(bandStart, bandStart + BAND_SIZE);
+  const scrubbed = scrub === null ? null : strip.bar[scrub];
+  const bandStart = scrub === null ? 0 : Math.max(0, Math.min(strip.bar.length - BAND_SIZE, scrub - 2));
+  const band = scrub === null ? [] : strip.bar.slice(bandStart, bandStart + BAND_SIZE);
   const isSelected = (segment) => !segment.isRest && selected.includes(segment.categoryName);
-  const anySelected = strip.segments.some(isSelected);
+  const anySelected = strip.bar.some(isSelected);
   const faded = (segment) => anySelected && !isSelected(segment);
   const colour = (segment) => (segment.isRest ? undefined : categoryColour(categories, segment.categoryName));
 
@@ -99,10 +102,8 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
             categories={categories}
             selected={selected}
             filter={donutFilter}
-            top={top}
             areTotalsVisible={areTotalsVisible}
             onPick={onPick}
-            onRest={() => setZoom(true)}
             onClose={() => setOpen(false)}
           />
         </Suspense>
@@ -128,7 +129,7 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
             {band.map((segment, offset) => (
               <span
                 key={segment.key}
-                className={`nl-strip-band-part${bandStart + offset === scrub ? " is-under" : ""}${segment.isRest ? " is-rest" : ""}`}
+                className={`nl-strip-band-part${bandStart + offset === scrub ? " is-under" : ""}`}
                 style={{ flexGrow: Math.max(segment.width, 0.08), background: colour(segment) }}
               >
                 {segment.label}
@@ -148,10 +149,10 @@ export function NewLookStrip({ share, categories, selected = [], onPick, label =
         data-strip-open=""
         onClick={() => setOpen(true)}
       >
-        {strip.segments.map((segment, index) => (
+        {strip.bar.map((segment, index) => (
           <span
             key={segment.key}
-            className={`nl-strip-part${segment.isRest ? " is-rest" : ""}${faded(segment) ? " is-faded" : ""}${scrub === index ? " is-under" : ""}`}
+            className={`nl-strip-part${faded(segment) ? " is-faded" : ""}${scrub === index ? " is-under" : ""}`}
             style={{ flexGrow: segment.width, background: faded(segment) ? undefined : colour(segment) }}
             data-strip-part={segment.label}
           />

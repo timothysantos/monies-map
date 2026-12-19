@@ -8,6 +8,7 @@ import {
   buildStrip,
   describeStripFilter,
   fitWordCount,
+  flooredParts,
   nextStripFilter,
   restCategoryNames,
   smallerCategoriesFrom,
@@ -120,38 +121,86 @@ test("Home's strip shows as many whole words as fit with +N more", () => {
   assert.equal(fitWordCount({ rights: [], gap: 0, restWidth: 0, available: 300 }), 0);
 });
 
-test("the donut: slices in the strip's order adding up to the whole, every category listed", () => {
+test("the donut: one slice per category in the strip's order, closing the ring, every category listed", () => {
   const donut = buildDonut(BUSY);
-  assert.equal(donut.slices.length, STRIP_TOP + 1);
-  assert.deepEqual(donut.slices.slice(0, STRIP_TOP).map((slice) => slice.label), NAMES.slice(0, STRIP_TOP));
-  const rest = donut.slices.at(-1);
-  assert.equal(rest.isRest, true, "everything else is its own (hatched) slice");
+  // No "everything else" lump (owner decision, 2026-12-19): all 17 are
+  // slices of their own, the 11 smaller ones too.
+  assert.equal(donut.slices.length, NAMES.length);
+  assert.deepEqual(donut.slices.map((slice) => slice.categoryName), NAMES);
+  assert.ok(donut.slices.every((slice) => !("isRest" in slice)), "no slice stands for a group");
   assert.equal(donut.slices[0].start, 0);
-  assert.ok(Math.abs(rest.end - 1) < 1e-9, "the slices close the ring");
+  assert.ok(Math.abs(donut.slices.at(-1).end - 1) < 1e-9, "the slices close the ring");
   for (let index = 1; index < donut.slices.length; index += 1) assert.equal(donut.slices[index].start, donut.slices[index - 1].end);
   assert.deepEqual(donut.rows.map((row) => row.label), NAMES);
   assert.equal(donut.totalMinor, BUSY.reduce((sum, item) => sum + item.valueMinor, 0));
   assert.match(donut.rows[0].share, /^\d+%$/);
+  // A bigger category keeps the bigger arc.
+  const arc = (slice) => slice.end - slice.start;
+  for (let index = 1; index < donut.slices.length; index += 1) assert.ok(arc(donut.slices[index - 1]) >= arc(donut.slices[index]));
   // Nothing spent: no slices.
   assert.deepEqual(buildDonut([]).slices, []);
 });
 
+test("a tiny category keeps a least arc of its own in the donut, and its row still says <1%", () => {
+  const donut = buildDonut(share([["Rent", 1_000_000], ["Food", 400_000], ["Stamps", 5], ["Coins", 1]]));
+  const arc = (slice) => slice.end - slice.start;
+  assert.deepEqual(donut.slices.map((slice) => slice.label), ["Rent", "Food", "Stamps", "Coins"]);
+  // 7.5 degrees each, not a hairline (5 and 1 of 1.4 million).
+  assert.ok(Math.abs(arc(donut.slices[2]) - 1 / 48) < 1e-9);
+  assert.ok(Math.abs(arc(donut.slices[3]) - 1 / 48) < 1e-9);
+  assert.deepEqual(donut.rows.slice(2).map((row) => row.share), ["<1%", "<1%"]);
+  // The big ones give up only what the floor takes, in their own ratio.
+  assert.ok(Math.abs(arc(donut.slices[0]) / arc(donut.slices[1]) - 2.5) < 1e-9);
+  assert.ok(Math.abs(donut.slices.at(-1).end - 1) < 1e-9);
+  // Many tiny ones together never take more than 30% of the ring.
+  const crowd = buildDonut(share([["Big", 1_000_000], ...Array.from({ length: 20 }, (_, index) => [`Tiny ${index}`, 1])]));
+  assert.ok(crowd.slices.slice(1).reduce((sum, slice) => sum + arc(slice), 0) <= 0.3 + 1e-9);
+  assert.equal(crowd.slices.length, 21);
+});
+
+test("flooredParts: none under the floor, adding up to 1, order kept", () => {
+  const parts = flooredParts([1000, 10, 1], 0.1);
+  assert.deepEqual(parts.map((part) => Math.round(part * 1000) / 1000), [0.8, 0.1, 0.1]);
+  assert.deepEqual(flooredParts([3, 1], 0.01), [0.75, 0.25], "no sliver: plain shares");
+  assert.deepEqual(flooredParts([], 0.1), []);
+  // A floor bigger than an even share falls back to even shares.
+  assert.deepEqual(flooredParts([5, 1, 1], 0.5).map((part) => Math.round(part * 1000) / 1000), [0.333, 0.333, 0.333]);
+});
+
+test("the strip's bar colours every category, while its words still group the smaller ones behind +N more", () => {
+  const strip = buildStrip(BUSY);
+  // The words: the top six and "+11 more".
+  assert.equal(strip.segments.length, STRIP_TOP + 1);
+  assert.equal(strip.segments.at(-1).isRest, true);
+  // The bar: all 17, none a group, the 11 behind "+N more" marked as such.
+  assert.deepEqual(strip.bar.map((part) => part.categoryName), NAMES);
+  assert.ok(strip.bar.every((part) => !part.isRest));
+  assert.deepEqual(strip.bar.map((part) => part.inRest), NAMES.map((_, index) => index >= STRIP_TOP));
+  assert.ok(Math.abs(strip.bar.reduce((sum, part) => sum + part.width, 0) - 1) < 1e-9);
+  // Zoomed into the smaller ones: the bar is those alone.
+  const zoomed = buildStrip(BUSY, { zoom: true });
+  assert.deepEqual(zoomed.bar.map((part) => part.categoryName), SMALLER);
+  assert.ok(zoomed.bar.every((part) => !part.inRest));
+  // Seven or fewer: every word shows, nothing is behind "+N more".
+  assert.ok(buildStrip(BUSY.slice(0, 7)).bar.every((part) => !part.inRest));
+});
+
 test("a filtered donut shows the selection: picked slices and rows, the picked total over the whole", () => {
   const whole = BUSY.reduce((sum, item) => sum + item.valueMinor, 0);
-  const smaller = buildDonut(BUSY, STRIP_TOP, SMALLER);
+  const smaller = buildDonut(BUSY, SMALLER);
   assert.equal(smaller.filtered, true);
   assert.equal(smaller.pickedMinor, BUSY.slice(STRIP_TOP).reduce((sum, item) => sum + item.valueMinor, 0));
   assert.equal(smaller.totalMinor, whole);
-  // Only "everything else" is in colour; the six top slices fade.
-  assert.deepEqual(smaller.slices.map((slice) => slice.picked), [false, false, false, false, false, false, true]);
+  // Each smaller category's own slice is in colour; the six top ones fade.
+  assert.deepEqual(smaller.slices.map((slice) => slice.picked), NAMES.map((_, index) => index >= STRIP_TOP));
   assert.deepEqual(smaller.rows.filter((row) => row.picked).map((row) => row.label), SMALLER);
-  const one = buildDonut(BUSY, STRIP_TOP, ["Food"]);
+  const one = buildDonut(BUSY, ["Food"]);
   assert.equal(one.pickedMinor, 90_000);
   assert.equal(one.pickedShare, `${Math.round((100 * 90_000) / whole)}%`);
   assert.deepEqual(one.slices.filter((slice) => slice.picked).map((slice) => slice.label), ["Food"]);
   // No filter (or one that names no category here): as before, nothing faded.
   for (const picked of [[], ["Nowhere"]]) {
-    const plain = buildDonut(BUSY, STRIP_TOP, picked);
+    const plain = buildDonut(BUSY, picked);
     assert.equal(plain.filtered, false);
     assert.equal(plain.pickedMinor, whole);
     assert.ok(plain.slices.every((slice) => !slice.picked));

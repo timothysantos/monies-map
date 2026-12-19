@@ -453,7 +453,24 @@ test("a tap on the bar opens the donut: every category, a slice or a name filter
   const rows = donut.locator("[data-donut-row]");
   const names = await rows.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-donut-row")));
   expect(names.length).toBeGreaterThan(7);
-  await expect(donut.locator(".nl-donut-slice.is-rest")).toHaveCount(1);
+  // One slice for every category, each in its own row's colour, the small
+  // ones too: no grouped, hatched "everything else" (owner decision,
+  // 2026-12-19).
+  const slices = await donut.locator(".nl-donut-slice").evaluateAll((nodes) => nodes.map((node) => ({ name: node.getAttribute("data-slice"), stroke: node.style.stroke, length: parseFloat(node.getAttribute("stroke-dasharray")) })));
+  expect(slices.map((slice) => slice.name)).toEqual(names);
+  await expect(donut.locator("pattern, .nl-donut-slice.is-rest, [data-slice='more']")).toHaveCount(0);
+  const swatches = await rows.evaluateAll((nodes) => nodes.map((node) => node.querySelector(".nl-donut-swatch").style.background));
+  expect(slices.map((slice) => slice.stroke)).toEqual(swatches);
+  expect(new Set(swatches).size, "each slice has its own colour").toBe(swatches.length);
+  // The smallest still has an arc a finger can find (7.5 degrees, less the hairline gap).
+  const round = 2 * Math.PI * 80;
+  expect(Math.min(...slices.map((slice) => slice.length))).toBeGreaterThanOrEqual(round * (1 / 48 - 0.004) - 0.01);
+  // A tap on the smallest slice filters to it.
+  const smallest = names.at(-1);
+  await donut.locator(`.nl-donut-slice[data-slice='${smallest}']`).dispatchEvent("click");
+  await expect.poll(() => urlCategories(page)).toEqual([smallest]);
+  await page.getByRole("button", { name: "Clear the category filter" }).click();
+  await expect.poll(() => urlCategories(page)).toEqual([]);
   await expect(rows.first().locator(".nl-donut-amount")).toContainText("$");
   // A name filters as a word does; the donut stays open.
   await rows.nth(1).click();
@@ -495,6 +512,34 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, { 
   });
 }
 
+test("the strip's bar has a coloured part for every category, the ones behind +N more too, and a hold reads a small one", async ({ page }) => {
+  await start(page);
+  await openNewLookEntries(page);
+  const strip = page.locator(".entries-panel-new-look-strip .nl-strip");
+  const more = strip.locator("[data-strip-word='more']");
+  await expect(more).toBeVisible();
+  const hidden = Number((await more.getAttribute("aria-label")).match(/\d+/)[0]);
+  const words = await strip.locator(".nl-strip-word:not(.is-rest)").count();
+  const parts = strip.locator(".nl-strip-part");
+  await expect(parts).toHaveCount(words + hidden);
+  const colours = await parts.evaluateAll((nodes) => nodes.map((node) => ({ inline: node.style.background, image: getComputedStyle(node).backgroundImage, width: node.getBoundingClientRect().width })));
+  for (const part of colours) {
+    expect(part.inline, "a part in its category's colour").toMatch(/var\(--cat-/);
+    expect(part.image, "no hatch").toBe("none");
+    expect(part.width).toBeGreaterThanOrEqual(3);
+  }
+  // A hold at the bar's right end reads the smallest category by name.
+  const last = await parts.last().getAttribute("data-strip-part");
+  const bar = await strip.locator(".nl-strip-bar").boundingBox();
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(750);
+  await page.mouse.move(bar.x + bar.width - 1, bar.y + bar.height / 2);
+  await expect(strip.locator(".nl-strip-readout strong")).toHaveText(last);
+  await page.mouse.up();
+  await expect.poll(() => urlCategories(page)).toEqual([last]);
+});
+
 // With a category filter the donut shows the selection (owner decision,
 // 2026-12-19): one "spent" on the screen, the picked total over the whole.
 test("a filtered donut shows the page's spent figure over the whole, and fades the rest", async ({ page }) => {
@@ -509,9 +554,13 @@ test("a filtered donut shows the page's spent figure over the whole, and fades t
   const middle = donut.locator(".nl-donut-total[data-donut-total='picked']");
   await expect(middle.locator("strong")).toHaveText(spent);
   await expect(middle.locator("span")).toContainText(/^of \$/);
-  // Only "everything else" is in colour; the top slices fade, as do their rows.
-  await expect(donut.locator(".nl-donut-slice.is-faded")).toHaveCount(await donut.locator(".nl-donut-slice:not(.is-rest)").count());
-  await expect(donut.locator(".nl-donut-slice.is-rest:not(.is-faded)")).toHaveCount(1);
+  // Only the smaller categories are in colour, each its own slice; the top
+  // slices fade, as do their rows.
+  const smaller = urlCategories(page);
+  expect(smaller.length).toBeGreaterThan(1);
+  const inColour = await donut.locator(".nl-donut-slice:not(.is-faded)").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-slice")));
+  expect([...inColour].sort()).toEqual([...smaller].sort());
+  await expect(donut.locator(".nl-donut-slice.is-faded")).toHaveCount((await donut.locator(".nl-donut-slice").count()) - smaller.length);
   await expect(donut.locator(".nl-donut-row.is-faded").first()).toBeVisible();
   const picked = donut.locator(".nl-donut-row.is-selected");
   expect(await picked.count()).toBe((await page.evaluate(() => new URL(location.href).searchParams.getAll("entry_category"))).length);

@@ -8,6 +8,11 @@
 export const STRIP_TOP = 6;
 // Even a tiny category keeps a sliver a finger can find.
 const MIN_SEGMENT_SHARE = 1 / 60;
+// The donut's least arc for a tiny category (owner decision, 2026-12-19:
+// each its own slice, none lumped): 7.5 degrees, about 14 px of a phone's
+// ring, unless the tiny ones would then take more than this much of it.
+const MIN_SLICE_SHARE = 1 / 48;
+const MOST_FLOORED_SHARE = 0.3;
 export const REST_KEY = "everything-else";
 
 // The words under the bar (owner change, 2026-12-18): each category's name
@@ -37,6 +42,34 @@ export function stripShareText(valueMinor, totalMinor) {
   if (!(totalMinor > 0) || !(valueMinor > 0)) return "";
   const percent = (100 * valueMinor) / totalMinor;
   return percent < 1 ? "<1%" : `${Math.round(percent)}%`;
+}
+
+/**
+ * Each value's part of a whole (adding up to 1), none under `floor`: the
+ * values under it get exactly the floor and the rest share what is left by
+ * their size, so a sliver stays in sight and a bigger value always keeps
+ * the bigger part.
+ * @param {number[]} values
+ * @param {number} floor
+ */
+export function flooredParts(values, floor) {
+  const count = values.length;
+  if (!count) return [];
+  const least = Math.min(floor, 1 / count);
+  const floored = new Set();
+  for (;;) {
+    const free = values.reduce((sum, value, index) => (floored.has(index) ? sum : sum + value), 0);
+    const left = 1 - floored.size * least;
+    const below = values.findIndex((value, index) => !floored.has(index) && (free > 0 ? (value / free) * left : 0) < least);
+    if (floored.size === count) return values.map(() => 1 / count);
+    if (below === -1) return values.map((value, index) => (floored.has(index) ? least : (value / free) * left));
+    // The smallest first: it is the one under the floor if any is.
+    let smallest = below;
+    values.forEach((value, index) => {
+      if (!floored.has(index) && value < values[smallest]) smallest = index;
+    });
+    floored.add(smallest);
+  }
 }
 
 // The share as the strip orders it: spending only, biggest first, a tie by
@@ -86,12 +119,25 @@ export function buildStrip(share, { zoom = false, zoomFrom = null, top = STRIP_T
   const weights = shown.map((item) => Math.max(item.valueMinor, floor));
   const weightTotal = weights.reduce((sum, weight) => sum + weight, 0) || 1;
   const biggest = Math.max(0, ...shown.filter((item) => !item.isRest).map((item) => item.valueMinor));
+  // The bar has every category in its own colour (owner decision,
+  // 2026-12-19): the ones behind "+N more" are each a thin segment of
+  // their own, not one hatched lump; "+N more" groups only the words.
+  const barItems = zoomTail ?? items;
+  const barWidths = flooredParts(barItems.map((item) => item.valueMinor), MIN_SEGMENT_SHARE);
+  const tailFrom = grouped && !zoomTail ? top : Infinity;
   return {
     totalMinor,
     shownTotalMinor: shownTotal,
     grouped,
     zoomed: Boolean(zoomTail),
     restCount: tail.length,
+    bar: barItems.map((item, index) => ({
+      ...item,
+      // Behind "+N more" in the words (a hold's readout still names it).
+      inRest: index >= tailFrom,
+      width: barWidths[index],
+      share: stripShareText(item.valueMinor, totalMinor)
+    })),
     segments: shown.map((item, index) => ({
       ...item,
       isRest: Boolean(item.isRest),
@@ -224,39 +270,37 @@ export function fitWordCount({ rights, gap, restWidth, available, max = STRIP_TO
 }
 
 /**
- * The strip opened into a donut (owner decision, 2026-12-19): the slices in
- * the strip's order (its words and "everything else", hatched), each an arc
- * of the whole by its spending, and every category under it. With a
- * category filter (`picked`) it shows the selection: the picked slices and
- * rows, and the picked total (`pickedMinor`, the same rows as the list
- * shows) over the whole. "Everything else" is picked when any category in
- * it is.
+ * The strip opened into a donut (owner decision, 2026-12-19): one slice for
+ * every category, each in its own colour, in the strip's order, an arc of
+ * the whole by its spending (a tiny one keeps a least arc so it stays in
+ * sight and a finger can find it; none is lumped into "everything else"),
+ * and every category under it. With a category filter (`picked`) it shows
+ * the selection: the picked slices and rows, and the picked total
+ * (`pickedMinor`, the same rows as the list shows) over the whole.
  * @param {any[]} share
- * @param {number} [top]
  * @param {string[]} [picked] the category filter
  */
-export function buildDonut(share, top = STRIP_TOP, picked = []) {
-  const strip = buildStrip(share, { top });
+export function buildDonut(share, picked = []) {
   const items = stripItems(share);
+  const totalMinor = items.reduce((sum, item) => sum + item.valueMinor, 0);
   const names = new Set(Array.isArray(picked) ? picked : []);
-  const restNames = strip.grouped ? items.slice(top).map((item) => item.categoryName) : [];
   const filtered = items.some((item) => names.has(item.categoryName));
+  const floor = Math.min(MIN_SLICE_SHARE, MOST_FLOORED_SHARE / Math.max(1, items.length));
+  const parts = flooredParts(items.map((item) => item.valueMinor), floor);
   let start = 0;
-  const slices = strip.segments.map((segment) => {
-    const part = strip.totalMinor > 0 ? segment.valueMinor / strip.totalMinor : 0;
-    const isPicked = filtered && (segment.isRest ? restNames.some((name) => names.has(name)) : names.has(segment.categoryName));
-    const slice = { key: segment.key, label: segment.label, categoryName: segment.categoryName, isRest: segment.isRest, picked: isPicked, start, end: start + part };
-    start += part;
+  const slices = items.map((item, index) => {
+    const slice = { key: item.key, label: item.label, categoryName: item.categoryName, picked: filtered && names.has(item.categoryName), start, end: start + parts[index] };
+    start = slice.end;
     return slice;
   });
-  const pickedMinor = filtered ? items.filter((item) => names.has(item.categoryName)).reduce((sum, item) => sum + item.valueMinor, 0) : strip.totalMinor;
+  const pickedMinor = filtered ? items.filter((item) => names.has(item.categoryName)).reduce((sum, item) => sum + item.valueMinor, 0) : totalMinor;
   return {
-    totalMinor: strip.totalMinor,
+    totalMinor,
     filtered,
     pickedMinor,
-    pickedShare: stripShareText(pickedMinor, strip.totalMinor),
+    pickedShare: stripShareText(pickedMinor, totalMinor),
     slices,
-    rows: items.map((item) => ({ key: item.key, label: item.label, categoryName: item.categoryName, valueMinor: item.valueMinor, share: stripShareText(item.valueMinor, strip.totalMinor), picked: filtered && names.has(item.categoryName) }))
+    rows: items.map((item) => ({ key: item.key, label: item.label, categoryName: item.categoryName, valueMinor: item.valueMinor, share: stripShareText(item.valueMinor, totalMinor), picked: filtered && names.has(item.categoryName) }))
   };
 }
 

@@ -1108,11 +1108,6 @@ html[data-new-look] body[data-page-action-bar] :is(.scroll-direction-fab, #nl-ou
   border-radius: 0 3px 3px 0;
 }
 
-.nl-strip-part.is-rest,
-.nl-strip-band-part.is-rest {
-  background: repeating-linear-gradient(135deg, var(--nl-soft) 0 3px, var(--nl-line2) 3px 6px);
-}
-
 .nl-strip-part.is-faded {
   background: var(--nl-line2);
 }

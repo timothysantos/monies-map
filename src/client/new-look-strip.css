@@ -90,14 +90,6 @@ html[data-new-look] .nl-donut-row.is-faded {
   color: var(--nl-soft);
 }
 
-html[data-new-look] .nl-donut-hatch-back {
-  fill: var(--nl-line2);
-}
-
-html[data-new-look] .nl-donut-hatch-line {
-  fill: var(--nl-soft);
-}
-
 /* In the ring's hole only, over the ring's box. */
 html[data-new-look] .nl-donut-total {
   position: absolute;

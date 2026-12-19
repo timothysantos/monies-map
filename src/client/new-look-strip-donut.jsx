@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 
 import { newLookCopy } from "./copy/new-look-copy";
 import { buildDonut, categoryColour } from "./new-look-strip-model";
@@ -15,8 +15,9 @@ const SLICE_GAP = 0.004;
 
 /**
  * The strip opened into a donut (owner decision, 2026-12-19; design.md "New
- * look", "The strip"): a large ring in the category colours, the slices in
- * the strip's order with "everything else" hatched, the total in the middle
+ * look", "The strip"): a large ring in the category colours, one slice for
+ * every category in its own colour in the strip's order (a tiny one keeps a
+ * least arc; none is lumped into "everything else"), the total in the middle
  * (not while money is hidden), and every category under it in two columns:
  * its name, share and amount (amounts only while money shows). A slice or a
  * category filters as a word does; "close" folds it back into the strip.
@@ -25,11 +26,10 @@ const SLICE_GAP = 0.004;
  * the picked total "of" the whole (its share while money is hidden), so it
  * says what the page's Spent says.
  * Loaded on the first open, never before (new-look-strip.jsx).
- * @param {{ share: any[], categories: any[], selected: string[], filter?: string[], top?: number, areTotalsVisible: boolean, onPick: (categoryName: string) => void, onRest: () => void, onClose: () => void }} props
+ * @param {{ share: any[], categories: any[], selected: string[], filter?: string[], areTotalsVisible: boolean, onPick: (categoryName: string) => void, onClose: () => void }} props
  */
-export default function NewLookStripDonut({ share, categories, selected, filter = [], top = undefined, areTotalsVisible, onPick, onRest, onClose }) {
-  const donut = useMemo(() => buildDonut(share, top, filter), [filter, share, top]);
-  const hatch = `nl-donut-hatch-${useId().replace(/[^a-z0-9]/gi, "")}`;
+export default function NewLookStripDonut({ share, categories, selected, filter = [], areTotalsVisible, onPick, onClose }) {
+  const donut = useMemo(() => buildDonut(share, filter), [filter, share]);
   const colour = (name) => categoryColour(categories, name);
   const faded = (item) => donut.filtered && !item.picked;
   return (
@@ -39,12 +39,6 @@ export default function NewLookStripDonut({ share, categories, selected, filter 
       </div>
       <div className="nl-donut-ring">
         <svg viewBox="0 0 200 200" aria-hidden="true">
-          <defs>
-            <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="6" height="6" className="nl-donut-hatch-back" />
-              <rect width="3" height="6" className="nl-donut-hatch-line" />
-            </pattern>
-          </defs>
           {donut.slices.map((slice) => {
             const length = Math.max(0, slice.end - slice.start - (donut.slices.length > 1 ? SLICE_GAP : 0)) * ROUND;
             return (
@@ -58,10 +52,10 @@ export default function NewLookStripDonut({ share, categories, selected, filter 
                 strokeDasharray={`${length} ${ROUND}`}
                 strokeDashoffset={-slice.start * ROUND}
                 transform="rotate(-90 100 100)"
-                className={`nl-donut-slice${slice.isRest ? " is-rest" : ""}${faded(slice) ? " is-faded" : ""}`}
-                style={{ stroke: faded(slice) ? undefined : slice.isRest ? `url(#${hatch})` : colour(slice.categoryName) }}
-                data-slice={slice.isRest ? "more" : slice.label}
-                onClick={() => (slice.isRest ? onRest() : onPick(slice.categoryName))}
+                className={`nl-donut-slice${faded(slice) ? " is-faded" : ""}`}
+                style={{ stroke: faded(slice) ? undefined : colour(slice.categoryName) }}
+                data-slice={slice.label}
+                onClick={() => onPick(slice.categoryName)}
               />
             );
           })}
