@@ -428,15 +428,17 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-
   margin-top: 12px;
   padding: 10px 0 4px;
   border: 0;
-  border-bottom: 2px solid var(--nl-ink);
+  border-bottom: 1px solid var(--nl-line2);
   background: var(--page);
   color: var(--nl-ink);
   font-size: 14px;
 }
 
+/* A day as on Entries (new-look-entries.css, "A day"): its date large and
+   light; its count soft at the right. */
 html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header > strong {
-  font: 800 14px/1.2 var(--nl-font);
-  letter-spacing: 0;
+  font: var(--nl-row-day-weight) var(--nl-row-day-size)/1.1 var(--nl-font);
+  letter-spacing: -1.2px;
   text-transform: lowercase;
 }
 
@@ -448,8 +450,8 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-
 html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-actions > span,
 html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-refresh-button {
   color: var(--nl-soft);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 400;
 }
 
 html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-header[data-stuck],
@@ -487,37 +489,101 @@ html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-
   background: color-mix(in srgb, var(--nl-ink) 4%, transparent);
 }
 
-html[data-new-look] .shell.is-new-look .panel-splits .split-activity-leading .category-icon {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--nl-soft);
+/* An activity row is the Entries row (new-look-entries.css, "A row"; its
+   type sizes and mark there, in one place): no icon disc, the shop as
+   typed large and light, the category word in its colour first on the
+   soft second line (which wraps when it must), the amount with its dollars
+   heavy, and the category's icon big and faint behind the text, just left
+   of the amount. */
+html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-activity-card {
+  position: relative;
+  isolation: isolate;
+  /* The amounts take at most 45% (the bill wraps over the amount on a
+     narrow phone), so the shop and its line keep their room. */
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  gap: 0 12px;
+  align-items: start;
+  padding: 10px 0 12px;
+  overflow: hidden;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy {
+  min-width: 0;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing {
+  position: relative;
+  font-size: var(--nl-row-meta-size);
+  font-weight: 700;
+  text-align: right;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-mark {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: calc(100% + var(--nl-row-mark-gap));
+  width: var(--nl-row-mark-size);
+  height: var(--nl-row-mark-size);
+  margin-top: calc(var(--nl-row-mark-size) / -2);
+  opacity: var(--nl-row-mark-share);
+  transform: rotate(-8deg);
+  pointer-events: none;
 }
 
 html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy strong {
+  overflow-wrap: anywhere;
   color: var(--nl-ink);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
+  font-size: var(--nl-row-name-size);
+  font-weight: var(--nl-row-name-weight);
+  letter-spacing: var(--nl-row-name-tracking);
+  line-height: 1.05;
 }
 
 html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy p,
 html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy .share-row-meta {
   color: var(--nl-soft);
-  font-size: 13px;
+  font-size: var(--nl-row-meta-size);
   font-weight: 300;
 }
 
-html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing {
-  font-size: 13px;
-  font-weight: 700;
+/* The category word: its colour mixed with the ink (AA on the page in
+   every preset, as on Entries). */
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-category {
+  color: color-mix(in srgb, var(--entry-category-colour, var(--nl-soft)) 50%, var(--nl-ink));
+  font-weight: var(--nl-row-category-weight);
 }
 
-html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-amount-line > :first-child {
-  font-size: 17px;
-  font-weight: 800;
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-amount-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  column-gap: 8px;
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-amount-line > .share-row-meta {
+  flex-basis: 100%;
+}
+
+/* A long shop beside two amounts steps down a size before it wraps. */
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-copy strong.is-long {
+  font-size: var(--nl-row-name-size-long);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-amount-line > span:not(.split-activity-of, .share-row-meta) {
+  font-size: var(--nl-row-amount-size);
+  font-weight: var(--nl-row-amount-weight);
+  letter-spacing: var(--nl-row-amount-tracking);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-dollars {
+  font-weight: var(--nl-row-dollars-weight);
+}
+
+html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .split-activity-cents {
+  font-size: var(--nl-row-cents-size);
+  font-weight: var(--nl-row-cents-weight);
 }
 
 html[data-new-look] .shell.is-new-look .panel-splits .split-activity-trailing .share-row-meta {

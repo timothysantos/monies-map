@@ -18,6 +18,9 @@ import { TotalsVisibilityToggle, useMoneyPrivacy } from "./money-privacy";
 import { paletteColour } from "./palette-colour";
 import { rowMotionProps } from "./row-motion";
 import { trackStuckDateRow } from "./stuck-date-row";
+import { useNewLook } from "./new-look-switch";
+import { splitAmountCents } from "./entry-row-display";
+import { splitRowWords } from "./split-row-words";
 
 const { categories: categoryService, format: formatService } = moniesClient;
 
@@ -97,6 +100,7 @@ export function SplitActivityGroups({
   viewId = "household"
 }) {
   const { areTotalsVisible } = useMoneyPrivacy();
+  const newLook = useNewLook();
   const inlineEditorRef = useRef(null);
   const editingDraftKey = editingDraft ? `${editingDraft.kind}:${editingDraft.id}` : "";
   const [refreshingDate, setRefreshingDate] = useState("");
@@ -240,6 +244,8 @@ export function SplitActivityGroups({
           // Lent or received is money coming to the viewer, borrowed a debt,
           // a settle-up they paid a plain outflow (src/domain/money-tone.ts).
           const amountToneClass = moneyToneClass(showDirectionLabel ? item.viewerTone : "neutral");
+          // The new look's words for the row (split-row-words.js).
+          const rowWords = newLook ? splitRowWords(item, viewId, { showDirection: showDirectionLabel }) : null;
           const openEditor = () => {
             if (canOpen) {
               item.kind === "expense" ? onEditExpense(item) : onEditSettlement(item);
@@ -349,14 +355,20 @@ export function SplitActivityGroups({
 
           const cardContent = (
             <>
-              <div className="split-activity-leading">
-                <span className="category-icon category-icon-static" style={{ "--category-color": paletteColour(theme.color) }}>
-                  <CategoryGlyph iconKey={theme.iconKey} />
-                </span>
-              </div>
+              {newLook ? null : (
+                <div className="split-activity-leading">
+                  <span className="category-icon category-icon-static" style={{ "--category-color": paletteColour(theme.color) }}>
+                    <CategoryGlyph iconKey={theme.iconKey} />
+                  </span>
+                </div>
+              )}
               <div className="split-activity-copy">
-                <strong>{item.description}</strong>
-                <p>{item.kind === "expense"
+                <strong className={rowWords?.showTotal && item.description.length > 16 ? "is-long" : undefined}>{item.description}</strong>
+                <p>{newLook && item.kind === "expense" && item.categoryName ? (
+                  // The category word first, in its colour (a plain word:
+                  // the whole row is the button that opens the split).
+                  <><span className="split-activity-category" style={{ "--entry-category-colour": paletteColour(theme.color) }}>{item.categoryName}</span>{" · "}</>
+                ) : null}{rowWords?.paidLine ? rowWords.paidLine : item.kind === "expense"
                   ? formatExpensePaidLine(item, viewId)
                   : isCorrection ? splitsMessages.correction.favour(item.fromPersonName) : `${item.fromPersonName} paid ${item.toPersonName}`}</p>
                 {item.note ? <span className="share-row-meta">{item.note}</span> : null}
@@ -403,13 +415,30 @@ export function SplitActivityGroups({
                 ) : null}
               </div>
               <div className="split-activity-trailing">
-                {showDirectionLabel ? (
+                {newLook ? (
+                  // The new look's row (design.md "New look", the Entries
+                  // row, which Splits shares): no icon disc; the category's
+                  // icon big and faint in its colour behind the text, just
+                  // left of the amount. Drawn only.
+                  <span className="split-activity-mark" aria-hidden="true" style={{ color: paletteColour(theme.color) }}>
+                    <CategoryGlyph iconKey={theme.iconKey} />
+                  </span>
+                ) : null}
+                {showDirectionLabel && !rowWords?.showTotal ? (
                   <strong className={amountToneClass}>
                     {item.viewerDirectionLabel}
                   </strong>
                 ) : null}
                 <span className="split-activity-amount-line">
-                  <span className={amountToneClass}>{formatSplitMoney(item.viewerAmountMinor ?? item.totalAmountMinor, item.currency)}</span>
+                  {rowWords?.showTotal ? (
+                    // The whole bill, small and light beside what you lent or borrowed.
+                    <span className="split-activity-of">{splitsMessages.rowOfTotal(formatSplitMoney(item.totalAmountMinor, item.currency))}</span>
+                  ) : null}
+                  <span className={amountToneClass}>{newLook ? (() => {
+                    // The new look writes the cents lighter; the sign says lent (+) or borrowed (-).
+                    const [whole, cents] = splitAmountCents(formatSplitMoney(item.viewerAmountMinor ?? item.totalAmountMinor, item.currency));
+                    return <><b className="split-activity-dollars">{rowWords?.sign ?? ""}{whole}</b>{cents ? <small className="split-activity-cents">{cents}</small> : null}</>;
+                  })() : formatSplitMoney(item.viewerAmountMinor ?? item.totalAmountMinor, item.currency)}</span>
                   <span className="share-row-meta">
                     {isPendingDerived
                       ? messages.common.loadingLatest
