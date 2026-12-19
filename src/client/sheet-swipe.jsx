@@ -94,10 +94,15 @@ function prefersReducedMotion() {
 /**
  * Swipe down to dismiss for one sheet element. `enabled` is false where the
  * same component is a centred desktop dialog.
+ * `deskColumn`: the sheet is the new look's desk column beside the page
+ * (design.md "New Look", "Desktop"). There a press on the page or focus
+ * moving to it never drops changed work: with `isDirty` the column stays
+ * (the page stays usable beside it), and Escape asks "Discard changes?".
+ * A sheet with nothing changed still closes on a click on the page.
  * @param {{ sheet: HTMLElement | null, enabled?: boolean, isDirty?: boolean,
- *   isSubmitting?: boolean, onClose: () => void }} options
+ *   isSubmitting?: boolean, deskColumn?: boolean, onClose: () => void }} options
  */
-export function useSheetSwipeDismiss({ sheet, enabled = true, isDirty = false, isSubmitting = false, onClose }) {
+export function useSheetSwipeDismiss({ sheet, enabled = true, isDirty = false, isSubmitting = false, deskColumn = false, onClose }) {
   const latest = useRef({ isDirty, isSubmitting, onClose });
   useLayoutEffect(() => {
     latest.current = { isDirty, isSubmitting, onClose };
@@ -269,14 +274,24 @@ export function useSheetSwipeDismiss({ sheet, enabled = true, isDirty = false, i
         if (confirmOpenRef.current) {
           event.preventDefault();
           keepEditing();
+        } else if (deskColumn && isDirty && !isSubmitting) {
+          event.preventDefault();
+          openConfirm();
         }
       },
       onPointerDownOutside: (event) => {
         if (confirmOpenRef.current) {
           event.preventDefault();
           keepEditing();
+        } else if (deskColumn && isDirty) {
+          event.preventDefault();
         }
-      }
+      },
+      ...(deskColumn ? {
+        onFocusOutside: (event) => {
+          if (isDirty) event.preventDefault();
+        }
+      } : {})
     }
   };
 }

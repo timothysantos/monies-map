@@ -211,10 +211,11 @@ test("every sheet with a draft tells the swipe whether it changed; the phone Spl
     }
   }
   const sheet = read("src/client/entry-mobile-sheet.jsx");
-  assert.match(sheet, /useSheetSwipeDismiss\(\{ sheet, isDirty(?:: Boolean\(isDirty\))?, isSubmitting, onClose \}\)/);
+  // On the new look's desk the swipe hook also keeps a changed sheet open.
+  assert.match(sheet, /useSheetSwipeDismiss\(\{ sheet, isDirty(?:: Boolean\(isDirty\))?, isSubmitting, deskColumn: inDeskColumn, onClose \}\)/);
   assert.match(sheet, /data-sheet-body/);
   const splits = read("src/client/splits-dialogs.jsx");
-  assert.match(splits, /useSheetSwipeDismiss\(\{ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, onClose \}\)/);
+  assert.match(splits, /useSheetSwipeDismiss\(\{ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, deskColumn: inDeskColumn, onClose \}\)/);
 });
 
 test("the gesture never blocks native scrolling it does not own", () => {

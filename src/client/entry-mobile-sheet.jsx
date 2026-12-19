@@ -47,8 +47,10 @@ import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 // right column beside the page, not over it: no backdrop, no scroll lock,
 // nothing hidden from screen readers and focus not trapped, so the list on
 // the left stays visible, scrollable and usable. Focus still moves into the
-// sheet on open and back to its opener on close, Escape still closes it,
-// and a click on the page closes it as a tap on the backdrop does.
+// sheet on open and back to its opener on close, and Tab is not trapped
+// in it. With nothing changed, Escape and a click on the page close it; with
+// changes, a click on the page leaves it open and Escape asks "Discard
+// changes?" (sheet-swipe.jsx `deskColumn`), so work is never dropped.
 // In the new look (sheet-frame.jsx) a sheet has one way out, at the thumb:
 // when its bar has a close word (its own Cancel, or a caller's bar that says
 // so with `closeInBar`) there is no word at the top; otherwise the way out is
@@ -107,7 +109,7 @@ export function EntryMobileSheet({
   usePageKeyboardScrollLock(!inDeskColumn);
   useEffect(() => (inDeskColumn ? holdPageFlag(PAGE_FLAG.deskColumn) : undefined), [inDeskColumn]);
   useKeyboardInset(sheet);
-  const swipe = useSheetSwipeDismiss({ sheet, isDirty: Boolean(isDirty), isSubmitting, onClose });
+  const swipe = useSheetSwipeDismiss({ sheet, isDirty: Boolean(isDirty), isSubmitting, deskColumn: inDeskColumn, onClose });
   const isTopSheet = useSheetStack();
   const newLook = useNewLook();
   const eventGuards = isolateEvents ? {
@@ -167,10 +169,12 @@ export function EntryMobileSheet({
             // The FocusScope above owns focus on open and close.
             onOpenAutoFocus={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}
-            // Focus cannot leave while trapped; never treat an attempt as a
-            // dismissal (the desktop modal dialogs behave the same way).
-            onFocusOutside={(event) => event.preventDefault()}
             {...swipe.contentProps}
+            // Focus cannot leave while trapped; never treat an attempt as a
+            // dismissal (the desktop modal dialogs behave the same way). On
+            // the desk, where Tab walks on to the page, the same: focus on
+            // the page never closes the column.
+            onFocusOutside={(event) => event.preventDefault()}
             onPointerDownOutside={(event) => {
               if (!isTopSheet()) {
                 event.preventDefault();

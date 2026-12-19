@@ -37,7 +37,7 @@ export function SplitGroupDialog({ dialog, formError, isSubmitting, readOnly = f
   // asking first once a field changed.
   useKeyboardInset(isMobileLayout ? content : null);
   const isDirty = useDraftChanged(readOnly ? null : dialog, pickGroupFields);
-  const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, onClose });
+  const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, deskColumn: inDeskColumn, onClose });
 
   return (
     <Dialog.Root open={Boolean(dialog)} modal={!inDeskColumn} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>
@@ -111,7 +111,7 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
   // first when the draft changed since it opened (for a saved split: since
   // it was loaded, the saved split).
   const isDirty = useDraftChanged(readOnly ? null : dialog, buildComparableSplitDraft);
-  const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, onClose });
+  const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, deskColumn: inDeskColumn, onClose });
   const groupName = groupOptions.find((group) => group.id === dialog?.groupId)?.name ?? "";
 
   return (
@@ -220,7 +220,7 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
   // changed since it opened.
   useKeyboardInset(isMobileLayout ? content : null);
   const isDirty = useDraftChanged(readOnly ? null : dialog, buildComparableSplitDraft);
-  const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, onClose });
+  const swipe = useSheetSwipeDismiss({ sheet: content, enabled: isMobileLayout, isDirty, isSubmitting, deskColumn: inDeskColumn, onClose });
 
   return (
     <Dialog.Root open={Boolean(dialog)} modal={!inDeskColumn} onOpenChange={(open) => { if (!open && !isSubmitting) onClose(); }}>

@@ -5,8 +5,10 @@ import { PAGE_FLAG, holdPageFlag } from "./page-flags";
 // A Radix dialog on the new look's desk is the right column beside the page
 // (design.md "New Look", "Desktop"): not modal and with no backdrop, so the
 // page stays usable. These two give it what the modal scope gave it: focus
-// moved in as it opens, and given back to what had it as it closes. Escape
-// and a click on the page still close it (Radix's own dismiss).
+// moved in as it opens, and given back to what had it as it closes. With
+// nothing changed, Escape and a click on the page still close it (Radix's
+// own dismiss); with changes, the sheet's swipe hook keeps it open and
+// Escape asks first (sheet-swipe.jsx `deskColumn`).
 
 /** onOpenAutoFocus: the dialog itself takes focus on the desk, unless a field in it already has it. */
 export function focusDeskColumn(event, inDeskColumn) {

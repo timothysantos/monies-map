@@ -412,3 +412,59 @@ test("with the switch off a desk is exactly as before: no rail, no right column"
   await expect(page.locator(".entry-row.is-inline-editing")).toHaveCount(1);
   await expect(page.locator("[data-desk-column]")).toHaveCount(0);
 });
+
+// A press on the page beside the column: the top left of the page column,
+// clear of the rail and of any row.
+async function pressOnPage(page) {
+  const rail = await box(page.locator(".nl-foot"));
+  await page.mouse.click(rail.x + rail.width + 6, 6);
+}
+
+test("an edited entry in the right column stays when the page is pressed, and Escape asks before dropping the change", async ({ page }) => {
+  await start(page);
+  await open(page, ENTRIES);
+  await page.locator(".entry-row .entry-row-amount").first().click();
+  const sheet = page.getByRole("dialog", { name: "Edit entry" });
+  await expect(sheet).toBeVisible();
+  // Nothing changed: a press on the page closes it, as before.
+  await pressOnPage(page);
+  await expect(sheet).toBeHidden();
+
+  await page.locator(".entry-row .entry-row-amount").first().click();
+  await expect(sheet).toBeVisible();
+  const field = sheet.getByRole("textbox").first();
+  await field.click();
+  await field.press("End");
+  await field.pressSequentially(" edited");
+  await pressOnPage(page);
+  await expect(sheet).toBeVisible();
+  await expect(field).toHaveValue(/ edited$/);
+
+  await page.keyboard.press("Escape");
+  const ask = sheet.getByRole("alertdialog", { name: "Discard changes?" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(ask).toBeHidden();
+  await expect(field).toHaveValue(/ edited$/);
+  await page.keyboard.press("Escape");
+  await ask.getByRole("button", { name: "Discard" }).click();
+  await expect(sheet).toBeHidden();
+});
+
+test("a Settle up with an amount typed stays when the page is pressed, and Escape asks first", async ({ page }) => {
+  await start(page);
+  await open(page, SPLITS);
+  await page.locator(".splits-lead-settle").click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "Settle up this group only" });
+  await expect(sheet).toBeVisible();
+  const amount = sheet.getByRole("textbox", { name: "Amount" });
+  await amount.fill("12.50");
+  await pressOnPage(page);
+  await expect(sheet).toBeVisible();
+  await expect(amount).toHaveValue(/12\.5/);
+  await page.keyboard.press("Escape");
+  const ask = sheet.getByRole("alertdialog", { name: "Discard changes?" });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Discard" }).click();
+  await expect(sheet).toBeHidden();
+});
