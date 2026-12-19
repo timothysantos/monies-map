@@ -3599,9 +3599,12 @@ export function App() {
         ) : null}
         {/* Route panels can hydrate lazily, so the fallback stays inside the
             routed region instead of replacing the whole shell. */}
-        {showImportInboxBanner || (!importBannerKnown && importBannerReserve > 0 && ["summary", "month"].includes(renderedTabId)) ? (
+        {/* The new look keeps no empty room for the banner while it is
+            unknown: its notice is one quiet line, and Home's top is the
+            month (design.md "New Look", "Desktop"). */}
+        {showImportInboxBanner || (!newLook && !importBannerKnown && importBannerReserve > 0 && ["summary", "month"].includes(renderedTabId)) ? (
           <ImportInboxBannerSlot
-            reserve={importBannerReserve}
+            reserve={newLook ? 0 : importBannerReserve}
             inbox={showImportInboxBanner ? importInboxBanner : null}
             onOpenImports={() => navigate(buildTabPath("imports", {
               viewId: selectedViewId,
