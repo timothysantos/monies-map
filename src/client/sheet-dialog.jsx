@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { EntryMobileSheet } from "./entry-mobile-sheet";
-import { useNewLook } from "./new-look-switch";
+import { useNewLook, useNewLookDesk } from "./new-look-switch";
 import { SheetCloseWord, SheetPrimaryButton } from "./sheet-frame";
 import { InlineError } from "./ui-states";
 import { BottomActions, LeadCard } from "./ui-components";
@@ -124,7 +124,10 @@ export function SheetDialog({
   // tablet, which passes `asSheet`.
   const isPhoneLayout = useIsMobileLayout();
   const newLook = useNewLook();
-  const isMobile = asSheet ?? isPhoneLayout;
+  // The new look's desk opens every dialog as the sheet in its right column
+  // (entry-mobile-sheet.jsx), beside the page.
+  const inDeskColumn = useNewLookDesk();
+  const isMobile = inDeskColumn || (asSheet ?? isPhoneLayout);
   const isDanger = tone === "danger";
   // A dialog that must be answered (Set up this login) has no close button,
   // ignores Escape and a tap outside, and cannot be swiped away.

@@ -5,6 +5,7 @@ import { lazy, Suspense, useId, useMemo, useRef, useState } from "react";
 const PickerSheet = lazy(() => import("./picker-sheet"));
 import { CategoryPickerHost } from "./category-picker-host";
 import { useRouteWorkBusy } from "./use-route-work-status";
+import { useNewLookDesk } from "./new-look-switch";
 import { useIsMobileLayout } from "./use-viewport";
 
 export function ResponsiveSelect({
@@ -28,7 +29,11 @@ export function ResponsiveSelect({
   categoryPick = undefined
 }) {
   const triggerRef = useRef(null);
-  const useMobilePicker = useIsMobileLayout();
+  // A sheet's row (hideMobileTrigger) opens the picker sheet on the new
+  // look's desk too, where the sheet is the right column: it opens over the
+  // sheet in that column (design.md "New Look", "Desktop").
+  const inDeskColumn = useNewLookDesk();
+  const useMobilePicker = useIsMobileLayout() || (inDeskColumn && hideMobileTrigger);
   const valueId = useId();
   const [isOpenInternal, setIsOpenInternal] = useState(false);
   const selectedOption = useMemo(
