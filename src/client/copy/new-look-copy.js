@@ -8,6 +8,15 @@ export const newLookCopy = {
   scopeHoldHint: "hold a name for what to count",
   pickMonth: "Pick a month",
   pagesLabel: "Pages",
+  // The desk (design.md "New Look", "Desktop"; the V8desk mocks' words).
+  desk: {
+    brand: "monies map",
+    sideLabel: "What is open",
+    sideEmpty: "open something on the left to see it here",
+    sideNote: "Entries, sheets and forms open in this column on a computer, so the list stays in view.",
+    cardsFor: (count) => `for either of you · ${count}`,
+    cardNext: "next"
+  },
   ask: {
     placeholder: "ask about this…",
     open: "Ask about this page",

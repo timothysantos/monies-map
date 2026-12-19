@@ -1,0 +1,458 @@
+/* The new look on a computer (design.md "New Look", "Desktop"; the owner's
+   V8desk mocks, Screen.dc.html's desk grid `220px | 1fr | 560px`). Loaded
+   with new-look.jsx after the pages' and components' styles; every rule is
+   under html[data-new-look] and a width, so a phone and the switch off are
+   unchanged.
+   - From 761 px, the rail: the word bar turned vertical at the left (the
+     seven in their order, then ask, check my books and help), the page
+     beside it left-aligned and no wider than 720 px of content, the ask
+     field at the page's foot. Sheets open over the page as before.
+   - From 1100 px, the desk: a right column too. Whatever is open shows
+     there beside the page (a sheet, a dialog, the category list, Ask's
+     thread, an open Settings section, Home's cards); with nothing open, a
+     quiet note. The sheets there are not modal (entry-mobile-sheet.jsx,
+     splits-dialogs.jsx), so the page stays visible, scrollable and usable.
+   A fixed thing here never reads a page search: the rules key on the
+   components' own classes and the shell's elements. */
+
+@media (min-width: 761px) {
+  html[data-new-look] {
+    --nl-rail-w: 200px;
+    --nl-side-w: 0px;
+    /* The page's column and its content's widest. */
+    --nl-page-pad: 36px;
+    --nl-page-max: 720px;
+    --nl-page-left: calc(var(--nl-rail-w) + var(--nl-page-pad));
+    --nl-page-w: min(var(--nl-page-max), calc(100vw - var(--nl-rail-w) - var(--nl-side-w) - 2 * var(--nl-page-pad)));
+    /* The shelf (Entries' +, Splits' add expense and group bar) and the
+       ask field sit at the page's foot, not the screen's. */
+    --nl-shelf-bottom: var(--nl-foot-h);
+  }
+
+  /* ---- The page: beside the rail, left-aligned ------------------------- */
+  html[data-new-look] .shell.is-new-look {
+    box-sizing: border-box;
+    width: calc(var(--nl-page-w) + 2 * var(--nl-page-pad));
+    max-width: none;
+    margin: 0 0 0 var(--nl-rail-w);
+    padding-inline: var(--nl-page-pad);
+  }
+
+  html[data-new-look] .nl-top {
+    padding: 28px 0 6px;
+  }
+
+  html[data-new-look] .nl-home {
+    padding: 4px 0 0;
+  }
+
+  /* ---- The rail: the word bar, vertical -------------------------------- */
+  html[data-new-look] .nl-foot {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    width: var(--nl-rail-w);
+    box-sizing: border-box;
+    padding: 24px 12px 20px;
+    border-top: 0;
+    border-right: 1px solid var(--nl-line);
+    overflow-y: auto;
+  }
+
+  html[data-new-look] .nl-foot > * {
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  html[data-new-look] .nl-rail-brand {
+    margin: 0 0 14px;
+    padding: 0 10px;
+    color: var(--nl-ink);
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+
+  html[data-new-look] .nl-words {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border-top: 0;
+    white-space: normal;
+  }
+
+  html[data-new-look] .nl-word {
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 17px;
+    letter-spacing: -0.3px;
+    text-align: left;
+  }
+
+  /* Metro type: the current word heavy, in the accent, on the card tone. */
+  html[data-new-look] .nl-word.is-current {
+    background: var(--nl-panel);
+  }
+
+  html[data-new-look] .nl-word.is-current::after {
+    display: none;
+  }
+
+  html[data-new-look] .nl-word-count {
+    color: var(--nl-soft);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /* The ask field at the page's foot, over an opaque band of the page
+     colour (the rail's ::after), so no row shows under or beside it. */
+  html[data-new-look] .nl-ask-field {
+    position: fixed;
+    bottom: 20px;
+    left: var(--nl-page-left);
+    width: var(--nl-page-w);
+    background: var(--page);
+  }
+
+  html[data-new-look] .nl-foot::after {
+    content: "";
+    position: fixed;
+    right: var(--nl-side-w);
+    bottom: 0;
+    left: calc(var(--nl-rail-w) + 1px);
+    z-index: -1;
+    height: calc(var(--nl-foot-h) + 8px);
+    background: var(--page);
+    pointer-events: none;
+  }
+
+  html[data-new-look] .nl-foot[data-ask-page]::after {
+    display: none;
+  }
+
+  /* Ask's layer over the page (from 1100 px it is the right column): it
+     reaches the screen's foot, as the word bar is the rail now. */
+  html[data-new-look] .nl-ask-layer {
+    bottom: var(--keyboard-inset, 0px);
+  }
+
+  /* ---- The floats on the page's shelf ---------------------------------- */
+  html[data-new-look] .nl-shelf {
+    right: var(--nl-side-w);
+    left: calc(var(--nl-rail-w) + 1px);
+  }
+
+  html[data-new-look] .entries-fab {
+    right: calc(100vw - var(--nl-page-left) - var(--nl-page-w));
+  }
+
+  html[data-new-look] .splits-group-bar {
+    left: var(--nl-page-left);
+    right: calc(100vw - var(--nl-page-left) - var(--nl-page-w));
+  }
+
+  html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
+    right: calc(100vw - var(--nl-page-left) - var(--nl-page-w) + var(--nl-add-expense-w) + 8px);
+  }
+
+  html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
+    left: calc(var(--nl-rail-w) + 12px);
+  }
+
+  html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar)) :is(.scroll-direction-fab, #nl-outrank) {
+    right: calc(var(--nl-side-w) + 12px);
+  }
+
+  /* ---- Notices in the page: one line on a hairline, no box -------------
+     (App.jsx's import banner; StateBanner is package C's component, so
+     only its place in the page is drawn here). */
+  html[data-new-look] .shell.is-new-look .import-banner-slot .state-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    margin: 0 0 8px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: var(--nl-hairline);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--nl-ink);
+  }
+
+  html[data-new-look] .shell.is-new-look .import-banner-slot .state-banner .state-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    min-width: 0;
+  }
+
+  html[data-new-look] .shell.is-new-look .import-banner-slot .state-banner .state-title {
+    color: var(--nl-ink);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  html[data-new-look] .shell.is-new-look .import-banner-slot .state-banner .state-detail {
+    color: var(--nl-soft);
+    font-size: 14px;
+    font-weight: 300;
+  }
+
+  html[data-new-look] .shell.is-new-look .import-banner-slot .state-banner :is(button, a) {
+    min-height: var(--nl-target);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--nl-teal);
+    font-family: var(--nl-font);
+    font-size: var(--nl-word-size);
+    font-weight: var(--nl-word-weight);
+  }
+}
+
+/* ---- The desk: the right column ----------------------------------------- */
+@media (min-width: 1100px) {
+  html[data-new-look] {
+    --nl-rail-w: 220px;
+    --nl-side-w: clamp(420px, 34vw, 560px);
+    --nl-page-pad: 40px;
+  }
+
+  /* With nothing open: a quiet note. Home's cards fill the slot above it
+     (new-look-home.jsx), which hides the note. The column is the page's
+     colour behind a rule, as every sheet that opens in it. */
+  .nl-side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: var(--nl-side-w);
+    box-sizing: border-box;
+    padding: 30px 32px 26px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: var(--nl-rule);
+    background: var(--page);
+    color: var(--nl-ink);
+    font-family: var(--nl-font);
+  }
+
+  .nl-side-slot:empty {
+    display: none;
+  }
+
+  .nl-side-slot:not(:empty) + .nl-side-note {
+    display: none;
+  }
+
+  .nl-side-empty {
+    margin: 0;
+    color: var(--nl-soft);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+
+  .nl-side-hint {
+    max-width: 40ch;
+    margin: 0;
+    color: var(--nl-soft);
+    font-size: 16px;
+    font-weight: 300;
+    line-height: 1.45;
+  }
+
+  /* Home's cards in the column: "for either of you · N", the card, then the
+     next ones as hairline rows. */
+  .nl-desk-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .nl-desk-cards-label {
+    margin: 0;
+    color: var(--nl-soft);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .nl-desk-cards .nl-card {
+    padding-top: 4px;
+  }
+
+  .nl-desk-cards .nl-card-handle {
+    display: none;
+  }
+
+  .nl-desk-next {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: var(--nl-rule);
+  }
+
+  .nl-desk-next-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding: 10px 0;
+    border-bottom: var(--nl-hairline);
+  }
+
+  .nl-desk-next-title {
+    grid-column: 1;
+    overflow: hidden;
+    font-size: 19px;
+    font-weight: 300;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nl-desk-next-whose {
+    grid-column: 1;
+    color: var(--nl-soft);
+    font-size: 13px;
+  }
+
+  .nl-desk-next-amount {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  /* ---- Sheets and dialogs open as the column --------------------------
+     The :is() with an id that never exists outranks the frames' phone and
+     centred-dialog positions, the Imports sheets' own column included. */
+  html[data-new-look] :is(.entry-composer.entry-mobile-sheet, .note-dialog-content, #nl-outrank) {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    z-index: 81;
+    width: var(--nl-side-w);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 26px 32px 0;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: none;
+    translate: none;
+    border: 0;
+    border-left: var(--nl-rule);
+    border-radius: 0;
+    animation: none;
+  }
+
+  /* The grab handle is a phone's cue; the column has none. */
+  html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .sheet-drag-handle {
+    display: none;
+  }
+
+  /* A dialog that is still modal keeps its backdrop for a click outside,
+     but draws none: the page stays in sight beside the column. */
+  html[data-new-look] :is(.note-dialog-overlay, .entry-composer-overlay) {
+    background: transparent;
+  }
+
+  /* The category list: the popover's wrapper becomes the column (Radix
+     places it with inline styles, hence !important). */
+  html[data-new-look] [data-radix-popper-content-wrapper]:has(> .category-popover) {
+    position: fixed !important;
+    inset: 0 0 0 auto !important;
+    z-index: 82 !important;
+    width: var(--nl-side-w) !important;
+    min-width: 0 !important;
+    transform: none !important;
+  }
+
+  html[data-new-look] [data-radix-popper-content-wrapper] > .category-popover {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 26px 32px;
+    border: 0;
+    border-left: var(--nl-rule);
+  }
+
+  /* ---- Ask: the thread is the column ----------------------------------- */
+  html[data-new-look] .nl-ask-layer {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    z-index: 69;
+    width: var(--nl-side-w);
+    box-sizing: border-box;
+    padding: 18px 24px 0;
+    transform: none;
+    animation: none;
+    border: 0;
+    border-left: var(--nl-rule);
+  }
+
+  /* The page is in view beside it: no grabber and no "back to" row; the
+     round button closes it. */
+  html[data-new-look] .nl-ask-layer :is(.nl-ask-grab, .nl-where) {
+    display: none;
+  }
+
+  html[data-new-look] .nl-ask-layer .nl-flip {
+    grid-row: 1;
+    justify-self: end;
+    width: 44px;
+    height: 44px;
+  }
+
+  html[data-new-look] .nl-ask-layer .nl-ask-body {
+    grid-row: 1 / -1;
+    margin: 0 -24px;
+  }
+
+  /* ---- Settings: an open section is the column -------------------------- */
+  html[data-new-look] .shell .settings-page.panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-new-look] .shell .settings-page .settings-section.is-open > .settings-section-body {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    width: var(--nl-side-w);
+    max-height: none;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 30px 32px 26px;
+    border-top: 0;
+    border-left: var(--nl-rule);
+    background: var(--page);
+  }
+}

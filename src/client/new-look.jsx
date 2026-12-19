@@ -14,6 +14,9 @@ import "./new-look-entries.css";
 import "./new-look-splits.css";
 import "./new-look-strip.css";
 import "./new-look-sheet.css";
+// The desk (rail, page and right column) comes last: it places the frames
+// above, never restyles them.
+import "./new-look-desk.css";
 
 export { NewLookShell } from "./new-look-shell";
 export { NewLookHome } from "./new-look-home";
