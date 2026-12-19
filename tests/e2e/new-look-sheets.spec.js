@@ -239,6 +239,38 @@ test("while a save runs the accent reads Saving..., is not pressable, and shows 
   await expect(surface).toBeHidden({ timeout: 30_000 });
 });
 
+test("Say what this is: a choice half made keeps the accent as Save with its reason, never a Done that drops it", async ({ page }) => {
+  await start(page);
+  // A name no category matching knows, so no category is suggested.
+  const words = "FAST PAYMENT via PayNow-UEN to ZQXV HOLDINGS PTE LTD";
+  for (const days of [12, 19, 26]) {
+    await postJson(page, "/api/entries/create", {
+      date: new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10), description: words, amountMinor: 1840,
+      ownershipType: "direct", ownerName: "Tim", categoryName: "Transfer", entryType: "transfer", transferDirection: "out", accountName: "UOB Savings"
+    });
+  }
+  await page.goto("/check?view=household");
+  const group = page.locator("[data-group='note:transfers']");
+  await expect(group).toBeVisible({ timeout: 60_000 });
+  if ((await group.getAttribute("data-open")) !== "true") {
+    await group.getByRole("button", { name: /^Transfers waiting for their other side/ }).click();
+  }
+  await page.locator(".check-item[data-kind='unmatched_transfer']").filter({ hasText: "ZQXV HOLDINGS" }).first()
+    .getByRole("button", { name: /^Say what this is/ }).click();
+  const sheet = page.getByRole("dialog", { name: "What are these payments?" });
+  await expect(sheet.locator("[data-row='category']")).toContainText("Choose a category");
+  // Nothing chosen yet: Done closes.
+  await expect(sheet.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  // Investing, then back to Spending with no category: half made.
+  await sheet.getByRole("radio", { name: /^Investing/ }).click();
+  await sheet.getByRole("radio", { name: /^Spending/ }).click();
+  await expect(sheet.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
+  const accent = sheet.locator(".lsd-bottom .lsd-primary");
+  await expect(accent).toHaveText("Save");
+  await expect(accent).toBeDisabled();
+  await expect(sheet.locator(".nl-sheet-blocked-reason")).toBeVisible();
+});
+
 test("Enter in the note starts a new line and saves nothing", async ({ page }) => {
   const description = `NL SHEETS NOTE ${Date.now()}`;
   await start(page, { seed: (current) => seedEntry(current, description) });

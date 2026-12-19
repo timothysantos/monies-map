@@ -8,6 +8,7 @@ import { PickerRow } from "./detail-field-rows";
 import { requestPayeeSeries } from "./payee-api";
 import { SheetDialog } from "./sheet-dialog";
 import { DetailRows, LeadCard, MetaChip } from "./ui-components";
+import { useNewLook } from "./new-look-switch";
 import { useIsMobileLayout } from "./use-viewport";
 
 const copy = payeeCopy.sheet;
@@ -48,6 +49,16 @@ export function PayeeSheet({ entryId = null, rule = null, categories = [], onSav
   const [openRow, setOpenRow] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Any choice the person made (an answer, a category, the switch): the new
+  // look's accent then stays Save, blocked with its reason while the choice
+  // is incomplete, never a Done that would drop it. The old look keeps the
+  // sheet as it was (nothing to lose on a swipe).
+  const newLook = useNewLook();
+  const [touched, setTouched] = useState(false);
+  const choose = (setter) => (next) => {
+    setTouched(true);
+    setter(next);
+  };
 
   useEffect(() => {
     if (!entryId) return undefined;
@@ -119,7 +130,7 @@ export function PayeeSheet({ entryId = null, rule = null, categories = [], onSav
         aria-checked={answer === value}
         className="payee-choice-button"
         data-answer={value}
-        onClick={() => setAnswer(value)}
+        onClick={() => choose(setAnswer)(value)}
       >
         <span className="payee-choice-dot" aria-hidden="true" />
         <strong>{label}</strong>
@@ -142,7 +153,7 @@ export function PayeeSheet({ entryId = null, rule = null, categories = [], onSav
       primaryDisabled={!canSave}
       hideSubmit={!ready}
       isSubmitting={saving}
-      isDirty={false}
+      isDirty={newLook && touched}
       quietLabel={copy.cancel}
       onSubmit={save}
       onClose={onClose}
@@ -161,7 +172,7 @@ export function PayeeSheet({ entryId = null, rule = null, categories = [], onSav
                   value={categoryName}
                   options={categoryPickOptions(categories, { without: NOT_SPENDING })}
                   categoryPick={{}}
-                  onValueChange={(next) => setCategoryName(next)}
+                  onValueChange={choose(setCategoryName)}
                   open={openRow === "category"}
                   onOpenChange={(open) => setOpenRow(open ? "category" : null)}
                 />
@@ -185,7 +196,7 @@ export function PayeeSheet({ entryId = null, rule = null, categories = [], onSav
                   className="settings-switch"
                   disabled={series.quality === "masked" || saving}
                   data-payee-remember
-                  onClick={() => setRemember((current) => !current)}
+                  onClick={() => choose(setRemember)((current) => !current)}
                 >
                   <span className="sr-only">{copy.rememberShort}</span>
                 </button>
