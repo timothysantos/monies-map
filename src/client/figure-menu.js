@@ -305,7 +305,8 @@ export function openFigureMenu(trigger, { point = undefined, focus = true } = {}
   if (shield) {
     shield.type = "button";
     shield.className = asSheet ? "figure-menu-shield is-scrim" : "figure-menu-shield";
-    shield.tabIndex = -1;
+    // The new look's scrim is out of the Tab order; the old shield as it was.
+    if (asSheet) shield.tabIndex = -1;
     shield.setAttribute("aria-label", figureCopy.closeMenu);
     shield.addEventListener("click", () => close({ restoreFocus: true }));
     document.body.appendChild(shield);

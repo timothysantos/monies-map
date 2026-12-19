@@ -552,6 +552,10 @@ test.describe("Plan Studio v2 on a phone", () => {
     const before = await slider.getAttribute("aria-valuenow");
     await food.locator(".ps-row-figure").click();
     await expect(page.locator(".figure-menu")).toBeVisible();
+    // The old look's shield is as it was: in the Tab order, no scrim.
+    await expect(page.locator(".figure-menu-shield")).toHaveCount(1);
+    expect(await page.locator(".figure-menu-shield").getAttribute("tabindex")).toBeNull();
+    await expect(page.locator(".figure-menu-shield")).not.toHaveClass(/is-scrim/);
     const box = await slider.boundingBox();
     await page.touchscreen.tap(box.x + 20, box.y + 20);
     await expect(page.locator(".figure-menu")).toHaveCount(0);
@@ -565,6 +569,8 @@ test.describe("Plan Studio v2 on a phone", () => {
     const before = await slider.getAttribute("aria-valuenow");
     await page.getByRole("button", { name: "More pages" }).tap();
     await expect(page.locator(".tab-overflow-popover")).toBeVisible();
+    // The old look's popover keeps only its own class.
+    await expect(page.locator(".tab-overflow-popover")).not.toHaveClass(/shell-popover/);
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await page.mouse.move(20, 200);
     await page.mouse.wheel(0, 800);

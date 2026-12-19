@@ -2,12 +2,17 @@ import { useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 
-
 // The shell's overlays, loaded after the first screen (shell-overlays-loader.js).
 // Each is controlled by its first-screen owner, which also renders the
 // trigger button itself, so the button reads the same before and after this
 // chunk arrives. The new look draws both with its one sheet frame
 // (new-look-sheet.css): `shell-popover` and the dialog's own classes.
+
+// The new look is on (new-look-switch.js marks <html>); read from the page
+// so this chunk keeps importing nothing of the first screen.
+function newLookOn() {
+  return typeof document !== "undefined" && document.documentElement.hasAttribute("data-new-look");
+}
 
 /**
  * A popover under the shell's trigger: the month pickers and "More pages".
@@ -18,7 +23,7 @@ export function ShellPopover({ open, onOpenChange, modal = false, trigger, class
     <Popover.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className={`shell-popover ${className}`} sideOffset={10} align={align}>
+        <Popover.Content className={newLookOn() ? `shell-popover ${className}` : className} sideOffset={10} align={align}>
           {children}
           <Popover.Arrow className="category-popover-arrow" />
         </Popover.Content>
