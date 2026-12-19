@@ -35,6 +35,7 @@ export function AccountDialog({ dialog, error, people, isSubmitting, onChange, o
 
   return (
     <SheetDialog
+      focusOnOpen={isCreate ? "first-field" : undefined}
       className="settings-account-dialog"
       title={isCreate ? settingsMessages.createAccount : settingsMessages.editAccount}
       description={isCreate ? settingsMessages.createAccountDetail : settingsMessages.editAccountDetail}

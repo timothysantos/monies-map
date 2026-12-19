@@ -81,6 +81,7 @@ export function SettingsCategoryMatchRuleDialog({ dialog, categories, isSubmitti
 
   return (
     <SheetDialog
+      focusOnOpen={isCreate ? "first-field" : undefined}
       className="settings-account-dialog"
       title={isCreate ? settingsMessages.createCategoryRule : settingsMessages.editCategoryRule}
       description={settingsMessages.categoryRuleDialogDetail}
