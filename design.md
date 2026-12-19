@@ -1961,6 +1961,9 @@ actions; it gives them the layout:
 - Wide screen: a centred Radix dialog (520 px, `wide` 720 px) with the same
   head, lead, rows and bar (`is-dialog-bar`, Cancel at the start, primary at
   the end). The first field takes focus, so the close button shows no ring.
+- In the new look both take its one sheet frame ("New Look", "Sheets,
+  dialogs and buttons"): "close" as a word at the top left instead of the
+  round ×, and on a phone the first field focused on open.
 - Fits the window: every desktop dialog (`.note-dialog-content`) is at most
   `min(86vh, 100dvh - 48px)` tall (a `vh` line first for browsers without
   `dvh`) and centred, so its top is never above the window. In `SheetDialog`
@@ -4557,6 +4560,46 @@ never what it records.
   no money rail, the name bars not filled at all (nothing shows a category
   at or over its plan); the setup's amount fields are
   shown as dots and cannot be typed in.
+- Sheets, dialogs and buttons (component pass, 2026-12-19; the owner's v10
+  mock): one frame and one button set for every sheet and dialog, keyed by
+  the components' own classes, never a page, so a portalled or new
+  overlay takes it wherever it opens (`new-look-sheet.css`, loaded with
+  `new-look.jsx`; `sheet-frame.jsx`). The frames: `.entry-mobile-sheet`
+  (EntryMobileSheet, SheetDialog on a phone), `.note-dialog-content`
+  (SheetDialog on a wide screen, the picker sheet, View and scope, Pick a
+  month and every Radix dialog built on it, Splits' included) and
+  `.shell-popover`. A sheet is the page colour, square, flat (no radius,
+  no shadow), a rule on top (on every side as a wide screen's dialog), the
+  scrim flat with no blur; a 40 x 4 grab handle; "close" as a word at the
+  top left in place of the round × (its name stays the frame's close
+  label, which starts with the word: `SheetCloseWord`), the title light
+  beside it and its line under it soft; the lead's name light and large
+  (`--nl-title-size`/`--nl-title-weight`, as typed) and its amount heavy
+  and huge (`--nl-amount-size`, shrinking with a 320 px phone; a typed
+  amount takes the same size), no icon disc (a caller's own control in its
+  place, the category's appearance, stays as a plain mark); hairline rows,
+  the label soft and small, the value 19/600. The bar: plain words, then
+  the one accent button, 56 px, naming the action (on a wide screen at its
+  own width at the end). One button set, anywhere in the new look:
+  primary the accent; secondary a teal word; danger a rose word, never a
+  fill (a confirmation's action too); disabled one look in every preset
+  and mode (no fill, a hairline frame, the words in the soft ink, AA on
+  the page); an icon action in a sheet the mark alone in teal. Keyboard
+  focus is a 2 px accent outline, square, on buttons, links and options,
+  never the browser's blue ring (fields mark focus with their own line);
+  the frame itself never shows one. A chooser's options are words on
+  hairlines (21/300, the chosen one 800 with the accent tick), no colour
+  disc. Behaviour, new look only (the old look as it was): a form sheet's
+  first field takes focus on open (`data-autofocus`, else the first text
+  field, number or note; never a choice, a date, a search in a list, a
+  read-only bank fact or a field in a closed fold), so typing starts at
+  once; Enter in a one-line field saves the sheet (its form's submit), in
+  a note it starts a new line. Pickers and View and scope are choosers and
+  focus nothing. Nothing animates a sheet in; it opens in one frame.
+  Pages keep only what is their own (Splits' orange save, the Imports desk
+  panel, lowercase fixed titles, the editor in place on a wide screen).
+  `tests/new-look-sheet.test.mjs`, `tests/e2e/new-look-sheets.spec.js`;
+  timings in `docs/audits/new-look-sheets.md`.
 - Entries (phase 4, `new-look-entries.css`, loaded with `new-look.jsx`;
   CSS only, over the same components, controls and test ids). The shell's
   people row and month say who and when, so the page's "Entries" title and
@@ -4574,13 +4617,13 @@ never what it records.
   the accent, over the foot at the right; the list ends with room for it,
   so the last row scrolls clear, and the up/down shortcut is a plain mark
   (where it sits: the shell above). Pick several marks a row by a heavy name and the tick, its
-  bar sits on the ask field. The entry sheet (and the desktop editor in
-  place), the delete question, View and scope, the cash pad and the one
-  category list (everywhere it opens in the new look) share the sheet
-  language: page colour, a light lowercase title, hairline rows, chips and
-  segments as words (the chosen one heavy), plain words for Close, Cancel
-  and Reset, Delete in rose ink, and one accent button that saves. With
-  the keyboard up the entry sheet's title and foot step down to one line.
+  bar sits on the ask field. The entry sheet, the delete question, View
+  and scope and the category list take the one sheet frame (above); the
+  desktop editor in place and the cash pad keep the same language here:
+  page colour, a light lowercase title, hairline rows, chips and segments
+  as words (the chosen one heavy), plain words for Close and Cancel,
+  Delete in rose ink, and one accent button that saves. With the keyboard
+  up a sheet's name and foot step down.
   A wide screen keeps the editor in place in the list (the shell's 760 px
   column leaves no room for a second one).
 - Splits and trips (`new-look-splits.css`, CSS only, loaded with

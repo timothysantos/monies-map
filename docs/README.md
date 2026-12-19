@@ -114,6 +114,9 @@ a doc here in the same change.
 - [`audits/receipt-batch.md`](audits/receipt-batch.md): many receipts at
   once in Ask, and matching a receipt to the entry already there: privacy,
   cost per receipt, write boundary, what is unverified.
+- [`audits/new-look-sheets.md`](audits/new-look-sheets.md): how fast the
+  new look's six most-used sheets open (method, before and after, React's
+  300 ms Suspense hold and what is still over 120 ms).
 - [`audits/ask-threads.md`](audits/ask-threads.md): Ask threads kept on
   the device (storage, privacy, caps, what is unverified).
 - [`audits/assistant-intake.md`](audits/assistant-intake.md): receipts
