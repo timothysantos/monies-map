@@ -50,6 +50,9 @@ import { SplitHistoryDialog } from "./splits-history-dialog";
 import { splitActivityDomId } from "./splits-activity";
 import { SplitDeleteDialog, SplitExpenseDialog, SplitGroupDialog, SplitSettlementDialog } from "./splits-dialogs";
 import { readSettlementLock, settlementLockUndoRequest } from "./settlement-lock-notice";
+import { useNewLook, useNewLookDesk } from "./new-look-switch";
+import { undoBarCopy } from "./copy/undo-bar-copy";
+import { undoBar } from "./undo-bar-model";
 import { SearchFilterInput } from "./entries-filter-stack";
 import { SplitsCheckpointPanel } from "./splits-checkpoint-panel";
 import { SplitsGroupStrip } from "./splits-group-strip";
@@ -69,7 +72,6 @@ import { useRouteWorkReport } from "./use-route-work-status";
 import { useHashTarget } from "./use-hash-target";
 import { useAskReturn } from "./use-ask-origin";
 import { todayInAppTimeZone } from "./app-dates";
-import { useNewLookDesk } from "./new-look-switch";
 import { useIsMobileLayout } from "./use-viewport";
 import { splitCardLock } from "./split-card-lock";
 import { useSplitCorrection } from "./use-split-correction";
@@ -103,6 +105,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
   // list (design.md "New Look", "Desktop"), as on a phone, not in place.
   const splitInDeskColumn = useNewLookDesk();
   const splitEditorInSheet = useMobileSplitSheet || splitInDeskColumn;
+  const newLook = useNewLook();
   const [archiveDialog, setArchiveDialog] = useState(null);
   // The settlements whose collapsed section at the end of the list is open.
   const [openSettlementIds, setOpenSettlementIds] = useState([]);
@@ -1207,9 +1210,45 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
     }
   }
 
-  async function confirmDeleteSplit() {
-    if (!deleteTarget) {
+  // The new look deletes at once and offers Undo (owner-approved mock, "no
+  // confirm · undo instead"): a split row is archived to Splits activity
+  // history, and Undo restores that same record through the history's
+  // Restore command. A refusal (a settle-up holds it) opens the dialog
+  // with the reason and its own Undo of the settle-up, as before.
+  async function deleteSplitWithUndo(target) {
+    setFormError("");
+    setInlineSplitError("");
+    const deleted = await confirmDeleteSplit(target);
+    if (!deleted) {
+      setDeleteTarget(target);
       return;
+    }
+    const name = target.description || target.note || undoBarCopy.thisSplit;
+    undoBar.show({
+      key: `split-deleted:${target.kind}:${target.id}`,
+      message: undoBarCopy.deletedSplit(name),
+      actionLabel: undoBarCopy.undo,
+      doneMessage: undoBarCopy.restoredSplit(name),
+      action: async () => {
+        try {
+          await restoreSplitRecord({ recordKind: target.kind === "expense" ? "expense" : "settlement", recordId: target.id });
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : String(error) };
+        }
+        const relinks = target.kind === "expense" && Boolean(target.linkedTransactionId);
+        refreshAfterSplitMutation({ broadcast: true, invalidateEntries: relinks, invalidateMonth: relinks, invalidateSummary: relinks });
+        return { ok: true };
+      }
+    });
+  }
+  const requestDeleteSplitHere = newLook ? (target) => void deleteSplitWithUndo(target) : requestDeleteSplit;
+
+  // `target`: the row to delete now (the new look's undo path); the dialog's
+  // own target otherwise. Answers whether it was deleted.
+  async function confirmDeleteSplit(target = deleteTarget) {
+    const deleteTarget = target;
+    if (!deleteTarget) {
+      return false;
     }
 
     setFormError("");
@@ -1247,9 +1286,11 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         invalidateMonth: Boolean(deleteTarget.linkedTransactionId),
         invalidateSummary: Boolean(deleteTarget.linkedTransactionId)
       });
+      return true;
     } catch (error) {
       setFormError(error.message);
       setSettlementLock(readSettlementLock(error, `delete:${deleteTarget.kind}:${deleteTarget.id}`));
+      return false;
     } finally {
       setIsSubmitting(false);
     }
@@ -1512,7 +1553,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         }}
         hasInlineSplitChanges={hasInlineSplitChanges}
         onSaveInlineSplit={requestSaveInlineSplit}
-        onRequestDeleteSplit={requestDeleteSplit}
+        onRequestDeleteSplit={requestDeleteSplitHere}
         onViewLinkedEntry={openLinkedEntry}
         onRefreshActivity={() => onRefresh()}
         onUndoCorrection={correction.undoCorrection}
@@ -1578,7 +1619,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         onUndoSettlementLock={() => void undoSettlementLock()}
         isSubmitting={isSubmitting}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={confirmDeleteSplit}
+        onConfirm={() => void confirmDeleteSplit()}
       />
 
       <SplitGroupDialog
@@ -1607,7 +1648,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         onCloseAutoFocus={returnFocusToSplitRow}
         onSave={requestSaveExpense}
         onViewLinkedEntry={openLinkedEntry}
-        onRequestDelete={requestDeleteSplit}
+        onRequestDelete={requestDeleteSplitHere}
         readOnly={isHouseholdView || Boolean(expenseCardLock)}
         lockedBySettlement={Boolean(expenseCardLock)}
       />
@@ -1628,7 +1669,7 @@ export function SplitsPanel({ view, categories, people, onRefresh, runBackground
         }}
         onSave={requestSaveSettlement}
         onViewLinkedEntry={openLinkedEntry}
-        onRequestDelete={requestDeleteSplit}
+        onRequestDelete={requestDeleteSplitHere}
         readOnly={isHouseholdView}
       />
       <LinkedNoteSyncDialog

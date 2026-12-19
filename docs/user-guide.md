@@ -293,6 +293,17 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   while Ask is open puts the conversation away: when you come back to that
   page, it waits in the field as a small "↩" chip with its first words;
   tap the chip to carry on.
+- **Undo instead of a question**: taking an entry off Splits, or deleting
+  a row on Splits, happens straight away, and one line above the + says
+  what happened with **undo** ("took FairPrice off splits · undo"). Tap
+  undo within a few seconds to put it back exactly as it was. Deleting an
+  entry still asks first, because a deleted entry cannot come back.
+- **Just paid**: on a phone the + opens the number pad straight over
+  Entries. Type the amount, say **where** (your recent shops are one tap
+  away and bring their category), and the button says what it will save
+  ("save $84.20"). It starts on the wallet you last paid from; tap the
+  line at the top to change it. **close** is next to save, under your
+  thumb.
 - **Money insights**: on Home, Entries, Splits and Month the insights are
   no longer on the page. When the page has some, the ✦ at the start of the ask field
   opens them over the page, in the same words; a small dot on it means

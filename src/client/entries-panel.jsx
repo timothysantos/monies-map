@@ -72,7 +72,10 @@ import {
   QUICK_EXPENSE_PARAMS
 } from "./quick-entry-url";
 import { buildRequestErrorMessage } from "./request-errors";
-import { deleteSplitExpense, readEntryLinkedSplit, updateSplitExpenseCategory, updateSplitExpenseNote } from "./splits-api";
+import { deleteSplitExpense, readEntryLinkedSplit, restoreSplitRecord, updateSplitExpenseCategory, updateSplitExpenseNote } from "./splits-api";
+import { undoBarCopy } from "./copy/undo-bar-copy";
+import { undoBar } from "./undo-bar-model";
+import { splitLinkOf } from "./entry-state";
 import { EntriesDeleteConfirmationDialog } from "./entry-delete-dialog";
 import { buildEntriesSignals, ENTRIES_CALM_LINES, ENTRIES_TRIVIA_ROTATION } from "../domain/money-signals/entries-signals";
 import { useRouteWorkReport } from "./use-route-work-status";
@@ -316,6 +319,7 @@ export function EntriesPanel({
     refreshEntriesFromServerTruth,
     addEntryToSplits,
     clearEntrySplitLink,
+    restoreEntrySplitLink,
     deleteEntry,
     updateEntry,
     updateEntryAmount,
@@ -1422,7 +1426,42 @@ export function EntriesPanel({
     }
     const entry = entries.find((item) => item.id === entryId) ?? activeEditingEntry ?? null;
     setCreatedSplitActionError("");
+    // The new look takes it off at once and offers Undo (owner-approved
+    // mock, "no confirm · undo instead"): the split is archived on Splits,
+    // and Undo restores that same record, link, shares and group included.
+    // A refusal (a settle-up holds the split) opens the dialog with it.
+    if (newLook) {
+      void removeFromSplitsWithUndo(entryId, splitExpenseId, entry);
+      return;
+    }
     setDeleteConfirmation({ kind: "created-split", entryId, splitExpenseId, entry });
+  }
+
+  async function removeFromSplitsWithUndo(entryId, splitExpenseId, entry) {
+    const link = splitLinkOf(entry);
+    const removed = await handleDeleteCreatedSplit(entryId, splitExpenseId);
+    if (!removed) {
+      setDeleteConfirmation({ kind: "created-split", entryId, splitExpenseId, entry });
+      return;
+    }
+    const name = entry?.description || undoBarCopy.thisEntry;
+    undoBar.show({
+      key: `off-splits:${splitExpenseId}`,
+      message: undoBarCopy.tookOffSplits(name),
+      actionLabel: undoBarCopy.undo,
+      doneMessage: undoBarCopy.backOnSplits(name),
+      action: async () => {
+        try {
+          await restoreSplitRecord({ recordKind: "expense", recordId: splitExpenseId });
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : String(error) };
+        }
+        restoreEntrySplitLink(entryId, link);
+        onBroadcastSplitMutation?.({ month: selectedMonth, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
+        void runBackgroundRefresh(() => refreshEntriesPage({ bypassCache: true }));
+        return { ok: true };
+      }
+    });
   }
 
   // `withLinkedSplit`: "Remove from both". A refusal (a split settled since

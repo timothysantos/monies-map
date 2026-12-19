@@ -1,13 +1,18 @@
 // Every visible word of the quick pad (design.md "Cash pad";
 // docs/flows/cash-entry-flow.md). Plain words: what happened to the
 // person's money, then the number.
+import { messages } from "./en-SG";
+
 export const cashPadCopy = Object.freeze({
   // The chip on Ask's new entry card that opens the pad, and its title: one
   // pad for cash and cards, for a payment just made.
   chip: "Just paid",
   title: "Just paid",
   description: "Type what you paid, then Save. Say what it was later.",
-  close: "Close",
+  // The app's own Close. Sharing en-SG also keeps the pad's lazy chunk on
+  // the first screen's shared files, so the first screen stays at its
+  // budgeted file count (npm run check:bundle).
+  close: messages.common.close,
   // From a new entry: back to it, to type or say a sentence or scan a receipt.
   typeInstead: "Type it instead",
   changeLine: "Change how you paid, the currency, day or who paid",
@@ -23,6 +28,20 @@ export const cashPadCopy = Object.freeze({
   again: "Again",
   save: "Save",
   saving: "Saving…",
+  // The new look's add screen (owner-approved mock "add · i paid",
+  // 2026-12-19): lower-case labels over an underline and hairline rows,
+  // recent shops one tap away, and Save naming the amount.
+  newLook: {
+    where: "where",
+    category: "category",
+    noCategory: "choose",
+    who: "who",
+    recentShops: "Recent shops",
+    save: (amount) => `save ${amount}`,
+    saveBare: "save",
+    close: "close",
+    saving: "saving…"
+  },
   keys: { back: "Delete last digit", thousand: "Three zeros", point: "Decimal point" },
   // The change panel behind the quiet line.
   change: {

@@ -24,6 +24,9 @@ import { forgetTripEvents, loadTripEvents, loadTripEventsWithSplitGroups, setTri
 import { todayInAppTimeZone } from "./app-dates";
 
 import { useKeyboardInset } from "./use-keyboard-inset";
+import { undoBarCopy } from "./copy/undo-bar-copy";
+import { useNewLook } from "./new-look-switch";
+import { undoBar } from "./undo-bar-model";
 import { useRouteWorkBusy } from "./use-route-work-status";
 import { orderTripEventsForPicker, tripEventNameKey } from "../domain/trip-events";
 
@@ -332,13 +335,43 @@ function canFocusSearchOnOpen() {
 // audit event (or, for the picked rows' Category, the note's own `undo`,
 // which runs the same command back). It stays a few seconds; a new change
 // replaces it.
+// How long the note stays (the new look's undo bar keeps the same time).
+const TRIP_NOTE_MS = 9000;
+
 export function TripEventNote({ note, onUndone, onDismiss }) {
+  const newLook = useNewLook();
   const [state, setState] = useState({ undoing: false, error: "", undone: false });
   useEffect(() => {
-    const timer = window.setTimeout(() => onDismiss?.(), 9000);
+    if (newLook) return undefined;
+    const timer = window.setTimeout(() => onDismiss?.(), TRIP_NOTE_MS);
     return () => window.clearTimeout(timer);
-  }, [note, onDismiss]);
-  if (!note) return null;
+  }, [newLook, note, onDismiss]);
+  // The new look draws the note as its one undo bar (undo-bar.jsx), with
+  // the same words, Undo and time; a newer note replaces this one there too.
+  const callbacks = useRef({ onUndone, onDismiss });
+  callbacks.current = { onUndone, onDismiss };
+  useEffect(() => {
+    if (!newLook || !note) return undefined;
+    const key = `trip-note:${note.key}`;
+    const canUndoHere = Boolean(note.undoId || note.undo);
+    undoBar.show({
+      key,
+      replaces: "trip-note",
+      message: note.message,
+      actionLabel: undoBarCopy.undo,
+      action: canUndoHere ? () => (note.undo ? note.undo() : undoTripEventChange(note.undoId, copy.saveFailed)) : undefined,
+      doneMessage: copy.undone,
+      timeoutMs: TRIP_NOTE_MS,
+      onDone: () => callbacks.current.onUndone?.(note),
+      // The page forgets the note when the bar lets it go on its own, not
+      // when a newer note took its place.
+      onDismiss: (reason) => {
+        if (reason === "timeout" || reason === "dismissed" || reason === "done") callbacks.current.onDismiss?.();
+      }
+    });
+    return () => undoBar.dismiss(key, "unmounted");
+  }, [newLook, note]);
+  if (!note || newLook) return null;
   const canUndo = Boolean(note.undoId || note.undo);
   async function undo() {
     setState({ undoing: true, error: "", undone: false });

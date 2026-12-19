@@ -33,6 +33,19 @@ export function withoutSplitLink(entry) {
   return next;
 }
 
+// The split fields (and the amount they set) an entry carries now, so an
+// Undo of Remove from Splits can put them back as they were.
+export function splitLinkOf(entry) {
+  if (!entry?.linkedSplitExpenseId) {
+    return null;
+  }
+  const link = { amountMinor: entry.amountMinor };
+  for (const field of SPLIT_LINK_FIELDS) {
+    if (field in entry) link[field] = entry[field];
+  }
+  return link;
+}
+
 // A server row omits the split fields once the split is deleted, so a merge
 // over a locally linked row must drop them instead of keeping the old link.
 function mergeServerEntry(currentEntry, serverEntry) {
