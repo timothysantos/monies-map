@@ -306,7 +306,7 @@ test("View and scope opens without waiting for its chunk: the frame, Done the on
   await start(page);
   await openEntries(page);
   // Its inside loads with the shell's overlays once the page is usable.
-  await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(() => asked.some((url) => url.includes(".css")) && asked.some((url) => !url.includes(".css")), { timeout: 30_000 }).toBe(true);
   const late = [];
   page.on("request", (request) => { if (request.url().includes("mobile-context-sheet")) late.push(request.url()); });
   await page.locator(".entries-totals-rows .lsd-row[data-row='filters']").click();

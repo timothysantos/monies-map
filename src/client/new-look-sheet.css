@@ -164,6 +164,7 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble {
 }
 
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero {
+  display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
@@ -171,6 +172,34 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero {
 
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero > .lsd-heading {
   flex: 0 0 auto;
+}
+
+/* A caller's control in the disc's place (the entry's category, which opens
+   its list) stays, as a plain mark beside the name. */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero:has(> .lsd-bubble-slot) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero:has(> .lsd-bubble-slot) > :is(.lsd-amount, .lsd-amount-column) {
+  grid-column: 1 / -1;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble-slot {
+  width: var(--nl-target);
+  height: var(--nl-target);
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble-slot > .category-icon {
+  width: var(--nl-target);
+  height: var(--nl-target);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--nl-soft);
 }
 
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.lsd-title, .lsd-title-input) {
@@ -283,6 +312,8 @@ html[data-new-look] :is(.lsd-primary, .dialog-primary):not(.is-danger) {
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-bottom, .dialog-actions, .entry-mobile-sheet-actions, .entry-mobile-sheet-confirm-buttons, .sheet-discard-actions) :is(.lsd-primary, .dialog-primary) {
   flex: 1 1 auto;
   max-width: none;
+  /* Room for "delete" and "close" beside it on a 320 px phone. */
+  min-width: 96px;
   min-height: var(--nl-action-h);
   border-radius: 0;
 }
