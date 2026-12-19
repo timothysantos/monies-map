@@ -212,6 +212,31 @@ test("settle up and a split: the same amount look, the accent selection, and the
   await expectFits(page);
 });
 
+for (const kind of ["split", "settle-up"]) {
+  test(`a saved ${kind} on a phone: its amount on its own line under the name, inside the sheet, nothing focused`, async ({ page }) => {
+    await start(page);
+    await page.goto(SPLITS, { waitUntil: "domcontentloaded" });
+    await fieldsReady(page);
+    // The demo's first row is a settle-up (Joyce paid Tim); a split follows.
+    const rows = page.locator(".split-activity-card");
+    await expect(rows.first()).toBeVisible();
+    const row = kind === "settle-up" ? rows.filter({ hasText: "Settle up" }).first() : rows.filter({ hasText: "Pantry restock" }).first();
+    await row.click();
+    const sheet = page.getByRole("dialog").filter({ has: page.locator(".lsd-amount-input") });
+    await expect(sheet).toBeVisible();
+    // A sheet that shows what is there focuses nothing: no keyboard rises.
+    await expect(sheet.locator(".lsd-amount-input")).not.toBeFocused();
+    const name = await sheet.locator(".lsd-hero .lsd-title").boundingBox();
+    const amount = await sheet.locator(".lsd-hero .lsd-amount").boundingBox();
+    const frame = await sheet.boundingBox();
+    // Under the name, from the same left edge, never beside it.
+    expect(amount.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    expect(Math.abs(amount.x - name.x)).toBeLessThanOrEqual(1);
+    expect(amount.x + amount.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+    await expectFits(page);
+  });
+}
+
 test("View and scope: each filter a soft label over an underlined value; selects end in ›, days show no calendar glyph", async ({ page }) => {
   await start(page);
   await openEntries(page);

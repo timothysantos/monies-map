@@ -166,6 +166,9 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-bubble {
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-hero {
   display: flex;
   flex-direction: column;
+  /* One column: an amount that asks for a line of its own (a typed one,
+     new-look-fields.css) stays under the name, never wrapped beside it. */
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: 4px;
 }

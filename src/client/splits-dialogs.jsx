@@ -17,7 +17,7 @@ import { SplitSettlementCard } from "./split-settlement-card";
 import { BottomActions } from "./ui/lead-support-detail";
 import { useDraftChanged } from "./use-draft-changed";
 import { useKeyboardInset } from "./use-keyboard-inset";
-import { useNewLookDesk } from "./new-look-switch";
+import { useNewLook, useNewLookDesk } from "./new-look-switch";
 import { focusDeskColumn, useDeskReturnFocus } from "./desk-column";
 import { useIsMobileLayout } from "./use-viewport";
 
@@ -93,6 +93,10 @@ export function SplitGroupDialog({ dialog, formError, isSubmitting, readOnly = f
 export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptions, categories = [], formError, settlementLock = null, isUndoingSettlementLock = false, onUndoSettlementLock, isSubmitting, isSaveDisabled = false, readOnly = false, lockedBySettlement = false, onChange, onClose, onCloseAutoFocus = undefined, onSave, onViewLinkedEntry, onRequestDelete }) {
   const isMobileLayout = useIsMobileLayout();
   const inDeskColumn = useNewLookDesk();
+  // The new look: a split that is there opens with nothing focused, so no
+  // keyboard rises (design.md "Sheets, dialogs and buttons"); a new one
+  // focuses its amount.
+  const newLook = useNewLook();
   const returnFocus = useDeskReturnFocus(dialog, inDeskColumn, onCloseAutoFocus);
   const [content, setContent] = useState(null);
   // New, edit and view all use the split expense card (design.md, "Lead ·
@@ -165,7 +169,7 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
                 categories={categories}
                 onChange={onChange}
                 layout={isMobileLayout ? "sheet" : "dialog"}
-                autoFocusAmount={!readOnly}
+                autoFocusAmount={!readOnly && !(newLook && dialog?.id)}
                 readOnly={readOnly}
                 onViewLinkedEntry={onViewLinkedEntry ? () => onViewLinkedEntry(dialog) : undefined}
               />
@@ -205,6 +209,10 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
 export function SplitSettlementDialog({ dialog, groupOptions, people, formError, settlementLock = null, isUndoingSettlementLock = false, onUndoSettlementLock, isSubmitting, isSaveDisabled = false, readOnly = false, onChange, onClose, onSave, onViewLinkedEntry, onRequestDelete }) {
   const isMobileLayout = useIsMobileLayout();
   const inDeskColumn = useNewLookDesk();
+  // The new look: a split that is there opens with nothing focused, so no
+  // keyboard rises (design.md "Sheets, dialogs and buttons"); a new one
+  // focuses its amount.
+  const newLook = useNewLook();
   const returnFocus = useDeskReturnFocus(dialog, inDeskColumn);
   const [content, setContent] = useState(null);
   // On a phone the dialog is a bottom sheet (Settle up, Record
@@ -254,7 +262,7 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
                 people={people}
                 onChange={onChange}
                 layout={isMobileLayout ? "sheet" : "dialog"}
-                autoFocusAmount={!readOnly}
+                autoFocusAmount={!readOnly && !(newLook && dialog?.id)}
                 readOnly={readOnly}
                 amountAction={<TotalsVisibilityToggle className="totals-visibility-toggle--form" />}
                 onViewLinkedEntry={onViewLinkedEntry ? () => onViewLinkedEntry(dialog) : undefined}
