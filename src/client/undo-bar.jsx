@@ -6,7 +6,7 @@ import { undoBar } from "./undo-bar-model";
 import "./new-look-undo.css";
 
 // The new look's one notice line (design.md "New look", "Undo bar"): one
-// line on a hairline just above the foot and the shelf, "deleted Cold
+// line on a hairline just above the foot and the add button, "deleted Cold
 // Storage · undo". The queue is undo-bar-model.js; features push to
 // `undoBar`, and this host draws the line on top. It comes with the new
 // look's chunk (new-look.jsx), so the old look never loads it.

@@ -2,7 +2,7 @@
 // just happened in a few words and at most one action word ("deleted Cold
 // Storage · undo", "couldn't refresh · try again"). Every undo and notice
 // of the new look goes through one queue, so two never stack on screen and
-// none covers the foot, the shelf or a sheet's accent button.
+// none covers the foot, the add button or a sheet's accent button.
 //
 // Pure and timer-injected so the unit tests drive the clock
 // (tests/undo-bar-model.test.mjs). The view is undo-bar.jsx.

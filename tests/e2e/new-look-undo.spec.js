@@ -6,7 +6,7 @@ import { loadEntriesPage, loadSplitsPage, postJson, reseedDemo } from "./helpers
 
 // The new look's undo bar, notices and the add screen (design.md "New look",
 // "Undo bar" and "Cash pad"; owner-approved mock, 2026-12-19):
-// - one line on a hairline just above the foot and shelf ("took FairPrice off
+// - one line on a hairline just above the foot and the add button ("took FairPrice off
 //   splits · undo"), screen-reader announced, never over the +, the foot or
 //   a sheet's buttons; the refresh notice is the same line;
 // - Remove from Splits and delete a split row happen at once with Undo, and
@@ -182,7 +182,7 @@ test("two quick split deletes each undo their own row, and the line leaves after
   // The pointer leaves the line (a finger lifts), so its time runs.
   await page.mouse.move(5, 5);
   await expect(bar(page).getByRole("status")).toHaveText(`deleted Cold Storage ${stamp}`);
-  // The line rests above the shelf: clear of add expense and the foot.
+  // The line rests above the round add expense: clear of it and the foot.
   const lineBox = await bar(page).boundingBox();
   for (const selector of [".splits-fab", ".nl-foot"]) {
     const other = page.locator(selector).first();
@@ -224,7 +224,7 @@ for (const mode of ["dark", "light"]) {
     await expect(line.getByRole("status")).toHaveText("saved · couldn't refresh");
     // The old banner is gone in the new look.
     await expect(page.locator(".state-banner.refresh-failure-notice")).toHaveCount(0);
-    // Above the shelf's + and the foot, never over them.
+    // Above the + and the foot, never over them.
     const lineBox = await line.boundingBox();
     const plus = await page.locator(".entries-fab:not(.splits-fab)").boundingBox();
     const foot = await page.locator(".nl-foot").boundingBox();

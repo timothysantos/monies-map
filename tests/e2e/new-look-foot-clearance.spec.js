@@ -13,11 +13,15 @@ import { postJson } from "./helpers";
 // At the top, in the middle and at the bottom of each page:
 //   (a) the last row or control is wholly in sight above the foot (the ask
 //       field and the word bar) and anything floating over it;
-//   (b) nothing fixed or stuck (a group bar, an action bar, the +, add
-//       expense, the scroll shortcut) overlaps the foot, the status bar,
-//       a screen edge or another fixed thing, and nothing small that
-//       floats draws over a row's words or controls (only an opaque band
-//       the full width of the screen may hide the page under it);
+//   (b) nothing fixed or stuck (an action bar, the +, add expense, the
+//       scroll shortcut) overlaps the foot, the status bar, a screen edge
+//       or another fixed thing, and nothing small that floats draws over a
+//       row's words or controls (only an opaque band the full width of the
+//       screen may hide the page under it). The one exception is a page's
+//       round add button (Entries' +, Splits' add expense): it floats alone
+//       with no band behind it (owner report, 2026-12-19), so a row passes
+//       under it while the page scrolls, and (a) proves that at the end of
+//       the page nothing is left under it;
 //   (c) nothing draws under the status bar: a stuck day header sits below
 //       it, and the page scrolls under an opaque band there.
 // Every problem of a run is collected and reported together.
@@ -115,6 +119,10 @@ function auditInPage({ state, keyboard }) {
     return `${tag}${cls}${name ? ` "${name}"` : ""}`;
   };
   const say = (text) => problems.push(`${state}: ${text}`);
+  // The add button floats alone (owner report, 2026-12-19): no opaque band
+  // above the foot for it, and nothing floats over the list beside it.
+  if (document.querySelector(".nl-shelf")) say("an opaque shelf band is drawn above the foot");
+  if (document.querySelector("html[data-new-look] body > .splits-group-bar")) say("Splits' group bar floats over the list");
   const round = (value) => Math.round(value);
   const shown = (element) => {
     if (element.closest('[aria-hidden="true"], [inert]') && !element.matches(".nl-band")) return false;
@@ -230,7 +238,7 @@ function auditInPage({ state, keyboard }) {
       const a = small[first];
       const b = small[second];
       if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
-      if ((a.band && b.band) || a.element.matches(".nl-shelf") || b.element.matches(".nl-shelf")) continue;
+      if (a.band && b.band) continue;
       if (intersects(a.box, b.box)) say(`${describe(a.element)} overlaps ${describe(b.element)}`);
     }
   }
@@ -274,7 +282,7 @@ function auditInPage({ state, keyboard }) {
   };
   const reported = new Set();
   for (const item of small) {
-    if (item.band || item.element.matches(".scroll-direction-fab, .nl-shelf, .nl-band")) continue;
+    if (item.band || item.element.matches(".scroll-direction-fab, .entries-fab, .nl-band")) continue;
     for (const { element, box } of visible) {
       if (item.element.contains(element) || !intersects(item.box, box, 0.5)) continue;
       const overlap = { left: Math.max(item.box.left, box.left), right: Math.min(item.box.right, box.right), top: Math.max(item.box.top, box.top), bottom: Math.min(item.box.bottom, box.bottom) };
@@ -505,9 +513,10 @@ for (const phone of PHONES) {
       await page.keyboard.press("Escape");
     }
 
-    // Splits: a group with its group bar and add expense, settle up, history.
+    // Splits: a group with its round add expense (no group bar floats over
+    // the list in the new look), settle up, history.
     await open(page, `/splits?view=person-tim&month=${THIS_MONTH}&split_group=${group.id}`, "article.panel-splits .splits-lead");
-    await audit("splits, a group (group bar, add expense)");
+    await audit("splits, a group (add expense)");
     await page.evaluate(() => window.scrollTo(0, 0));
     if (await reach(page, problems, "splits, settle up", async () => {
       await page.locator(".splits-lead").getByRole("button", { name: "Settle up" }).click({ timeout: 10_000 });

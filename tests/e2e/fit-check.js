@@ -406,7 +406,7 @@ function fitProblemsInPage({ root: rootSelector, ignore, notChoosers, mustSee, m
       return steps;
     };
     // Where a walk stopped at a fixed or sticky bar the content scrolls out
-    // from under (the foot, the shelf, a stuck day header), or at the edge
+    // from under (the foot, a stuck day header), or at the edge
     // of the box the control scrolls in, the control is part way out of
     // view, as when half scrolled out: it is measured in full view.
     const stopsAtScroll = (element, x, y) => {
