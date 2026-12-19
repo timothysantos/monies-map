@@ -4745,9 +4745,11 @@ never what it records.
     `--nl-rail-w` wide and the screen's height: "monies map", then the word
     bar's words one under another (`railWords`: the seven in their fixed
     order, then ask, check my books and help; 17 px, 300, the current one
-    800 in the accent on the card tone, Ask's thread count beside "ask").
-    The page sits beside it, left-aligned, its content at most 720 px
-    (`--nl-page-w`); the people row and month are its top and the ask
+    800 in the accent with a short accent bar at its left and no box, Metro
+    type; Ask's thread count beside "ask", the only count). The page sits
+    beside it with at most 880 px of content (`--nl-page-w`), centred in
+    its column when there is more room (`--nl-page-gap`), Home's big
+    number growing with it up to 160 px; the people row and month are its top and the ask
     field its foot, in a band of its own across the page column
     (`.nl-page-foot`, portalled by the shell, opaque in the page colour).
     `--nl-foot-h` is then that band's height (the shell measures it), so
@@ -4780,7 +4782,7 @@ never what it records.
       settlement as its dialog (`splitEditorInSheet`), and Splits' group,
       split and settlement dialogs are not modal there (`modal={false}`, no
       overlay, the dialog focused on open and focus given back to what had
-      it on close, `useDeskReturnFocus`).
+      it on close, `useDeskReturnFocus` in `desk-column.js`).
     - The category list (a popover from 761 px; package C's
       `category-picker-host.jsx` is untouched) is placed as the column by
       its popper wrapper (`:has(> .category-popover)`, a child `:has()`).
@@ -4802,6 +4804,18 @@ never what it records.
       hairline rows (title light, whose and "next" soft, amount heavy;
       dots while money is hidden; `upcoming` from `useHomeDeck`). With no
       card the note shows.
+  - The new look keeps no empty room for App's import banner while the
+    Imports answer is unknown (the old look reserves the last visit's
+    height): Home's top is the month, with no gap under it.
+  - The Ask page's own title is kept for screen readers only from 761 px:
+    the shell's title names the page.
+  - Settings' open section in the column takes focus as it opens (a named
+    region), and Escape from inside it closes it and gives focus back to
+    its row (`settings-section.jsx`).
+  - View and scope: on the desk Entries' filters are View and scope's, as
+    on a phone (the mock's desk "show only" panel): the Filters row opens
+    it in the right column, not modal (`shell-overlays.jsx`,
+    `desk-column.js`), and the page has no filter bar of its own there.
   - Notices in the page from 761 px: App's import banner
     (`.import-banner-slot`; `StateBanner` is package C's) is drawn as the
     page's words on a hairline with no box: title, its line soft, the
