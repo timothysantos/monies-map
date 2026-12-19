@@ -1368,3 +1368,39 @@ html[data-new-look] .cash-pad .cash-pad-save:disabled {
     padding-left: 12px;
   }
 }
+
+/* ---- A phone: the figures above the list take less room ------------------
+   Owner report, 2026-12-19: the search, the figures, the strip and their
+   gaps filled a screen before the first entry. Only gaps, padding and line
+   boxes shrink here: Spent's size, the type, the colours and the 44 px
+   targets stay (design.md "New look", "A phone's spacing"). */
+@media (max-width: 760px) {
+  html[data-new-look] .entries-panel-root > .panel-head {
+    margin-bottom: 2px;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals {
+    margin: 2px 0 4px;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals-lead {
+    padding-bottom: 2px;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals-pill {
+    padding-block: 4px;
+  }
+
+  html[data-new-look] .entries-panel-root .entries-totals-rows .lsd-row {
+    padding-block: 0;
+  }
+
+  html[data-new-look] .entries-panel-new-look-strip {
+    margin: 0;
+  }
+
+  /* The first day sits right under the strip; later days keep their air. */
+  html[data-new-look] .entries-panel-root .entries-date-group:first-child {
+    padding-top: 2px;
+  }
+}

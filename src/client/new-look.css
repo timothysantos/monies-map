@@ -1269,6 +1269,51 @@ html[data-new-look] body[data-page-action-bar] :is(.scroll-direction-fab, #nl-ou
   margin: 4px 0 12px;
 }
 
+/* ---- A phone: Home's month block and the strip take less room -----------
+   Owner report, 2026-12-19: the month block, the strip and its words filled
+   a screen before what is under them. Only gaps and line boxes shrink: the
+   big figure's size, the type and the 44 px targets stay. A word's share
+   number keeps a short line of its own, so a line of words is 44 px, not
+   the ~50 px the share's own 44 px line pushed it to; the sized words step
+   from 15–28 px to 15–23 px, so more fit on a line and fewer lines wrap
+   (design.md "New look", "A phone's spacing"). */
+@media (max-width: 760px) {
+  .nl-home {
+    gap: 6px;
+  }
+
+  .nl-month-block {
+    gap: 6px;
+  }
+
+  .nl-fillnum {
+    margin-top: 0;
+    line-height: 1;
+  }
+
+  .nl-rails {
+    margin-top: 4px;
+  }
+
+  .nl-strip {
+    gap: 2px;
+  }
+
+  /* The thin colour band keeps a 24 px reach for a hold. */
+  :is(.nl-strip, .nl-strip.is-compact) .nl-strip-bar {
+    height: 24px;
+    padding: 9px 0;
+  }
+
+  .nl-strip-share {
+    line-height: 1;
+  }
+
+  .nl-strip:not(.is-compact) .nl-strip-word {
+    font-size: calc(15px + (var(--nl-word-size, 15px) - 15px) * 0.62);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nl-ask-layer {
     animation: none;

@@ -204,3 +204,17 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+/* A phone: less air between the strip and the figures, and between their
+   sections (owner report, 2026-12-19; design.md "New look", "A phone's
+   spacing"). The type and the hairlines stay. */
+@media (max-width: 760px) {
+  .nl-figures {
+    gap: 14px;
+    padding-top: 4px;
+  }
+
+  .nl-figures-section {
+    padding-top: 8px;
+  }
+}

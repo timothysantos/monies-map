@@ -1193,3 +1193,43 @@ html[data-new-look] :is(.trip-edit-sheet, .trip-review-sheet, .trip-sheet) {
   --nls-fill: var(--nl-gold-fill);
   --nls-on-fill: var(--nl-on-fill);
 }
+
+/* ---- A phone: the group, the balance and its lines take less room ---------
+   Owner report, 2026-12-19: the group's words, the balance, Simplify,
+   History and Settle up, the search and their gaps filled a screen before
+   the first expense. Only gaps, padding and line boxes shrink: the
+   balance's size, the type, the colours and the 44 px targets stay
+   (design.md "New look", "A phone's spacing"). */
+@media (max-width: 760px) {
+  html[data-new-look] .shell.is-new-look .panel-splits .splits-lead {
+    gap: 6px;
+    margin: 2px 0 6px;
+  }
+
+  html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-amount-caption {
+    margin-top: 2px;
+  }
+
+  html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-chips,
+  html[data-new-look] .shell.is-new-look .panel-splits .splits-lead .lsd-rows {
+    margin-top: 0;
+  }
+
+  html[data-new-look] .shell.is-new-look .panel-splits :is(.splits-lead .lsd-row, .split-checks > summary) {
+    min-height: var(--nl-target);
+    padding-block: 4px;
+  }
+
+  html[data-new-look] .shell.is-new-look .panel-splits .splits-lead-actions {
+    margin-top: 2px;
+  }
+
+  html[data-new-look] .shell.is-new-look .panel-splits :is(.splits-search, .split-checks) {
+    margin-bottom: 2px;
+  }
+
+  /* The first day sits right under the lines above; later days keep their air. */
+  html[data-new-look] .shell.is-new-look .panel-splits .split-list-section .split-date-group:first-child .split-date-header {
+    margin-top: 2px;
+  }
+}
