@@ -409,8 +409,18 @@ for (const size of [{ width: 320, height: 568 }, { width: 375, height: 557 }, PH
 test("timing: the + opens Just paid within the budget at CPU 4x", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "CPU throttling is a Chromium feature");
   await start(page);
+  // The optional files the page asks for once it is quiet (the category
+  // list, View and scope's inside; use-route-warmup.js) are in before the
+  // clock starts, so the measure is the pad's open alone.
+  const optional = new Set();
+  page.on("requestfinished", (request) => {
+    const url = request.url();
+    if (/category-pick-list/.test(url)) optional.add("list");
+    if (/mobile-context-sheet/.test(url)) optional.add("view");
+  });
   await page.goto(`/entries?view=household&month=${MONTH}`);
   await expect(page.locator(".nl-words")).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => optional.size, { timeout: 20_000 }).toBe(2);
   await page.waitForLoadState("networkidle");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
