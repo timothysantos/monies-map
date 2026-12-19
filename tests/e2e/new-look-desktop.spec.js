@@ -331,6 +331,22 @@ for (const size of DESKS) {
   });
 }
 
+test("an Entries row on the desk is the phone's row: the owner named once, no line under the wallet", async ({ page }) => {
+  await start(page, { size: DESKS[1] });
+  await open(page, ENTRIES);
+  const row = page.locator(".entry-row-main").filter({ hasText: "iCloud" }).first();
+  await expect(row).toBeVisible();
+  await expect(row.locator(".entry-row-transfer > p")).toBeHidden();
+  await expect(row).toContainText("Citi Rewards");
+  const text = await row.innerText();
+  expect(text.match(/Joyce/g) ?? []).toHaveLength(1);
+  // The wallet sits on the second line beside the category word, one line.
+  const wallet = await box(row.locator(".entry-row-transfer"));
+  const category = await box(row.locator(".entry-row-category-label"));
+  expect(Math.abs(wallet.y - category.y)).toBeLessThanOrEqual(2);
+  expect(wallet.height).toBeLessThanOrEqual(category.height + 2);
+});
+
 test("between 761 and 1099 px: the rail and the page, sheets as before", async ({ page }) => {
   const size = { width: 900, height: 900 };
   await start(page, { size });

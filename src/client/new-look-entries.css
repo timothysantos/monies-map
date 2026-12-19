@@ -509,6 +509,22 @@ html[data-new-look] .entries-panel-root .entry-row-transfer > strong {
   display: inline;
 }
 
+/* The second line is the same at every width (the desk too): the wallet,
+   then the time beside it. The old wide row's line under the wallet (the
+   time and the owner again) is the owner chip's job here. */
+html[data-new-look] .entries-panel-root .entry-row-transfer > p {
+  display: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-transfer > .entry-row-time-inline {
+  display: inline;
+  white-space: nowrap;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-transfer > .entry-row-time-inline::before {
+  content: "\00a0\00b7\00a0";
+}
+
 /* The category word and the wallet are kept apart by a dot after the
    word (a line never starts with one); the chips by a space. */
 html[data-new-look] .entries-panel-root .entry-row-category-label::after {
