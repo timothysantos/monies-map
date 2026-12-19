@@ -5,8 +5,8 @@
    unchanged.
    - From 761 px, the rail: the word bar turned vertical at the left (the
      seven in their order, then ask, check my books and help), the page
-     beside it left-aligned and no wider than 720 px of content, the ask
-     field at the page's foot. Sheets open over the page as before.
+     beside it with at most 880 px of content (centred in its column when
+     there is more room), the ask field at the page's foot. Sheets open over the page as before.
    - From 1100 px, the desk: a right column too. Whatever is open shows
      there beside the page (a sheet, a dialog, the category list, Ask's
      thread, an open Settings section, Home's cards); with nothing open, a
@@ -19,11 +19,13 @@
   html[data-new-look] {
     --nl-rail-w: 200px;
     --nl-side-w: 0px;
-    /* The page's column and its content's widest. */
+    /* The page's column and its content's widest; wider than that, the
+       content is centred in its column, so the room either side is even. */
     --nl-page-pad: 36px;
-    --nl-page-max: 720px;
-    --nl-page-left: calc(var(--nl-rail-w) + var(--nl-page-pad));
+    --nl-page-max: 880px;
     --nl-page-w: min(var(--nl-page-max), calc(100vw - var(--nl-rail-w) - var(--nl-side-w) - 2 * var(--nl-page-pad)));
+    --nl-page-gap: max(0px, calc((100vw - var(--nl-rail-w) - var(--nl-side-w) - 2 * var(--nl-page-pad) - var(--nl-page-w)) / 2));
+    --nl-page-left: calc(var(--nl-rail-w) + var(--nl-page-gap) + var(--nl-page-pad));
     /* The shelf (Entries' +, Splits' add expense and group bar) and the
        ask field sit at the page's foot, not the screen's. */
     --nl-shelf-bottom: var(--nl-foot-h);
@@ -34,7 +36,7 @@
     box-sizing: border-box;
     width: calc(var(--nl-page-w) + 2 * var(--nl-page-pad));
     max-width: none;
-    margin: 0 0 0 var(--nl-rail-w);
+    margin: 0 0 0 calc(var(--nl-rail-w) + var(--nl-page-gap));
     padding-inline: var(--nl-page-pad);
   }
 
@@ -54,6 +56,25 @@
 
   html[data-new-look] .nl-home {
     padding: 4px 0 0;
+  }
+
+  /* Home's big number grows with the page column, up to 160 px. */
+  html[data-new-look] .nl-home .nl-fillnum {
+    font-size: calc(clamp(118px, calc(var(--nl-page-w) * 0.18), 160px) * var(--nl-number-scale, 1));
+  }
+
+  /* The Ask page: the shell's title names it, so its own (a phone's,
+     where it covers the shell's top) stays for screen readers only. */
+  html[data-new-look] .shell .ask-page .ask-head > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* ---- The rail: the word bar, vertical -------------------------------- */
@@ -107,13 +128,22 @@
     text-align: left;
   }
 
-  /* Metro type: the current word heavy, in the accent, on the card tone. */
-  html[data-new-look] .nl-word.is-current {
-    background: var(--nl-panel);
-  }
-
+  /* Metro type, no box: the current word heavy in the accent with a short
+     accent bar at its left; the others light. */
   html[data-new-look] .nl-word.is-current::after {
     display: none;
+  }
+
+  html[data-new-look] .nl-word.is-current::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 3px;
+    height: 18px;
+    border-radius: 2px;
+    background: currentColor;
+    translate: 0 -50%;
   }
 
   html[data-new-look] .nl-word-count {
@@ -132,7 +162,7 @@
     left: calc(var(--nl-rail-w) + 1px);
     z-index: 70;
     box-sizing: border-box;
-    padding: 8px 0 20px calc(var(--nl-page-pad) - 1px);
+    padding: 8px 0 20px calc(var(--nl-page-gap) + var(--nl-page-pad) - 1px);
     background: var(--page);
     font-family: var(--nl-font);
     font-variant-numeric: tabular-nums;
@@ -462,8 +492,9 @@
   /* ---- Settings: an open section is the column -------------------------- */
   /* The open section must be placed on the screen, so nothing around it
      may be the box a fixed child is placed in: not the page's size
-     container (styles.css's `container: shell`, whose queries start at
-     725 px and never match a page column of 720 px or less) and not the
+     container (styles.css's `container: shell`: its queries, from 725 px,
+     tune the old look's header and the classic Month at that width, so
+     on the desk the classic Month keeps its narrower layout) and not the
      panel's blur. */
   html[data-new-look] .shell.is-new-look {
     container-type: normal;
@@ -487,6 +518,7 @@
     /* Its rows keep their own height in the screen-tall column, and it
        scrolls (a row never shrinks under the next). */
     grid-auto-rows: max-content;
+    outline: none;
     align-content: start;
     width: var(--nl-side-w);
     height: 100dvh;
