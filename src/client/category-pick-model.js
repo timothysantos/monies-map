@@ -46,12 +46,15 @@ function matchRank(option, tokens) {
  *   value?: string | string[],
  *   bestGuess?: string | null,
  *   query?: string,
- *   pinned?: Array<{ value: string, label: string }>
+ *   pinned?: Array<{ value: string, label: string }>,
+ *   keepGuessInList?: boolean
  * }} input
+ *   `keepGuessInList`: the best guess stays in its A to Z place too, so a
+ *   guess that arrives after the list is drawn moves no row (the new look).
  * @returns {{ pinned: any[], best: any | null, rest: any[], isEmpty: boolean }}
  *   every item carries `isCurrent` (the checked one(s)).
  */
-export function buildCategoryList({ options, value = "", bestGuess = null, query = "", pinned = [] }) {
+export function buildCategoryList({ options, value = "", bestGuess = null, query = "", pinned = [], keepGuessInList = false }) {
   const current = new Set(Array.isArray(value) ? value : [value]);
   // A pinned row (All categories) is shown above the list, never twice.
   const pinnedValues = new Set(pinned.map((option) => option.value));
@@ -67,7 +70,7 @@ export function buildCategoryList({ options, value = "", bestGuess = null, query
   ranked.sort((left, right) => left.rank - right.rank || collator.compare(left.option.label, right.option.label));
 
   const guess = bestGuess && !NEVER_A_GUESS.has(bestGuess) ? ranked.find((item) => item.option.value === bestGuess) : undefined;
-  const rest = ranked.filter((item) => item !== guess).map((item) => mark(item.option));
+  const rest = ranked.filter((item) => keepGuessInList || item !== guess).map((item) => mark(item.option));
   return {
     pinned: pinned.map(mark),
     best: guess ? mark(guess.option) : null,

@@ -334,6 +334,15 @@ starts Off, and takes effect at once; turn it Off to go straight back.
   beside the Filters line. The bar opens into the same ring as on Home;
   while the list is filtered the ring shows what you picked in colour,
   with its total out of all the spending in the middle.
+  Each entry shows the shop large, its amount on the right and, under
+  them, its category in its own colour, the card and the time. The
+  category's picture sits faintly behind the entry. Tap the category's
+  name to change it. An entry on Splits shows your part beside the
+  amount: "half $11.05" when it is shared evenly, otherwise
+  "yours $11.27". On Splits, each one shows what you lent (+) or
+  borrowed (−) with the whole bill beside it ("of $22.55"), and who paid.
+  Tap any amount at the top of a page for a sheet with that amount and
+  where to go next: its entries, the plan, or asking about it.
 - **Month**: what is left to spend this month, about how much a day for
   the days left, the month against the money, and each category as a big
   name with a thin line under it: how much is left of its plan, or how far

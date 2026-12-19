@@ -14,6 +14,11 @@ export const splitsMessages = {
   // A refund's row (DOMAIN.md "Split Refund"), approved by the owner on
   // 2026-12-02. No payer name means the viewer got it.
   // "Tim got a refund of $800.00 for SINGAPORE AIRLINES" / "You got a refund of ..."
+  // The new look's activity row (owner-approved words, 2026-12-19): who
+  // paid on the second line, the whole bill beside the amount.
+  rowYouPaid: "you paid",
+  rowPaid: (name) => `${name} paid`,
+  rowOfTotal: (amount) => `of ${amount}`,
   refundPaidLine: ({ payerName, amount, purchase }) => `${payerName || "You"} got a refund of ${amount} for ${purchase}`,
   entryCount: (count) => countOf(count, "entry", "entries"),
   allClear: "All clear",

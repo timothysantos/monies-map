@@ -419,3 +419,44 @@ test("people and groups reach the page as palette tokens with a paper tint", () 
   assert.match(vars["--person-chip-bg"], /16%, var\(--paper\)\)$/);
   assert.match(getSplitGroupChipStyle("Okaeri")["--split-group-chip-bg"], /^color-mix\(in srgb, var\(--cat-[0-9a-f]{6}, #[0-9A-F]{6}\) 16%, var\(--paper\)\)$/);
 });
+
+// The new look's Entries and Splits rows (design.md "New look", the row):
+// the category word is its colour mixed with the ink, and the category's
+// faint mark sits behind the row's words. Both shares as
+// new-look-entries.css writes them; every word on a mark's stroke, and the
+// word itself on the page, meets AA in every preset in both modes.
+const NEW_LOOK_ROW_CSS = readFileSync(new URL("../src/client/new-look-entries.css", import.meta.url), "utf8");
+const MARK_SHARE = {
+  light: Number(NEW_LOOK_ROW_CSS.match(/:is\(\.entries-panel-root, \.panel-splits\) \{[^}]*--nl-row-mark-share: ([\d.]+);/)[1]),
+  dark: Number(NEW_LOOK_ROW_CSS.match(/\[data-mode="dark"\] :is\(\.entries-panel-root, \.panel-splits\) \{\s*--nl-row-mark-share: ([\d.]+);/)[1])
+};
+const CATEGORY_WORD_SHARE = Number(NEW_LOOK_ROW_CSS.match(/--entry-category-share: (\d+)%/)[1]) / 100;
+const ROW_INKS = ["--text", "--muted", ...["mint", "rose", "sky"].map((hue) => `--pastel-${hue}-ink`)];
+
+test("the new look row's category mark keeps every word over it at AA", () => {
+  assert.ok(MARK_SHARE.light > 0 && MARK_SHARE.dark >= MARK_SHARE.light, JSON.stringify(MARK_SHARE));
+  for (const preset of PRESETS) {
+    const share = preset.isDark ? MARK_SHARE.dark : MARK_SHARE.light;
+    for (const hex of CATEGORY_COLOURS) {
+      const under = mix(hexRgb(preset.cat(hex)), share, preset.rgb("--page"));
+      for (const ink of ROW_INKS) assertAA(preset.rgb(ink), under, `${preset.id} ${ink} over the ${hex} mark`);
+    }
+  }
+});
+
+test("the new look row's category word reads at AA on the page, and on its mark", () => {
+  for (const preset of PRESETS) {
+    const share = preset.isDark ? MARK_SHARE.dark : MARK_SHARE.light;
+    for (const hex of CATEGORY_COLOURS) {
+      const word = mix(hexRgb(preset.cat(hex)), CATEGORY_WORD_SHARE, preset.rgb("--text"));
+      assertAA(word, preset.rgb("--page"), `${preset.id} the ${hex} word`);
+      assertAA(word, mix(hexRgb(preset.cat(hex)), share, preset.rgb("--page")), `${preset.id} the ${hex} word on its mark`);
+    }
+  }
+});
+
+test("the guard bites: the owner's first 0.16 mark on a light page, or the word in its own colour, fails AA somewhere", () => {
+  const light = PRESETS.filter((preset) => !preset.isDark);
+  assert.ok(light.some((preset) => [...CATEGORY_COLOURS].some((hex) => contrast(preset.rgb("--muted"), mix(hexRgb(preset.cat(hex)), 0.16, preset.rgb("--page"))) < AA)));
+  assert.ok(PRESETS.some((preset) => [...CATEGORY_COLOURS].some((hex) => contrast(hexRgb(preset.cat(hex)), preset.rgb("--page")) < AA)));
+});

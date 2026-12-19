@@ -16,6 +16,8 @@ import "./new-look-strip.css";
 import "./new-look-sheet.css";
 // Fields, amounts, choices and switches, keyed by component (any page).
 import "./new-look-fields.css";
+// Lists, menus and states (figure menu, choosers, empty and loading).
+import "./new-look-lists.css";
 // The desk (rail, page and right column) comes last: it places the frames
 // above, never restyles them.
 import "./new-look-desk.css";

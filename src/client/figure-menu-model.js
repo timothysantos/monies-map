@@ -203,3 +203,34 @@ function viewSearch(search, view) {
   next.delete("entries_scope");
   return `?${next.toString()}`;
 }
+
+// A money amount as the app writes it: "$1,234.56", "-$12", "S$40.20",
+// "¥12,000", "$1.2k", "SGD 1,234.00".
+const MONEY_TEXT = /[-−+]?\s?(?:[A-Z]{1,3}\s?)?[$€£¥₹₩]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\b[A-Z]{3}\s\d[\d,]*(?:\.\d+)?/g;
+// Figures whose words are a range or a sentence, never one amount.
+const NO_AMOUNT_FIGURES = new Set(["pace", "insight", "statement"]);
+// What hidden money shows in place of any amount (no sign, no tone).
+export const HIDDEN_FIGURE = "••••";
+
+/**
+ * The amount the new look's menu shows large over its rows (design.md
+ * "Openable figures", the new look): the one amount the figure's own text
+ * holds, as the page writes it. A figure whose text holds no amount or more
+ * than one (a column with its plan beside it) shows none, so the menu never
+ * guesses which. With money hidden it is the hidden mark alone, so the
+ * menu says no amount and no sign.
+ * @param {{ fig: string, text?: string, hidden?: boolean }} figure
+ * @returns {string}
+ */
+export function figureAmount({ fig, text = "", hidden = false }) {
+  if (NO_AMOUNT_FIGURES.has(fig)) {
+    return "";
+  }
+  const words = String(text ?? "").replace(/\s+/g, " ").trim();
+  // Hidden money is written as the mark, perhaps with its currency.
+  const amounts = [...(words.match(MONEY_TEXT) ?? []), ...(words.match(/[-−+]?\s?\S{0,3}••••/g) ?? [])];
+  if (amounts.length !== 1) {
+    return "";
+  }
+  return hidden ? HIDDEN_FIGURE : amounts[0].trim();
+}

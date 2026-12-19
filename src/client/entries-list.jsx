@@ -10,7 +10,7 @@ import { EntryTransferTools } from "./entry-editor";
 import { EntryEditCard, EntrySplitsRow, EntryTransferMatchRow } from "./entry-edit-card";
 import { EntryCategoryQuickPick } from "./entry-category-quick-pick";
 import { BottomActions } from "./ui/lead-support-detail";
-import { buildEntryRowDisplay, getEntryOwnerCue } from "./entry-row-display";
+import { buildEntryRowDisplay, getEntryOwnerCue, splitAmountCents } from "./entry-row-display";
 import { addedByGlyph } from "./entry-source";
 import { moniesClient } from "./monies-client-service";
 import { PAGE_FLAG, pageFlagRef } from "./page-flags";
@@ -31,6 +31,9 @@ import { EntryTransferPurposeRow, offersTransferPurpose } from "./entry-transfer
 import { TripEventGlyph } from "./trip-event-glyph";
 import { repeatsMessages } from "./copy/en-SG-entries";
 import { tripEventsCopy } from "./copy/trip-events-copy";
+import { useNewLook } from "./new-look-switch";
+import { paletteColour } from "./palette-colour";
+import { CategoryGlyph } from "./ui-components";
 
 const {
   categories: categoryService,
@@ -146,6 +149,7 @@ export function EntriesDateGroups({
   onPickDay = undefined,
   pickDayLabel = /** @type {string} */ (tripEventsCopy.pickWholeDay)
 }) {
+  const newLook = useNewLook();
   const splitGroupOptions = useMemo(
     () => splitGroups.map((group) => ({
       value: group.id === "split-group-none" ? NON_GROUP_SPLIT_VALUE : group.id,
@@ -313,7 +317,11 @@ export function EntriesDateGroups({
                   {pickDayLabel}
                 </button>
               ) : null}
-              <span><span className="sr-only">{entriesMessages.dateNet}: </span><PrivateMoney className={moneyToneClass(flowTone(group.netMinor))}>{formatService.money(group.netMinor)}</PrivateMoney></span>
+              <span><span className="sr-only">{entriesMessages.dateNet}: </span>{newLook ? (
+                // The new look's day total: plain ink, the dollars heavy and
+                // the cents light, so it never reads as another entry.
+                <PrivateMoney className="entries-date-total"><DayTotal text={formatService.money(group.netMinor)} /></PrivateMoney>
+              ) : <PrivateMoney className={moneyToneClass(flowTone(group.netMinor))}>{formatService.money(group.netMinor)}</PrivateMoney>}</span>
               {onRefreshEntries ? (
                 <button
                   type="button"
@@ -483,6 +491,7 @@ function EntryRow({
   const isLinkedToSplits = Boolean(linkedSplitExpenseId);
   const display = buildEntryRowDisplay(entry, viewId, isLinkedToSplits);
   const ownerCue = getEntryOwnerCue(entry, isLinkedToSplits);
+  const newLook = useNewLook();
 
   useEffect(() => {
     if (!isEditing) {
@@ -595,7 +604,7 @@ function EntryRow({
             <strong>{category?.name ?? entry.categoryName}</strong>
           </div>
           <div className="entry-row-description">
-            <div className="entry-row-category-label">
+            <div className="entry-row-category-label" style={newLook && category ? { "--entry-category-colour": paletteColour(category.colorHex) } : undefined}>
               {entry.entryType === "transfer" ? (
                 <strong>{category?.name ?? entry.categoryName}</strong>
               ) : (
@@ -625,6 +634,9 @@ function EntryRow({
           </div>
           <div className="entry-row-right">
             <MemoizedEntryRowAmount
+              markIconKey={newLook && category ? category.iconKey : null}
+              markColour={newLook && category ? category.colorHex : null}
+              splitShare={newLook ? display.splitShare : null}
               primarySignedAmountMinor={display.primarySignedAmountMinor}
               amountTone={display.amountTone}
               secondarySignedAmountMinor={display.secondarySignedAmountMinor}
@@ -750,19 +762,44 @@ const MemoizedEntryRow = memo(EntryRow);
 // hidden money leaves it as it is.
 const SOURCE_GLYPH_ICONS = { "apple-pay": Nfc, ask: Sparkles };
 
-function EntryRowAmount({ primarySignedAmountMinor, secondarySignedAmountMinor, amountTone, addedBy = undefined }) {
-  useMoneyPrivacy();
+function DayTotal({ text }) {
+  const [whole, cents] = splitAmountCents(text);
+  return <><b>{whole}</b>{cents}</>;
+}
+
+// The new look's category mark (design.md "New look", the Entries row):
+// the category's own icon, big and faint in its colour, behind the row's
+// text just left of the amount (drawn from the amount's box, so it never
+// crosses a digit). Drawn only: the category word opens the list.
+function EntryRowAmount({ primarySignedAmountMinor, secondarySignedAmountMinor, amountTone, addedBy = undefined, markIconKey = null, markColour = null, splitShare = null }) {
+  const { areTotalsVisible } = useMoneyPrivacy();
+  const newLook = useNewLook();
   const glyph = addedByGlyph(addedBy);
+  const amountText = formatService.money(primarySignedAmountMinor);
+  // The new look writes the cents smaller (design.md "New look", the row).
+  const [whole, cents] = newLook ? splitAmountCents(amountText) : [amountText, ""];
   const GlyphIcon = glyph ? SOURCE_GLYPH_ICONS[glyph.kind] : null;
   return (
     <div className="entry-row-amount">
+      {markIconKey ? (
+        <span className="entry-row-mark" aria-hidden="true" style={{ color: paletteColour(markColour) }}>
+          <CategoryGlyph iconKey={markIconKey} />
+        </span>
+      ) : null}
+      {splitShare && areTotalsVisible ? (
+        // The view's part, beside the amount (hidden with money hidden).
+        <span className="entry-row-share">
+          {(splitShare.even ? entriesMessages.splitShareHalf : entriesMessages.splitShareYours)(formatService.money(splitShare.amountMinor))}
+        </span>
+      ) : null}
       <strong className={moneyToneClass(amountTone)}>
         {GlyphIcon ? (
           <span className={`entry-row-source is-${glyph.kind}`} role="img" aria-label={glyph.label} title={glyph.label}>
             <GlyphIcon size={12} strokeWidth={2.2} aria-hidden="true" />
           </span>
         ) : null}
-        {formatService.money(primarySignedAmountMinor)}
+        {newLook ? <b className="entry-row-dollars">{whole}</b> : whole}
+        {cents ? <small className="entry-row-cents">{cents}</small> : null}
       </strong>
       {secondarySignedAmountMinor != null ? <p>({formatService.money(secondarySignedAmountMinor)})</p> : null}
     </div>

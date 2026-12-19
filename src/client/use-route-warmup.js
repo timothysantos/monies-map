@@ -5,6 +5,9 @@ import { requiredTiming } from "./query-leases.js";
 import { ROUTE_IDS, getRouteModuleState, loadRouteModule } from "./route-modules.js";
 import { MOBILE_LAYOUT_QUERY } from "./use-viewport.js";
 import { loadShellOverlays } from "./shell-overlays-loader.js";
+import { warmChoosers } from "./chooser-warmup.js";
+import { preloadCategoryPicker } from "./category-picker-parts.js";
+import { isNewLook } from "./new-look-switch.js";
 
 // First-screen half of route warmup: the stable per-route handlers for the
 // tab links, and the effect that loads the engine. The engine itself (policy,
@@ -67,6 +70,20 @@ export function useRouteWarmupEngine(context) {
   useEffect(() => {
     engineRef.current?.update({ routeIdentity, routeWork, queryEpoch, availableMonths, summaryRange });
   }, [routeIdentity, routeWork, queryEpoch, availableMonths, summaryRange]);
+
+  // The new look's category list, late but not optional on the pages that
+  // choose categories (chooser-warmup.js): once the page is usable.
+  const tabId = routeIdentity?.tabId ?? "";
+  useEffect(() => {
+    if (!armed || !routeWork.usable) return;
+    warmChoosers({
+      routeId: tabId,
+      newLook: isNewLook(),
+      phone: window.matchMedia?.(MOBILE_LAYOUT_QUERY).matches === true,
+      saveData: Boolean(/** @type {any} */ (navigator).connection?.saveData),
+      online: navigator.onLine !== false
+    }, { sheet: () => preloadCategoryPicker(true), popover: () => preloadCategoryPicker(false) });
+  }, [armed, routeWork.usable, tabId]);
 }
 
 export function useRouteWarmup() {

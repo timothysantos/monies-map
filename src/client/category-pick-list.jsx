@@ -3,6 +3,7 @@ import { Check, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { requestCategoryGuess } from "./category-guess-api";
+import { useNewLook } from "./new-look-switch";
 import { buildCategoryList, flattenCategoryList } from "./category-pick-model";
 import { categoryPickCopy as copy } from "./copy/category-pick-copy";
 import { paletteColour } from "./palette-colour";
@@ -23,8 +24,18 @@ import { CategoryGlyph } from "./ui-components";
 // - The best guess is asked for once when the list opens (only when a
 //   `description` is given). The list waits for that answer for up to
 //   GUESS_WAIT_MS before it draws, so rows never jump under a finger.
+// - The new look (design.md "New look", the category list) draws the list
+//   at once instead: "best guess" over a held place of one row's height,
+//   then "A to Z" with every category (the guess too, in its place). The
+//   guess drops into the held place when it arrives (up to GUESS_SLOT_MS),
+//   so nothing below it moves. No guess: the place closes only when that
+//   answer came within GUESS_SETTLE_MS of opening and the list was not
+//   touched (too soon for a finger to be on its way); otherwise it stays
+//   an empty row, so a row never moves under a finger.
 
 export const GUESS_WAIT_MS = 350;
+export const GUESS_SLOT_MS = 2500;
+export const GUESS_SETTLE_MS = 250;
 
 // A mouse and keyboard device, not a touch one.
 export function canFocusSearchOnOpen() {
@@ -33,16 +44,17 @@ export function canFocusSearchOnOpen() {
     && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 }
 
-function useBestGuess(description) {
+function useBestGuess(description, waitMs = GUESS_WAIT_MS) {
   const text = String(description ?? "").trim();
-  const [state, setState] = useState({ ready: !text, guess: null });
+  const [state, setState] = useState({ ready: !text, guess: null, quick: false });
   useEffect(() => {
     if (!text) {
       return undefined;
     }
     const controller = new AbortController();
-    const finish = (guess) => setState((current) => (current.ready ? current : { ready: true, guess }));
-    const timer = window.setTimeout(() => finish(null), GUESS_WAIT_MS);
+    const openedAt = performance.now();
+    const finish = (guess) => setState((current) => (current.ready ? current : { ready: true, guess, quick: performance.now() - openedAt <= GUESS_SETTLE_MS }));
+    const timer = window.setTimeout(() => finish(null), waitMs);
     requestCategoryGuess(text, { signal: controller.signal }).then((guess) => {
       if (!controller.signal.aborted) {
         window.clearTimeout(timer);
@@ -53,8 +65,8 @@ function useBestGuess(description) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [text]);
-  return state;
+  }, [text, waitMs]);
+  return { ...state, asked: Boolean(text) };
 }
 
 /**
@@ -90,11 +102,24 @@ export default function CategoryPickList({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [pendingValue, setPendingValue] = useState("");
   const [error, setError] = useState("");
-  const { ready, guess } = useBestGuess(description);
+  const newLook = useNewLook();
+  const guessState = useBestGuess(description, newLook ? GUESS_SLOT_MS : GUESS_WAIT_MS);
+  const { guess } = guessState;
+  // The new look never waits to draw (above); the old one waits for the guess.
+  const ready = newLook || guessState.ready;
+  // Touched: a press, wheel or scroll in the list before the guess settled.
+  // Whether the guess's place stays is decided once, when the answer comes,
+  // and never changes after (a later press must not move a row).
+  const touchedRef = useRef(false);
+  const keepPlaceRef = useRef(/** @type {boolean | null} */ (null));
+  if (guessState.ready && keepPlaceRef.current === null) {
+    keepPlaceRef.current = touchedRef.current || !guessState.quick;
+  }
+  const holdsGuessPlace = newLook && guessState.asked && !query.trim();
 
   const list = useMemo(
-    () => buildCategoryList({ options, value, bestGuess: guess, query, pinned }),
-    [options, value, guess, query, pinned]
+    () => buildCategoryList({ options, value, bestGuess: guess, query, pinned, keepGuessInList: newLook }),
+    [options, value, guess, query, pinned, newLook]
   );
   const rows = useMemo(() => flattenCategoryList(list), [list]);
   const isBusy = pendingValue !== "";
@@ -158,7 +183,7 @@ export default function CategoryPickList({
     }
   }
 
-  function renderRow(row, index, extra = null) {
+  function renderRow(row, index, extra = null, rowClass = "") {
     const isActive = index === activeIndex;
     const colour = paletteColour(row.colorHex);
     return (
@@ -171,7 +196,7 @@ export default function CategoryPickList({
         aria-selected={row.isCurrent}
         disabled={isBusy && pendingValue !== row.value}
         data-category-option={row.value}
-        className={`category-pick-row ${row.isCurrent ? "is-selected" : ""} ${isActive ? "is-active" : ""}`}
+        className={`category-pick-row ${row.isCurrent ? "is-selected" : ""} ${isActive ? "is-active" : ""} ${rowClass}`}
         // The list is for pointing at: keep the search focused (and the touch
         // keyboard where it is) while a row is pressed.
         onMouseDown={(event) => event.preventDefault()}
@@ -236,6 +261,9 @@ export default function CategoryPickList({
       <div
         className={`category-pick-options ${variant === "sheet" ? "mobile-select-options" : ""}`}
         data-sheet-body={variant === "sheet" ? "" : undefined}
+        onPointerDown={() => { touchedRef.current = true; }}
+        onWheel={() => { touchedRef.current = true; }}
+        onScroll={() => { touchedRef.current = true; }}
       >
         {ready ? (
           <>
@@ -248,7 +276,15 @@ export default function CategoryPickList({
                 className="category-pick-listbox"
               >
                 {list.pinned.map((row, index) => renderRow(row, index))}
-                {list.best ? renderRow(list.best, bestIndex, <span className="category-pick-tag">{copy.bestGuess}</span>) : null}
+                {holdsGuessPlace && (list.best || !guessState.ready || keepPlaceRef.current) ? (
+                  <>
+                    <div className="category-pick-label" aria-hidden="true">{copy.bestGuess}</div>
+                    {list.best
+                      ? renderRow(list.best, bestIndex, <span className="category-pick-tag">{copy.bestGuess}</span>, "is-guess")
+                      : <div className={`category-pick-slot${guessState.ready ? " is-empty" : ""}`} aria-hidden="true" />}
+                    <div className="category-pick-label" aria-hidden="true">{copy.aToZ}</div>
+                  </>
+                ) : list.best ? renderRow(list.best, bestIndex, <span className="category-pick-tag">{copy.bestGuess}</span>) : null}
                 {list.rest.map((row, index) => renderRow(row, restStart + index))}
               </div>
             ) : null}

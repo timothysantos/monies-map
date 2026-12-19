@@ -4665,12 +4665,32 @@ never what it records.
   heavy figure; Income, Difference, Transfers and Outflow are light labels
   with heavy figures on hairlines (label over figure on a phone), their
   money tone as text only and their menus (`data-fig`) kept; Filters is
-  one light hairline row. Days are light type over a rule; rows are
-  hairline-separated with no rounded group: on a phone two lines (the
-  shop light and the amount heavy in its money tone; the category, the
-  wallet and the chips quiet under them, a note on a third), the
-  category's appearance button a 30 px mark with a 40 px reach, the
-  category label's reach 40 px, the person's colour edge kept. The + is
+  one light hairline row. Rows are the Metro row 'M1' (owner decisions,
+  2026-12-19), hairline-separated with no rounded group and no icon
+  column; the row's type sizes, spacing and mark are custom properties in
+  one block of `new-look-entries.css` ("The row's type and mark", shared
+  with Splits), so another pick is a change there. Line one: the shop as
+  typed, 26/200, from the row's left edge (after the person's colour
+  edge), and the amount at the right, 22/300 with its dollars heavy
+  (`<b>`) and cents light (`splitAmountCents`), in its money tone; on
+  Splits the view's part beside it, 13/300 in sky ink ("half $11.05"
+  when two share it evenly, else "yours $11.27"; `getLinkedSplitShare`,
+  from the row's own linked shares, hidden with money hidden). Line two
+  runs the full width, under the amount too, tight under the name (no
+  gap, 2 px): the category word in its colour mixed half with the ink (AA
+  on the page in every preset), a tap on it opens the category list
+  (reach 43 px); then the wallet and time and the chips, wrapping only
+  when the whole width runs out (6 px between its lines, so a reach never
+  covers a neighbour). A note is a third line. The category is also a big
+  faint mark of its own icon (68 px, turned -8°, `pointer-events: none`,
+  aria-hidden) behind the text, drawn from the amount's box so it sits just
+  left of the amount and never crosses a digit; its share of its colour
+  is 6% on a light page and 16% on a dark one, which keeps every word over
+  it at AA (`tests/colour-contrast.test.mjs`). The old appearance button
+  (change a category's icon and colour) is not on the row in the new look;
+  Settings' categories keep it. A day is its date 30/200 over a rule and
+  its total at the right in plain ink (dollars heavy, cents light), never
+  a money tone, so it does not read as another entry. The + is
   the accent, over the foot at the right; the list ends with room for it,
   so the last row scrolls clear, and the up/down shortcut is a plain mark
   (where it sits: the shell above). Pick several marks a row by a heavy name and the tick, its
@@ -4683,6 +4703,33 @@ never what it records.
   up a sheet's name and foot step down.
   A wide screen keeps the editor in place in the list (the shell's 760 px
   column leaves no room for a second one).
+- Lists, menus and states (`new-look-lists.css`, loaded with
+  `new-look.jsx`; scoped to each component's own class, never a page root,
+  so a portalled popover matches too):
+  - The figure menu (`figure-menu.js`, still the lazy, React-free chunk):
+    on a phone a sheet from the bottom over a scrim (a modal dialog: the
+    grab handle, the figure's name and period soft with Close at the
+    right, the figure itself at the amount size and weight, then its
+    places as hairline rows with ›); on a wide screen, or inside a dialog,
+    the same as a flat popover under the figure with a hairline and no
+    shadow. The figure is the one amount the figure's text holds
+    (`figureAmount`: none for a range, a sentence or two amounts; the
+    hidden mark alone with money hidden), stepping down to stay on one
+    line.
+  - Choosers: the one category list (below) and every other chooser's list
+    (the picker sheet's options, the filter's pick several, the pick-several
+    groups) are light hairline rows at the option size, the chosen one
+    heavy with the accent ✓, no icon discs. The ••• menus (Plan Studio's
+    row menu, an entry's Splits menu, Month's actions, the tab bar's more
+    menu) are flat boxes with hairline rows, a removal in rose ink.
+  - Empty: one light sentence (the title size, weight 200) and its one
+    action as a sky word with ›, no card, disc or fill. An error is the same
+    calm shape with one retry word. Loading is flat 12 px hairline-colour
+    bars in the boxes the page will fill (each keeps its height, so nothing
+    jumps), no slabs, shimmer or spinner, the one word "loading"; those
+    rules sit in `ui/states.css` under `html[data-new-look]`, because the
+    first screen's loading draws before the new look's stylesheet arrives.
+    The latest-data pill is a quiet word on a hairline, no spinner.
 - Splits and trips (`new-look-splits.css`, CSS only, loaded with
   `new-look.jsx` and scoped under `html[data-new-look]`, so the switch off
   leaves both pages exactly as they were): the same Splits route, trip
@@ -4696,8 +4743,17 @@ never what it records.
   light type; Settle up is the one fill, in the Splits orange (never
   behind a money tone), and History, Simplify settlement, + Add expense,
   Things to check, Usually shared's add and the settled sections are plain
-  words or hairline rows. The activity is days with a heavy rule and
-  hairline rows (name light left, the viewer's words and amount right).
+  words or hairline rows. The activity is days as on Entries (the date
+  30/200 over a rule, the entry count soft at the right) and the Entries
+  row (owner decision, 2026-12-19; `split-row-words.js`): no icon disc,
+  the shop as typed (a step smaller, 22 px, when it is long beside two
+  amounts), the category word in its colour then "you paid" or "Joyce
+  paid" (no amount) on the second line, the big amount what the viewer
+  lent (+, mint) or borrowed (-, rose) with "of $22.55", the whole bill,
+  small and light in sky ink beside it, and the category's faint mark
+  behind, left of the amounts. Money hidden, the household view, a
+  refund, a correction and a settle-up keep their own words, with no sign
+  and no bill beside it.
   Splits' own sheets and dialogs (a split, Settle up, a group, History,
   Archived, Usually shared, the linked entry; not the shared pickers) have
   a light title, hairline rows, plain-word chips and buttons and one
@@ -4920,6 +4976,24 @@ searched.
   only where a description is in hand. The list waits for the answer for up to
   350 ms before it draws, so no row ever moves under a finger; a late answer
   is dropped for that opening. With no answer the list is plain.
+- The new look (2026-12-19) draws the list at once instead: "best guess"
+  over a held place of one row's height (a hairline bar), then "a to z"
+  with every category, the guess in its place too (`keepGuessInList`). The
+  guess drops into the held place when it arrives (up to 2.5 s), so no row
+  below moves. With no guess the place closes if the person has not
+  touched the list yet, and otherwise stays an empty row. The search is an
+  underline (the accent while typing), the rows light at the option size
+  with no icon discs, the guess and the current one heavy, the current with
+  the accent ✓; the wide screen's popover is flat with a hairline and no
+  shadow. Its files load ahead once Entries, Ask or Splits is usable
+  (`chooser-warmup.js`, from `use-route-warmup.js` beside the shell's
+  overlays, with the parts in `category-picker-parts.js` so the first
+  screen never imports the host; never with the switch off, Save-Data or
+  offline), and the picker's lazy parts are module loaders
+  (`loaded-module.js`, shared with the sheets' package),
+  so a loaded list renders without suspending: React's fallback throttle
+  had added ~450 ms to the first open. First open at a 4x slower CPU went
+  from ~950 ms to ~170 ms (`tests/performance/category-list-open.spec.js`).
 - Focus decision: a device with hover and a fine pointer (a mouse or trackpad)
   focuses the search when the list opens, so typing just works. A touch device
   does not: the keyboard would cover the list and the person may want to scroll

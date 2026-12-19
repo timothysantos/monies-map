@@ -50,8 +50,29 @@ export function buildEntryRowDisplay(entry, viewId, isLinkedToSplits = false) {
     timeLabel: formatEntryTime(entry.time),
     primarySignedAmountMinor: hasWeightedTotal ? signedTotalAmountMinor : signedAmountMinor,
     amountTone: entryAmountTone(entry.entryType, signedAmountMinor),
-    secondarySignedAmountMinor: hasWeightedTotal ? signedAmountMinor : null
+    secondarySignedAmountMinor: hasWeightedTotal ? signedAmountMinor : null,
+    splitShare: isLinkedToSplits ? getLinkedSplitShare(entry, viewId) : null
   };
+}
+
+/**
+ * The part of a row on Splits that the view holds (design.md "New look", the
+ * row: "half $11.05" or "yours $11.27"), from the entry's own linked shares:
+ * the same share the row's split percent reads. `even` when two people
+ * share it half and half. Null when the entry carries no shares.
+ * @returns {{ amountMinor: number, even: boolean } | null}
+ */
+export function getLinkedSplitShare(entry, viewId) {
+  const shares = entry.linkedSplitShares ?? [];
+  if (!entry.linkedSplitExpenseId || !shares.length) {
+    return null;
+  }
+  const share = shares[getVisibleSplitIndex(entry, viewId)];
+  if (!share || typeof share.amountMinor !== "number") {
+    return null;
+  }
+  const even = shares.length === 2 && shares.every((item) => item.ratioBasisPoints === 5000);
+  return { amountMinor: Math.abs(share.amountMinor), even };
 }
 
 function namesBothWallets(entry) {
@@ -206,4 +227,17 @@ function getSignedTotalAmountMinor(entry) {
   }
 
   return -totalAmountMinor;
+}
+
+/**
+ * A row amount as the new look draws it (design.md "New look", the Entries
+ * row): the whole part and the cents apart, so the cents can be smaller.
+ * "-$880.26" is ["-$880", ".26"]; an amount with no cents (whole yen) or
+ * hidden money ("••••") is all whole, with no cents.
+ * @param {string} text
+ * @returns {[string, string]}
+ */
+export function splitAmountCents(text) {
+  const match = /^(.*\d)(\.\d+)$/.exec(String(text ?? ""));
+  return match ? [match[1], match[2]] : [String(text ?? ""), ""];
 }

@@ -72,7 +72,12 @@ export function ShellLoadingScreen({ environment, tabId, status, elapsedSeconds 
   const detail = ellipsizeText(status?.detail ?? "");
   // A past failure is worded plainly here too, never as its technical reason.
   const issueLine = describeLoadFailure(status?.issue);
-  const support = [messages.common.loading, detail, elapsedSeconds >= 5 ? `${elapsedSeconds}s` : ""].filter(Boolean).join(" · ");
+  // The new look says only that it is loading (and for how long, after 5 s):
+  // its hairlines are the rest (design.md "New look", loading). Read from
+  // the mark the switch sets on <html> at boot, so this file imports none
+  // of it.
+  const newLook = typeof document !== "undefined" && document.documentElement.hasAttribute("data-new-look");
+  const support = [messages.common.loading, newLook ? "" : detail, elapsedSeconds >= 5 ? `${elapsedSeconds}s` : ""].filter(Boolean).join(" · ");
   return (
     <main className="shell">
       <EnvironmentBanner environment={environment} />

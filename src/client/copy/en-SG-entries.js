@@ -56,6 +56,10 @@ export const entriesMessages = {
   totalIncome: "Income",
   totalDifference: "Difference",
   dateNet: "Daily net",
+  // The new look's row on Splits (owner-approved words, 2026-12-19): the
+  // viewer's part beside the amount, "half $11.05" when the split is even.
+  splitShareHalf: (amount) => `half ${amount}`,
+  splitShareYours: (amount) => `yours ${amount}`,
   addEntry: messages.shell.addEntry,
   editCategory: "Category",
   editDate: "Date",

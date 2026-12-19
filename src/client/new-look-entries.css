@@ -244,9 +244,15 @@ html[data-new-look] .entries-panel-new-look-strip {
 }
 
 /* ---- The day and its rows -------------------------------------------------- */
+/* The head itself stays within the stuck head's 52 px (--nl-stuck-head-h)
+   with its 30 px date; the air above a day is the group's, not the head's. */
 html[data-new-look] .entries-panel-root .entries-date-head {
-  padding: 18px 0 6px;
+  padding: 6px 0 4px;
   border-bottom: 1px solid var(--nl-line2);
+}
+
+html[data-new-look] .entries-panel-root .entries-date-group {
+  padding-top: 12px;
 }
 
 html[data-new-look] .entries-panel-root .entries-date-head > strong {
@@ -289,11 +295,79 @@ html[data-new-look] .entries-panel-root .entry-row:last-child {
   border-bottom: 0;
 }
 
-/* A row: the shop in light type with its category and wallet under it, the
-   amount heavy at the right in its money tone (text only), the person's
-   colour edge kept (person-colour.js, .has-owner-cue), the category's
-   appearance button small at the left, the chips quiet. */
+/* A row (owner decisions, 2026-12-19; the mock's Metro 'M1'): no icon
+   column. The shop as typed, large and light, from the row's left edge
+   (after the person's colour edge, person-colour.js, .has-owner-cue), the
+   amount on the right with its dollars heavy and its cents light; under
+   the shop one soft line that wraps when it must: the category word in its
+   colour (a tap opens the category list), the wallet and time, the chips
+   (on splits, the person, a trip); a note under that. The category is also
+   a big faint mark of its own icon behind the text, just left of the
+   amount (drawn from the amount's box, so it never crosses a digit).
+   The row is a wrapping line of the old look's own elements (the
+   description and the right column join it), so nothing moved in the DOM.
+   AA (tests/colour-contrast.test.mjs): the category word mixes its colour
+   with the ink (--entry-category-share), and the mark's share of its colour
+   (--nl-row-mark-share, lighter on a light page) keeps every text over it
+   at AA. */
+/* The row's type and mark, in one place: the owner is choosing between
+   the Metro rows (M1, M2, M3), so a change of pick is a change here. Splits'
+   activity rows read the same (new-look-splits.css). */
+html[data-new-look] :is(.entries-panel-root, .panel-splits) {
+  --nl-row-name-size: 26px;
+  --nl-row-name-weight: 200;
+  --nl-row-name-tracking: -1px;
+  --nl-row-amount-size: 22px;
+  --nl-row-amount-weight: 300;
+  --nl-row-amount-tracking: -0.6px;
+  --nl-row-dollars-weight: 800;
+  --nl-row-cents-size: var(--nl-row-amount-size);
+  --nl-row-cents-weight: 300;
+  --nl-row-meta-size: 13px;
+  --nl-row-name-leading: 1.08;
+  --nl-row-amount-leading: 1.1;
+  --nl-row-meta-leading: 1.3;
+  --nl-row-meta-gap: 2px;
+  /* Between the second line's own lines when it wraps (and under it), so
+     a word's or chip's 44 px reach stays short of the words beside it. */
+  --nl-row-meta-apart: 6px;
+  --nl-row-category-weight: 600;
+  --nl-row-share-size: 13px;
+  --nl-row-share-weight: 300;
+  --nl-row-name-size-long: 22px;
+  --nl-row-day-size: 30px;
+  --nl-row-day-weight: 200;
+  --nl-row-day-total-size: 15px;
+  --nl-row-day-total-weight: 700;
+  --nl-row-mark-size: 68px;
+  --nl-row-mark-gap: 14px;
+  --nl-row-mark-share: 0.06;
+}
+
+html[data-new-look][data-mode="dark"] :is(.entries-panel-root, .panel-splits) {
+  --nl-row-mark-share: 0.16;
+}
+
+/* The smallest phones: the day's date a step down, so it and the day's
+   words share one line. */
+@media (max-width: 360px) {
+  html[data-new-look] :is(.entries-panel-root, .panel-splits) {
+    --nl-row-day-size: 24px;
+  }
+}
+
 html[data-new-look] .entries-panel-root .entry-row-main {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  /* The name and its line sit tight (the owner's final spacing): no gap,
+     top-aligned, the meta line 2 px under the name. */
+  align-items: flex-start;
+  gap: 0;
+  min-height: 62px;
+  padding: 10px 0 8px 10px;
+  overflow: hidden;
   background: none;
   box-shadow: none;
 }
@@ -303,213 +377,322 @@ html[data-new-look] .entries-panel-root .entry-row-main.has-owner-cue {
   border-radius: 0;
 }
 
-html[data-new-look] .entries-panel-root .entry-row-category .category-icon {
-  width: 30px;
-  height: 30px;
-  border: 0;
-  box-shadow: none;
+html[data-new-look] .entries-panel-root :is(.entry-row-description, .entry-row-right) {
+  display: contents;
 }
 
-html[data-new-look] .entries-panel-root .entry-row-category .category-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
+/* Line one: the shop, then the amount. */
 html[data-new-look] .entries-panel-root .entry-row-description > strong {
+  order: 1;
+  display: -webkit-box;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   color: var(--nl-ink);
-  font-size: 17px;
-  font-weight: 300;
-  letter-spacing: -0.2px;
-  line-height: 1.2;
+  font-size: var(--nl-row-name-size);
+  font-weight: var(--nl-row-name-weight);
+  letter-spacing: var(--nl-row-name-tracking);
+  line-height: var(--nl-row-name-leading);
 }
 
-html[data-new-look] .entries-panel-root .entry-row-category-label strong {
-  color: var(--nl-soft);
-  font-size: 13px;
-  font-weight: 400;
+html[data-new-look] .entries-panel-root .entry-row-amount {
+  position: relative;
+  order: 2;
+  flex: none;
+  padding-left: 12px;
+  text-align: right;
 }
 
-html[data-new-look] .entries-panel-root .entry-row-transfer strong,
-html[data-new-look] .entries-panel-root .entry-row-transfer p,
-html[data-new-look] .entries-panel-root .entry-row-time-inline {
-  color: var(--nl-soft);
-  font-size: 13px;
+/* On Splits: the view's part beside the amount, small and light, on its
+   baseline ("half $11.05"). */
+html[data-new-look] .entries-panel-root .entry-row-amount {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: baseline;
+  justify-content: end;
+  column-gap: 8px;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-amount > p {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-share,
+html[data-new-look] .panel-splits .split-activity-of {
+  color: var(--nl-teal);
+  font-size: var(--nl-row-share-size);
+  font-weight: var(--nl-row-share-weight);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* A day's total: plain ink, never a money tone (it is not an entry), the
+   dollars heavy and the cents light. */
+html[data-new-look] .entries-panel-root .entries-date-actions .entries-date-total {
+  color: var(--nl-ink);
   font-weight: 300;
 }
 
-html[data-new-look] .entries-panel-root .entry-row-description p {
-  color: var(--nl-soft);
-  font-weight: 300;
+html[data-new-look] .entries-panel-root .entries-date-actions .entries-date-total b {
+  font-weight: var(--nl-row-dollars-weight);
 }
 
 html[data-new-look] .entries-panel-root .entry-row-amount > strong {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
+  font-size: var(--nl-row-amount-size);
+  font-weight: var(--nl-row-amount-weight);
+  letter-spacing: var(--nl-row-amount-tracking);
+  line-height: var(--nl-row-amount-leading);
 }
 
-/* A phone: two lines a row. The shop and the amount on the first; the
-   category, the wallet and the chips quiet on the second; a note, when
-   there is one, on a third. The same elements as the old look, placed by
-   the grid (the description's parts join the row's grid). */
+html[data-new-look] .entries-panel-root .entry-row-amount .entry-row-dollars {
+  font-weight: var(--nl-row-dollars-weight);
+}
+
+html[data-new-look] .entries-panel-root .entry-row-amount .entry-row-cents {
+  font-size: var(--nl-row-cents-size);
+  font-weight: var(--nl-row-cents-weight);
+}
+
+/* The break between line one and line two. */
+html[data-new-look] .entries-panel-root .entry-row-main::after {
+  content: "";
+  order: 3;
+  flex-basis: 100%;
+  height: 0;
+}
+
+/* Line two: the category word, the wallet and time, the chips. */
+html[data-new-look] .entries-panel-root .entry-row-category-label {
+  --entry-category-share: 50%;
+  order: 4;
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Its button's reach runs 6 px past it on each side, inside the row. */
+  max-width: calc(100% - 12px);
+  margin: var(--nl-row-meta-gap) 0 var(--nl-row-meta-apart);
+}
+
+html[data-new-look] .entries-panel-root .entry-row-category-label strong {
+  display: block;
+  color: color-mix(in srgb, var(--entry-category-colour, var(--nl-soft)) var(--entry-category-share), var(--nl-ink));
+  font-size: var(--nl-row-meta-size);
+  font-weight: var(--nl-row-category-weight);
+  line-height: var(--nl-row-meta-leading);
+  text-transform: lowercase;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-transfer {
+  order: 5;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: var(--nl-row-meta-gap) 10px var(--nl-row-meta-apart) 0;
+  color: var(--nl-soft);
+  font-size: var(--nl-row-meta-size);
+  line-height: var(--nl-row-meta-leading);
+}
+
+html[data-new-look] .entries-panel-root .entry-row-transfer :is(strong, p, .entry-row-time-inline) {
+  margin: 0;
+  white-space: normal;
+  color: var(--nl-soft);
+  font-size: var(--nl-row-meta-size);
+  font-weight: 300;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-transfer > strong {
+  display: inline;
+}
+
+/* The category word and the wallet are kept apart by a dot after the
+   word (a line never starts with one); the chips by a space. */
+html[data-new-look] .entries-panel-root .entry-row-category-label::after {
+  content: "\00a0\00b7\00a0";
+  color: var(--nl-soft);
+  font-size: var(--nl-row-meta-size);
+}
+
+html[data-new-look] .entries-panel-root .entry-row-category-label {
+  display: flex;
+  align-items: baseline;
+}
+
+html[data-new-look] .entries-panel-root .entry-pills {
+  order: 6;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: var(--nl-row-meta-gap) 0 var(--nl-row-meta-apart);
+  font-size: var(--nl-row-meta-size);
+  line-height: var(--nl-row-meta-leading);
+}
+
+html[data-new-look] .entries-panel-root .entry-pills .entry-chip:not(.entry-status-dot) {
+  min-width: 0;
+  max-width: 14em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Line three: a note. */
+html[data-new-look] .entries-panel-root .entry-row-description > p {
+  order: 7;
+  flex-basis: 100%;
+  /* Clear of a chip's reach on the line over it. */
+  margin: 2px 0 0;
+  color: var(--nl-soft);
+  font-size: var(--nl-row-meta-size);
+  font-weight: 300;
+}
+
+/* The mark: behind the text, left of the amount, turned a little. */
+html[data-new-look] .entries-panel-root .entry-row-mark {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: calc(100% + var(--nl-row-mark-gap) - 12px);
+  width: var(--nl-row-mark-size);
+  height: var(--nl-row-mark-size);
+  margin-top: calc(var(--nl-row-mark-size) / -2 + 12px);
+  opacity: var(--nl-row-mark-share);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-mark svg,
+html[data-new-look] .panel-splits .split-activity-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.6;
+}
+
+/* The old icon column: only its word is kept, for a screen reader. While
+   picking it holds the tick at the row's right, past the amount. */
+html[data-new-look] .entries-panel-root .entry-row-category {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main:not([aria-pressed]) .entry-row-category > :not(strong) {
+  display: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main[aria-pressed] {
+  padding-right: 36px;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main[aria-pressed] .entry-row-category {
+  top: 12px;
+  right: 4px;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main[aria-pressed] .entry-row-category > strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main[aria-pressed] .entry-pick-tick {
+  width: 24px;
+  height: 24px;
+}
+
+/* A day: its date large and light, its total at the right in plain ink
+   (below), on a rule. */
+/* One line, always: the date gives way (an ellipsis) before the day's
+   words and total wrap under it, so a stuck day stays one band. */
+html[data-new-look] .entries-panel-root .entries-date-head {
+  flex-wrap: nowrap;
+}
+
+html[data-new-look] .entries-panel-root .entries-date-head > .entries-date-actions {
+  flex: none;
+}
+
+html[data-new-look] .entries-panel-root .entries-date-head > strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--nl-row-day-size);
+  font-weight: var(--nl-row-day-weight);
+  letter-spacing: -1.2px;
+  line-height: 1.1;
+}
+
+html[data-new-look] .entries-panel-root .entries-date-actions > span,
+html[data-new-look] .entries-panel-root .entries-date-actions > span > * {
+  font-size: var(--nl-row-day-total-size);
+  font-weight: var(--nl-row-day-total-weight);
+}
+
+/* The trip chip and the repeat mark on the second line: words whose reach
+   (their ::before, entries-route.css) runs 14 px up and down, inside the
+   row's width so the row never scrolls sideways. Drawn over the line under
+   them, so its top cannot cut the reach short (a 15 px chip needs 44 px). */
+html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat) {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: visible;
+}
+
+html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat)::before {
+  inset: -14px 0;
+}
+
+/* The repeat mark is only a glyph: its own box is 40 px across. */
+html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip.entry-chip-repeat {
+  flex: none;
+  padding: 0 14px;
+}
+
+html[data-new-look] .entries-panel-root .entry-pills .entry-chip-trip > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 760px) {
-  html[data-new-look] .entries-panel-root .entry-row-main {
-    grid-template-columns: 44px fit-content(38%) minmax(0, 1fr) fit-content(42%);
-    grid-template-areas:
-      "icon name name amount"
-      "icon cat acct chips"
-      "icon note note note";
-    gap: 4px 0;
-    align-items: baseline;
-    min-height: 62px;
-    padding: 9px 0 14px 3px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-category {
-    grid-area: icon;
-    align-self: center;
-    justify-self: start;
-    padding-left: 6px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-amount {
-    padding-left: 10px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-description {
-    display: contents;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-description > strong {
-    grid-area: name;
-    min-width: 0;
-    -webkit-line-clamp: 2;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-category-label {
-    grid-area: cat;
-    margin: 0;
-    min-width: 0;
-    max-width: 44vw;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-category-label :is(.entry-row-category-button, strong) {
-    display: block;
-    max-width: 100%;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-category-label strong {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    line-height: 20px;
-  }
-
-  /* The label's tap reach: its own line, 8 px up into the gap under the
-     shop and down to the row's foot, 42 px in all. It is the button's own
-     box (padding, cancelled by a negative margin so nothing moves), not a
-     pseudo-element, so a row at the foot's edge keeps its whole reach in
-     view. It stops where the appearance button's starts (8 px apart), so
-     neither covers the other's. */
+  /* The word's tap reach: 14 px over and 12 px under its 17 px line, 43 px
+     in all, short of the middle of the shop's name over it and of a line
+     under it. It is the
+     button's own box (padding, cancelled by a negative margin so nothing
+     moves). */
   html[data-new-look] .entries-panel-root .entry-row-category-label .entry-row-category-button {
+    display: block;
     box-sizing: content-box;
-    padding: 8px 6px 14px 4px;
-    margin: -8px -6px -14px -4px;
+    max-width: 100%;
+    padding: 14px 6px 12px 4px;
+    margin: -14px -6px -12px -4px;
   }
 
   html[data-new-look] .entries-panel-root .entry-row-category-label .entry-row-category-button::after {
     display: none;
-  }
-
-  /* The category's appearance button: a 30 px mark with a 40 px reach. */
-  html[data-new-look] .entries-panel-root .entry-row-category .category-icon {
-    position: relative;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-category .category-icon::after {
-    content: "";
-    position: absolute;
-    inset: -6px -4px -6px -6px;
-  }
-
-  /* A trip chip on the second line: a word whose reach (its ::before,
-     entries-route.css) runs 13 px up and down, kept inside the row's width
-     so the row never scrolls sideways. The chip row itself clips nothing. */
-  html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat) {
-    position: relative;
-    display: inline-flex;
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: visible;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip:is(.entry-chip-trip, .entry-chip-repeat)::before {
-    inset: -13px 0;
-  }
-
-  /* The repeat mark is only a glyph: its own box is 40 px across. */
-  html[data-new-look] .entries-panel-root .entry-row-main .entry-pills .entry-chip.entry-chip-repeat {
-    flex: none;
-    padding: 0 14px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-pills .entry-chip-trip > span {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-description > p {
-    grid-area: note;
-    margin: 0;
-    font-size: 13px;
-  }
-
-  /* The wallet and time as one line of words, cut with an ellipsis. */
-  html[data-new-look] .entries-panel-root .entry-row-transfer {
-    grid-area: acct;
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--nl-soft);
-    font-size: 13px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-transfer > strong {
-    display: inline;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-transfer::before {
-    content: "\00b7";
-    margin: 0 5px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-row-amount {
-    grid-area: amount;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-pills {
-    grid-area: chips;
-    /* The chips fill their column and shrink inside it (each chip cuts
-       its own words with an ellipsis), so nothing here clips a chip's
-       tap reach. */
-    justify-self: stretch;
-    justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
-    max-width: 100%;
-    padding-left: 8px;
-  }
-
-  html[data-new-look] .entries-panel-root .entry-pills .entry-chip:not(.entry-status-dot) {
-    min-width: 0;
-    max-width: 10em;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
   /* A phone's figures: the label over the figure, so six figures fit. */
@@ -546,6 +729,7 @@ html[data-new-look] .entries-panel-root .entry-pills .entry-status-dot {
   min-width: 8px;
   height: 8px;
   min-height: 8px;
+  flex: none;
   align-self: center;
 }
 

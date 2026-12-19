@@ -189,7 +189,10 @@ test.describe("Splits", () => {
     await expect(short).toBeVisible();
     expect(await style(short, "color")).not.toBe(ink);
     expect(await style(short, "background-color")).toBe("rgba(0, 0, 0, 0)");
-    await expect(page.locator(".panel-splits .split-list-section")).toContainText(/you borrowed/i);
+    // Borrowed is the minus on the amount (owner decision, 2026-12-19: the
+    // sign replaced "you borrowed"), with the whole bill beside it.
+    await expect(page.locator(".split-activity-card .money-short .split-activity-dollars").first()).toHaveText(/^-/);
+    await expect(page.locator(".split-activity-card .split-activity-of").first()).toHaveText(/^of /);
   });
 
   test("on a wide screen + Add expense opens the calm dialog and still saves the expense", async ({ page }) => {
