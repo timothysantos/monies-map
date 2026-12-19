@@ -211,6 +211,19 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) :is(.lsd-titl
   line-height: 1.05;
 }
 
+/* The name as a field: no box when it has focus, the accent line under it
+   (the frame focuses it on open, so it must not draw a ring). */
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-title-input {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-title-input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--nl-gold-fill);
+}
+
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-subtitle {
   color: var(--nl-soft);
   font-size: 14px;
@@ -260,6 +273,7 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-rows {
 
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content) .lsd-row {
   min-height: var(--nl-row-min);
+  padding: 8px 0;
   border: 0;
   border-top: var(--nl-hairline);
   border-radius: 0;
