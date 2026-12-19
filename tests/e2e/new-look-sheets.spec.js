@@ -10,8 +10,10 @@ import { postJson, reseedDemo } from "./helpers";
 // wide screen: the page colour, square, flat, a "close" word at the top
 // left, the title light, one accent button naming the action, every other
 // action a word (delete in the rose ink), the accent outline for keyboard
-// focus, and the first field focused on open with Enter saving. With the
-// switch off the frames are as they were.
+// focus. The accent button is always the accent: Done (closes, no request)
+// while nothing changed, the act once something has. A sheet that edits
+// (the entry sheet) focuses nothing on open; one that creates focuses its
+// first field. Enter saves. With the switch off the frames are as they were.
 
 const PHONE = { width: 390, height: 844 };
 const DESK = { width: 1280, height: 900 };
@@ -114,7 +116,7 @@ test("with the switch off the sheets keep their round ×, rounded top and the sh
 });
 
 for (const mode of ["dark", "light"]) {
-  test(`the entry sheet in ${mode}: one flat frame, "close" at the top left, the first field focused, Enter saves`, async ({ page }) => {
+  test(`the entry sheet in ${mode}: one flat frame, "close" at the top left, nothing focused, Done then Save, Enter saves`, async ({ page }) => {
     const description = `NL SHEETS ${mode.toUpperCase()} ${Date.now()}`;
     await start(page, { mode, seed: (current) => seedEntry(current, description) });
     await openEntries(page);
@@ -134,31 +136,34 @@ for (const mode of ["dark", "light"]) {
     expect(closeBox.x).toBeLessThan(titleBox.x);
     expect(closeBox.x).toBeLessThanOrEqual(24);
     expect(Number(await style(sheet.locator(".entry-composer-copy > strong"), "font-weight"))).toBeLessThanOrEqual(300);
-    // The first field the person types into has focus: the name.
-    await expect(sheet.getByRole("textbox", { name: "Description" })).toBeFocused();
-    // Nothing changed yet: Save is the one disabled look, no fill, its word
-    // still readable in the soft ink.
-    const save = sheet.getByRole("button", { name: "Save", exact: true });
-    await expect(save).toBeDisabled();
-    expect(await style(save, "background-color")).toBe(TRANSPARENT);
-    expect(await style(save, "color")).toBe(await token(page, "--nl-soft"));
-    expect(await style(save, "opacity")).toBe("1");
-    expect(await filledInside(sheet)).toEqual([]);
+    // An entry that is there already: nothing takes focus, so no keyboard
+    // rises; the name has no accent line while it is not focused.
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("entry-mobile-sheet"))).toBe(true);
+    const name = sheet.getByRole("textbox", { name: "Description" });
+    await expect(name).not.toBeFocused();
+    expect(await style(name, "border-bottom-color")).toBe(TRANSPARENT);
+    // Nothing changed: the one accent button reads Done.
+    const done = sheet.getByRole("button", { name: "Done", exact: true });
+    await expect(done).toBeEnabled();
+    expect(await style(done, "background-color")).toBe(await tokenFill(page, "--nl-gold-fill"));
+    expect((await done.boundingBox()).height).toBeGreaterThanOrEqual(56);
+    expect(await filledInside(sheet)).toEqual([expect.stringContaining('"Done"')]);
+    await expect(sheet.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
     // Delete and the bar's other word are words, not boxes.
-    for (const name of ["Delete entry", "Close"]) {
-      const word = sheet.getByRole("button", { name, exact: true });
-      expect(await style(word, "background-color"), name).toBe(TRANSPARENT);
-      expect(await style(word, "border-top-width"), name).toBe("0px");
+    for (const word of ["Delete entry", "Close"]) {
+      const button = sheet.getByRole("button", { name: word, exact: true });
+      expect(await style(button, "background-color"), word).toBe(TRANSPARENT);
+      expect(await style(button, "border-top-width"), word).toBe("0px");
     }
     expect(await style(sheet.getByRole("button", { name: "Delete entry" }), "color")).toBe(await token(page, "--nl-red"));
     // One set: the other word is in the link colour here as on every page.
     expect(await style(sheet.getByRole("button", { name: "Close", exact: true }), "color")).toBe(await token(page, "--nl-teal"));
-    // A changed amount: Save is now the one accent fill in the sheet, 56 px.
+    // A changed amount: the same accent button now says Save.
     const amount = sheet.getByRole("textbox", { name: "Amount" });
     await amount.fill("91.20");
+    const save = sheet.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeEnabled();
     expect(await style(save, "background-color")).toBe(await tokenFill(page, "--nl-gold-fill"));
-    expect((await save.boundingBox()).height).toBeGreaterThanOrEqual(56);
     expect(await filledInside(sheet)).toHaveLength(1);
     // Enter in the amount saves.
     const saved = page.waitForRequest((request) => request.url().includes("/api/entries/update"));
@@ -167,6 +172,42 @@ for (const mode of ["dark", "light"]) {
     await expect(sheet).toBeHidden();
   });
 }
+
+test("Done with nothing changed closes the sheet and sends nothing", async ({ page }) => {
+  const description = `NL SHEETS DONE ${Date.now()}`;
+  await start(page, { seed: (current) => seedEntry(current, description) });
+  await openEntries(page);
+  const requests = [];
+  page.on("request", (request) => { if (/\/api\/entries\/(update|delete|create)/.test(request.url())) requests.push(request.url()); });
+  const sheet = await openEntrySheet(page, description);
+  await sheet.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  // Enter on an unchanged sheet is Done too.
+  const again = await openEntrySheet(page, description);
+  await again.getByRole("textbox", { name: "Amount" }).press("Enter");
+  await expect(again).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(requests).toEqual([]);
+  await expect(page.locator(".entry-row").filter({ hasText: description })).toHaveCount(1);
+});
+
+test("a sheet that creates something focuses its first field: Create account", async ({ page }) => {
+  await start(page);
+  await page.goto("/settings?view=person-tim");
+  await page.getByRole("button", { name: /Accounts/ }).first().click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "+ Add account" }).first().click();
+  const surface = page.getByRole("dialog", { name: "Create account" });
+  await expect(surface).toBeVisible();
+  await expect(surface.getByLabel("Display name")).toBeFocused();
+  // Nothing typed yet: Done. Typed: the act, Create account.
+  await expect(surface.getByRole("button", { name: "Done", exact: true })).toBeEnabled();
+  await surface.getByLabel("Display name").fill(`Sheet account ${Date.now()}`);
+  await surface.getByLabel("Institution").fill("Sheet Bank");
+  const create = surface.locator(".lsd-bottom").getByRole("button", { name: "Create account" });
+  await expect(create).toBeEnabled();
+  expect(await style(create, "background-color")).toBe(await tokenFill(page, "--nl-gold-fill"));
+  await surface.getByRole("button", { name: "Close account dialog" }).click();
+});
 
 test("Enter in the note starts a new line and saves nothing", async ({ page }) => {
   const description = `NL SHEETS NOTE ${Date.now()}`;
@@ -191,9 +232,9 @@ test("a keyboard focus ring is the accent outline, square, never a blue ring", a
   await openEntries(page);
   const sheet = await openEntrySheet(page, description);
   const close = sheet.getByRole("button", { name: "Close edit entry" });
-  // Shift+Tab from the focused name, past the hide-money eye, reaches the word.
+  // Tab from the sheet (nothing is focused in it) reaches the word first.
   for (let step = 0; step < 4 && !(await close.evaluate((element) => element === document.activeElement)); step += 1) {
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
   }
   await expect(close).toBeFocused();
   expect(await style(close, "outline-style")).toBe("solid");
@@ -327,7 +368,7 @@ test.describe("phone fit with the heavy household", () => {
     await fakeKeyboard(page);
   });
 
-  test("the entry sheet with its first field focused and the keyboard up, the delete question and a chooser fit", async ({ page }) => {
+  test("the entry sheet, then its name focused with the keyboard up, the delete question and a chooser fit", async ({ page }) => {
     await start(page, { seed: seedStressHousehold });
     await openEntries(page, `/entries?view=person-tim&month=${STRESS.month}`);
     const row = page.locator(".entry-row").filter({ hasText: STRESS.longShop.slice(0, 20) }).first();
@@ -337,8 +378,9 @@ test.describe("phone fit with the heavy household", () => {
       await row.locator(".entry-row-amount").click();
       const sheet = page.getByRole("dialog", { name: "Edit entry" });
       await expect(sheet).toBeVisible();
-      await expect(sheet.getByRole("textbox", { name: "Description" })).toBeFocused();
+      await expect(sheet.getByRole("textbox", { name: "Description" })).not.toBeFocused();
       await expectFits(page);
+      await sheet.getByRole("textbox", { name: "Description" }).focus();
       await setKeyboard(page, phone.keyboard);
       await expectFits(page, { mustSee: [":focus"] });
       await setKeyboard(page, 0);

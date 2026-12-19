@@ -10,6 +10,7 @@ import { InlineError } from "./ui-states";
 import { SettlementLockNotice } from "./settlement-lock-notice";
 import { SheetDiscardConfirm, SheetDragHandle, useSheetSwipeDismiss } from "./sheet-swipe";
 import { ConfirmLead, SheetDialog } from "./sheet-dialog";
+import { SheetPrimaryButton } from "./sheet-frame";
 import { SplitExpenseCard } from "./split-expense-card";
 import { SplitGroupCard } from "./split-group-card";
 import { SplitSettlementCard } from "./split-settlement-card";
@@ -178,9 +179,8 @@ export function SplitExpenseDialog({ dialog, groupOptions, people, categoryOptio
                   </button>
                 )}
                 primary={readOnly ? null : (
-                  <button type="submit" className="lsd-primary" disabled={isSubmitting || isSaveDisabled}>
-                    {isSubmitting ? messages.common.saving : splitsMessages.saveExpense}
-                  </button>
+                  // isSaveDisabled is "nothing changed": the new look reads Done and closes.
+                  <SheetPrimaryButton className="lsd-primary" label={isSubmitting ? messages.common.saving : splitsMessages.saveExpense} disabled={isSaveDisabled} busy={isSubmitting} isDirty={!isSaveDisabled} onDone={onClose} />
                 )}
               />
             </div>
@@ -263,9 +263,7 @@ export function SplitSettlementDialog({ dialog, groupOptions, people, formError,
                   </button>
                 )}
                 primary={readOnly ? null : (
-                  <button type="submit" className="lsd-primary" disabled={isSubmitting || isSaveDisabled}>
-                    {isSubmitting ? messages.common.saving : dialog?.id ? splitsMessages.saveSettlementEdit : splitsMessages.saveSettlement}
-                  </button>
+                  <SheetPrimaryButton className="lsd-primary" label={isSubmitting ? messages.common.saving : dialog?.id ? splitsMessages.saveSettlementEdit : splitsMessages.saveSettlement} disabled={isSaveDisabled} busy={isSubmitting} isDirty={!isSaveDisabled} onDone={onClose} />
                 )}
               />
             </div>

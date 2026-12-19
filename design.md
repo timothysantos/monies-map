@@ -1963,7 +1963,8 @@ actions; it gives them the layout:
   the end). The first field takes focus, so the close button shows no ring.
 - In the new look both take its one sheet frame ("New Look", "Sheets,
   dialogs and buttons"): "close" as a word at the top left instead of the
-  round ×, and on a phone the first field focused on open.
+  round ×, the accent button reading Done until something changes, and on
+  a phone a creating dialog's first field focused on open.
 - Fits the window: every desktop dialog (`.note-dialog-content`) is at most
   `min(86vh, 100dvh - 48px)` tall (a `vh` line first for browsers without
   `dvh`) and centred, so its top is never above the window. In `SheetDialog`
@@ -4580,22 +4581,32 @@ never what it records.
   place, the category's appearance, stays as a plain mark); hairline rows,
   the label soft and small, the value 19/600. The bar: plain words, then
   the one accent button, 56 px, naming the action (on a wide screen at its
-  own width at the end). One button set, anywhere in the new look:
-  primary the accent; secondary a teal word; danger a rose word, never a
-  fill (a confirmation's action too); disabled one look in every preset
-  and mode (no fill, a hairline frame, the words in the soft ink, AA on
-  the page); an icon action in a sheet the mark alone in teal. Keyboard
+  own width at the end). The accent button is always the accent
+  (`SheetPrimaryButton`, `sheetPrimaryState`): while nothing has changed
+  it reads Done and only closes the sheet (no request; Enter does the
+  same); once something changes it names the act ("Save", "Settle up");
+  while saving it stays the accent, not pressable. Only what cannot be
+  saved yet (or a dialog that does not track changes, such as a typed
+  confirmation, while it is not ready) looks disabled, with a plain
+  reason under it. One button set, anywhere in the new look: primary the
+  accent; secondary a teal word; danger a rose word, never a fill (a
+  confirmation's action too); disabled one look in every preset and mode
+  (no fill, a hairline frame, the words in the soft ink, AA on the page);
+  an icon action in a sheet the mark alone in teal. Keyboard
   focus is a 2 px accent outline, square, on buttons, links and options,
   never the browser's blue ring (fields mark focus with their own line);
   the frame itself never shows one. A chooser's options are words on
   hairlines (21/300, the chosen one 800 with the accent tick), no colour
-  disc. Behaviour, new look only (the old look as it was): a form sheet's
-  first field takes focus on open (`data-autofocus`, else the first text
-  field, number or note; never a choice, a date, a search in a list, a
-  read-only bank fact or a field in a closed fold), so typing starts at
-  once; Enter in a one-line field saves the sheet (its form's submit), in
-  a note it starts a new line. Pickers and View and scope are choosers and
-  focus nothing. Nothing animates a sheet in; it opens in one frame.
+  disc. Behaviour, new look only (the old look as it was): a sheet that
+  creates something (`focusOnOpen="first-field"`: Add entry, Create
+  account, a new category or match rule) focuses its first field on open
+  (`data-autofocus`, else the first text field, number or note; never a
+  choice, a date, a search in a list, a read-only bank fact or a field in
+  a closed fold), so typing starts at once; a sheet that shows or edits
+  what is there (the entry sheet, a split) focuses nothing, so no
+  keyboard rises (owner decision, 2026-12-19). Enter in a one-line field
+  saves the sheet (its form's submit), in a note it starts a new line.
+  Pickers and View and scope are choosers and focus nothing. Nothing animates a sheet in; it opens in one frame.
   Pages keep only what is their own (Splits' orange save, the Imports desk
   panel, lowercase fixed titles, the editor in place on a wide screen).
   `tests/new-look-sheet.test.mjs`, `tests/e2e/new-look-sheets.spec.js`;

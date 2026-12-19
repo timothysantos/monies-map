@@ -1,4 +1,7 @@
+import { useId } from "react";
+
 import { sheetSwipeCopy as copy } from "./copy/sheet-swipe-copy";
+import { useNewLook } from "./new-look-switch";
 
 // What every sheet and dialog frame shares in the new look (design.md "New
 // look", "Sheets, dialogs and buttons"; new-look-sheet.css draws it): the
@@ -88,4 +91,65 @@ export function SheetCloseWord({ label, disabled = false, onClose, className = "
       {copy.closeWord}
     </button>
   );
+}
+
+/**
+ * What a sheet's accent button is now.
+ * - "act": it does the sheet's act (enabled).
+ * - "done": nothing changed, so it reads Done and closes (new look only).
+ * - "busy": the act is under way (the accent, not pressable).
+ * - "blocked": what is typed cannot be saved yet (disabled, with a reason).
+ * - "disabled": the old look's disabled button.
+ * `isDirty` undefined means the sheet does not track changes.
+ * @param {{ newLook: boolean, disabled?: boolean, busy?: boolean, isDirty?: boolean }} state
+ */
+export function sheetPrimaryState({ newLook, disabled = false, busy = false, isDirty = undefined }) {
+  if (!newLook) return disabled || busy ? "disabled" : "act";
+  if (busy) return "busy";
+  if (!disabled) return "act";
+  if (isDirty === false) return "done";
+  return "blocked";
+}
+
+/**
+ * The accent button for a state (sheetPrimaryState), without hooks.
+ * @param {{ state: string, label: any, className?: string, type?: "submit" | "button", onAct?: () => void, onDone?: () => void, blockedReason?: any, reasonId?: string }} props
+ */
+export function SheetPrimaryView({ state, label, className = "lsd-primary dialog-primary", type = "submit", onAct = undefined, onDone = undefined, blockedReason = null, reasonId = undefined }) {
+  if (state === "done") {
+    return (
+      <button type="button" className={`${className} is-done`} onClick={onDone}>
+        {copy.doneWord}
+      </button>
+    );
+  }
+  const button = (
+    <button
+      type={type}
+      className={`${className}${state === "busy" ? " is-busy" : ""}`}
+      disabled={state !== "act"}
+      aria-describedby={state === "blocked" ? reasonId : undefined}
+      onClick={onAct}
+    >
+      {label}
+    </button>
+  );
+  if (state !== "blocked") return button;
+  return (
+    <span className="nl-sheet-primary is-blocked">
+      {button}
+      <span id={reasonId} className="nl-sheet-blocked-reason">{blockedReason ?? copy.blockedReason}</span>
+    </span>
+  );
+}
+
+/**
+ * A sheet's one accent button (see sheetPrimaryState).
+ * @param {{ label: any, disabled?: boolean, busy?: boolean, isDirty?: boolean, className?: string, type?: "submit" | "button", onAct?: () => void, onDone?: () => void, blockedReason?: any }} props
+ */
+export function SheetPrimaryButton({ label, disabled = false, busy = false, isDirty = undefined, className = undefined, type = "submit", onAct = undefined, onDone = undefined, blockedReason = null }) {
+  const newLook = useNewLook();
+  const reasonId = useId();
+  const state = sheetPrimaryState({ newLook, disabled, busy, isDirty });
+  return <SheetPrimaryView state={state} label={label} className={className} type={type} onAct={onAct} onDone={onDone} blockedReason={blockedReason} reasonId={reasonId} />;
 }

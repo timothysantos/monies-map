@@ -358,6 +358,32 @@ html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popove
   cursor: default;
 }
 
+/* Under way (Saving...): still the accent, just not pressable again. */
+html[data-new-look] :is(.lsd-primary, .dialog-primary).is-busy:disabled,
+html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.lsd-primary, .dialog-primary).is-busy:disabled {
+  border: 0;
+  background: var(--nl-gold-fill);
+  color: var(--nl-on-fill);
+  cursor: progress;
+}
+
+/* What cannot be saved yet: the disabled button with a plain reason under
+   it, taking the button's place in the bar. */
+html[data-new-look] .nl-sheet-primary.is-blocked {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 96px;
+}
+
+html[data-new-look] .nl-sheet-blocked-reason {
+  color: var(--nl-soft);
+  font-family: var(--nl-font);
+  font-size: var(--nl-label-size);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
 /* Secondary: a word in the link colour, never a box. */
 html[data-new-look] :is(.lsd-quiet, .lsd-secondary, .dialog-secondary),
 html[data-new-look] :is(.entry-mobile-sheet, .note-dialog-content, .shell-popover) :is(.subtle-cancel:not(.icon-action), .subtle-action:not(.icon-action)) {

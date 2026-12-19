@@ -8,7 +8,7 @@ import { ResponsiveSelect } from "./responsive-select";
 import { SplitShareChoices } from "./split-share-choices";
 import { useNewLook } from "./new-look-switch";
 import { findSheetOpener, returnFocusFromSheet } from "./sheet-focus-return";
-import { focusFirstField, SheetCloseWord } from "./sheet-frame";
+import { focusFirstField, SheetCloseWord, SheetPrimaryButton } from "./sheet-frame";
 import { SheetDiscardConfirm, SheetDragHandle, useSheetSwipeDismiss } from "./sheet-swipe";
 import { InlineError } from "./ui-states";
 import { useKeyboardInset } from "./use-keyboard-inset";
@@ -42,8 +42,10 @@ import { lockPageKeyboardScroll } from "./page-scroll-lock";
 //   unchanged, the swipe closes it; changed, it springs back and asks
 //   "Discard changes?". The body is `data-sheet-body`: a drag starts there
 //   only while it is scrolled to its top.
-// In the new look (sheet-frame.jsx) the way out is a word at the top left
-// and the first field takes focus on open, so typing starts at once.
+// In the new look (sheet-frame.jsx) the way out is a word at the top left,
+// a sheet that creates something (`focusOnOpen="first-field"`) focuses its
+// first field on open so typing starts at once, and with nothing changed
+// the accent button reads Done and closes.
 export function EntryMobileSheet({
   title,
   description,
@@ -66,7 +68,11 @@ export function EntryMobileSheet({
   cancelLabel = "Cancel",
   isSaveDisabled = false,
   isSubmitting = false,
-  isDirty = false,
+  // Undefined: the sheet does not track changes (the accent button never
+  // turns into Done).
+  isDirty = undefined,
+  // "first-field" for a sheet that creates something (new look only).
+  focusOnOpen = undefined,
   secondaryAction = null,
   footerContent = null,
   onClose,
@@ -87,7 +93,7 @@ export function EntryMobileSheet({
   const scrollShards = useMemo(() => (sheet ? [sheet] : []), [sheet]);
   usePageKeyboardScrollLock();
   useKeyboardInset(sheet);
-  const swipe = useSheetSwipeDismiss({ sheet, isDirty, isSubmitting, onClose });
+  const swipe = useSheetSwipeDismiss({ sheet, isDirty: Boolean(isDirty), isSubmitting, onClose });
   const isTopSheet = useSheetStack();
   const newLook = useNewLook();
   const eventGuards = isolateEvents ? {
@@ -118,13 +124,14 @@ export function EntryMobileSheet({
             // Focus the sheet itself, not its first field, so opening a sheet
             // does not pop the phone keyboard. Editors that focus a field on
             // purpose still do so (then this does not run). The new look
-            // focuses the first field instead (owner decision, 2026-12-19).
+            // focuses the first field of a sheet that creates something
+            // (owner decision, 2026-12-19); one that edits focuses nothing.
             event.preventDefault();
             const container = event.currentTarget;
             if (!(container instanceof HTMLElement)) {
               return;
             }
-            if (newLook) {
+            if (newLook && focusOnOpen === "first-field") {
               focusFirstField(container, container.querySelector("[data-sheet-body]"));
             } else {
               container.focus({ preventScroll: true });
@@ -164,6 +171,9 @@ export function EntryMobileSheet({
                 event.preventDefault();
                 if (!isSaveDisabled) {
                   onSave();
+                } else if (newLook && isDirty === false && !isSubmitting) {
+                  // Nothing changed: Enter is Done, as the button says.
+                  onClose();
                 }
               }}
             >
@@ -197,7 +207,7 @@ export function EntryMobileSheet({
               <div className="entry-inline-actions entry-mobile-sheet-actions">
                 {secondaryAction}
                 <button type="button" className="subtle-cancel" onClick={onClose}>{cancelLabel}</button>
-                <button type="submit" className="dialog-primary" disabled={isSaveDisabled}>{saveLabel}</button>
+                <SheetPrimaryButton className="dialog-primary" label={saveLabel} disabled={isSaveDisabled} isDirty={isDirty} onDone={onClose} />
               </div>
             )}
             </form>

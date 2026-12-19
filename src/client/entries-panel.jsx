@@ -40,6 +40,7 @@ import { spendingCategoryShare } from "../domain/money-jobs";
 import { buildEntriesIslandContext } from "./entries-island-context";
 import { buildEntriesTotalsModel, describeEntryFilters } from "./entries-totals-model";
 import { EntriesFilterStack, SearchFilterInput } from "./entries-filter-stack";
+import { SheetPrimaryButton } from "./sheet-frame";
 import { EntryMobileSheet, EntrySplitGroupPickerFooter } from "./entry-mobile-sheet";
 import { useAskOriginSheet, useAskReturn } from "./use-ask-origin";
 import { applyCheckInAction, isCheckInActionApplied } from "./check-in-action";
@@ -1970,13 +1971,15 @@ export function EntriesPanel({
                       </button>
                     )}
                     primary={(
-                      <button
-                        type="submit"
+                      // The new look: Done (closes, no request) until something changes.
+                      <SheetPrimaryButton
                         className="lsd-primary"
-                        disabled={Boolean(savingEntryId) || Boolean(deletingEntryId) || !editingEntryCanSave}
-                      >
-                        {savingEntryId === activeEditingEntry.id ? messages.common.saving : "Save"}
-                      </button>
+                        label={savingEntryId === activeEditingEntry.id ? messages.common.saving : "Save"}
+                        disabled={Boolean(deletingEntryId) || !editingEntryCanSave}
+                        busy={Boolean(savingEntryId)}
+                        isDirty={hasEditingEntryChanges}
+                        onDone={closeEntryEditSheet}
+                      />
                     )}
                   />
                 </div>

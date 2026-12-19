@@ -20,7 +20,7 @@ register("data:text/javascript," + encodeURIComponent(
 ));
 globalThis.React = React;
 
-const { FIRST_FIELD_SELECTOR, SheetCloseWord, canTakeOpenFocus } = await import("../src/client/sheet-frame.jsx");
+const { FIRST_FIELD_SELECTOR, SheetCloseWord, SheetPrimaryView, canTakeOpenFocus, sheetPrimaryState } = await import("../src/client/sheet-frame.jsx");
 
 // A selector list split at its top-level commas (not those inside :is()).
 function splitSelectors(list) {
@@ -76,6 +76,37 @@ test("the close word shows 'close' and keeps the frame's own name, which starts 
   const disabled = renderToStaticMarkup(React.createElement(SheetCloseWord, { label: "Close dialog", disabled: true, onClose: () => {} }));
   assert.match(disabled, /disabled=""/);
   assert.doesNotMatch(disabled, /<svg/);
+});
+
+test("the accent button: Done with nothing changed, the act once something has, disabled only when it cannot save", () => {
+  const state = (options) => sheetPrimaryState({ newLook: true, ...options });
+  assert.equal(state({ isDirty: true }), "act");
+  // An entry with nothing changed: Done, which only closes.
+  assert.equal(state({ disabled: true, isDirty: false }), "done");
+  // Something that saves without a change (a receipt to confirm) still acts.
+  assert.equal(state({ disabled: false, isDirty: false }), "act");
+  // Changed but not savable, or a dialog that does not track changes
+  // (a typed confirmation): disabled, with a reason.
+  assert.equal(state({ disabled: true, isDirty: true }), "blocked");
+  assert.equal(state({ disabled: true }), "blocked");
+  assert.equal(state({ disabled: true, busy: true, isDirty: true }), "busy");
+  // The old look is as it was: never Done.
+  assert.equal(sheetPrimaryState({ newLook: false, disabled: true, isDirty: false }), "disabled");
+  assert.equal(sheetPrimaryState({ newLook: false, busy: true }), "disabled");
+  assert.equal(sheetPrimaryState({ newLook: false }), "act");
+});
+
+test("Done is a plain button that closes; a blocked button says why under it", () => {
+  const done = renderToStaticMarkup(React.createElement(SheetPrimaryView, { state: "done", label: "Save", onDone: () => {} }));
+  assert.equal(done, '<button type="button" class="lsd-primary dialog-primary is-done">Done</button>');
+  const act = renderToStaticMarkup(React.createElement(SheetPrimaryView, { state: "act", label: "Save" }));
+  assert.equal(act, '<button type="submit" class="lsd-primary dialog-primary">Save</button>');
+  const blocked = renderToStaticMarkup(React.createElement(SheetPrimaryView, { state: "blocked", label: "Save", reasonId: "r1" }));
+  assert.match(blocked, /<button type="submit" class="lsd-primary dialog-primary" disabled="" aria-describedby="r1">Save<\/button>/);
+  assert.match(blocked, /<span id="r1" class="nl-sheet-blocked-reason">Fill in what is missing above to save\.<\/span>/);
+  const busy = renderToStaticMarkup(React.createElement(SheetPrimaryView, { state: "busy", label: "Saving..." }));
+  assert.match(busy, /class="lsd-primary dialog-primary is-busy" disabled=""/);
+  assert.doesNotMatch(busy, /blocked-reason/);
 });
 
 test("every rule is scoped to the new look and keyed by a component, never a page", () => {

@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 
 import { EntryMobileSheet } from "./entry-mobile-sheet";
 import { useNewLook } from "./new-look-switch";
-import { SheetCloseWord } from "./sheet-frame";
+import { SheetCloseWord, SheetPrimaryButton } from "./sheet-frame";
 import { InlineError } from "./ui-states";
 import { BottomActions, LeadCard } from "./ui-components";
 import { useIsMobileLayout } from "./use-viewport";
@@ -84,7 +84,8 @@ export function ConfirmLead({ icon, title, subtitle = null, amount = null, tone 
  *   className?: string, tone?: "danger", lead?: any, errorMessage?: string, errorContent?: any,
  *   children?: any, primaryLabel?: any, primaryDisabled?: boolean, onSubmit?: () => void,
  *   quietLabel?: any, onQuiet?: () => void, destructive?: any, secondary?: any, hideSubmit?: boolean,
- *   isSubmitting?: boolean, isDirty?: boolean, onClose: () => void, wide?: boolean, asSheet?: boolean, dismissible?: boolean
+ *   isSubmitting?: boolean, isDirty?: boolean, onClose: () => void, wide?: boolean, asSheet?: boolean, dismissible?: boolean,
+ *   focusOnOpen?: "first-field", primaryBlockedReason?: any
  * }} props
  */
 export function SheetDialog({
@@ -109,7 +110,11 @@ export function SheetDialog({
   secondary = null,
   hideSubmit = false,
   isSubmitting = false,
-  isDirty = false,
+  // Undefined: the dialog does not track changes (its primary never reads Done).
+  isDirty = undefined,
+  // A dialog that creates something focuses its first field on a phone too.
+  focusOnOpen = undefined,
+  primaryBlockedReason = null,
   onClose,
   wide = false,
   asSheet = undefined,
@@ -132,16 +137,23 @@ export function SheetDialog({
   const submit = () => {
     if (!primaryDisabled && !isSubmitting) {
       void onSubmit?.();
+    } else if (newLook && isDirty === false && !isSubmitting) {
+      // Nothing changed: Enter is Done, as the button says.
+      close();
     }
   };
+  // The new look's accent button: Done (closes) with nothing changed, the
+  // act once something has, disabled with a reason only when it cannot be
+  // saved (sheet-frame.jsx).
   const primary = !hideSubmit && primaryLabel ? (
-    <button
-      type="submit"
+    <SheetPrimaryButton
       className={`lsd-primary dialog-primary${isDanger ? " is-danger" : ""}`}
+      label={primaryLabel}
       disabled={primaryDisabled}
-    >
-      {primaryLabel}
-    </button>
+      isDirty={isDirty}
+      blockedReason={primaryBlockedReason}
+      onDone={close}
+    />
   ) : null;
   const actions = (barClass) => (
     <BottomActions
@@ -178,6 +190,7 @@ export function SheetDialog({
         hideClose={!dismissible}
         isSubmitting={isLocked}
         isDirty={isDirty}
+        focusOnOpen={focusOnOpen}
         onClose={close}
         onSave={submit}
         footerContent={actions("is-sheet-bar")}

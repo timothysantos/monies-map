@@ -359,12 +359,14 @@ starts Off, and takes effect at once; turn it Off to go straight back.
 - **Sheets and boxes that open over a page** (an entry, a split, settle
   up, a question before deleting, a list to choose from): all look the
   same. **close** at the top left puts it away (so does pulling it down).
-  The one coloured button at the bottom says what it does ("save",
-  "settle up"); everything else is a word, and delete is in red. A button
-  you cannot use yet has no colour and just an outline. When the sheet
-  has something to type, the first box is ready for typing as it opens,
-  and pressing Enter in a one-line box saves (in a note it starts a new
-  line).
+  The one coloured button at the bottom says what it does: **Done** while
+  you have changed nothing (it just closes), then **Save** (or "settle
+  up") once you change something. Everything else is a word, and delete
+  is in red. If something you typed cannot be saved yet, the button has
+  no colour and a short line under it says why. A sheet for something new
+  (a new entry or account) is ready for typing as it opens; one that
+  shows what is there opens without the keyboard. Pressing Enter in a
+  one-line box saves (in a note it starts a new line).
 - **Settings, Help and Ask**: the same pages and buttons in the new
   look's plainer style. On a computer, Settings opens a section in the
   column beside the list, one section at a time. At the top of Settings,
