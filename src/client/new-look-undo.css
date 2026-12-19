@@ -1,15 +1,16 @@
 /* The new look's undo bar and notices (undo-bar.jsx; design.md "New look",
    "Undo bar"). One line on a hairline, the words left and one teal action
    word right, on the page colour: the mock's "deleted Cold Storage · undo".
-   It rests just above the foot, and above the shelf or the picked rows' bar
-   when one shows, so it never covers the +, Add expense or the word bar.
+   It rests just above the foot, and above the round add button's room or
+   the picked rows' bar when one shows, so it never covers the +, Add
+   expense or the word bar.
    Tokens only (new-look.css). Loaded with the new look's chunk. */
 
 html[data-new-look] .nl-undo-bar {
   --nl-undo-lift: 0px;
   position: fixed;
   right: calc(var(--nl-sheet-pad) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--nl-shelf-bottom) + var(--nl-undo-lift));
+  bottom: calc(var(--nl-float-bottom) + var(--nl-undo-lift));
   left: calc(var(--nl-sheet-pad) + env(safe-area-inset-left, 0px));
   z-index: 72;
   display: flex;
@@ -28,14 +29,14 @@ html[data-new-look] .nl-undo-bar {
   line-height: 1.3;
 }
 
-/* The shelf is up (Entries' +, Splits' group bar and Add expense): the
-   line rests on it. Floats are children of <body>: a child :has(). */
-html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) > .nl-undo-bar {
-  --nl-undo-lift: var(--nl-shelf-h);
+/* The round add button is up (Entries' +, Splits' add expense): the line
+   rests above it. Floats are children of <body>: a child :has(). */
+html[data-new-look] body:has(> .entries-fab) > .nl-undo-bar {
+  --nl-undo-lift: var(--nl-fab-room);
 }
 
 html[data-new-look] body:has(> .entries-pick-bar) > .nl-undo-bar {
-  --nl-undo-lift: var(--nl-pick-bar-h, var(--nl-shelf-h));
+  --nl-undo-lift: var(--nl-pick-bar-h, var(--nl-fab-room));
 }
 
 html[data-new-look] .nl-undo-bar-text {

@@ -654,11 +654,10 @@ export function NewLookShell({
         </aside>,
         document.body
       ) : null}
-      {/* Opaque bands, no controls (new-look.css "Foot and edges"): the page
-          scrolls under the status bar's band, and under the shelf a page's
-          own floating actions sit on above the foot. */}
+      {/* An opaque band, no controls (new-look.css "Foot and edges"): the
+          page scrolls under the status bar's band. A page's floating add
+          button has no band behind it. */}
       {createPortal(<div className="nl-band nl-status-band" aria-hidden="true" />, document.body)}
-      {createPortal(<div className="nl-band nl-shelf" aria-hidden="true" />, document.body)}
     </>
   );
 }

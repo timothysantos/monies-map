@@ -59,14 +59,15 @@ html[data-new-look] {
   --nl-field-line: 1.5px solid var(--nl-line2);
   --nl-field-focus: 2px solid var(--nl-gold-fill);
   --nl-open-ms: 120ms;        /* sheets open no slower than this */
-  /* The shelf above the foot that a page's floating actions sit on. */
-  --nl-shelf-h: 72px;
+  /* The room just above the foot that a page's one floating add button
+     (Entries' +, Splits' add expense) takes. Nothing is drawn behind the
+     button; the page ends this far above the foot, so its last row
+     scrolls clear of it. */
+  --nl-fab-room: 72px;
+  --nl-fab-w: 52px;
   /* A stuck day header's height (entries-route.css, splits-activity-list.css). */
   --nl-stuck-head-h: 52px;
-  /* Add expense's widest (its receipt and its word), so the group bar
-     beside it on the shelf never runs under it. */
-  --nl-add-expense-w: 136px;
-  --nl-shelf-bottom: calc(var(--nl-foot-h) + env(safe-area-inset-bottom, 0px));
+  --nl-float-bottom: calc(var(--nl-foot-h) + env(safe-area-inset-bottom, 0px));
 }
 
 html[data-new-look] body {
@@ -83,27 +84,28 @@ html[data-new-look] .shell.is-new-look .summary-month-selector {
 
 /* ---- Foot and edges (design.md "New look", "Foot and edges") -----------
    One mechanism for every page: the page starts below the status bar and
-   scrolls under an opaque band there; its end clears the foot (and the
-   shelf, when it shows); a page's own floating actions (Entries' +,
-   Splits' add expense and group bar) sit on the shelf, an opaque band just
-   above the foot, so no row is ever drawn under them and none is left
-   under them at the end. Floats are children of <body>, so the shelf
-   reads them with a child :has(), not a search of the page. */
+   scrolls under an opaque band there; its end clears the foot. A page's
+   one floating add button (Entries' +, Splits' add expense) floats alone
+   just above the foot with nothing behind it (owner report, 2026-12-19:
+   the opaque shelf it sat on hid the rows under it), so a row may pass
+   under it while the page scrolls, and the page then ends above it too,
+   so none is left under it at the end. Floats are children of <body>, so
+   the page reads them with a child :has(), not a search of the page. */
 html[data-new-look] .shell.is-new-look {
   max-width: 760px;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: calc(var(--nl-foot-h) + 28px + env(safe-area-inset-bottom, 0px));
 }
 
-html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .shell.is-new-look {
-  padding-bottom: calc(var(--nl-foot-h) + var(--nl-shelf-h) + 16px + env(safe-area-inset-bottom, 0px));
+html[data-new-look] body:has(> .entries-fab) .shell.is-new-look {
+  padding-bottom: calc(var(--nl-foot-h) + var(--nl-fab-room) + 16px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Picking rows on Entries: the page ends above the picked rows' bar,
    whose height it publishes (entries-pick-bar.jsx; it wraps on a narrow
    phone). */
 html[data-new-look] body:has(> .entries-pick-bar) .shell.is-new-look {
-  padding-bottom: calc(var(--nl-foot-h) + var(--nl-pick-bar-h, var(--nl-shelf-h)) + 16px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--nl-foot-h) + var(--nl-pick-bar-h, var(--nl-fab-room)) + 16px + env(safe-area-inset-bottom, 0px));
 }
 
 .nl-status-band {
@@ -116,23 +118,8 @@ html[data-new-look] body:has(> .entries-pick-bar) .shell.is-new-look {
   background: var(--page);
 }
 
-.nl-shelf {
-  position: fixed;
-  right: 0;
-  bottom: var(--nl-shelf-bottom);
-  left: 0;
-  z-index: 69;
-  display: none;
-  height: var(--nl-shelf-h);
-  background: var(--page);
-}
-
-html[data-new-look] body:has(> :is(.entries-fab, .splits-group-bar)) .nl-shelf {
-  display: block;
-}
-
-/* Ask's layer covers the page: its floats, the scroll shortcut and the
-   shelf step aside, and with the keyboard up the word bar does too (it is
+/* Ask's layer covers the page: its float and the scroll shortcut step
+   aside, and with the keyboard up the word bar does too (it is
    under the keyboard; the layer rests on the keyboard). */
 html[data-new-look-ask] body[data-ask-keyboard] .nl-foot {
   display: none;
@@ -141,42 +128,18 @@ html[data-new-look-ask] body[data-ask-keyboard] .nl-foot {
 /* On the desk the layer is a column beside the page, which keeps its floats
    (new-look-desk.css). */
 @media (max-width: 1099px) {
-  html[data-new-look-ask] :is(.nl-shelf, .entries-fab, .splits-group-bar, .scroll-direction-fab) {
+  html[data-new-look-ask] :is(.entries-fab, .scroll-direction-fab) {
     display: none;
   }
 }
 
-/* On the shelf, centred in it, over it and clear of the screen's sides. */
+/* The one round add button, alone in the middle of its room above the
+   foot and clear of the screen's sides: Entries' + and Splits' add expense
+   (new-look-entries.css, new-look-splits.css draw them). */
 html[data-new-look] .entries-fab {
   right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 52px) / 2);
+  bottom: calc(var(--nl-float-bottom) + (var(--nl-fab-room) - var(--nl-fab-w)) / 2);
   z-index: 71;
-}
-
-html[data-new-look] .entries-fab.splits-fab {
-  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 58px) / 2);
-}
-
-@media (max-width: 760px) {
-  html[data-new-look] .entries-fab.splits-fab {
-    right: calc(12px + env(safe-area-inset-right, 0px));
-    bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 44px) / 2);
-    width: auto;
-    max-width: var(--nl-add-expense-w);
-    height: 44px;
-  }
-}
-
-html[data-new-look] .splits-group-bar {
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--nl-shelf-bottom) + (var(--nl-shelf-h) - 56px) / 2);
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  z-index: 71;
-}
-
-/* Beside add expense, which keeps its whole word. */
-html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
-  right: calc(var(--nl-add-expense-w) + 20px + env(safe-area-inset-right, 0px));
 }
 
 /* The up and down shortcut (scroll-direction-fab.js, public/styles.css):
@@ -184,7 +147,7 @@ html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
    and of the strip and the rows' middle (in-flow content moves up as the
    page scrolls down, so nothing that rests near the top reaches it). A page
    with an action bar of its own over the foot (Imports' commit bar, Home's
-   cards, a Splits group bar) has it at the top right instead. The :is()
+   cards) has it at the top right instead. The :is()
    with an id that never exists outranks the old look's bottom offsets for
    the island and the From Ask chip, whatever else is on the page. */
 html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
@@ -196,7 +159,7 @@ html[data-new-look] :is(.scroll-direction-fab, #nl-outrank) {
 }
 
 /* Page flags (page-flags.js), not a :has() that searches the whole page. */
-html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar)) :is(.scroll-direction-fab, #nl-outrank) {
+html[data-new-look] body[data-page-action-bar] :is(.scroll-direction-fab, #nl-outrank) {
   /* Below a stuck day header (Splits, Entries), never on it. */
   top: calc(var(--nl-stuck-head-h) + 8px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));

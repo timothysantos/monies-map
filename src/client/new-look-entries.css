@@ -841,13 +841,13 @@ html[data-new-look] .entries-pick-bar .lsd-quiet {
   font-weight: 600;
 }
 
-/* ---- The + : on the shelf above the foot (where: new-look.css) ----------- */
+/* ---- The + : floating alone above the foot (where: new-look.css) -------- */
 html[data-new-look] .entries-fab {
-  width: 52px;
-  height: 52px;
+  width: var(--nl-fab-w);
+  height: var(--nl-fab-w);
   background: var(--nl-gold-fill);
   color: var(--nl-on-fill);
-  box-shadow: none;
+  box-shadow: var(--chrome-shadow);
 }
 
 /* The up and down shortcut (scroll-direction-fab.js) on Entries: a plain

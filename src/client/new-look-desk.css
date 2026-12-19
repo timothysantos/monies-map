@@ -26,9 +26,9 @@
     --nl-page-w: min(var(--nl-page-max), calc(100vw - var(--nl-rail-w) - var(--nl-side-w) - 2 * var(--nl-page-pad)));
     --nl-page-gap: max(0px, calc((100vw - var(--nl-rail-w) - var(--nl-side-w) - 2 * var(--nl-page-pad) - var(--nl-page-w)) / 2));
     --nl-page-left: calc(var(--nl-rail-w) + var(--nl-page-gap) + var(--nl-page-pad));
-    /* The shelf (Entries' +, Splits' add expense and group bar) and the
+    /* The floating add button (Entries' +, Splits' add expense) and the
        ask field sit at the page's foot, not the screen's. */
-    --nl-shelf-bottom: var(--nl-foot-h);
+    --nl-float-bottom: var(--nl-foot-h);
   }
 
   /* ---- The page: beside the rail, left-aligned ------------------------- */
@@ -183,23 +183,9 @@
     bottom: var(--keyboard-inset, 0px);
   }
 
-  /* ---- The floats on the page's shelf ---------------------------------- */
-  html[data-new-look] .nl-shelf {
-    right: var(--nl-side-w);
-    left: calc(var(--nl-rail-w) + 1px);
-  }
-
+  /* ---- The add button at the page's foot ------------------------------- */
   html[data-new-look] .entries-fab {
     right: calc(100vw - var(--nl-page-left) - var(--nl-page-w));
-  }
-
-  html[data-new-look] .splits-group-bar {
-    left: var(--nl-page-left);
-    right: calc(100vw - var(--nl-page-left) - var(--nl-page-w));
-  }
-
-  html[data-new-look] body:has(> .splits-fab) .splits-group-bar {
-    right: calc(100vw - var(--nl-page-left) - var(--nl-page-w) + var(--nl-add-expense-w) + 8px);
   }
 
   /* Entries' picked-rows bar: on the page column, never over the rail. */
@@ -212,7 +198,7 @@
     left: calc(var(--nl-rail-w) + 12px);
   }
 
-  html[data-new-look] :is(body[data-page-action-bar], body:has(> .splits-group-bar)) :is(.scroll-direction-fab, #nl-outrank) {
+  html[data-new-look] body[data-page-action-bar] :is(.scroll-direction-fab, #nl-outrank) {
     right: calc(var(--nl-side-w) + 12px);
   }
 
