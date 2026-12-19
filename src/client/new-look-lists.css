@@ -81,6 +81,8 @@ html[data-new-look] .figure-menu .figure-menu-title strong {
 html[data-new-look] .figure-menu .figure-menu-title > span:not(.figure-menu-dot) {
   flex: 1 1 auto;
   min-width: 0;
+  /* Its leading space (" · may 2026") is a flex item's, so it is kept. */
+  white-space: pre-wrap;
   color: var(--nl-soft);
   font-size: 15px;
 }
