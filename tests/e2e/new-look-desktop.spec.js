@@ -331,6 +331,45 @@ for (const size of DESKS) {
   });
 }
 
+test("View and scope in the right column is the phone's form: label over line, full-width rows, the days side by side, close beside Done", async ({ page }) => {
+  await start(page, { size: DESKS[1] });
+  await open(page, ENTRIES);
+  await page.locator("[data-row='filters']").click();
+  const dialog = page.getByRole("dialog", { name: "View and scope" });
+  await expect(dialog).toBeVisible();
+  const column = await box(dialog.locator(".mobile-context-filters"));
+  const filters = dialog.locator(".mobile-context-filters .entries-filter");
+  const count = await filters.count();
+  expect(count).toBeGreaterThanOrEqual(5);
+  const days = dialog.locator(".entries-filter-days");
+  for (let index = 0; index < count; index += 1) {
+    const filter = filters.nth(index);
+    const label = await box(filter.locator(".entries-filter-label"));
+    const field = await box(filter.locator(".table-edit-input").first());
+    // The label over its field, never beside it.
+    expect(label.y + label.height).toBeLessThanOrEqual(field.y + 1);
+    expect(Math.abs(label.x - field.x)).toBeLessThanOrEqual(1);
+    if (await filter.evaluate((element) => Boolean(element.closest(".entries-filter-days")))) continue;
+    // Every other row runs the column's full width.
+    expect(Math.abs(field.width - column.width)).toBeLessThanOrEqual(2);
+  }
+  // From and To side by side on one row, which is the column's width.
+  const [from, to] = [await box(days.locator(".entries-filter").nth(0)), await box(days.locator(".entries-filter").nth(1))];
+  expect(Math.abs(from.y - to.y)).toBeLessThanOrEqual(1);
+  expect(to.x).toBeGreaterThan(from.x + from.width);
+  expect(Math.abs((to.x + to.width) - (column.x + column.width))).toBeLessThanOrEqual(2);
+  // The rows run down in the form's order: no two share a line but the days.
+  const tops = [];
+  for (let index = 0; index < count; index += 1) tops.push(Math.round((await box(filters.nth(index))).y));
+  expect(new Set(tops).size).toBe(count - 1);
+  // The bar: close, then Done.
+  const close = dialog.locator(".nl-sheet-bar-close");
+  await expect(close).toHaveText("close");
+  expect((await box(close)).x + (await box(close)).width).toBeLessThanOrEqual((await box(dialog.getByRole("button", { name: "Done", exact: true }))).x);
+  await close.click();
+  await expect(dialog).toBeHidden();
+});
+
 test("an Entries row on the desk is the phone's row: the owner named once, no line under the wallet", async ({ page }) => {
   await start(page, { size: DESKS[1] });
   await open(page, ENTRIES);

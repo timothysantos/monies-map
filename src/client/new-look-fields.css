@@ -85,7 +85,26 @@ html[data-new-look] .lsd-row-input:focus {
 }
 
 /* View and scope's filters (entries-filter-stack.jsx) as a form: each
-   label over its field, the two days side by side. */
+   label over its field, the two days side by side. The same form at every
+   width: on a computer View and scope is the desk's right column, which is
+   a phone's width, so the wide filter bar's columns would crowd it. */
+html[data-new-look] .mobile-context-filters :is(.entries-filter-stack, .entries-filter-bar) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-new-look] .mobile-context-filters :is(.entries-filter-bar, .entries-filter, .entries-filter > *) {
+  min-width: 0;
+}
+
 html[data-new-look] .mobile-context-filters .entries-filter {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -103,9 +122,15 @@ html[data-new-look] .mobile-context-filters .entries-filter-days {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 18px;
+  /* Its own full-width row in the form, in order, at any width (the wide
+     bar places it in its second and third columns, after the others). */
+  grid-column: 1 / -1;
+  order: 0;
 }
 
 html[data-new-look] .mobile-context-filters .entries-filter .table-edit-input {
+  box-sizing: border-box;
+  width: 100%;
   justify-content: space-between;
   padding: 6px 0 8px;
   border-bottom: var(--nl-field-line);
@@ -143,11 +168,13 @@ html[data-new-look] :is(select.trip-form-input, .sheet-dialog-field select, sele
 
 /* The phone trigger of a select (responsive-select.jsx) and the filter
    multiselects: the value, then a soft › in place of the chevron icon. */
-html[data-new-look] .responsive-select-trigger > svg {
+html[data-new-look] :is(.responsive-select-trigger, .mobile-context-filters .entries-filter-multiselect-trigger) > svg {
   display: none;
 }
 
-html[data-new-look] .responsive-select-trigger::after {
+/* (On a computer View and scope's wallet and category are the multiselect
+   buttons: the same ›.) */
+html[data-new-look] :is(.responsive-select-trigger, .mobile-context-filters .entries-filter-multiselect-trigger)::after {
   content: "›" / "";
   flex: none;
   margin-left: 6px;
