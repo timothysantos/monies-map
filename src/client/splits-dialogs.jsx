@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { messages } from "./copy/en-SG";
 import { splitsMessages } from "./copy/en-SG-splits";
@@ -18,48 +18,13 @@ import { BottomActions } from "./ui/lead-support-detail";
 import { useDraftChanged } from "./use-draft-changed";
 import { useKeyboardInset } from "./use-keyboard-inset";
 import { useNewLookDesk } from "./new-look-switch";
-import { PAGE_FLAG, holdPageFlag } from "./page-flags";
+import { focusDeskColumn, useDeskReturnFocus } from "./desk-column";
 import { useIsMobileLayout } from "./use-viewport";
 
 // The fields the group dialog edits: a change to any of them makes a swipe
 // down ask "Discard changes?" before closing.
 function pickGroupFields(dialog) {
   return [dialog.name ?? "", dialog.currency ?? "SGD", dialog.expenseSource ?? "mixed"];
-}
-
-// On the new look's desk a split dialog is the right column beside the
-// page (design.md "New Look", "Desktop"): not modal, no backdrop, so the
-// list stays usable; focus moves into it as it opens and back as it closes,
-// and Escape or a click on the page closes it.
-function focusDeskColumn(event, inDeskColumn) {
-  event.preventDefault();
-  const content = event.currentTarget;
-  if (inDeskColumn && content instanceof HTMLElement && !content.contains(document.activeElement)) {
-    content.focus({ preventScroll: true });
-  }
-}
-
-// While open on the desk it marks the column as in use (its note steps
-// aside). What had focus as the dialog opened, to give it back as it closes on the
-// desk (a dialog with no Dialog.Trigger that is not modal returns focus to
-// nothing by itself). Elsewhere Radix's modal scope does it.
-function useDeskReturnFocus(open, inDeskColumn, onCloseAutoFocus = undefined) {
-  const openerRef = useRef(/** @type {Element | null} */ (null));
-  const wasOpen = useRef(false);
-  if (open && !wasOpen.current && typeof document !== "undefined") {
-    openerRef.current = document.activeElement;
-  }
-  wasOpen.current = Boolean(open);
-  const inColumnNow = Boolean(open) && inDeskColumn;
-  useEffect(() => (inColumnNow ? holdPageFlag(PAGE_FLAG.deskColumn) : undefined), [inColumnNow]);
-  if (!inDeskColumn) return onCloseAutoFocus;
-  return (event) => {
-    onCloseAutoFocus?.(event);
-    if (event.defaultPrevented) return;
-    event.preventDefault();
-    const opener = openerRef.current;
-    if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
-  };
 }
 
 // SplitsPanel owns the draft state; these dialogs keep the long JSX out of the panel body.

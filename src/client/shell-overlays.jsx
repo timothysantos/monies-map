@@ -1,6 +1,9 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 
+import { focusDeskColumn, useDeskReturnFocus } from "./desk-column";
+import { useNewLookDesk } from "./new-look-switch";
+
 // The shell's overlays, loaded after the first screen (shell-overlays-loader.js).
 // Each is controlled by its first-screen owner, which also renders the
 // trigger button itself, so the button reads the same before and after this
@@ -30,14 +33,20 @@ export function ShellPopover({ open, onOpenChange, modal = false, trigger, class
  * @param {{ open: boolean, onOpenChange: (open: boolean) => void, trigger: import("react").ReactElement, children: import("react").ReactNode }} props
  */
 export function MobileContextDialog({ open, onOpenChange, trigger, children }) {
+  // On the new look's desk it is the right column beside the page, opened
+  // from Entries' Filters row (desk-column.js).
+  const inDeskColumn = useNewLookDesk();
+  const returnFocus = useDeskReturnFocus(open, inDeskColumn);
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange} modal={!inDeskColumn}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="note-dialog-overlay" />
+        {inDeskColumn ? null : <Dialog.Overlay className="note-dialog-overlay" />}
         <Dialog.Content
           className="note-dialog-content split-dialog-content mobile-context-dialog"
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => focusDeskColumn(event, inDeskColumn)}
+          onCloseAutoFocus={returnFocus}
+          data-desk-column={inDeskColumn ? "" : undefined}
         >
           <div className="note-dialog-head mobile-context-dialog-head">
             <div>

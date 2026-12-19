@@ -184,6 +184,10 @@ export function EntriesPanel({
   // Look", "Desktop"); elsewhere the editor opens in place in the list.
   const entryEditorInDeskColumn = useNewLookDesk();
   const entryEditorInSheet = useMobileEntrySheet || entryEditorInDeskColumn;
+  // The filters too: on the desk they are View and scope's, in the right
+  // column, reached from the Filters row as on a phone (the mock's desk
+  // "show only" panel).
+  const filtersInSheet = entryEditorInSheet;
   const [isQuickExpenseSaving, setIsQuickExpenseSaving] = useState(false);
   const [quickExpensePendingKey, setQuickExpensePendingKey] = useState("");
   const [quickExpenseWarning, setQuickExpenseWarning] = useState("");
@@ -408,11 +412,11 @@ export function EntriesPanel({
   }, [entryView]);
 
   useLayoutEffect(() => {
-    if (!useMobileEntrySheet) {
+    if (!filtersInSheet) {
       return;
     }
     setShowMobileFilters(mobileContextOpen);
-  }, [mobileContextOpen, useMobileEntrySheet]);
+  }, [mobileContextOpen, filtersInSheet]);
 
   const wallets = useMemo(
     () => getEntryWalletFilterOptions(accounts),
@@ -1630,15 +1634,15 @@ export function EntriesPanel({
     entryCategoryOptions,
     searchSuggestions: entrySearchSuggestions,
     hideSearch: true,
-    hideToggle: useMobileEntrySheet,
-    hideRefresh: useMobileEntrySheet,
+    hideToggle: filtersInSheet,
+    hideRefresh: filtersInSheet,
     onToggleMobileFilters: toggleMobileFilters,
     onChangeFilter: updateEntryFilter,
     onChangeDays: updateEntryDays,
     onChangeSearch: updateEntrySearch,
     onResetFilters: resetEntryFilters,
     onRefresh: refreshEntriesFilters,
-    onDone: useMobileEntrySheet ? onCloseMobileContext : undefined
+    onDone: filtersInSheet ? onCloseMobileContext : undefined
   }), [
     openTripsSheet,
     tripName,
@@ -1656,7 +1660,7 @@ export function EntriesPanel({
     updateEntryDays,
     updateEntryFilter,
     updateEntrySearch,
-    useMobileEntrySheet,
+    filtersInSheet,
     wallets
   ]);
 
@@ -1665,7 +1669,7 @@ export function EntriesPanel({
       return undefined;
     }
 
-    if (!useMobileEntrySheet) {
+    if (!filtersInSheet) {
       onMobileFilterStateChange(null);
       return undefined;
     }
@@ -1673,7 +1677,7 @@ export function EntriesPanel({
     // On mobile the parent context owns the filter controls, so this effect
     // exports the current filter-stack props upward.
     onMobileFilterStateChange(filterStackProps);
-  }, [filterStackProps, onMobileFilterStateChange, useMobileEntrySheet]);
+  }, [filterStackProps, onMobileFilterStateChange, filtersInSheet]);
 
   useEffect(() => {
     if (!onMobileFilterStateChange) {
@@ -1810,7 +1814,7 @@ export function EntriesPanel({
                 <NewLookFilterWords share={stripBreakdown} filter={entryFilters.categories} activeFilterCount={activeEntryFilterCount} fallback={describeEntryFilters(activeEntryFilterCount)} />
               </Suspense>
             ) : describeEntryFilters(activeEntryFilterCount)}
-            onOpenFilters={useMobileEntrySheet ? onOpenMobileContext : undefined}
+            onOpenFilters={filtersInSheet ? onOpenMobileContext : undefined}
             onClearCategory={newLook && entryFilters.categories.length ? () => updateEntryFilter("category", []) : undefined}
             hideBreakdownRow={newLook}
           />
@@ -1862,7 +1866,7 @@ export function EntriesPanel({
         />
       ) : null}
 
-      {!useMobileEntrySheet && !entriesLoadError ? (
+      {!filtersInSheet && !entriesLoadError ? (
         <EntriesFilterStack {...filterStackProps} isPicking={pick.picking} onTogglePicking={togglePicking} />
       ) : null}
 
