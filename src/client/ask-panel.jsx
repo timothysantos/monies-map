@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowUp, Camera, ClipboardPaste, Image, Maximize2, Mic, Plus, SquarePen } from "lucide-react";
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -122,8 +122,12 @@ import { useAskKeyboardFit } from "./use-ask-keyboard-fit";
 // The Ask page's styles ship with its route, never with the first screen.
 import "./ask-route.css";
 
-// The cash pad (design.md "Cash pad") ships in Ask's lazy chunk: a chunk of
-// its own split the first screen's shared code into one more file.
+// The cash pad (design.md "Cash pad"), imported as it always was, so Ask
+// draws it at once with no Suspense in either look. The new look's + also
+// opens it over Entries without Ask (App.jsx imports it on its own), which
+// gives the pad a file of its own: Ask's chunk now asks for that file with
+// it, as a static import loaded beside Ask's own, never later.
+import CashPadSheet from "./cash-pad-sheet";
 import { amountOpensPad, emptyEntrySitsLow, PAD_SHOWN_STATE, justPaidLeads, newEntryPadConfig, shouldOpenPadOnArrival } from "./new-entry-pad";
 import { isMobileLayout, useIsMobileLayout } from "./use-viewport";
 import { keepWaitingCash, readCashQueue, subscribeCashSent, wasCashSent } from "./cash-queue";
@@ -132,13 +136,6 @@ import { cashPadCopy } from "./copy/cash-pad-copy";
 import { canCardWait, waitingItemForCard } from "./ask-waiting";
 import { AskWaitingList } from "./ask-waiting-list";
 import { useNewLook, useNewLookSettingsStyles } from "./new-look-switch";
-
-// Just paid is its own lazy chunk (design.md "Cash pad"): the new look's +
-// opens it straight over Entries without Ask (App.jsx). Ask starts it with
-// its own chunk, so the pad is ready when Ask opens it on arrival.
-const loadCashPad = () => import("./cash-pad-sheet");
-const CashPadSheet = lazy(loadCashPad);
-void loadCashPad().catch(() => undefined);
 
 // Waiting cash payments are sent from App.jsx through this chunk.
 export { flushCashQueue } from "./cash-queue";
@@ -2869,7 +2866,6 @@ function AskConversation({
         {/* The cash pad sits outside the composer form: a portal still
             bubbles React events (its note form's submit) to its parents. */}
         {cashPadOpen ? (
-          <Suspense fallback={null}>
           <CashPadSheet
             open={cashPadOpen}
             onOpenChange={setCashPadOpen}
@@ -2885,7 +2881,6 @@ function AskConversation({
               onSplitMutation?.({ month, invalidateEntries: true, invalidateMonth: true, invalidateSummary: true });
             }}
           />
-          </Suspense>
         ) : null}
         <form className="ask-composer" onSubmit={submitComposer}>
           <span className="ask-sr-only" role="status" aria-live="polite">{voiceAnnouncement}</span>
